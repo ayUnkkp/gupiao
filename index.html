@@ -481,12 +481,18 @@ function renderDailyLeaderboard(){
  const el=$('dailyLeaderboard');if(!el)return;
  const board=s.lastDayLeaderboard;
  if(!board||!Array.isArray(board.rows)||!board.rows.length){
-  el.innerHTML='<div class="muted small">首个模拟交易日尚未收盘。收盘后将自动生成全市场涨跌幅排行榜。</div>';return;
+  el.innerHTML='<div class="muted small">首个模拟交易日尚未收盘。收盘后将自动生成涨幅榜与跌幅榜。</div>';return;
  }
- el.innerHTML='<div class="small muted" style="padding:10px 12px">第 '+board.day+' 个模拟交易日 · 收盘榜单 · 共 '+board.rows.length+' 只股票</div>'+
- '<table class="market-table"><thead><tr><th>排名 / 公司</th><th>收盘价</th><th>今日涨跌幅</th></tr></thead><tbody>'+
- board.rows.map((x,i)=>'<tr onclick="pick('+x.id+')"><td><b>#'+(i+1)+' '+x.name+'</b><div class="market-stock-meta">'+x.ticker+' · '+x.sector+'</div></td><td>'+fmt(x.closePrice)+'</td><td class="market-change"><span class="change-pill '+(x.changePct>=0?'up':'down')+'">'+(x.changePct>=0?'+':'')+x.changePct.toFixed(2)+'%</span></td></tr>').join('')+
- '</tbody></table>';
+ const gainers=board.rows.filter(x=>x.changePct>0).slice(0,10);
+ const losers=board.rows.filter(x=>x.changePct<0).slice().reverse().slice(0,10);
+ const table=(rows,empty)=>rows.length?'<table class="market-table"><thead><tr><th>排名 / 公司</th><th>收盘价</th><th>今日涨跌幅</th></tr></thead><tbody>'+
+ rows.map((x,i)=>'<tr onclick="pick('+x.id+')"><td><b>#'+(i+1)+' '+x.name+'</b><div class="market-stock-meta">'+x.ticker+' · '+x.sector+'</div></td><td>'+fmt(x.closePrice)+'</td><td class="market-change"><span class="change-pill '+(x.changePct>=0?'up':'down')+'">'+(x.changePct>=0?'+':'')+x.changePct.toFixed(2)+'%</span></td></tr>').join('')+
+ '</tbody></table>':'<div class="muted small pad">'+empty+'</div>';
+ el.innerHTML='<div class="small muted" style="padding:10px 12px">第 '+board.day+' 个模拟交易日 · 收盘榜单 · 全市场 '+board.rows.length+' 只股票</div>'+
+ '<div class="leaderboard-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:12px;padding:0 12px 12px">'+
+ '<section><div class="head"><span class="green">涨幅榜 · TOP 10</span></div>'+table(gainers,'当日没有上涨的股票')+'</section>'+
+ '<section><div class="head"><span class="red">跌幅榜 · TOP 10</span></div>'+table(losers,'当日没有下跌的股票')+'</section>'+
+ '</div>';
 }
 function render(){let total=0,market=0,shortLiability=0,margin=0;s.stocks.forEach(x=>{let h=s.hold[x.id],sh=s.shortHold[x.id];if(h){market+=h.q*x.price;total+=(x.price-h.avg)*h.q}if(sh&&sh.q){shortLiability+=sh.q*x.price;margin+=sh.q*x.price*.5;total+=(sh.avg-x.price)*sh.q}});$('cash').textContent=fmt(s.cash-margin);$('value').textContent=fmt(market+shortLiability);$('equity').textContent=fmt(s.cash+market-shortLiability);$('pnl').textContent=fmt(total);$('pnl').className='big '+(total>=0?'green':'red');$('index').textContent=s.index.toFixed(2);renderMarketNews();renderDailyLeaderboard();$('clock').textContent='模拟第 '+s.day+' 日 · 10 分钟 / 日 · 行情每 2.2 秒更新'+((s.marketHaltTicks||0)>0?' · 全市场熔断暂停 '+s.marketHaltTicks+' 次刷新':'');$('stocks').innerHTML=s.stocks.filter(x=>(x.name+x.ticker+x.sector).toLowerCase().includes($('search').value.toLowerCase())).map(x=>{let c=(x.price/(x.dayOpen||x.price)-1)*100,trend=c>=0?'up':'down';return '<tr onclick="pick('+x.id+')"><td><b class="market-stock-name">'+x.name+'</b><div class="market-stock-meta">'+x.ticker+' · '+x.sector+'</div></td><td><div class="market-price-cell">'+sparkline(x)+'<b class="market-price '+trend+'">'+fmt(x.price)+'</b></div></td><td class="market-change"><span class="change-pill '+trend+'">'+(c>=0?'+':'')+c.toFixed(2)+'%</span></td></tr>'}).join('');let h=s.hold,rows=[];s.stocks.forEach(x=>{let a=h[x.id],sh=s.shortHold[x.id];if(a&&a.q){let v=a.q*x.price,p=(x.price-a.avg)*a.q;rows.push('<tr><td>'+x.name+' <span class="event-tag">多仓</span></td><td>'+a.q+'</td><td>'+fmt(a.avg)+'</td><td>'+fmt(v)+'</td><td class="'+(p>=0?'green':'red')+'">'+fmt(p)+'</td></tr>')}if(sh&&sh.q){let v=sh.q*x.price,p=(sh.avg-x.price)*sh.q;rows.push('<tr><td>'+x.name+' <span class="event-tag major">空头</span></td><td>'+sh.q+'</td><td>'+fmt(sh.avg)+'</td><td>'+fmt(v)+'</td><td class="'+(p>=0?'green':'red')+'">'+fmt(p)+'</td></tr>')}});$('positions').innerHTML=rows.join('')||'<tr><td colspan="5" class="muted">暂无持仓</td></tr>';$('trades').innerHTML=s.trades.slice(0,12).map(t=>'<div class="news">'+t.side+' '+t.name+' · '+t.q+' 股 · '+fmt(t.total)+' <span class="small">'+t.time+'</span></div>').join('')||'暂无成交记录';$('selected').textContent=s.stocks[chosen].name+' · '+s.stocks[chosen].ticker;$('price').textContent=fmt(s.stocks[chosen].price);estimate();if(detailOpen){$('detailModal').style.display='flex';updateDetail()}else{$('detailModal').style.display='none'}}
 function pick(i){chosen=i;detailOpen=true;chartRange='day';$('detailQty').value=$('qty').value;render()}function trade(){
