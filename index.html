@@ -67,7 +67,7 @@ function sparkline(x){
     const py=26-((v-low)/span)*22;
     return px.toFixed(1)+','+py.toFixed(1);
   }).join(' ');
-  const positive=x.price>=base;
+  const positive=x.price>=(x.dayOpen||x.price);
   return '<svg class="spark" viewBox="0 0 90 30" aria-label="当日固定时间轴价格走势"><line x1="1" y1="27" x2="87" y2="27" stroke="#edf0f3"/><polyline points="'+pts+'" fill="none" stroke="'+(positive?'#159568':'#d84d59')+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 }
 function lineChartSvg(values,dayOpen,range){
