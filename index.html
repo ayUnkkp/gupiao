@@ -383,6 +383,7 @@ function ensureCompanyIdentity(x){
 s.stocks.forEach(ensureCompanyIdentity);
 function companyVoice(x){ensureCompanyIdentity(x);return companyVoices[x.identity.voiceIndex]||companyVoices[0]}
 function companySpecificStatement(x,headline,baseDetail,bias){
+ const choose=a=>a[Math.floor(Math.random()*a.length)];
  const id=x.identity,v=companyVoice(x),positive=bias>0,negative=bias<0;
  const outcomes=positive?[
   '该产品近期询价明显增加，但公司仍按已确认订单安排交付。',
