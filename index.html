@@ -128,7 +128,7 @@ function ensureCompanyFinance(x){
   balance:{cash:cash,receivables:receivables,inventory:inventory,fixedAssets:fixedAssets,debt:debt,payables:payables,assets:assets,liabilities:liabilities,equity:assets-liabilities},
   period:emptyFinancePeriod(),ytd:emptyFinancePeriod(),quarterHistory:[],annualHistory:[],
   daysSettled:0,nextQuarterAt:60+(Math.abs(Number(x.id)||0)%20),nextYearAt:240,
-  lastSettledDay:Math.max(0,(s.day||1)-1),lastDaily:null,lastBalanceCheck:0,distressDays:0,
+  lastSettledDay:Math.max(0,(s.day||1)-1),lastDaily:null,lastBalanceCheck:0,distressDays:0,quartersPublished:0,yearsPublished:0,
   journal:[]
  };
 }
@@ -137,6 +137,7 @@ function settleCompanyFinanceDay(x,dayNumber){
  ensureCompanyFinance(x);
  const f=x.fin,b=f.balance;
  if(dayNumber<=f.lastSettledDay)return false;
+ const previousEquity=b.equity;
  const dailyRevenueBase=f.annualRevenue/240;
  const demandNoise=(Math.random()-.5)*.012;
  f.demandIndex=financeClamp(f.demandIndex+(1-f.demandIndex)*.12+demandNoise,.82,1.22);
@@ -187,12 +188,13 @@ function settleCompanyFinanceDay(x,dayNumber){
  f.lastSettledDay=dayNumber;
  f.lastDaily={day:dayNumber,revenue,netIncome,operatingCashFlow,cash:b.cash,debt:b.debt,employees:f.employees};
  const balanceError=b.assets-b.liabilities-b.equity;
- f.lastBalanceCheck=balanceError;
+ f.lastBalanceCheck=b.equity-(previousEquity+netIncome);
  if(b.cash<0||b.equity<0)f.distressDays++;else f.distressDays=Math.max(0,f.distressDays-1);
  f.journal.unshift({day:dayNumber,revenue,cogs,payroll,research,sga,interest,tax,capex,netIncome,cash:b.cash,debt:b.debt});
  if(f.journal.length>90)f.journal.length=90;
  if(f.daysSettled>=f.nextQuarterAt){
-  const q={...f.period,quarter:f.quarterHistory.length+1,closedDay:dayNumber,eps:f.period.netIncome/f.sharesOutstanding};
+  f.quartersPublished=(f.quartersPublished||0)+1;
+  const q={...f.period,quarter:f.quartersPublished,closedDay:dayNumber,eps:f.period.netIncome/f.sharesOutstanding};
   const previous=f.quarterHistory[0];
   q.revenueGrowth=previous&&previous.revenue>0?q.revenue/previous.revenue-1:null;
   f.quarterHistory.unshift(q);if(f.quarterHistory.length>12)f.quarterHistory.length=12;
@@ -203,7 +205,8 @@ function settleCompanyFinanceDay(x,dayNumber){
   pushStockNews(x,'季度财报','earnings',x.name+'：发布第 '+q.quarter+' 期模拟财务报告',narrative,q.netIncome>=0?'盈利':'亏损');
  }
  if(f.daysSettled>=f.nextYearAt){
-  const annual={...f.ytd,year:f.annualHistory.length+1,closedDay:dayNumber,eps:f.ytd.netIncome/f.sharesOutstanding};
+  f.yearsPublished=(f.yearsPublished||0)+1;
+  const annual={...f.ytd,year:f.yearsPublished,closedDay:dayNumber,eps:f.ytd.netIncome/f.sharesOutstanding};
   f.annualHistory.unshift(annual);if(f.annualHistory.length>8)f.annualHistory.length=8;
   f.ytd=emptyFinancePeriod();f.nextYearAt+=240;
   pushStockNews(x,'年度财报','earnings',x.name+'：年度经营总结','模拟年度营业收入 '+fmt(annual.revenue)+'，净利润 '+fmt(annual.netIncome)+'，经营现金流 '+fmt(annual.operatingCashFlow)+'，资本开支 '+fmt(annual.capex)+'。期末现金 '+fmt(b.cash)+'，债务 '+fmt(b.debt)+'。本报告由模拟企业财务账本生成。',annual.netIncome>=0?'盈利':'亏损');
@@ -221,7 +224,7 @@ function renderCompanyFinance(x){
  const f=x.fin,b=f.balance,p=f.period,q=f.lastQuarter;
  const currency=fmt,periodLabel='本季度累计 · '+p.days+' 个模拟经营日';
  const last=q?'<div class="small muted" style="margin-top:8px">最近财报：第 '+q.quarter+' 期 · '+q.closedDay+' 日 · EPS '+currency(q.eps)+'</div>':'<div class="small muted" style="margin-top:8px">季度报告将在经营账本累计满 '+f.nextQuarterAt+' 个模拟日后发布。</div>';
- const margin=f.annualRevenue>0?(p.netIncome/Math.max(1,p.revenue))*100:0;
+ const profitPerYear=p.days>0?p.netIncome/p.days*240:(q&&q.days>0?q.netIncome/q.days*240:0);
  el.innerHTML='<div class="finance-grid">'+
   '<div class="finance-metric"><span>本季度营业收入</span><b>'+currency(p.revenue)+'</b></div>'+
   '<div class="finance-metric"><span>本季度净利润</span><b class="'+(p.netIncome>=0?'green':'red')+'">'+currency(p.netIncome)+'</b></div>'+
@@ -229,7 +232,7 @@ function renderCompanyFinance(x){
   '<div class="finance-metric"><span>有息债务</span><b>'+currency(b.debt)+'</b></div>'+
   '<div class="finance-metric"><span>净资产</span><b>'+currency(b.equity)+'</b></div>'+
   '<div class="finance-metric"><span>员工人数</span><b>'+f.employees.toLocaleString('en-US')+'</b></div>'+
- '</div><div class="small muted" style="margin-top:8px">'+periodLabel+' · 估算市盈率 '+(p.netIncome!==0?(x.price*f.sharesOutstanding/(p.netIncome*4)).toFixed(1)+'x':'—')+' · 经营压力 '+(f.distressDays>0?'需关注':'正常')+'</div>'+last+
+ '</div><div class="small muted" style="margin-top:8px">'+periodLabel+' · 估算市盈率 '+(profitPerYear>0?(x.price*f.sharesOutstanding/profitPerYear).toFixed(1)+'x':'亏损 / 待积累')+' · 经营压力 '+(f.distressDays>0?'需关注':'正常')+'</div>'+last+
  '<div class="small muted" style="margin-top:6px">资产负债核对误差：'+currency(f.lastBalanceCheck||0)+' · 本地模拟财务数据</div>';
 }
 
@@ -475,7 +478,7 @@ function listNewCompany(){
  while(s.stocks.some(x=>x.name===name));
  const id=s.stocks.reduce((m,x)=>Math.max(m,Number(x.id)||0),-1)+1,price=Math.round((12+Math.random()*238)*100)/100;
  const x={id,name,ticker:makeTicker(),sector,price,prev:price,dayOpen:price,history:[price],dayHistory:[price],longHistory:[],dailyHistory:[],candles:[],news:[],posts:[],momentumTicks:0,momentumDirection:0};
- initStockChart(x);ensureLongHistory(x);ensureCompanyIdentity(x);ensureCompanyFinance(x);x.posts=createStarterPosts(x);s.stocks.push(x);
+ initStockChart(x);ensureLongHistory(x);ensureCompanyIdentity(x);ensureCompanyFinance(x);x.fin.lastSettledDay=s.day;x.posts=createStarterPosts(x);s.stocks.push(x);
  pushStockNews(x,'新股上市','ipo',x.name+'（'+x.ticker+'）正式加入模拟市场','新公司完成模拟上市，所属行业为'+sector+'，发行参考价 $'+price.toFixed(2)+'。上市初期成交与估值仍可能出现较大波动。','观察');
 }
 function triggerViralShock(){
