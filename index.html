@@ -20,11 +20,12 @@
 .event-tag{display:inline-block;font-size:10px;line-height:1.6;padding:1px 6px;border-radius:5px;background:#f0f3f6;color:#677380;margin-right:6px;vertical-align:1px}
 .event-tag.earnings{background:#fff5e6;color:#a86a12}.event-tag.major{background:#fff0e8;color:#b45424}.event-tag.black{background:#fceced;color:#bb3f4b}.event-tag.extreme{background:#f3eafd;color:#7541a5}
 @media(max-width:760px){.wrap{padding:14px}.metrics{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}.hero h1{font-size:24px}.spark{width:58px}.price-cell{gap:7px}.detail-overlay{padding:8px}.detail-dialog{max-height:98vh}.detail-head{padding:12px}.detail-body{padding:12px}.detail-quote .big{font-size:25px}}{.wrap{padding:14px}.metrics{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}.hero h1{font-size:24px}}
-</style><body><div class="wrap"><div class="top"><div class="brand">◧ 虚拟证券交易所</div><div class="muted">模拟市场 · USD 美元</div></div><section class="hero"><div class="muted">模拟账户总资产</div><h1 id="equity">$100,000.00</h1><div class="muted">全部行情同步更新 · 本地保存 · 非真实证券交易</div></section><div class="metrics"><div class="card"><div class="muted">可用现金</div><div class="big" id="cash">$100,000</div></div><div class="card"><div class="muted">持仓市值</div><div class="big" id="value">$0</div></div><div class="card"><div class="muted">总盈亏</div><div class="big" id="pnl">$0</div></div><div class="card"><div class="muted">市场指数</div><div class="big" id="index">1000.00</div></div></div><div class="layout"><section class="panel"><div class="head">市场行情 <span class="small" id="clock">同步行情中</span></div><div class="pad"><input id="search" placeholder="搜索公司名称或代码"></div><table><thead><tr><th>公司 / 代码</th><th>价格 / 近期走势</th><th>涨跌幅</th></tr></thead><tbody id="stocks"></tbody></table></section><section><div class="panel"><div class="head">交易下单</div><div class="pad"><div class="muted" id="selected">请选择一只股票</div><div class="big" id="price">—</div><div class="tabs"><button class="btn active" id="buyTab">买入</button><button class="btn" id="sellTab">卖出</button></div><label>交易数量（整股）</label><input id="qty" type="number" min="1" step="1" value="10"><div class="small" id="estimate">预计金额：—</div><button class="btn primary" style="width:100%;margin-top:12px" id="submit">确认买入</button><div class="small" style="margin-top:10px">手续费：成交额的 0.08%，最低 $1。</div></div></div><div class="panel" style="margin-top:16px"><div class="head">市场快讯</div><div id="news"><div class="news">市场开盘，投资者正在评估最新经济数据。</div></div></div><details class="event-rates"><summary>模拟事件频率 · 每次行情刷新约 2.2 秒</summary><div class="rate-list"><span>普通公司消息（利好 / 利空）</span><span>0.80%</span><span>财报与业绩变化</span><span>0.12%</span><span>重大经营 / 监管事件</span><span>0.03%</span><span>黑天鹅（跨行业冲击）</span><span>0.006%</span><span>个股模拟跌停</span><span>0.0015%</span><span>全市场熔断</span><span>0.0005%</span><span>日常价格方向（每只股票）</span><span>上涨 51.5% / 下跌 48.5%</span></div><div class="small" style="margin-top:10px">以上均为单次刷新概率；普通涨跌属于连续行情，不会每次都生成新闻。概率是长期平均值，不代表固定倒计时。</div></details></section></div><div class="panel" style="margin-top:16px"><div class="head">我的持仓 <button class="btn" id="reset">重置账户</button></div><table><thead><tr><th>公司</th><th>数量</th><th>成本价</th><th>市值</th><th>浮动盈亏</th></tr></thead><tbody id="positions"><tr><td colspan="5" class="muted">暂无持仓</td></tr></tbody></table></div><div class="panel" style="margin-top:16px"><div class="head">最近成交</div><div id="trades" class="pad muted">暂无成交记录</div></div><p class="small">本网站为纯本地虚拟股票模拟器。公司名称、证券代码、价格与事件均为虚构，不构成投资建议，也不代表真实市场报价。</p></div>
+</style><body><div class="wrap"><div class="top"><div class="brand">◧ 虚拟证券交易所</div><div class="muted">模拟市场 · USD 美元</div></div><section class="hero"><div class="muted">模拟账户总资产</div><h1 id="equity">$100,000.00</h1><div class="muted">全部行情同步更新 · 本地保存 · 非真实证券交易</div></section><div class="metrics"><div class="card"><div class="muted">可用现金</div><div class="big" id="cash">$100,000</div></div><div class="card"><div class="muted">持仓市值</div><div class="big" id="value">$0</div></div><div class="card"><div class="muted">总盈亏</div><div class="big" id="pnl">$0</div></div><div class="card"><div class="muted">市场指数</div><div class="big" id="index">1000.00</div></div></div><div class="layout"><section class="panel"><div class="head">市场行情 <span class="small" id="clock">同步行情中</span></div><div class="pad"><input id="search" placeholder="搜索公司名称或代码"></div><table><thead><tr><th>公司 / 代码</th><th>价格 / 近期走势</th><th>涨跌幅</th></tr></thead><tbody id="stocks"></tbody></table></section><section><div class="panel"><div class="head">交易下单</div><div class="pad"><div class="muted" id="selected">请选择一只股票</div><div class="big" id="price">—</div><div class="tabs"><button class="btn active" id="buyTab">买入</button><button class="btn" id="sellTab">卖出</button></div><label>交易数量（整股）</label><input id="qty" type="number" min="1" step="1" value="10"><div class="small" id="estimate">预计金额：—</div><button class="btn primary" style="width:100%;margin-top:12px" id="submit">确认买入</button><div class="small" style="margin-top:10px">手续费：成交额的 0.08%，最低 $1。</div></div></div><details class="event-rates"><summary>模拟事件频率 · 每次行情刷新约 2.2 秒</summary><div class="rate-list"><span>普通公司消息（利好 / 利空）</span><span>0.80%</span><span>财报与业绩变化</span><span>0.12%</span><span>重大经营 / 监管事件</span><span>0.03%</span><span>黑天鹅（跨行业冲击）</span><span>0.006%</span><span>个股模拟跌停</span><span>0.0015%</span><span>全市场熔断</span><span>0.0005%</span><span>日常价格方向（每只股票）</span><span>上涨 51.5% / 下跌 48.5%</span></div><div class="small" style="margin-top:10px">以上均为单次刷新概率；普通涨跌属于连续行情，不会每次都生成新闻。概率是长期平均值，不代表固定倒计时。</div></details></section></div><div class="panel" style="margin-top:16px"><div class="head">我的持仓 <button class="btn" id="reset">重置账户</button></div><table><thead><tr><th>公司</th><th>数量</th><th>成本价</th><th>市值</th><th>浮动盈亏</th></tr></thead><tbody id="positions"><tr><td colspan="5" class="muted">暂无持仓</td></tr></tbody></table></div><div class="panel" style="margin-top:16px"><div class="head">最近成交</div><div id="trades" class="pad muted">暂无成交记录</div></div><p class="small">本网站为纯本地虚拟股票模拟器。公司名称、证券代码、价格与事件均为虚构，不构成投资建议，也不代表真实市场报价。</p></div>
 <div class="detail-overlay" id="detailModal" onclick="if(event.target===this)closeDetail()">
   <section class="detail-dialog">
     <div class="detail-head"><div><div class="muted small">股票详情 · 实时模拟行情</div><b id="detailName">股票名称</b> <span class="muted small" id="detailTicker"></span></div><button class="btn" onclick="closeDetail()">关闭 ×</button></div>
     <div class="detail-body">
+      <div class="chart-card"><div class="chart-title"><span>公司新闻</span><span class="small muted">仅显示该股票相关消息</span></div><div id="stockNews"><div class="muted small">暂无公司新闻</div></div></div>
       <div class="detail-quote"><div class="big" id="detailPrice">—</div><div id="detailChange" class="green">—</div><div class="muted small" id="detailMeta">—</div></div>
       <div class="chart-card"><div class="chart-title"><span>价格走势 · 折线图</span><span class="small muted">最近 60 个模拟时点</span></div><div id="lineChart"></div><div class="chart-legend"><span>— 收盘价走势</span><span>数据随模拟行情同步更新</span></div></div>
       <div class="chart-card"><div class="chart-title"><span>K 线图</span><span class="small muted">OHLC · 最近 48 根</span></div><div id="candleChart"></div><div class="chart-legend"><span class="green">■ 收涨（收盘 ≥ 开盘）</span><span class="red">■ 收跌（收盘 &lt; 开盘）</span><span>影线：最高价 / 最低价</span></div></div>
@@ -35,7 +36,7 @@
 <script>
 const seed=[['苹果公司','APPL','科技',192],['微软集团','MSFTX','科技',415],['英伟达科技','NVIDA','半导体',128],['亚马逊商业','AMZON','电商',185],['谷歌字母','GOOGLX','科技',176],['特斯拉动力','TESLAQ','汽车',245],['脸书社交','METAQ','科技',590],['网飞传媒','NFLYX','传媒',920],['可口可乐饮品','KOCA','消费',62],['麦当劳环球','MCDX','消费',298],['星巴咖啡','STBX','消费',96],['沃尔玛零售','WALMX','零售',88],['摩根金融','JPMX','金融',238],['高盛资本','GSX','金融',610],['美国银行业','BACX','金融',43],['Visa支付','VISAX','金融',350],['波音航空','BOEIX','工业',178],['空中巴士环球','AIRBX','工业',165],['辉瑞制药','PFIZX','医疗',27],['礼来医药','LLYX','医疗',790],['埃克森能源','XOMX','能源',112],['雪佛龙石油','CVXX','能源',150],['迪士尼娱乐','DISX','传媒',112],['耐克运动','NIKEX','消费',76]];
 let s=JSON.parse(localStorage.marketSim||'null')||{cash:100000,stocks:seed.map((x,i)=>({id:i,name:x[0],ticker:x[1],sector:x[2],price:x[3],prev:x[3],history:[x[3]]})),hold:{},trades:[],news:[],index:1000,day:1};
-s.stocks.forEach(initStockChart);
+s.stocks.forEach(x=>{initStockChart(x);if(!Array.isArray(x.news))x.news=[];});
 let chosen=0,side='buy',detailOpen=false;const $=id=>document.getElementById(id),fmt=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),fee=n=>Math.max(1,n*.0008);
 function save(){localStorage.marketSim=JSON.stringify(s)}
 function initStockChart(x){
@@ -71,12 +72,12 @@ function updateDetail(){
   $('detailName').textContent=x.name;$('detailTicker').textContent=x.ticker+' · '+x.sector;
   $('detailPrice').textContent=fmt(x.price);$('detailChange').textContent=(change>=0?'+':'')+change.toFixed(2)+'%';
   $('detailChange').className=change>=0?'green':'red';$('detailMeta').textContent='市场指数 '+s.index.toFixed(2)+' · 模拟第 '+s.day+' 日 · 每日 10 分钟';
-  $('lineChart').innerHTML=lineChartSvg(x.history);$('candleChart').innerHTML=candleChartSvg(x.candles);
+  $('lineChart').innerHTML=lineChartSvg(x.history);$('candleChart').innerHTML=candleChartSvg(x.candles);$('stockNews').innerHTML=x.news.slice(0,12).map(n=>'<div class="news"><span class="event-tag '+(n.kind||'')+'">'+n.level+'</span><span class="event-tag">'+(n.sentiment||'市场观察')+'</span><b>'+n.title+'</b><div class="small">'+n.detail+'</div><div class="small muted">'+(n.time||'')+'</div></div>').join('')||'<div class="muted small">这只股票暂时没有新消息。市场平静时，价格仍会正常波动。</div>';
 }
 function closeDetail(){detailOpen=false;$('detailModal').style.display='none';}
 function changeTab(v){side=v;$('buyTab').classList.toggle('active',v==='buy');$('sellTab').classList.toggle('active',v==='sell');$('submit').textContent=v==='buy'?'确认买入':'确认卖出';estimate()}
 function estimate(){let q=Math.max(0,Math.floor(+$('qty').value||0)),p=s.stocks[chosen].price,n=q*p;$('estimate').textContent='成交额 '+fmt(n)+' · 手续费 '+fmt(q?fee(n):0)+' · '+(side==='buy'?'预计支出 ':'预计到账 ')+fmt(side==='buy'?n+fee(n):n-fee(n))}
-function render(){let total=0,market=0;s.stocks.forEach(x=>{let h=s.hold[x.id];if(h){market+=h.q*x.price;total+=(x.price-h.avg)*h.q}});$('cash').textContent=fmt(s.cash);$('value').textContent=fmt(market);$('equity').textContent=fmt(s.cash+market);$('pnl').textContent=fmt(total);$('pnl').className='big '+(total>=0?'green':'red');$('index').textContent=s.index.toFixed(2);$('clock').textContent='模拟第 '+s.day+' 日 · 10 分钟 / 日 · 行情每 2.2 秒更新'+((s.marketHaltTicks||0)>0?' · 全市场熔断暂停 '+s.marketHaltTicks+' 次刷新':'');$('stocks').innerHTML=s.stocks.filter(x=>(x.name+x.ticker+x.sector).toLowerCase().includes($('search').value.toLowerCase())).map(x=>{let c=(x.price/x.prev-1)*100;return '<tr onclick="pick('+x.id+')"><td><b>'+x.name+'</b><div class="small">'+x.ticker+' · '+x.sector+'</div></td><td><div class="price-cell"><b>'+fmt(x.price)+'</b>'+sparkline(x.history,x.history[x.history.length-1]>=x.history[0])+'</div></td><td class="'+(c>=0?'green':'red')+'">'+(c>=0?'+':'')+c.toFixed(2)+'%</td></tr>'}).join('');let h=s.hold;$('positions').innerHTML=s.stocks.filter(x=>h[x.id]).map(x=>{let a=h[x.id],v=a.q*x.price,p=(x.price-a.avg)*a.q;return '<tr><td>'+x.name+'</td><td>'+a.q+'</td><td>'+fmt(a.avg)+'</td><td>'+fmt(v)+'</td><td class="'+(p>=0?'green':'red')+'">'+fmt(p)+'</td></tr>'}).join('')||'<tr><td colspan="5" class="muted">暂无持仓</td></tr>';$('trades').innerHTML=s.trades.slice(0,12).map(t=>'<div class="news">'+t.side+' '+t.name+' · '+t.q+' 股 · '+fmt(t.total)+' <span class="small">'+t.time+'</span></div>').join('')||'暂无成交记录';$('news').innerHTML=s.news.slice(0,8).map(n=>'<div class="news"><span class="event-tag '+(n.kind||'')+'">'+(n.level||'市场快讯')+'</span><b>'+n.title+'</b><div class="small">'+n.detail+'</div></div>').join('');$('selected').textContent=s.stocks[chosen].name+' · '+s.stocks[chosen].ticker;$('price').textContent=fmt(s.stocks[chosen].price);estimate();if(detailOpen){$('detailModal').style.display='flex';updateDetail()}else{$('detailModal').style.display='none'}}
+function render(){let total=0,market=0;s.stocks.forEach(x=>{let h=s.hold[x.id];if(h){market+=h.q*x.price;total+=(x.price-h.avg)*h.q}});$('cash').textContent=fmt(s.cash);$('value').textContent=fmt(market);$('equity').textContent=fmt(s.cash+market);$('pnl').textContent=fmt(total);$('pnl').className='big '+(total>=0?'green':'red');$('index').textContent=s.index.toFixed(2);$('clock').textContent='模拟第 '+s.day+' 日 · 10 分钟 / 日 · 行情每 2.2 秒更新'+((s.marketHaltTicks||0)>0?' · 全市场熔断暂停 '+s.marketHaltTicks+' 次刷新':'');$('stocks').innerHTML=s.stocks.filter(x=>(x.name+x.ticker+x.sector).toLowerCase().includes($('search').value.toLowerCase())).map(x=>{let c=(x.price/x.prev-1)*100;return '<tr onclick="pick('+x.id+')"><td><b>'+x.name+'</b><div class="small">'+x.ticker+' · '+x.sector+'</div></td><td><div class="price-cell"><b>'+fmt(x.price)+'</b>'+sparkline(x.history,x.history[x.history.length-1]>=x.history[0])+'</div></td><td class="'+(c>=0?'green':'red')+'">'+(c>=0?'+':'')+c.toFixed(2)+'%</td></tr>'}).join('');let h=s.hold;$('positions').innerHTML=s.stocks.filter(x=>h[x.id]).map(x=>{let a=h[x.id],v=a.q*x.price,p=(x.price-a.avg)*a.q;return '<tr><td>'+x.name+'</td><td>'+a.q+'</td><td>'+fmt(a.avg)+'</td><td>'+fmt(v)+'</td><td class="'+(p>=0?'green':'red')+'">'+fmt(p)+'</td></tr>'}).join('')||'<tr><td colspan="5" class="muted">暂无持仓</td></tr>';$('trades').innerHTML=s.trades.slice(0,12).map(t=>'<div class="news">'+t.side+' '+t.name+' · '+t.q+' 股 · '+fmt(t.total)+' <span class="small">'+t.time+'</span></div>').join('')||'暂无成交记录';$('selected').textContent=s.stocks[chosen].name+' · '+s.stocks[chosen].ticker;$('price').textContent=fmt(s.stocks[chosen].price);estimate();if(detailOpen){$('detailModal').style.display='flex';updateDetail()}else{$('detailModal').style.display='none'}}
 function pick(i){chosen=i;detailOpen=true;render()}function trade(){
   let x=s.stocks[chosen],q=Math.floor(+$('qty').value),h=s.hold[x.id]||{q:0,avg:0},gross=q*x.price,f=fee(gross);
   if((s.marketHaltTicks||0)>0)return alert('全市场熔断暂停中，暂时无法交易。');
@@ -87,8 +88,16 @@ function pick(i){chosen=i;detailOpen=true;render()}function trade(){
   s.trades.unshift({side:side==='buy'?'买入':'卖出',name:x.name,q,total:gross,time:new Date().toLocaleTimeString()});save();render()
 }
 function pushEvent(level,kind,title,detail){
-  s.news.unshift({level,kind,title,detail,time:new Date().toLocaleTimeString()});
-  s.news=s.news.slice(0,20);
+  const item={level,kind,title,detail,time:new Date().toLocaleTimeString()};
+  s.news.unshift(item);s.news=s.news.slice(0,40);
+  // 系统性事件会进入每只股票自己的新闻流，但公司新闻只属于对应公司。
+  s.stocks.forEach(x=>{x.news.unshift({...item,title:'市场动态：'+title,detail:detail+' 该事件可能通过市场情绪影响 '+x.name+'。',sentiment:'市场冲击'});x.news=x.news.slice(0,30)});
+}
+function pushStockNews(x,level,kind,title,detail,sentiment){
+  x.news.unshift({level,kind,title,detail,sentiment,time:new Date().toLocaleTimeString()});
+  x.news=x.news.slice(0,30);
+  // 旧版全局新闻数组仅保留兼容，不再在首页展示。
+  s.news.unshift({level,kind,title,detail,time:new Date().toLocaleTimeString()});s.news=s.news.slice(0,40);
 }
 function randomStock(){return s.stocks[Math.floor(Math.random()*s.stocks.length)]}
 function rollMarketEvent(){
@@ -124,7 +133,8 @@ function rollMarketEvent(){
     const up=['获得国家级大型项目合同','关键技术取得重大突破','重要诉讼获得有利裁决'];
     const down=['遭遇重大网络安全事故','核心工厂因事故停产','监管部门启动重大调查','关键供应商突然中断供货'];
     const events=positive?up:down;
-    pushEvent('重大事件','major',x.name+'：'+events[Math.floor(Math.random()*events.length)],'股价因重大经营消息'+(positive?'上涨 ':'下跌 ')+Math.abs(move*100).toFixed(1)+'%。');
+    const reaction=move>=0?'上涨':'下跌';
+    pushStockNews(x,'重大事件','major',x.name+'：'+events[Math.floor(Math.random()*events.length)],'消息公布后，市场反应为'+reaction+' '+Math.abs(move*100).toFixed(1)+'%。新闻倾向与价格反应并不必然一致。',positive?'偏正面':'偏负面');
     return;
   }
   if(r<0.001580){
@@ -133,7 +143,8 @@ function rollMarketEvent(){
     const up=['季度营收与利润超出预期','毛利率改善，上调全年指引','核心业务订单增长明显'];
     const down=['季度利润低于市场预期','下调全年营收与利润指引','核心业务增长明显放缓','成本上升挤压利润率'];
     const events=positive?up:down;
-    pushEvent('财报 / 业绩','earnings',x.name+'：'+events[Math.floor(Math.random()*events.length)],'财报因素令股价'+(positive?'上涨 ':'下跌 ')+Math.abs(move*100).toFixed(1)+'%。');
+    const reaction=move>=0?'上涨':'下跌';
+    pushStockNews(x,'财报 / 业绩','earnings',x.name+'：'+events[Math.floor(Math.random()*events.length)],'财报公布后，市场反应为'+reaction+' '+Math.abs(move*100).toFixed(1)+'%。市场可能已经提前定价，也可能关注了其他指标。',positive?'偏正面':'偏负面');
     return;
   }
   if(r<0.009580){
@@ -142,7 +153,8 @@ function rollMarketEvent(){
     const up=['新产品预售表现稳健','获得中型客户订单','渠道库存持续改善','分析师维持积极评级'];
     const down=['关键产品需求略有放缓','供应链成本小幅上升','渠道销售略低于预期','分析师下调短期目标价'];
     const events=positive?up:down;
-    pushEvent('普通消息','',x.name+'：'+events[Math.floor(Math.random()*events.length)],'日常消息令股价'+(positive?'上涨 ':'下跌 ')+Math.abs(move*100).toFixed(2)+'%。');
+    const reaction=move>=0?'上涨':'下跌';
+    pushStockNews(x,'普通消息','',x.name+'：'+events[Math.floor(Math.random()*events.length)],'消息出现后，市场反应为'+reaction+' '+Math.abs(move*100).toFixed(2)+'%。新闻倾向不代表股价必然方向。',positive?'偏正面':'偏负面');
   }
 }
 function tick(){
