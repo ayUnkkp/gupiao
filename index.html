@@ -150,10 +150,12 @@ function registerOperatingEvent(x,options){
  if(growthDelta)f.growthRate=financeClamp(f.growthRate+growthDelta,-.08,.22);
  const employeePct=financeClamp(Number(options.employeePct)||0,-.08,.08);
  if(employeePct){const delta=Math.round(f.employees*employeePct);f.employees=Math.max(1,f.employees+delta);effect.employeeChange=delta;}
+ const salaryPct=financeClamp(Number(options.salaryPct)||0,-.12,.15);
+ if(salaryPct){f.averageSalary=financeClamp(f.averageSalary*(1+salaryPct),20000,250000);effect.salaryChangePct=salaryPct;}
  const oneOffRate=financeClamp(Number(options.oneOffExpenseRate)||0,0,.02);
  if(oneOffRate){const expense=f.annualRevenue*oneOffRate;f.pendingOneOffExpenses+=expense;effect.oneOffExpense=expense;}
  f.operatingEffects.push(effect);if(f.operatingEffects.length>24)f.operatingEffects.shift();
- f.operatingJournal.unshift({day,label:effect.label,category:effect.category,duration,endDay:effect.endDay,growthDelta,employeeChange:effect.employeeChange||0,oneOffExpense:effect.oneOffExpense||0});
+ f.operatingJournal.unshift({day,label:effect.label,category:effect.category,duration,endDay:effect.endDay,growthDelta,employeeChange:effect.employeeChange||0,salaryChangePct:effect.salaryChangePct||0,oneOffExpense:effect.oneOffExpense||0});
  if(f.operatingJournal.length>40)f.operatingJournal.length=40;
  return effect;
 }
@@ -180,6 +182,9 @@ function routineOperatingImpact(x,event){
  if(/研发|测试|临床|技术|车型/.test(h)){o.growthDelta=dir>0?.0015:-.0006;o.sgaPct=.025;o.duration=30;}
  if(/维护|检修|翻新|产线|设备点检/.test(h)){o.capexPct=.22;o.oneOffExpenseRate=.0007;o.demandPct=dir>0?.006:-.004;o.duration=18;}
  if(/培训|人力资源|排班/.test(h)){o.payrollPct=.035;o.demandPct=.004;o.duration=14;}
+ if(/招聘|扩招|新增岗位/.test(h)){o.employeePct=.012;o.growthDelta=.0008;o.duration=28;}
+ if(/裁员|缩编|裁撤空缺岗位/.test(h)){o.employeePct=-.025;o.oneOffExpenseRate=.0015;o.growthDelta=-.0008;o.duration=30;}
+ if(/调薪|工资上调|薪酬调整/.test(h)){o.salaryPct=.025;o.duration=30;}
  if(/客服|质量|售后|回访|质量抽检/.test(h)){o.payrollPct=.025;o.sgaPct=.055;o.demandPct=dir>0?.002:-.014;o.oneOffExpenseRate=dir>0?.0002:.0012;o.duration=18;}
  if(/回款|信用档案|逾期/.test(h)){o.collectionDelta=-.065;o.sgaPct=.018;o.duration=26;}
  if(/费用复核|暂缓.*扩张/.test(h)){o.sgaPct=-.035;o.capexPct=-.16;o.duration=24;}
@@ -190,6 +195,7 @@ function routineOperatingImpact(x,event){
  return registerOperatingEvent(x,o);
 }
 function macroOperatingImpact(x,title,sectorShock){
+ ensureCompanyFinance(x);
  const magnitude=Math.abs(sectorShock),o={label:title,category:'macro',duration:24};
  o.demandPct=financeClamp(sectorShock*.18,-.035,.035);o.growthDelta=financeClamp(sectorShock*.018,-.002,.002);
  o.cogsRateDelta=sectorShock<0?Math.min(.018,magnitude*.055):-Math.min(.008,magnitude*.025);
@@ -735,6 +741,9 @@ const companyRoutineScenarios=[
  {headline:'供应商合同进行年度续约谈判',cause:'原材料与服务报价变化，企业开始锁定下一阶段采购成本。',inside:'采购部门比较不同供应商报价，关键物料保留备选渠道。',statement:'公司表示谈判仍在进行，现有生产与服务未受到影响。',bias:0},
  {headline:'公司启动内部信息安全演练',cause:'企业客户对数据安全与业务连续性的要求提高。',inside:'员工收到模拟钓鱼邮件，IT团队检查权限配置和备份恢复流程。',statement:'公司称演练未发现重大事故，后续将继续修复低优先级问题。',bias:1},
  {headline:'管理层暂缓非核心办公场地扩张计划',cause:'企业对租赁成本和办公空间利用率更加谨慎。',inside:'行政部门重新统计工位使用率，并延长现有租约谈判周期。',statement:'公司表示核心业务投资不受影响，办公支出将按实际使用情况安排。',bias:-1},
+ {headline:'核心订单增加，公司启动关键岗位招聘',cause:'新增客户项目需要更多研发、交付与客户支持人员。',inside:'人力资源部门根据订单交付计划分批开放岗位，优先补充关键团队。',statement:'公司表示招聘将与已确认的业务需求匹配，不会一次性大幅扩张人员规模。',bias:1},
+ {headline:'业务需求放缓，公司压缩非核心岗位并控制人员成本',cause:'部分业务线订单可见度下降，管理层重新审视固定成本。',inside:'公司暂停非关键岗位补充，并对少数非核心团队进行组织调整。',statement:'公司称调整重点是控制固定费用，核心交付与客户服务岗位仍会保留。',bias:-1},
+ {headline:'年度薪酬调整落地，部分岗位工资上调',cause:'企业需要留住关键技术、运营与销售岗位人员。',inside:'人力资源部门完成薪酬基准复核，部分岗位按绩效与市场水平调整薪资。',statement:'公司表示薪酬调整已纳入年度人员预算，将同步关注人均产出。',bias:1},
  {headline:'客户回款周期略有拉长，财务团队加强跟进',cause:'部分企业客户延后付款审批，行业现金流管理趋于谨慎。',inside:'财务部门增加逾期账款提醒，并与销售团队逐笔核对交付凭证。',statement:'公司称目前没有大额坏账确认，正在按流程管理应收账款。',bias:-1}
 ];
 function triggerCompanyRoutineEvent(){
