@@ -65,7 +65,7 @@ const seed=[['苹果公司','APPL','科技',192],['微软集团','MSFTX','科技
 let s=JSON.parse(localStorage.marketSim||'null')||{cash:100000,stocks:seed.map((x,i)=>({id:i,name:x[0],ticker:x[1],sector:x[2],price:x[3],prev:x[3],history:[x[3]]})),hold:{},trades:[],news:[],index:1000,day:1};
 const knownTickers=new Set(s.stocks.map(x=>x.ticker));
 seed.forEach(v=>{if(!knownTickers.has(v[1])){const id=s.stocks.reduce((m,x)=>Math.max(m,Number(x.id)||0),-1)+1;s.stocks.push({id,name:v[0],ticker:v[1],sector:v[2],price:v[3],prev:v[3],dayOpen:v[3],history:[v[3]],dayHistory:[v[3]],news:[],posts:[]});knownTickers.add(v[1]);}});
-s.stocks.forEach(x=>{initStockChart(x);if(!Number.isFinite(x.dayOpen))x.dayOpen=x.price;if(!Array.isArray(x.dayHistory))x.dayHistory=Array.from({length:Math.min(273,Math.max(0,s.dayTicks||0))+1},()=>x.price);ensureLongHistory(x);if(!Array.isArray(x.news))x.news=[];if(!Array.isArray(x.posts)||!x.posts.length)x.posts=createStarterPosts(x);});
+s.stocks.forEach(x=>{ensureCompanyIdentity(x);initStockChart(x);if(!Number.isFinite(x.dayOpen))x.dayOpen=x.price;if(!Array.isArray(x.dayHistory))x.dayHistory=Array.from({length:Math.min(273,Math.max(0,s.dayTicks||0))+1},()=>x.price);ensureLongHistory(x);if(!Array.isArray(x.news))x.news=[];if(!Array.isArray(x.posts)||!x.posts.length)x.posts=createStarterPosts(x);});
 let chosen=0,side='buy',detailOpen=false,chartRange='day';s.shortHold=s.shortHold||{};if(!Array.isArray(s.marketNews))s.marketNews=[];const $=id=>document.getElementById(id),fmt=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),fee=n=>Math.max(1,n*.0008);
 function save(){localStorage.marketSim=JSON.stringify(s)}
 function initStockChart(x){
@@ -183,8 +183,62 @@ function pick(i){chosen=i;detailOpen=true;chartRange='day';$('detailQty').value=
 function pushEvent(level,kind,title,detail){
   const item={level,kind,title,detail,time:new Date().toLocaleTimeString()};
   s.news.unshift(item);s.news=s.news.slice(0,40);s.marketNews.unshift(item);s.marketNews=s.marketNews.slice(0,24);
-  // 系统性事件会进入每只股票自己的新闻流，但公司新闻只属于对应公司。
-  s.stocks.forEach(x=>{x.news.unshift({...item,title:'市场动态：'+title,detail:detail+' 该事件可能通过市场情绪影响 '+x.name+'。',sentiment:'市场冲击'});x.news=x.news.slice(0,30)});
+  // 市场级事件只进入全市场快讯；不再复制到每家公司的专属新闻流。
+}
+const companyIdentityOptions={
+ '科技':{products:['企业云平台','开发者工具','数据分析系统','智能办公套件','网络安全服务','AI推理平台'],customers:['中型企业客户','跨国软件团队','云服务运营商','公共机构采购部门'],strengths:['订阅续费','算力效率','企业客户留存','软件交付速度'],risks:['云资源成本','客户预算收紧','产品迭代延期','数据合规审查']},
+ '半导体':{products:['高性能控制芯片','车规级处理器','先进封装方案','存储控制器','功率半导体','传感器模组'],customers:['汽车电子厂商','服务器制造商','工业设备客户','消费电子品牌'],strengths:['制程良率','长期供货协议','产品认证进度','先进封装产能'],risks:['晶圆交期','设备折旧','客户库存调整','良率爬坡']},
+ '工业':{products:['自动化生产线','精密传动设备','工业机器人','物流分拣系统','工程机械部件','智能检测设备'],customers:['大型制造集团','区域工程承包商','物流园区运营方','公共基础设施项目'],strengths:['在手订单','产线利用率','售后服务收入','交付周期'],risks:['原材料成本','项目验收延后','设备维护费用','应收账款周期']},
+ '汽车':{products:['城市纯电车型','混合动力平台','智能驾驶组件','电池管理系统','商用车底盘','车载软件服务'],customers:['直营网点用户','车队运营商','汽车经销集团','出行平台'],strengths:['新车订单','交付效率','售后渗透率','电池成本控制'],risks:['召回支出','零件短缺','价格竞争','新车型认证']},
+ '能源':{products:['储能电池系统','风电运维服务','工业供电方案','光伏逆变设备','天然气供应合同','电网调峰服务'],customers:['地方电网公司','工业园区','大型数据中心','能源贸易商'],strengths:['长期供电合同','设备可用率','发电效率','储能项目储备'],risks:['燃料价格','设备检修','并网审批','极端天气']},
+ '医疗':{products:['体外诊断试剂','影像设备','慢病管理方案','生物制剂','手术耗材','临床数据服务'],customers:['综合医院采购组','区域检验中心','专科医疗机构','医药流通企业'],strengths:['注册审批进度','医院覆盖率','临床数据','产品毛利率'],risks:['临床入组速度','质量抽检','医保谈判','研发费用']},
+ '金融':{products:['企业结算服务','消费信贷产品','财富管理平台','跨境支付网络','中小企业授信','托管服务'],customers:['中小企业客户','个人储户','跨境贸易商','机构投资者'],strengths:['净息差','客户存款','支付交易量','资产质量'],risks:['逾期贷款','融资成本','合规审查','流动性覆盖']},
+ '消费':{products:['即饮饮料系列','家庭清洁用品','运动休闲服饰','健康零食','个人护理产品','冷冻食品'],customers:['连锁超市采购部','便利店渠道','线上会员','区域经销商'],strengths:['复购率','新品铺货','品牌溢价','渠道库存'],risks:['原料涨价','促销折扣','退货率','消费者偏好变化']},
+ '零售':{products:['社区生活门店','折扣百货网络','家居用品集合店','直营网购自提服务','区域仓配业务','会员零售体系'],customers:['家庭消费者','企业团购客户','线上会员','社区门店客群'],strengths:['同店销售','库存周转','会员活跃度','门店坪效'],risks:['租金人工','滞销库存','客流变化','物流履约成本']},
+ '电商':{products:['品牌旗舰店平台','跨境交易服务','即时配送网络','商家广告工具','智能仓储系统','数字支付入口'],customers:['平台商家','跨境卖家','品牌客户','个人消费者'],strengths:['订单转化率','活跃买家','履约时效','商家续约率'],risks:['获客成本','退货率','平台补贴','配送费用']},
+ '传媒':{products:['流媒体内容库','线上娱乐节目','数字广告服务','版权发行网络','互动社区产品','短视频制作业务'],customers:['广告代理商','内容订阅用户','版权合作方','品牌营销部门'],strengths:['订阅续费','广告填充率','爆款内容储备','版权回收'],risks:['版权成本','广告预算','内容延期','用户流失']}
+};
+const companyVoices=[
+ {name:'谨慎型',open:['公司在审慎评估后认为','管理层目前更关注','经内部复核，公司判断'],close:['我们不会仅凭短期变化调整全年计划。','后续进展将以正式披露为准。','目前尚不足以改变既定经营安排。']},
+ {name:'直接型',open:['公司确认','管理层明确表示','根据运营部门最新数据'],close:['相关团队已开始执行调整。','预计下一次经营更新会披露更多细节。','公司将对结果负责并持续跟进。']},
+ {name:'技术型',open:['技术与产品团队反馈','根据最新测试记录','研发部门完成复盘后确认'],close:['下一阶段重点是验证稳定性和规模化成本。','目前仍处于测试或逐步部署阶段。','达到内部验收标准后才会扩大投入。']},
+ {name:'财务型',open:['财务部门测算显示','管理层从现金流角度评估后认为','根据本周预算复核结果'],close:['公司将优先保证现金流和资本开支纪律。','相关影响已纳入最新预算测算。','暂不对未经确认的收入作出承诺。']},
+ {name:'客户型',open:['客户运营团队观察到','根据渠道和客户反馈','销售团队汇总近期订单后表示'],close:['公司会优先保障现有客户的交付体验。','相关客户沟通仍在进行，尚未形成最终结论。','后续将根据真实订单而非意向数据安排产能。']}
+];
+function ensureCompanyIdentity(x){
+ if(x.identity&&x.identity.product&&x.identity.voice)return;
+ const o=companyIdentityOptions[x.sector]||companyIdentityOptions['工业'],voice=companyVoices[(Math.abs(Number(x.id)||0)+Math.floor(Math.random()*companyVoices.length))%companyVoices.length];
+ const choose=a=>a[Math.floor(Math.random()*a.length)];
+ x.identity={product:choose(o.products),customer:choose(o.customers),strength:choose(o.strengths),risk:choose(o.risks),voice:voice.name,voiceIndex:companyVoices.indexOf(voice),origin:choose(['华东运营中心','北方制造基地','南部研发中心','西部物流枢纽','海外业务团队','总部战略办公室'])};
+}
+function companyVoice(x){ensureCompanyIdentity(x);return companyVoices[x.identity.voiceIndex]||companyVoices[0]}
+function companySpecificStatement(x,headline,baseDetail,bias){
+ const id=x.identity,v=companyVoice(x),positive=bias>0,negative=bias<0;
+ const outcomes=positive?[
+  '该产品近期询价明显增加，但公司仍按已确认订单安排交付。',
+  '团队正在评估扩产方案，尚未批准超出预算的长期固定投入。',
+  '现有客户已收到交付排期更新，新增需求仍需完成商务确认。'
+ ]:negative?[
+  '公司已暂停相关批次的新增承诺，优先完成问题排查和客户沟通。',
+  '管理层要求采购与财务部门重新测算成本，必要时调整后续排产。',
+  '目前影响范围仍在核实，暂不对全年业绩作出新的量化判断。'
+ ]:[
+  '本次调整属于日常运营安排，尚未改变公司的年度经营目标。',
+  '目前数据仍处于观察期，公司会在确认后再更新外部预期。',
+  '团队正在比较不同执行方案，现阶段不会提前承诺结果。'
+ ];
+ const formats=[
+  v.open[0]+'，'+id.origin+'围绕'+id.product+'完成了本轮内部复核。'+baseDetail+' '+choose(outcomes)+' '+choose(v.close),
+  '【经营更新】'+x.name+'表示，'+id.customer+'近期对'+id.product+'的关注度出现变化。'+baseDetail+' '+choose(outcomes),
+  '管理层答复投资者关注时称：'+id.product+'仍是'+id.origin+'的重点业务。'+baseDetail+' '+choose(v.close),
+  '公司内部备忘：本周重点跟踪'+id.strength+'，同时关注'+id.risk+'。'+baseDetail+' '+choose(outcomes),
+  v.open[1]+'，'+x.name+'不会仅根据行业传闻调整'+id.product+'的经营计划。'+baseDetail+' '+choose(v.close)
+ ];
+ return formats[Math.floor(Math.random()*formats.length)];
+}
+function uniqueCompanyHeadline(x,topic){
+ const prefixes=['业务简报','运营更新','管理层回应','投资者问答','部门周报','经营观察','客户动态','项目进展'];
+ return x.name+'：'+prefixes[Math.floor(Math.random()*prefixes.length)]+'｜'+topic;
 }
 function pushStockNews(x,level,kind,title,detail,sentiment){
   const item={level,kind,title,detail,sentiment,time:new Date().toLocaleTimeString()};
@@ -255,23 +309,24 @@ function listNewCompany(){
  while(s.stocks.some(x=>x.name===name));
  const id=s.stocks.reduce((m,x)=>Math.max(m,Number(x.id)||0),-1)+1,price=Math.round((12+Math.random()*238)*100)/100;
  const x={id,name,ticker:makeTicker(),sector,price,prev:price,dayOpen:price,history:[price],dayHistory:[price],longHistory:[],dailyHistory:[],candles:[],news:[],posts:[],momentumTicks:0,momentumDirection:0};
- initStockChart(x);ensureLongHistory(x);x.posts=createStarterPosts(x);s.stocks.push(x);
+ initStockChart(x);ensureLongHistory(x);ensureCompanyIdentity(x);x.posts=createStarterPosts(x);s.stocks.push(x);
  pushStockNews(x,'新股上市','ipo',x.name+'（'+x.ticker+'）正式加入模拟市场','新公司完成模拟上市，所属行业为'+sector+'，发行参考价 $'+price.toFixed(2)+'。上市初期成交与估值仍可能出现较大波动。','观察');
 }
 function triggerViralShock(){
- const x=randomStock(),positive=Math.random()<.5;
+ const x=randomStock(),positive=Math.random()<.5;ensureCompanyIdentity(x);
  const scenarios=positive?[
-  ['产品意外走红，全网订单激增','一段用户实测视频迅速传播，产品讨论度飙升，渠道开始反馈订单排队。','公司回应称正在核实订单与产能数据，提醒市场不要把短期热度直接等同于长期收入。'],
-  ['新技术演示刷屏，市场重新评估公司前景','一项此前关注度不高的技术演示在社交平台广泛传播，投资者开始押注商业化速度。','公司表示演示属于阶段性成果，量产时间、成本和客户验证仍需进一步确认。'],
-  ['明星客户公开采用产品，供应商身份引发关注','大型客户公开展示相关产品，市场猜测公司可能进入新的供应链。','公司确认正在与多家客户接洽，但没有确认传闻中的合同金额。']
+  ['产品意外走红，订单咨询激增','用户实测内容在多个社群传播，渠道开始反馈询价和试用申请增加。','公司称'+x.identity.product+'目前产能有限，新增订单必须经过交付能力确认。'],
+  ['技术演示引发关注，商业化预期升温','行业论坛集中讨论公司的技术路线，市场开始重新估算其研发成果的商业价值。','公司表示演示结果仍需客户验证，暂时不会把测试数据视作已实现收入。'],
+  ['重要客户公开展示合作成果','客户活动中出现公司的产品或服务，市场开始关注后续合作规模。','公司确认双方存在业务合作，但合同金额、期限和未来采购量尚未对外披露。']
  ]:[
-  ['产品质量视频突然爆红，消费者信心受挫','一段展示产品故障的视频快速扩散，更多用户开始分享类似体验，退货与投诉风险受到关注。','公司表示已启动质量调查，将暂停相关批次发货并公布核查结果。'],
-  ['内部文件外泄，市场担忧经营问题','一份未经完整核实的内部文件在网络传播，引发外界对成本、订单或管理问题的猜测。','公司称文件内容存在不完整之处，正在核查来源，并将通过正式渠道披露确认信息。'],
-  ['服务大面积中断，用户集中投诉','核心服务出现异常，用户投诉迅速增加，市场担心客户流失和赔偿成本。','公司确认发生服务故障，技术团队正在恢复系统并评估影响范围。']
+  ['质量投诉集中出现，售后压力骤增','用户集中反馈'+x.identity.product+'存在体验问题，社交平台讨论快速升温。','公司已暂停相关批次发货，安排质量团队与客户服务团队联合调查。'],
+  ['内部经营资料流出，引发市场猜测','网络流传涉及'+x.identity.risk+'的未经证实资料，投资者担忧内部控制与经营透明度。','公司正在核查文件来源和完整性，不认可未经确认的网络解读。'],
+  ['核心服务出现中断，客户开始寻求替代方案','部分客户报告服务异常，市场担心订单流失和后续赔偿。','公司确认'+x.identity.product+'相关服务受到影响，已启用备用流程并逐一联系受影响客户。']
  ];
  const e=scenarios[Math.floor(Math.random()*scenarios.length)],move=positive?.18+Math.random()*.32:-(.20+Math.random()*.32);
  x.prev=x.price;x.price=Math.max(.5,x.price*(1+move));x.momentumDirection=positive?1:-1;x.momentumTicks=18+Math.floor(Math.random()*24);
- pushStockNews(x,'市场爆点','viral',x.name+'：'+e[0],'突发传播事件：'+e[1]+' 公司官方声明：'+e[2]+' 首轮市场反应：股价'+(positive?'飙升 ':'急跌 ')+(Math.abs(move)*100).toFixed(1)+'%。后续走势仍取决于事实核查与市场情绪。',positive?'极度偏正面':'极度偏负面');
+ const detail=companySpecificStatement(x,e[0],e[1]+' 公司回应：'+e[2]+' '+x.identity.origin+'将重点跟进'+x.identity.strength+'，并同步评估'+x.identity.risk+'。',positive?1:-1);
+ pushStockNews(x,'市场爆点','viral',x.name+'：'+e[0],detail+' 首轮市场反应：股价'+(positive?'飙升 ':'急跌 ')+(Math.abs(move)*100).toFixed(1)+'%。后续走势仍取决于事实核查与市场情绪。',positive?'极度偏正面':'极度偏负面');
 }
 const macroEventScenarios=[
   {title:'AI 算力需求突然爆发，芯片与科技产业链集体走强',detail:'大型模型训练、云端推理与数据中心扩建需求同时超出预期，GPU、存储和服务器订单快速增长，资金开始重新评估算力产业链的盈利空间。',impacts:[['半导体',.075,.14],['科技',.025,.055],['工业',.006,.02]],index:[.008,.016]},
@@ -325,16 +380,20 @@ function triggerMacroEvent(){
   const base=low+Math.random()*(high-low),affected=s.stocks.filter(x=>x.sector===sector);if(!affected.length)return;
   let total=0;affected.forEach(x=>{x.prev=x.price;const actual=base*(.82+Math.random()*.36);x.price=Math.max(.5,x.price*(1+actual));total+=actual});
   const average=total/affected.length;sectorMoves.push(sector+' '+signedPct(average));
-  const company=affected[Math.floor(Math.random()*affected.length)],relief=Math.random()<.56,statement=companyStatementFor(sector,relief),responseMove=(relief?1:-1)*(.0015+Math.random()*.006);
+  const company=affected[Math.floor(Math.random()*affected.length)];ensureCompanyIdentity(company);
+  const relief=Math.random()<.5,responseMove=(relief?1:-1)*(.001+Math.random()*.009);
   company.prev=company.price;company.price=Math.max(.5,company.price*(1+responseMove));
+  const reactionText=relief?'公司认为自身的长期合同与客户结构能够缓冲本轮行业压力。':'公司提醒投资者，行业变化可能影响'+company.identity.risk+'，正在重新评估成本和交付安排。';
+  const baseDetail='外部变化：'+e.detail+' 对'+company.identity.product+'而言，最直接的传导渠道是'+company.identity.strength+'。'+reactionText;
+  const statement=companySpecificStatement(company,e.title,baseDetail,relief?1:-1);
   releases.push({company,sector,statement,relief,responseMove,baseMove:average});
  });
  const indexMove=e.index[0]+Math.random()*(e.index[1]-e.index[0]);s.index=Math.max(300,s.index*(1+indexMove));
- pushEvent('市场驱动事件','macro',e.title,e.detail+' 板块价格先行反应：'+sectorMoves.join('、')+'；市场指数 '+signedPct(indexMove)+'。随后受影响企业陆续发布经营说明或风险提示，个股再根据声明内容重新定价。');
+ pushEvent('市场驱动事件','macro',e.title,e.detail+' 板块价格先行反应：'+sectorMoves.join('、')+'；市场指数 '+signedPct(indexMove)+'。受影响企业将分别评估自己的订单、成本和客户结构。');
  releases.forEach(({company,sector,statement,relief,responseMove,baseMove})=>{
   const direction=responseMove>=0?'上涨':'下跌';
-  const narrative='市场原因：'+e.title+'。公司内部核查：管理层已与业务、采购及财务团队复核影响。公司官方声明：'+statement+' 声明发布后，市场对该公司的二次反应为'+direction+' '+signedPct(responseMove)+'；本次行业初始冲击约 '+signedPct(baseMove)+'。';
-  pushStockNews(company,'公司官方声明','statement',company.name+'：就'+sector+'行业变化发布说明',narrative,relief?'偏正面':'偏谨慎');
+  const narrative=statement+' 本次行业初始冲击约 '+signedPct(baseMove)+'；声明发布后，市场对'+company.name+'的二次反应为'+direction+' '+signedPct(responseMove)+'。';
+  pushStockNews(company,'公司官方声明','statement',uniqueCompanyHeadline(company,'回应'+sector+'行业变化'),narrative,relief?'偏正面':'偏谨慎');
  });
 }
 const companyRoutineScenarios=[
@@ -371,11 +430,12 @@ const companyRoutineScenarios=[
  {headline:'客户回款周期略有拉长，财务团队加强跟进',cause:'部分企业客户延后付款审批，行业现金流管理趋于谨慎。',inside:'财务部门增加逾期账款提醒，并与销售团队逐笔核对交付凭证。',statement:'公司称目前没有大额坏账确认，正在按流程管理应收账款。',bias:-1}
 ];
 function triggerCompanyRoutineEvent(){
- const x=randomStock(),choices=companyRoutineScenarios.filter(e=>!e.sectors||e.sectors.includes(x.sector)),e=choices[Math.floor(Math.random()*choices.length)]||companyRoutineScenarios[0];
+ const x=randomStock();ensureCompanyIdentity(x);
+ const choices=companyRoutineScenarios.filter(e=>!e.sectors||e.sectors.includes(x.sector)),e=choices[Math.floor(Math.random()*choices.length)]||companyRoutineScenarios[0];
  const direction=e.bias===0?(Math.random()<.52?1:-1):e.bias,magnitude=e.bias===0?.001+Math.random()*.0025:.0015+Math.random()*.007,move=direction*magnitude;
  x.prev=x.price;x.price=Math.max(.5,x.price*(1+move));
- const reaction=move>=0?'上涨':'下跌',detail='市场背景：'+e.cause+' 公司内部动态：'+e.inside+' 公司官方回应：'+e.statement+' 市场反应：投资者消化信息后，'+x.name+'股价'+reaction+' '+signedPct(move)+'。';
- pushStockNews(x,'公司日常 / 经营动态','routine',x.name+'：'+e.headline,detail,move>=0?'偏正面':'偏谨慎');
+ const detail=companySpecificStatement(x,e.headline,'本次内部事项涉及'+x.identity.product+'，相关团队正在核对'+x.identity.strength+'与'+x.identity.risk+'。'+e.inside+' '+e.statement,e.bias);
+ pushStockNews(x,'公司日常 / 经营动态','routine',uniqueCompanyHeadline(x,e.headline),detail+' 市场反应：'+x.name+'股价'+(move>=0?'上涨 ':'下跌 ')+signedPct(move)+'。',move>=0?'偏正面':'偏谨慎');
 }
 function rollMarketEvent(){
   if((s.marketHaltTicks||0)>0)return;
