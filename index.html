@@ -142,9 +142,9 @@ function rollMarketEvent(){
     x.prev=x.price;x.price=Math.max(.5,x.price*(1+move));
     const up=['季度营收与利润超出预期','毛利率改善，上调全年指引','核心业务订单增长明显'];
     const down=['季度利润低于市场预期','下调全年营收与利润指引','核心业务增长明显放缓','成本上升挤压利润率'];
-    const events=positive?up:down;
+    const events=sentimentPositive?up:down;
     const reaction=move>=0?'上涨':'下跌';
-    pushStockNews(x,'财报 / 业绩','earnings',x.name+'：'+events[Math.floor(Math.random()*events.length)],'财报公布后，市场反应为'+reaction+' '+Math.abs(move*100).toFixed(1)+'%。市场可能已经提前定价，也可能关注了其他指标。',positive?'偏正面':'偏负面');
+    pushStockNews(x,'财报 / 业绩','earnings',x.name+'：'+events[Math.floor(Math.random()*events.length)],'财报公布后，市场反应为'+reaction+' '+Math.abs(move*100).toFixed(1)+'%。市场可能已经提前定价，也可能关注了其他指标。',sentimentPositive?'偏正面':'偏负面');
     return;
   }
   if(r<0.009580){
@@ -152,9 +152,9 @@ function rollMarketEvent(){
     x.prev=x.price;x.price=Math.max(.5,x.price*(1+move));
     const up=['新产品预售表现稳健','获得中型客户订单','渠道库存持续改善','分析师维持积极评级'];
     const down=['关键产品需求略有放缓','供应链成本小幅上升','渠道销售略低于预期','分析师下调短期目标价'];
-    const events=positive?up:down;
+    const events=sentimentPositive?up:down;
     const reaction=move>=0?'上涨':'下跌';
-    pushStockNews(x,'普通消息','',x.name+'：'+events[Math.floor(Math.random()*events.length)],'消息出现后，市场反应为'+reaction+' '+Math.abs(move*100).toFixed(2)+'%。新闻倾向不代表股价必然方向。',positive?'偏正面':'偏负面');
+    pushStockNews(x,'普通消息','',x.name+'：'+events[Math.floor(Math.random()*events.length)],'消息出现后，市场反应为'+reaction+' '+Math.abs(move*100).toFixed(2)+'%。新闻倾向不代表股价必然方向。',sentimentPositive?'偏正面':'偏负面');
   }
 }
 function tick(){
