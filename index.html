@@ -67,8 +67,10 @@
   </section>
 </div>
 <script>
-const seed=[['苹果公司','APPL','科技',192],['微软集团','MSFTX','科技',415],['英伟达科技','NVIDA','半导体',128],['亚马逊商业','AMZON','电商',185],['谷歌字母','GOOGLX','科技',176],['特斯拉动力','TESLAQ','汽车',245],['脸书社交','METAQ','科技',590],['网飞传媒','NFLYX','传媒',920],['可口可乐饮品','KOCA','消费',62],['麦当劳环球','MCDX','消费',298],['星巴咖啡','STBX','消费',96],['沃尔玛零售','WALMX','零售',88],['摩根金融','JPMX','金融',238],['高盛资本','GSX','金融',610],['美国银行业','BACX','金融',43],['Visa支付','VISAX','金融',350],['波音航空','BOEIX','工业',178],['空中巴士环球','AIRBX','工业',165],['辉瑞制药','PFIZX','医疗',27],['礼来医药','LLYX','医疗',790],['埃克森能源','XOMX','能源',112],['雪佛龙石油','CVXX','能源',150],['迪士尼娱乐','DISX','传媒',112],['耐克运动','NIKEX','消费',76]];
+const seed=[['苹果公司','APPL','科技',192],['微软集团','MSFTX','科技',415],['英伟达科技','NVIDA','半导体',128],['亚马逊商业','AMZON','电商',185],['谷歌字母','GOOGLX','科技',176],['特斯拉动力','TESLAQ','汽车',245],['脸书社交','METAQ','科技',590],['网飞传媒','NFLYX','传媒',920],['可口可乐饮品','KOCA','消费',62],['麦当劳环球','MCDX','消费',298],['星巴咖啡','STBX','消费',96],['沃尔玛零售','WALMX','零售',88],['摩根金融','JPMX','金融',238],['高盛资本','GSX','金融',610],['美国银行业','BACX','金融',43],['Visa支付','VISAX','金融',350],['波音航空','BOEIX','工业',178],['空中巴士环球','AIRBX','工业',165],['辉瑞制药','PFIZX','医疗',27],['礼来医药','LLYX','医疗',790],['埃克森能源','XOMX','能源',112],['雪佛龙石油','CVXX','能源',150],['迪士尼娱乐','DISX','传媒',112],['耐克运动','NIKEX','消费',76],['蓝海云算','BLHC','科技',74],['量子芯片','QCHP','半导体',56],['远航物流','YHLOG','工业',39],['星火新能源','XHEN','能源',83],['青禾生物','QHBIO','医疗',31],['橙子电商','ORNG','电商',24],['北辰银行','BCRD','金融',128],['极光汽车','AURA','汽车',67],['山岚零售','SLRT','零售',42],['回声传媒','ECHO','传媒',18],['麦田食品','WHEAT','消费',53],['深蓝储能','DBAT','能源',96],['云帆软件','SAIL','科技',112],['精密智造','PRMA','工业',145]];
 let s=JSON.parse(localStorage.marketSim||'null')||{cash:100000,stocks:seed.map((x,i)=>({id:i,name:x[0],ticker:x[1],sector:x[2],price:x[3],prev:x[3],history:[x[3]]})),hold:{},trades:[],news:[],index:1000,day:1};
+const knownTickers=new Set(s.stocks.map(x=>x.ticker));
+seed.forEach(v=>{if(!knownTickers.has(v[1])){const id=s.stocks.reduce((m,x)=>Math.max(m,Number(x.id)||0),-1)+1;s.stocks.push({id,name:v[0],ticker:v[1],sector:v[2],price:v[3],prev:v[3],dayOpen:v[3],history:[v[3]],dayHistory:[v[3]],news:[],posts:[]});knownTickers.add(v[1]);}});
 s.stocks.forEach(x=>{initStockChart(x);if(!Number.isFinite(x.dayOpen))x.dayOpen=x.price;if(!Array.isArray(x.dayHistory))x.dayHistory=Array.from({length:Math.min(273,Math.max(0,s.dayTicks||0))+1},()=>x.price);ensureLongHistory(x);if(!Array.isArray(x.news))x.news=[];if(!Array.isArray(x.posts)||!x.posts.length)x.posts=createStarterPosts(x);});
 let chosen=0,side='buy',detailOpen=false,chartRange='day';s.shortHold=s.shortHold||{};if(!Array.isArray(s.marketNews))s.marketNews=[];const $=id=>document.getElementById(id),fmt=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),fee=n=>Math.max(1,n*.0008);
 function save(){localStorage.marketSim=JSON.stringify(s)}
@@ -243,6 +245,40 @@ function rollCommunityPost(){
   if(Math.random()<.10){const x=randomStock();x.posts.unshift(makeCommunityPost(x));x.posts=x.posts.slice(0,24)}
 }
 function randomStock(){return s.stocks[Math.floor(Math.random()*s.stocks.length)]}
+const ipoNameA=['星河','蓝鲸','极光','云帆','深空','青禾','赤霄','量子','远山','北辰','灵犀','天际','新曜','山海','光年','长风','银杉','火种','霁月','海图','矩阵','晨星','沧澜','逐浪'];
+const ipoNameB={科技:['智能','云端','数据','软件'],半导体:['微芯','晶圆','光电','芯源'],工业:['精工','装备','制造','机器人'],汽车:['动力','汽车','智行','电驱'],能源:['能源','储能','电力','新能'],医疗:['生物','医疗','制药','诊断'],金融:['资本','银行','支付','金融'],消费:['生活','食品','饮品','消费'],零售:['零售','商贸','百货','供应链'],电商:['网络','商城','电商','物流'],传媒:['传媒','影业','内容','互娱']};
+function makeTicker(){
+ const chars='ABCDEFGHJKLMNPQRSTUVWXYZ';let t='';
+ do{t='';for(let i=0;i<4;i++)t+=chars[Math.floor(Math.random()*chars.length)];}
+ while(s.stocks.some(x=>x.ticker===t));
+ return t;
+}
+function listNewCompany(){
+ if(s.stocks.length>=100)return;
+ const sectors=Object.keys(ipoNameB),sector=sectors[Math.floor(Math.random()*sectors.length)];
+ let name;
+ do{name=ipoNameA[Math.floor(Math.random()*ipoNameA.length)]+ipoNameB[sector][Math.floor(Math.random()*ipoNameB[sector].length)];}
+ while(s.stocks.some(x=>x.name===name));
+ const id=s.stocks.reduce((m,x)=>Math.max(m,Number(x.id)||0),-1)+1,price=Math.round((12+Math.random()*238)*100)/100;
+ const x={id,name,ticker:makeTicker(),sector,price,prev:price,dayOpen:price,history:[price],dayHistory:[price],longHistory:[],dailyHistory:[],candles:[],news:[],posts:[],momentumTicks:0,momentumDirection:0};
+ initStockChart(x);ensureLongHistory(x);x.posts=createStarterPosts(x);s.stocks.push(x);
+ pushStockNews(x,'新股上市','ipo',x.name+'（'+x.ticker+'）正式加入模拟市场','新公司完成模拟上市，所属行业为'+sector+'，发行参考价 $'+price.toFixed(2)+'。上市初期成交与估值仍可能出现较大波动。','观察');
+}
+function triggerViralShock(){
+ const x=randomStock(),positive=Math.random()<.5;
+ const scenarios=positive?[
+  ['产品意外走红，全网订单激增','一段用户实测视频迅速传播，产品讨论度飙升，渠道开始反馈订单排队。','公司回应称正在核实订单与产能数据，提醒市场不要把短期热度直接等同于长期收入。'],
+  ['新技术演示刷屏，市场重新评估公司前景','一项此前关注度不高的技术演示在社交平台广泛传播，投资者开始押注商业化速度。','公司表示演示属于阶段性成果，量产时间、成本和客户验证仍需进一步确认。'],
+  ['明星客户公开采用产品，供应商身份引发关注','大型客户公开展示相关产品，市场猜测公司可能进入新的供应链。','公司确认正在与多家客户接洽，但没有确认传闻中的合同金额。']
+ ]:[
+  ['产品质量视频突然爆红，消费者信心受挫','一段展示产品故障的视频快速扩散，更多用户开始分享类似体验，退货与投诉风险受到关注。','公司表示已启动质量调查，将暂停相关批次发货并公布核查结果。'],
+  ['内部文件外泄，市场担忧经营问题','一份未经完整核实的内部文件在网络传播，引发外界对成本、订单或管理问题的猜测。','公司称文件内容存在不完整之处，正在核查来源，并将通过正式渠道披露确认信息。'],
+  ['服务大面积中断，用户集中投诉','核心服务出现异常，用户投诉迅速增加，市场担心客户流失和赔偿成本。','公司确认发生服务故障，技术团队正在恢复系统并评估影响范围。']
+ ];
+ const e=scenarios[Math.floor(Math.random()*scenarios.length)],move=positive?.18+Math.random()*.32:-(.20+Math.random()*.32);
+ x.prev=x.price;x.price=Math.max(.5,x.price*(1+move));x.momentumDirection=positive?1:-1;x.momentumTicks=18+Math.floor(Math.random()*24);
+ pushStockNews(x,'市场爆点','viral',x.name+'：'+e[0],'突发传播事件：'+e[1]+' 公司官方声明：'+e[2]+' 首轮市场反应：股价'+(positive?'飙升 ':'急跌 ')+(Math.abs(move)*100).toFixed(1)+'%。后续走势仍取决于事实核查与市场情绪。',positive?'极度偏正面':'极度偏负面');
+}
 const macroEventScenarios=[
   {title:'AI 算力需求突然爆发，芯片与科技产业链集体走强',detail:'大型模型训练、云端推理与数据中心扩建需求同时超出预期，GPU、存储和服务器订单快速增长，资金开始重新评估算力产业链的盈利空间。',impacts:[['半导体',.075,.14],['科技',.025,.055],['工业',.006,.02]],index:[.008,.016]},
   {title:'主要市场收紧先进芯片出口，半导体板块遭遇重估',detail:'跨境供应限制扩大，部分先进芯片企业面临订单延迟、客户转单和库存不确定性，科技板块风险偏好同步下降。',impacts:[['半导体',-.105,-.17],['科技',-.035,-.07],['工业',-.008,-.02]],index:[-.014,-.006]},
@@ -349,6 +385,8 @@ function triggerCompanyRoutineEvent(){
 }
 function rollMarketEvent(){
   if((s.marketHaltTicks||0)>0)return;
+  if(Math.random()<.0012){listNewCompany();return;}
+  if(Math.random()<.00025){triggerViralShock();return;}
   if(Math.random()<.0075){triggerMacroEvent();return;}
   const r=Math.random();
   // 每次 2.2 秒行情刷新：宏观事件 0.75%、日常经营动态约 1.23%、普通公司消息约 0.91%。
@@ -423,7 +461,9 @@ function tick(){
       if((x.haltTicks||0)>0){x.haltTicks--;return}
       const direction=Math.random()<.515?1:-1;
       const individualMove=direction*(.0005+Math.random()*.0035);
-      x.price=Math.max(.5,x.price*(1+marketMove*.7+individualMove));
+      const followThrough=(x.momentumTicks||0)>0?(x.momentumDirection||0)*(.001+Math.random()*.003):0;
+      if((x.momentumTicks||0)>0)x.momentumTicks--;
+      x.price=Math.max(.5,x.price*(1+marketMove*.7+individualMove+followThrough));
     });
     rollMarketEvent();
   }
