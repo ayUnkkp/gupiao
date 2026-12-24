@@ -92,13 +92,13 @@ let chosen=0,side='buy',detailOpen=false,chartRange='day';s.shortHold=s.shortHol
 function save(){localStorage.marketSim=JSON.stringify(s)}
 
 function emptyFinancePeriod(){
- return {days:0,revenue:0,cogs:0,grossProfit:0,payroll:0,research:0,sga:0,depreciation:0,operatingProfit:0,interest:0,tax:0,netIncome:0,collections:0,supplierPayments:0,operatingCashFlow:0,capex:0,financingCashFlow:0,orders:0};
+ return {days:0,revenue:0,cogs:0,grossProfit:0,payroll:0,research:0,sga:0,depreciation:0,operatingProfit:0,interest:0,tax:0,netIncome:0,collections:0,supplierPayments:0,operatingCashFlow:0,capex:0,financingCashFlow:0,orders:0,oneOffExpenses:0};
 }
 function financeAdd(a,b){
- ['days','revenue','cogs','grossProfit','payroll','research','sga','depreciation','operatingProfit','interest','tax','netIncome','collections','supplierPayments','operatingCashFlow','capex','financingCashFlow','orders'].forEach(k=>a[k]=(a[k]||0)+(b[k]||0));
+ ['days','revenue','cogs','grossProfit','payroll','research','sga','depreciation','operatingProfit','interest','tax','netIncome','collections','supplierPayments','operatingCashFlow','capex','financingCashFlow','orders','oneOffExpenses'].forEach(k=>a[k]=(a[k]||0)+(b[k]||0));
 }
 function ensureCompanyFinance(x){
- if(x.fin&&x.fin.version===1&&x.fin.balance&&x.fin.period)return;
+ if(x.fin&&x.fin.version===1&&x.fin.balance&&x.fin.period){ensureOperatingFinance(x.fin);return;}
  const p=financeSectorProfiles[x.sector]||financeSectorProfiles['工业'];
  const shares=Number(x.sharesOutstanding)||((5000000+((Math.abs(Number(x.id)||0)*7919)%8000000)));
  const marketCap=Math.max(1,x.price*shares);
@@ -129,10 +129,83 @@ function ensureCompanyFinance(x){
   period:emptyFinancePeriod(),ytd:emptyFinancePeriod(),quarterHistory:[],annualHistory:[],
   daysSettled:0,nextQuarterAt:60+(Math.abs(Number(x.id)||0)%20),nextYearAt:240,
   lastSettledDay:Math.max(0,(s.day||1)-1),lastDaily:null,lastBalanceCheck:0,distressDays:0,quartersPublished:0,yearsPublished:0,
-  journal:[]
+  journal:[],operatingEffects:[],operatingJournal:[],pendingOneOffExpenses:0
  };
 }
 function financeClamp(v,lo,hi){return Math.max(lo,Math.min(hi,v))}
+function ensureOperatingFinance(f){
+ if(!Array.isArray(f.operatingEffects))f.operatingEffects=[];
+ if(!Array.isArray(f.operatingJournal))f.operatingJournal=[];
+ if(!Number.isFinite(f.pendingOneOffExpenses))f.pendingOneOffExpenses=0;
+}
+function registerOperatingEvent(x,options){
+ ensureCompanyFinance(x);
+ const f=x.fin;ensureOperatingFinance(f);
+ const day=Math.max(1,Number(s.day)||1),duration=Math.round(financeClamp(Number(options.duration)||14,1,120));
+ const effect={label:String(options.label||'经营事项'),category:String(options.category||'routine'),startDay:day,endDay:day+duration-1,duration,
+  demandPct:financeClamp(Number(options.demandPct)||0,-.18,.18),cogsRateDelta:financeClamp(Number(options.cogsRateDelta)||0,-.08,.12),
+  payrollPct:financeClamp(Number(options.payrollPct)||0,-.25,.4),sgaPct:financeClamp(Number(options.sgaPct)||0,-.3,.5),
+  collectionDelta:financeClamp(Number(options.collectionDelta)||0,-.2,.12),capexPct:financeClamp(Number(options.capexPct)||0,-.5,1.5)};
+ const growthDelta=financeClamp(Number(options.growthDelta)||0,-.015,.015);
+ if(growthDelta)f.growthRate=financeClamp(f.growthRate+growthDelta,-.08,.22);
+ const employeePct=financeClamp(Number(options.employeePct)||0,-.08,.08);
+ if(employeePct){const delta=Math.round(f.employees*employeePct);f.employees=Math.max(1,f.employees+delta);effect.employeeChange=delta;}
+ const oneOffRate=financeClamp(Number(options.oneOffExpenseRate)||0,0,.02);
+ if(oneOffRate){const expense=f.annualRevenue*oneOffRate;f.pendingOneOffExpenses+=expense;effect.oneOffExpense=expense;}
+ f.operatingEffects.push(effect);if(f.operatingEffects.length>24)f.operatingEffects.shift();
+ f.operatingJournal.unshift({day,label:effect.label,category:effect.category,duration,endDay:effect.endDay,growthDelta,employeeChange:effect.employeeChange||0,oneOffExpense:effect.oneOffExpense||0});
+ if(f.operatingJournal.length>40)f.operatingJournal.length=40;
+ return effect;
+}
+function activeOperatingEffects(f,dayNumber){
+ ensureOperatingFinance(f);
+ const totals={demandPct:0,cogsRateDelta:0,payrollPct:0,sgaPct:0,collectionDelta:0,capexPct:0,labels:[]};
+ f.operatingEffects=f.operatingEffects.filter(e=>Number(e.endDay)>=dayNumber);
+ f.operatingEffects.forEach(e=>{
+  if(dayNumber<e.startDay||dayNumber>e.endDay)return;
+  const span=Math.max(1,e.endDay-e.startDay),weight=span===1?1:financeClamp((e.endDay-dayNumber)/span,0,1);
+  ['demandPct','cogsRateDelta','payrollPct','sgaPct','collectionDelta','capexPct'].forEach(k=>totals[k]+=Number(e[k]||0)*weight);
+  if(weight>.15)totals.labels.push(e.label);
+ });
+ totals.demandPct=financeClamp(totals.demandPct,-.25,.25);totals.cogsRateDelta=financeClamp(totals.cogsRateDelta,-.12,.16);
+ totals.payrollPct=financeClamp(totals.payrollPct,-.35,.55);totals.sgaPct=financeClamp(totals.sgaPct,-.4,.65);
+ totals.collectionDelta=financeClamp(totals.collectionDelta,-.25,.15);totals.capexPct=financeClamp(totals.capexPct,-.6,2);
+ return totals;
+}
+function routineOperatingImpact(x,event){
+ const h=event.headline||'',bias=event.bias||0,dir=bias===0?(Math.random()<.5?1:-1):Math.sign(bias);
+ const o={label:h,category:'routine',duration:16};
+ if(/订单|合作成果|补货|版权采购|续签|复购|热销/.test(h)){o.demandPct=dir>0?.038:-.026;o.growthDelta=dir>0?.0012:-.0009;o.duration=24;}
+ if(/供应商|交货|零件|采购|库存|退货|物流|运输|原材料/.test(h)){o.cogsRateDelta=dir>0?-.006:.018;o.demandPct=dir>0?.004:-.012;o.duration=20;}
+ if(/研发|测试|临床|技术|车型/.test(h)){o.growthDelta=dir>0?.0015:-.0006;o.sgaPct=.025;o.duration=30;}
+ if(/维护|检修|翻新|产线|设备点检/.test(h)){o.capexPct=.22;o.oneOffExpenseRate=.0007;o.demandPct=dir>0?.006:-.004;o.duration=18;}
+ if(/培训|人力资源|排班/.test(h)){o.payrollPct=.035;o.demandPct=.004;o.duration=14;}
+ if(/客服|质量|售后|回访|质量抽检/.test(h)){o.payrollPct=.025;o.sgaPct=.055;o.demandPct=dir>0?.002:-.014;o.oneOffExpenseRate=dir>0?.0002:.0012;o.duration=18;}
+ if(/回款|信用档案|逾期/.test(h)){o.collectionDelta=-.065;o.sgaPct=.018;o.duration=26;}
+ if(/费用复核|暂缓.*扩张/.test(h)){o.sgaPct=-.035;o.capexPct=-.16;o.duration=24;}
+ if(/安全演练|信息安全/.test(h)){o.sgaPct=.045;o.oneOffExpenseRate=.0008;o.duration=18;}
+ if(/广告|营销|内容团队/.test(h)){o.sgaPct=dir>0?-.025:.035;o.demandPct=dir>0?.012:-.008;o.duration=20;}
+ if(/后台系统|支付业务/.test(h)){o.sgaPct=.025;o.oneOffExpenseRate=.0005;o.duration=12;}
+ if(!o.demandPct&&!o.cogsRateDelta&&!o.payrollPct&&!o.sgaPct&&!o.collectionDelta&&!o.capexPct&&!o.growthDelta&&!o.oneOffExpenseRate){o.demandPct=dir*.004;o.duration=10;}
+ return registerOperatingEvent(x,o);
+}
+function macroOperatingImpact(x,title,sectorShock){
+ const magnitude=Math.abs(sectorShock),o={label:title,category:'macro',duration:24};
+ o.demandPct=financeClamp(sectorShock*.18,-.035,.035);o.growthDelta=financeClamp(sectorShock*.018,-.002,.002);
+ o.cogsRateDelta=sectorShock<0?Math.min(.018,magnitude*.055):-Math.min(.008,magnitude*.025);
+ if(/能源供应中断|能源价格/.test(title)&&x.sector!=='能源')o.cogsRateDelta=Math.max(o.cogsRateDelta,.022);
+ if(/能源供应中断|能源价格/.test(title)&&x.sector==='能源')o.cogsRateDelta=-.012;
+ if(/航运通道|供应链成本/.test(title))o.cogsRateDelta=Math.max(o.cogsRateDelta,.016);
+ if(/原材料价格回落/.test(title))o.cogsRateDelta=-.018;
+ if(/央行.*降息|降息信号/.test(title)){x.fin.annualInterestRate=Math.max(.025,x.fin.annualInterestRate-.003);o.growthDelta=.001;}
+ if(/通胀反复|利率预期/.test(title)){x.fin.annualInterestRate=Math.min(.18,x.fin.annualInterestRate+.003);o.demandPct-=.006;}
+ if(/信用利差扩大/.test(title)){x.fin.annualInterestRate=Math.min(.20,x.fin.annualInterestRate+.004);o.collectionDelta=-.015;}
+ if(/零售集团退出/.test(title)&&x.sector==='零售'){o.demandPct=.035;o.growthDelta=.0015;}
+ if(/电动车竞争者暂停交付/.test(title)&&x.sector==='汽车'){o.demandPct=.04;o.growthDelta=.0018;}
+ if(/药物临床数据超预期/.test(title)&&x.sector==='医疗'){o.demandPct=.045;o.growthDelta=.002;}
+ if(/消费突然降温/.test(title))o.demandPct=Math.min(o.demandPct,-.025);
+ return registerOperatingEvent(x,o);
+}
 function expectedCompanyNetMargin(x){
  const p=financeSectorProfiles[x.sector]||financeSectorProfiles['工业'];
  const interestShare=(p.debtRatio||0)*(p.interestRate||0)+(p.creditLoss||0);
@@ -191,28 +264,32 @@ function settleCompanyFinanceDay(x,dayNumber){
  if(dayNumber<=f.lastSettledDay)return false;
  const previousEquity=b.equity;
  const dailyRevenueBase=f.annualRevenue/240;
+ const operating=activeOperatingEffects(f,dayNumber);
  const demandNoise=(Math.random()-.5)*.012;
  f.demandIndex=financeClamp(f.demandIndex+(1-f.demandIndex)*.12+demandNoise,.82,1.22);
  f.annualRevenue*=1+financeClamp(f.growthRate/240,-.001,.001);
- const revenue=Math.max(0,dailyRevenueBase*f.demandIndex);
- const cogs=revenue*(1-f.grossMargin);
- const payroll=f.employees*f.averageSalary/240;
+ const revenue=Math.max(0,dailyRevenueBase*f.demandIndex*financeClamp(1+operating.demandPct,.68,1.35));
+ const cogsRate=financeClamp(1-f.grossMargin+operating.cogsRateDelta,.05,.92);
+ const cogs=revenue*cogsRate;
+ const payroll=f.employees*f.averageSalary/240*financeClamp(1+operating.payrollPct,.65,1.65);
  const research=revenue*f.researchRate;
- const sga=revenue*f.sgaRate;
+ const sga=revenue*f.sgaRate*financeClamp(1+operating.sgaPct,.6,1.8);
  const depreciation=f.annualRevenue*f.depreciationRate/240;
  const interest=b.debt*f.annualInterestRate/240;
  const creditLoss=f.sector==='金融'?revenue*f.creditLossRate:0;
- const operatingProfit=revenue-cogs-payroll-research-sga-depreciation-creditLoss;
+ const oneOffExpense=Math.min(Math.max(0,Number(f.pendingOneOffExpenses)||0),f.annualRevenue*.02);
+ f.pendingOneOffExpenses=Math.max(0,(Number(f.pendingOneOffExpenses)||0)-oneOffExpense);
+ const operatingProfit=revenue-cogs-payroll-research-sga-depreciation-creditLoss-oneOffExpense;
  const pretax=operatingProfit-interest;
  const tax=Math.max(0,pretax*f.taxRate);
  const netIncome=pretax-tax;
- const collections=revenue*f.collectionRatio+b.receivables/Math.max(1,f.receivableDays);
+ const collections=revenue*financeClamp(f.collectionRatio+operating.collectionDelta,.4,.99)+b.receivables/Math.max(1,f.receivableDays);
  const targetInventory=cogs*f.inventoryDays;
  const stockAdjustment=financeClamp((targetInventory-b.inventory)*.06,-b.inventory*.04,targetInventory*.04);
  const purchases=Math.max(0,cogs+stockAdjustment);
  const supplierPayments=purchases*f.supplierPayRatio+b.payables/Math.max(1,f.payableDays);
- const capex=f.annualRevenue*f.capexRate/240;
- const operatingCashFlow=collections-supplierPayments-payroll-research-sga-interest-tax-creditLoss;
+ const capex=f.annualRevenue*f.capexRate/240*financeClamp(1+operating.capexPct,.4,2.8);
+ const operatingCashFlow=collections-supplierPayments-payroll-research-sga-interest-tax-creditLoss-oneOffExpense;
  let cashBeforeFinancing=b.cash+operatingCashFlow-capex;
  const minCash=dailyRevenueBase*14;
  const creditLimit=f.annualRevenue*f.maxDebtRevenue;
@@ -234,7 +311,7 @@ function settleCompanyFinanceDay(x,dayNumber){
  b.liabilities=b.debt+b.payables;
  b.equity=b.assets-b.liabilities;
  const financingCashFlow=debtDraw-debtRepayment;
- const row={days:1,revenue,cogs,grossProfit:revenue-cogs,payroll,research,sga,depreciation,operatingProfit,interest,tax,netIncome,collections,supplierPayments,operatingCashFlow,capex,financingCashFlow,orders:revenue*(1.015+(Math.random()-.5)*.04)};
+ const row={days:1,revenue,cogs,grossProfit:revenue-cogs,payroll,research,sga,depreciation,operatingProfit,interest,tax,netIncome,collections,supplierPayments,operatingCashFlow,capex,financingCashFlow,orders:revenue*(1.015+(Math.random()-.5)*.04),oneOffExpenses:oneOffExpense};
  financeAdd(f.period,row);financeAdd(f.ytd,row);
  f.daysSettled++;
  f.lastSettledDay=dayNumber;
@@ -242,7 +319,7 @@ function settleCompanyFinanceDay(x,dayNumber){
  const balanceError=b.assets-b.liabilities-b.equity;
  f.lastBalanceCheck=b.equity-(previousEquity+netIncome);
  if(b.cash<0||b.equity<0)f.distressDays++;else f.distressDays=Math.max(0,f.distressDays-1);
- f.journal.unshift({day:dayNumber,revenue,cogs,payroll,research,sga,interest,tax,capex,netIncome,cash:b.cash,debt:b.debt});
+ f.journal.unshift({day:dayNumber,revenue,cogs,payroll,research,sga,interest,tax,capex,netIncome,oneOffExpenses:oneOffExpense,cash:b.cash,debt:b.debt});
  if(f.journal.length>90)f.journal.length=90;
  if(f.daysSettled>=f.nextQuarterAt){
   f.quartersPublished=(f.quartersPublished||0)+1;
@@ -274,6 +351,8 @@ function renderCompanyFinance(x){
  const el=$('companyFinancePanel');if(!el)return;
  ensureCompanyFinance(x);
  const f=x.fin,b=f.balance,p=f.period,q=f.lastQuarter;
+ const activeOps=activeOperatingEffects(f,Math.max(1,Number(s.day)||1));
+ const activeLabels=activeOps.labels.slice(0,3);
  const currency=fmt,periodLabel='本季度累计 · '+p.days+' 个模拟经营日';
  const last=q?'<div class="small muted" style="margin-top:8px">最近财报：第 '+q.quarter+' 期 · '+q.closedDay+' 日 · EPS '+currency(q.eps)+'</div>':'<div class="small muted" style="margin-top:8px">季度报告将在经营账本累计满 '+f.nextQuarterAt+' 个模拟日后发布。</div>';
  const profitPerYear=p.days>0?p.netIncome/p.days*240:(q&&q.days>0?q.netIncome/q.days*240:0);
@@ -289,7 +368,8 @@ function renderCompanyFinance(x){
  '<div class="finance-grid" style="margin-top:10px">'+
   '<div class="finance-metric"><span>基本面参考价</span><b>'+currency((f.valuation&&f.valuation.targetPrice)||x.price)+'</b></div>'+
   '<div class="finance-metric"><span>市价相对估值</span><b class="'+(((x.price/Math.max(.5,(f.valuation&&f.valuation.targetPrice)||x.price)-1)*100)>2?'red':(((x.price/Math.max(.5,(f.valuation&&f.valuation.targetPrice)||x.price)-1)*100)<-2?'green':'muted'))+'">'+(((x.price/Math.max(.5,(f.valuation&&f.valuation.targetPrice)||x.price)-1)*100)>=0?'溢价 ':'折价 ')+Math.abs((x.price/Math.max(.5,(f.valuation&&f.valuation.targetPrice)||x.price)-1)*100).toFixed(1)+'%</b></div>'+
- '</div><div class="small muted" style="margin-top:6px">估值根据模拟收入、利润率、增长、现金与债务计算；每个模拟日更新，市场价格逐步向参考价靠拢。该数值仅用于模拟器，不代表真实证券估值。</div>';
+ '</div><div class="small muted" style="margin-top:6px">估值根据模拟收入、利润率、增长、现金与债务计算；每个模拟日更新，市场价格逐步向参考价靠拢。该数值仅用于模拟器，不代表真实证券估值。</div>'+
+ '<div class="small muted" style="margin-top:8px">当前经营影响：'+(activeLabels.length?activeLabels.join('、'):'暂无持续中的经营冲击')+'；一次性经营费用待结算 '+currency(f.pendingOneOffExpenses||0)+'</div>';
 }
 
 function initStockChart(x){
@@ -553,7 +633,8 @@ function triggerViralShock(){
  const e=scenarios[Math.floor(Math.random()*scenarios.length)],move=positive?.18+Math.random()*.32:-(.20+Math.random()*.32);
  x.prev=x.price;x.price=Math.max(.5,x.price*(1+move));x.momentumDirection=positive?1:-1;x.momentumTicks=18+Math.floor(Math.random()*24);
  const detail=companySpecificStatement(x,e[0],e[1]+' 公司回应：'+e[2]+' '+x.identity.origin+'将重点跟进'+x.identity.strength+'，并同步评估'+x.identity.risk+'。',positive?1:-1);
- pushStockNews(x,'市场爆点','viral',x.name+'：'+e[0],detail+' 首轮市场反应：股价'+(positive?'飙升 ':'急跌 ')+(Math.abs(move)*100).toFixed(1)+'%。后续走势仍取决于事实核查与市场情绪。',positive?'极度偏正面':'极度偏负面');
+ const operatingEffect=registerOperatingEvent(x,{label:e[0],category:'viral',duration:30,demandPct:positive?.095:-.13,cogsRateDelta:positive?-.004:.02,sgaPct:positive?.025:.12,growthDelta:positive?.004:-.007,oneOffExpenseRate:positive?.0003:.004});
+ pushStockNews(x,'市场爆点','viral',x.name+'：'+e[0],detail+' 首轮市场反应：股价'+(positive?'飙升 ':'急跌 ')+(Math.abs(move)*100).toFixed(1)+'%。经营账本已加入'+operatingEffect.duration+'个模拟日的需求与成本影响。',positive?'极度偏正面':'极度偏负面');
 }
 const macroEventScenarios=[
   {title:'AI 算力需求突然爆发，芯片与科技产业链集体走强',detail:'大型模型训练、云端推理与数据中心扩建需求同时超出预期，GPU、存储和服务器订单快速增长，资金开始重新评估算力产业链的盈利空间。',impacts:[['半导体',.075,.14],['科技',.025,.055],['工业',.006,.02]],index:[.008,.016]},
@@ -605,7 +686,7 @@ function triggerMacroEvent(){
  const e=macroEventScenarios[Math.floor(Math.random()*macroEventScenarios.length)],sectorMoves=[],releases=[];
  e.impacts.forEach(([sector,low,high])=>{
   const base=low+Math.random()*(high-low),affected=s.stocks.filter(x=>x.sector===sector);if(!affected.length)return;
-  let total=0;affected.forEach(x=>{x.prev=x.price;const actual=base*(.82+Math.random()*.36);x.price=Math.max(.5,x.price*(1+actual));total+=actual});
+  let total=0;affected.forEach(x=>{x.prev=x.price;const actual=base*(.82+Math.random()*.36);x.price=Math.max(.5,x.price*(1+actual));macroOperatingImpact(x,e.title,actual);total+=actual});
   const average=total/affected.length;sectorMoves.push(sector+' '+signedPct(average));
   const company=affected[Math.floor(Math.random()*affected.length)];ensureCompanyIdentity(company);
   const relief=Math.random()<.5,responseMove=(relief?1:-1)*(.001+Math.random()*.009);
@@ -662,7 +743,9 @@ function triggerCompanyRoutineEvent(){
  const direction=e.bias===0?(Math.random()<.52?1:-1):e.bias,magnitude=e.bias===0?.001+Math.random()*.0025:.0015+Math.random()*.007,move=direction*magnitude;
  x.prev=x.price;x.price=Math.max(.5,x.price*(1+move));
  const detail=companySpecificStatement(x,e.headline,'本次内部事项涉及'+x.identity.product+'，相关团队正在核对'+x.identity.strength+'与'+x.identity.risk+'。'+e.inside+' '+e.statement,e.bias);
- pushStockNews(x,'公司日常 / 经营动态','routine',uniqueCompanyHeadline(x,e.headline),detail+' 市场反应：'+x.name+'股价'+(move>=0?'上涨 ':'下跌 ')+signedPct(move)+'。',move>=0?'偏正面':'偏谨慎');
+ const operatingEffect=routineOperatingImpact(x,e);
+ const effectNote=' 经营账本影响：'+operatingEffect.duration+'个模拟日内，相关收入、成本、回款或资本开支按事件类型调整；该变化将进入后续利润、现金流与估值。';
+ pushStockNews(x,'公司日常 / 经营动态','routine',uniqueCompanyHeadline(x,e.headline),detail+' 市场反应：'+x.name+'股价'+(move>=0?'上涨 ':'下跌 ')+signedPct(move)+'。'+effectNote,move>=0?'偏正面':'偏谨慎');
 }
 function rollMarketEvent(){
   if((s.marketHaltTicks||0)>0)return;
@@ -700,8 +783,9 @@ function rollMarketEvent(){
     const up=['获得国家级大型项目合同','关键技术取得重大突破','重要诉讼获得有利裁决'];
     const down=['遭遇重大网络安全事故','核心工厂因事故停产','监管部门启动重大调查','关键供应商突然中断供货'];
     const events=sentimentPositive?up:down;
-    const reaction=move>=0?'上涨':'下跌';
-    pushStockNews(x,'重大事件','major',x.name+'：'+events[Math.floor(Math.random()*events.length)],'消息公布后，市场反应为'+reaction+' '+Math.abs(move*100).toFixed(1)+'%。新闻倾向与价格反应并不必然一致。',sentimentPositive?'偏正面':'偏负面');
+    const reaction=move>=0?'上涨':'下跌',headline=events[Math.floor(Math.random()*events.length)];
+    const operatingEffect=registerOperatingEvent(x,{label:headline,category:'major',duration:28,demandPct:sentimentPositive?.055:-.075,cogsRateDelta:sentimentPositive?-.003:.018,sgaPct:sentimentPositive?.015:.075,growthDelta:sentimentPositive?.0025:-.004,oneOffExpenseRate:sentimentPositive?.0002:.0025});
+    pushStockNews(x,'重大事件','major',x.name+'：'+headline,'消息公布后，市场反应为'+reaction+' '+Math.abs(move*100).toFixed(1)+'%。新闻倾向与价格反应并不必然一致。',sentimentPositive?'偏正面':'偏负面');
     return;
   }
   if(r<0.001580){
@@ -710,8 +794,9 @@ function rollMarketEvent(){
     const up=['季度营收与利润超出预期','毛利率改善，上调全年指引','核心业务订单增长明显'];
     const down=['季度利润低于市场预期','下调全年营收与利润指引','核心业务增长明显放缓','成本上升挤压利润率'];
     const events=sentimentPositive?up:down;
-    const reaction=move>=0?'上涨':'下跌';
-    pushStockNews(x,'财报 / 业绩','earnings',x.name+'：'+events[Math.floor(Math.random()*events.length)],'财报公布后，市场反应为'+reaction+' '+Math.abs(move*100).toFixed(1)+'%。市场可能已经提前定价，也可能关注了其他指标。',sentimentPositive?'偏正面':'偏负面');
+    const reaction=move>=0?'上涨':'下跌',headline=events[Math.floor(Math.random()*events.length)];
+    registerOperatingEvent(x,{label:headline,category:'earnings',duration:36,demandPct:sentimentPositive?.035:-.045,cogsRateDelta:sentimentPositive?-.008:.012,growthDelta:sentimentPositive?.003:-.004});
+    pushStockNews(x,'财报 / 业绩','earnings',x.name+'：'+headline,'财报公布后，市场反应为'+reaction+' '+Math.abs(move*100).toFixed(1)+'%。市场可能已经提前定价，也可能关注了其他指标。',sentimentPositive?'偏正面':'偏负面');
     return;
   }
   if(r<0.013900){
