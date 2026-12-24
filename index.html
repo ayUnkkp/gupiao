@@ -26,6 +26,12 @@
 .detail-body{padding:18px 20px}
 .detail-quote{display:flex;gap:20px;align-items:baseline;flex-wrap:wrap;margin-bottom:16px}
 .detail-quote .big{font-size:30px}
+.finance-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.finance-metric{min-width:0;border:1px solid #edf0f3;border-radius:9px;padding:10px}
+.finance-metric span{display:block;color:#7b8794;font-size:11px;margin-bottom:5px}
+.finance-metric b{font-size:14px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+@media(max-width:600px){.finance-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.finance-metric{padding:9px}.finance-metric b{font-size:13px}}
+
 .chart-card{border:1px solid #edf0f3;border-radius:12px;padding:14px;margin:14px 0}
 .chart-title{font-weight:750;margin-bottom:10px;display:flex;justify-content:space-between;gap:12px}
 .chart-svg{display:block;width:100%;height:auto;overflow:visible}
@@ -52,6 +58,7 @@
     <div class="detail-body">
       <div class="chart-card"><div class="chart-title"><span id="lineChartTitle">价格走势 · 当天</span><span class="small muted" id="lineChartHint"></span></div><div class="chart-range-tabs"><button class="btn" data-range="day" onclick="setChartRange('day')">当天</button><button class="btn" data-range="3d" onclick="setChartRange('3d')">3天</button><button class="btn" data-range="week" onclick="setChartRange('week')">一周</button><button class="btn" data-range="month" onclick="setChartRange('month')">一个月</button><button class="btn" data-range="year" onclick="setChartRange('year')">一年</button><button class="btn" data-range="all" onclick="setChartRange('all')">历史</button></div><div id="lineChart"></div><div class="chart-legend" id="lineChartLegend"></div></div>
       <div class="detail-quote"><div class="big" id="detailPrice">—</div><div id="detailChange" class="green">—</div><div class="muted small" id="detailMeta">—</div></div>
+      <div class="chart-card"><div class="chart-title"><span>公司经营与财务</span><span class="small muted">自动结算 · 季度财报</span></div><div id="companyFinancePanel"><div class="muted small">正在读取企业财务账本…</div></div></div>
       <div class="chart-card"><div class="chart-title"><span>K 线图</span><span class="small muted">OHLC · 最近 48 根</span></div><div id="candleChart"></div><div class="chart-legend"><span class="green">■ 收涨（收盘 ≥ 开盘）</span><span class="red">■ 收跌（收盘 &lt; 开盘）</span><span>影线：最高价 / 最低价</span></div></div>
       <div class="chart-card"><div class="chart-title">交易这只股票</div><div id="detailPosition" class="small"></div><div class="tabs trade-tabs"><button class="btn" id="detailBuy" onclick="detailTradeSide('buy')">买入</button><button class="btn" id="detailSell" onclick="detailTradeSide('sell')">卖出</button><button class="btn" id="detailShort" onclick="detailTradeSide('short')">做空</button><button class="btn" id="detailCover" onclick="detailTradeSide('cover')">回补</button></div><label>交易数量（整股）</label><input id="detailQty" type="number" min="1" step="1" value="10"><div class="small" id="detailEstimate"></div><button class="btn primary" style="width:100%;margin-top:10px" id="detailSubmit" onclick="detailTrade()">确认交易</button><div class="small">手续费 0.08%，最低 $1；卖出仅限已有多仓。</div></div>
       <div class="chart-card"><div class="chart-title"><span>相关公司 / 行业 / 市场消息</span><span class="small muted">市场变化、公司内部动态与官方声明</span></div><div id="stockNews"><div class="muted small">暂无公司新闻</div></div></div>
@@ -62,12 +69,170 @@
 </div>
 <script>
 const seed=[['苹果公司','APPL','科技',192],['微软集团','MSFTX','科技',415],['英伟达科技','NVIDA','半导体',128],['亚马逊商业','AMZON','电商',185],['谷歌字母','GOOGLX','科技',176],['特斯拉动力','TESLAQ','汽车',245],['脸书社交','METAQ','科技',590],['网飞传媒','NFLYX','传媒',920],['可口可乐饮品','KOCA','消费',62],['麦当劳环球','MCDX','消费',298],['星巴咖啡','STBX','消费',96],['沃尔玛零售','WALMX','零售',88],['摩根金融','JPMX','金融',238],['高盛资本','GSX','金融',610],['美国银行业','BACX','金融',43],['Visa支付','VISAX','金融',350],['波音航空','BOEIX','工业',178],['空中巴士环球','AIRBX','工业',165],['辉瑞制药','PFIZX','医疗',27],['礼来医药','LLYX','医疗',790],['埃克森能源','XOMX','能源',112],['雪佛龙石油','CVXX','能源',150],['迪士尼娱乐','DISX','传媒',112],['耐克运动','NIKEX','消费',76],['蓝海云算','BLHC','科技',74],['量子芯片','QCHP','半导体',56],['远航物流','YHLOG','工业',39],['星火新能源','XHEN','能源',83],['青禾生物','QHBIO','医疗',31],['橙子电商','ORNG','电商',24],['北辰银行','BCRD','金融',128],['极光汽车','AURA','汽车',67],['山岚零售','SLRT','零售',42],['回声传媒','ECHO','传媒',18],['麦田食品','WHEAT','消费',53],['深蓝储能','DBAT','能源',96],['云帆软件','SAIL','科技',112],['精密智造','PRMA','工业',145]];
+
+const financeSectorProfiles={
+ '科技':{pe:25,grossMargin:.62,payroll:.13,rd:.12,sga:.12,depreciation:.035,tax:.23,growth:.075,capex:.045,debtRatio:.12,interestRate:.075,cashDays:48,receivableDays:30,payableDays:35,inventoryDays:16,collection:.78,supplierPay:.78,salary:82000,maxLeverage:.55},
+ '半导体':{pe:24,grossMargin:.48,payroll:.09,rd:.13,sga:.07,depreciation:.08,tax:.22,growth:.085,capex:.13,debtRatio:.18,interestRate:.082,cashDays:55,receivableDays:38,payableDays:45,inventoryDays:42,collection:.76,supplierPay:.72,salary:88000,maxLeverage:.75},
+ '工业':{pe:19,grossMargin:.34,payroll:.10,rd:.04,sga:.07,depreciation:.05,tax:.24,growth:.045,capex:.075,debtRatio:.20,interestRate:.078,cashDays:38,receivableDays:42,payableDays:40,inventoryDays:48,collection:.74,supplierPay:.72,salary:65000,maxLeverage:.8},
+ '汽车':{pe:18,grossMargin:.24,payroll:.055,rd:.025,sga:.06,depreciation:.025,tax:.24,growth:.055,capex:.065,debtRatio:.22,interestRate:.085,cashDays:35,receivableDays:28,payableDays:48,inventoryDays:36,collection:.82,supplierPay:.68,salary:68000,maxLeverage:.85},
+ '能源':{pe:16,grossMargin:.38,payroll:.06,rd:.025,sga:.07,depreciation:.09,tax:.25,growth:.025,capex:.11,debtRatio:.28,interestRate:.09,cashDays:52,receivableDays:35,payableDays:38,inventoryDays:22,collection:.78,supplierPay:.75,salary:76000,maxLeverage:.9},
+ '医疗':{pe:28,grossMargin:.68,payroll:.13,rd:.20,sga:.17,depreciation:.035,tax:.22,growth:.095,capex:.045,debtRatio:.10,interestRate:.07,cashDays:64,receivableDays:45,payableDays:38,inventoryDays:50,collection:.72,supplierPay:.78,salary:91000,maxLeverage:.5},
+ '金融':{pe:12,grossMargin:.88,payroll:.16,rd:.02,sga:.24,depreciation:.025,tax:.23,growth:.035,capex:.018,debtRatio:.0,interestRate:.0,cashDays:95,receivableDays:10,payableDays:10,inventoryDays:0,collection:.90,supplierPay:.90,salary:96000,maxLeverage:.0,creditLoss:.075},
+ '消费':{pe:21,grossMargin:.43,payroll:.07,rd:.02,sga:.19,depreciation:.025,tax:.24,growth:.04,capex:.04,debtRatio:.16,interestRate:.078,cashDays:42,receivableDays:24,payableDays:36,inventoryDays:55,collection:.82,supplierPay:.74,salary:54000,maxLeverage:.65},
+ '零售':{pe:19,grossMargin:.32,payroll:.08,rd:.01,sga:.105,depreciation:.025,tax:.24,growth:.035,capex:.045,debtRatio:.24,interestRate:.082,cashDays:32,receivableDays:12,payableDays:42,inventoryDays:58,collection:.94,supplierPay:.70,salary:47000,maxLeverage:.8},
+ '电商':{pe:24,grossMargin:.42,payroll:.08,rd:.06,sga:.16,depreciation:.025,tax:.24,growth:.10,capex:.045,debtRatio:.10,interestRate:.075,cashDays:55,receivableDays:18,payableDays:32,inventoryDays:24,collection:.90,supplierPay:.82,salary:72000,maxLeverage:.55},
+ '传媒':{pe:20,grossMargin:.50,payroll:.11,rd:.08,sga:.18,depreciation:.035,tax:.24,growth:.045,capex:.035,debtRatio:.12,interestRate:.078,cashDays:50,receivableDays:32,payableDays:34,inventoryDays:8,collection:.80,supplierPay:.8,salary:69000,maxLeverage:.55}
+};
+
 let s=JSON.parse(localStorage.marketSim||'null')||{cash:100000,stocks:seed.map((x,i)=>({id:i,name:x[0],ticker:x[1],sector:x[2],price:x[3],prev:x[3],history:[x[3]]})),hold:{},trades:[],news:[],index:1000,day:1};
 const knownTickers=new Set(s.stocks.map(x=>x.ticker));
 seed.forEach(v=>{if(!knownTickers.has(v[1])){const id=s.stocks.reduce((m,x)=>Math.max(m,Number(x.id)||0),-1)+1;s.stocks.push({id,name:v[0],ticker:v[1],sector:v[2],price:v[3],prev:v[3],dayOpen:v[3],history:[v[3]],dayHistory:[v[3]],news:[],posts:[]});knownTickers.add(v[1]);}});
-s.stocks.forEach(x=>{ensureCompanyIdentity(x);initStockChart(x);if(!Number.isFinite(x.dayOpen))x.dayOpen=x.price;if(!Array.isArray(x.dayHistory))x.dayHistory=Array.from({length:Math.min(273,Math.max(0,s.dayTicks||0))+1},()=>x.price);ensureLongHistory(x);if(!Array.isArray(x.news))x.news=[];x.news=x.news.filter(n=>!['macro','extreme','black'].includes(n.kind));if(!Array.isArray(x.posts)||!x.posts.length)x.posts=createStarterPosts(x);});
+s.stocks.forEach(x=>{ensureCompanyIdentity(x);ensureCompanyFinance(x);initStockChart(x);if(!Number.isFinite(x.dayOpen))x.dayOpen=x.price;if(!Array.isArray(x.dayHistory))x.dayHistory=Array.from({length:Math.min(273,Math.max(0,s.dayTicks||0))+1},()=>x.price);ensureLongHistory(x);if(!Array.isArray(x.news))x.news=[];x.news=x.news.filter(n=>!['macro','extreme','black'].includes(n.kind));if(!Array.isArray(x.posts)||!x.posts.length)x.posts=createStarterPosts(x);});
 let chosen=0,side='buy',detailOpen=false,chartRange='day';s.shortHold=s.shortHold||{};if(!Array.isArray(s.marketNews))s.marketNews=[];const $=id=>document.getElementById(id),fmt=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),fee=n=>Math.max(1,n*.0008);
 function save(){localStorage.marketSim=JSON.stringify(s)}
+
+function emptyFinancePeriod(){
+ return {days:0,revenue:0,cogs:0,grossProfit:0,payroll:0,research:0,sga:0,depreciation:0,operatingProfit:0,interest:0,tax:0,netIncome:0,collections:0,supplierPayments:0,operatingCashFlow:0,capex:0,financingCashFlow:0,orders:0};
+}
+function financeAdd(a,b){
+ ['days','revenue','cogs','grossProfit','payroll','research','sga','depreciation','operatingProfit','interest','tax','netIncome','collections','supplierPayments','operatingCashFlow','capex','financingCashFlow','orders'].forEach(k=>a[k]=(a[k]||0)+(b[k]||0));
+}
+function ensureCompanyFinance(x){
+ if(x.fin&&x.fin.version===1&&x.fin.balance&&x.fin.period)return;
+ const p=financeSectorProfiles[x.sector]||financeSectorProfiles['工业'];
+ const shares=Number(x.sharesOutstanding)||((5000000+((Math.abs(Number(x.id)||0)*7919)%8000000)));
+ const marketCap=Math.max(1,x.price*shares);
+ const interestShare=p.debtRatio*p.interestRate+(p.creditLoss||0);
+ const pretaxMargin=p.grossMargin-p.payroll-p.rd-p.sga-p.depreciation-interestShare;
+ const netMargin=Math.max(.012,pretaxMargin*(1-p.tax));
+ const annualRevenue=marketCap/(p.pe*netMargin);
+ const annualCogs=annualRevenue*(1-p.grossMargin);
+ const employees=Math.max(8,Math.round(annualRevenue*p.payroll/p.salary));
+ const cash=annualRevenue*p.cashDays/240;
+ const receivables=annualRevenue*p.receivableDays/240;
+ const inventory=annualCogs*p.inventoryDays/240;
+ const fixedAssets=annualRevenue*.24;
+ const debt=annualRevenue*p.debtRatio;
+ const payables=annualCogs*p.payableDays/240;
+ const assets=cash+receivables+inventory+fixedAssets;
+ const liabilities=debt+payables;
+ x.sharesOutstanding=shares;
+ x.fin={
+  version:1,sector:x.sector,sharesOutstanding:shares,initialMarketCap:marketCap,
+  annualRevenue:annualRevenue,growthRate:p.growth,demandIndex:1,marketShare:.08+((Math.abs(Number(x.id)||0)%7)*.012),
+  grossMargin:p.grossMargin,taxRate:p.tax,annualInterestRate:p.interestRate,
+  payrollRate:p.payroll,researchRate:p.rd,sgaRate:p.sga,depreciationRate:p.depreciation,capexRate:p.capex,
+  averageSalary:p.salary,collectionRatio:p.collection,supplierPayRatio:p.supplierPay,
+  receivableDays:p.receivableDays,payableDays:p.payableDays,inventoryDays:p.inventoryDays,
+  maxDebtRevenue:p.maxLeverage,creditLossRate:p.creditLoss||0,employees:employees,
+  balance:{cash:cash,receivables:receivables,inventory:inventory,fixedAssets:fixedAssets,debt:debt,payables:payables,assets:assets,liabilities:liabilities,equity:assets-liabilities},
+  period:emptyFinancePeriod(),ytd:emptyFinancePeriod(),quarterHistory:[],annualHistory:[],
+  daysSettled:0,nextQuarterAt:60+(Math.abs(Number(x.id)||0)%20),nextYearAt:240,
+  lastSettledDay:Math.max(0,(s.day||1)-1),lastDaily:null,lastBalanceCheck:0,distressDays:0,
+  journal:[]
+ };
+}
+function financeClamp(v,lo,hi){return Math.max(lo,Math.min(hi,v))}
+function settleCompanyFinanceDay(x,dayNumber){
+ ensureCompanyFinance(x);
+ const f=x.fin,b=f.balance;
+ if(dayNumber<=f.lastSettledDay)return false;
+ const dailyRevenueBase=f.annualRevenue/240;
+ const demandNoise=(Math.random()-.5)*.012;
+ f.demandIndex=financeClamp(f.demandIndex+(1-f.demandIndex)*.12+demandNoise,.82,1.22);
+ f.annualRevenue*=1+financeClamp(f.growthRate/240,-.001,.001);
+ const revenue=Math.max(0,dailyRevenueBase*f.demandIndex);
+ const cogs=revenue*(1-f.grossMargin);
+ const payroll=f.employees*f.averageSalary/240;
+ const research=revenue*f.researchRate;
+ const sga=revenue*f.sgaRate;
+ const depreciation=f.annualRevenue*f.depreciationRate/240;
+ const interest=b.debt*f.annualInterestRate/240;
+ const creditLoss=f.sector==='金融'?revenue*f.creditLossRate:0;
+ const operatingProfit=revenue-cogs-payroll-research-sga-depreciation-creditLoss;
+ const pretax=operatingProfit-interest;
+ const tax=Math.max(0,pretax*f.taxRate);
+ const netIncome=pretax-tax;
+ const collections=revenue*f.collectionRatio+b.receivables/Math.max(1,f.receivableDays);
+ const targetInventory=cogs*f.inventoryDays;
+ const stockAdjustment=financeClamp((targetInventory-b.inventory)*.06,-b.inventory*.04,targetInventory*.04);
+ const purchases=Math.max(0,cogs+stockAdjustment);
+ const supplierPayments=purchases*f.supplierPayRatio+b.payables/Math.max(1,f.payableDays);
+ const capex=f.annualRevenue*f.capexRate/240;
+ const operatingCashFlow=collections-supplierPayments-payroll-research-sga-interest-tax-creditLoss;
+ let cashBeforeFinancing=b.cash+operatingCashFlow-capex;
+ const minCash=dailyRevenueBase*14;
+ const creditLimit=f.annualRevenue*f.maxDebtRevenue;
+ let debtDraw=0,debtRepayment=0;
+ if(cashBeforeFinancing<minCash&&b.debt<creditLimit){
+  debtDraw=Math.min(minCash-cashBeforeFinancing,creditLimit-b.debt);
+ }
+ else if(cashBeforeFinancing>minCash*2&&b.debt>0){
+  debtRepayment=Math.min(b.debt,(cashBeforeFinancing-minCash*2)*.18);
+ }
+ cashBeforeFinancing+=debtDraw-debtRepayment;
+ b.cash=cashBeforeFinancing;
+ b.receivables=Math.max(0,b.receivables+revenue-collections);
+ b.inventory=Math.max(0,b.inventory+purchases-cogs);
+ b.fixedAssets=Math.max(0,b.fixedAssets+capex-depreciation);
+ b.debt=Math.max(0,b.debt+debtDraw-debtRepayment);
+ b.payables=Math.max(0,b.payables+purchases-supplierPayments);
+ b.assets=b.cash+b.receivables+b.inventory+b.fixedAssets;
+ b.liabilities=b.debt+b.payables;
+ b.equity=b.assets-b.liabilities;
+ const financingCashFlow=debtDraw-debtRepayment;
+ const row={days:1,revenue,cogs,grossProfit:revenue-cogs,payroll,research,sga,depreciation,operatingProfit,interest,tax,netIncome,collections,supplierPayments,operatingCashFlow,capex,financingCashFlow,orders:revenue*(1.015+(Math.random()-.5)*.04)};
+ financeAdd(f.period,row);financeAdd(f.ytd,row);
+ f.daysSettled++;
+ f.lastSettledDay=dayNumber;
+ f.lastDaily={day:dayNumber,revenue,netIncome,operatingCashFlow,cash:b.cash,debt:b.debt,employees:f.employees};
+ const balanceError=b.assets-b.liabilities-b.equity;
+ f.lastBalanceCheck=balanceError;
+ if(b.cash<0||b.equity<0)f.distressDays++;else f.distressDays=Math.max(0,f.distressDays-1);
+ f.journal.unshift({day:dayNumber,revenue,cogs,payroll,research,sga,interest,tax,capex,netIncome,cash:b.cash,debt:b.debt});
+ if(f.journal.length>90)f.journal.length=90;
+ if(f.daysSettled>=f.nextQuarterAt){
+  const q={...f.period,quarter:f.quarterHistory.length+1,closedDay:dayNumber,eps:f.period.netIncome/f.sharesOutstanding};
+  const previous=f.quarterHistory[0];
+  q.revenueGrowth=previous&&previous.revenue>0?q.revenue/previous.revenue-1:null;
+  f.quarterHistory.unshift(q);if(f.quarterHistory.length>12)f.quarterHistory.length=12;
+  f.lastQuarter=q;f.period=emptyFinancePeriod();f.nextQuarterAt+=60;
+  const profitText=q.netIncome>=0?'实现净利润 '+fmt(q.netIncome):'录得净亏损 '+fmt(Math.abs(q.netIncome));
+  const growthText=q.revenueGrowth===null?'这是公司建立财务账本后的首份模拟季度报告。':'营业收入较上一模拟季度'+(q.revenueGrowth>=0?'增长 ':'下降 ')+Math.abs(q.revenueGrowth*100).toFixed(1)+'%。';
+  const narrative='第 '+q.quarter+' 期模拟财报：营业收入 '+fmt(q.revenue)+'，营业成本 '+fmt(q.cogs)+'，毛利润 '+fmt(q.grossProfit)+'，'+profitText+'。经营活动现金流 '+fmt(q.operatingCashFlow)+'，资本开支 '+fmt(q.capex)+'。'+growthText+'期末现金 '+fmt(b.cash)+'，有息债务 '+fmt(b.debt)+'。所有数字来自本地企业经营模拟账本。';
+  pushStockNews(x,'季度财报','earnings',x.name+'：发布第 '+q.quarter+' 期模拟财务报告',narrative,q.netIncome>=0?'盈利':'亏损');
+ }
+ if(f.daysSettled>=f.nextYearAt){
+  const annual={...f.ytd,year:f.annualHistory.length+1,closedDay:dayNumber,eps:f.ytd.netIncome/f.sharesOutstanding};
+  f.annualHistory.unshift(annual);if(f.annualHistory.length>8)f.annualHistory.length=8;
+  f.ytd=emptyFinancePeriod();f.nextYearAt+=240;
+  pushStockNews(x,'年度财报','earnings',x.name+'：年度经营总结','模拟年度营业收入 '+fmt(annual.revenue)+'，净利润 '+fmt(annual.netIncome)+'，经营现金流 '+fmt(annual.operatingCashFlow)+'，资本开支 '+fmt(annual.capex)+'。期末现金 '+fmt(b.cash)+'，债务 '+fmt(b.debt)+'。本报告由模拟企业财务账本生成。',annual.netIncome>=0?'盈利':'亏损');
+ }
+ return Math.abs(balanceError)<.01;
+}
+function settleBusinessDay(dayNumber){
+ let settled=0,errors=0;
+ s.stocks.forEach(x=>{if(settleCompanyFinanceDay(x,dayNumber)){settled++}else if(x.fin&&x.fin.lastBalanceCheck!==undefined&&Math.abs(x.fin.lastBalanceCheck)>=.01){errors++}});
+ s.financeAudit={lastDay:dayNumber,companies:settled,balanceErrors:errors};
+}
+function renderCompanyFinance(x){
+ const el=$('companyFinancePanel');if(!el)return;
+ ensureCompanyFinance(x);
+ const f=x.fin,b=f.balance,p=f.period,q=f.lastQuarter;
+ const currency=fmt,periodLabel='本季度累计 · '+p.days+' 个模拟经营日';
+ const last=q?'<div class="small muted" style="margin-top:8px">最近财报：第 '+q.quarter+' 期 · '+q.closedDay+' 日 · EPS '+currency(q.eps)+'</div>':'<div class="small muted" style="margin-top:8px">季度报告将在经营账本累计满 '+f.nextQuarterAt+' 个模拟日后发布。</div>';
+ const margin=f.annualRevenue>0?(p.netIncome/Math.max(1,p.revenue))*100:0;
+ el.innerHTML='<div class="finance-grid">'+
+  '<div class="finance-metric"><span>本季度营业收入</span><b>'+currency(p.revenue)+'</b></div>'+
+  '<div class="finance-metric"><span>本季度净利润</span><b class="'+(p.netIncome>=0?'green':'red')+'">'+currency(p.netIncome)+'</b></div>'+
+  '<div class="finance-metric"><span>现金储备</span><b>'+currency(b.cash)+'</b></div>'+
+  '<div class="finance-metric"><span>有息债务</span><b>'+currency(b.debt)+'</b></div>'+
+  '<div class="finance-metric"><span>净资产</span><b>'+currency(b.equity)+'</b></div>'+
+  '<div class="finance-metric"><span>员工人数</span><b>'+f.employees.toLocaleString('en-US')+'</b></div>'+
+ '</div><div class="small muted" style="margin-top:8px">'+periodLabel+' · 估算市盈率 '+(p.netIncome!==0?(x.price*f.sharesOutstanding/(p.netIncome*4)).toFixed(1)+'x':'—')+' · 经营压力 '+(f.distressDays>0?'需关注':'正常')+'</div>'+last+
+ '<div class="small muted" style="margin-top:6px">资产负债核对误差：'+currency(f.lastBalanceCheck||0)+' · 本地模拟财务数据</div>';
+}
+
 function initStockChart(x){
   if(!Array.isArray(x.history)||x.history.length<12){
     x.history=Array.from({length:60},(_,i)=>x.price*(1+Math.sin((i+x.id*7)*.43)*.014+Math.sin((i+x.id)*.17)*.009));
@@ -124,6 +289,7 @@ function ensureLongHistory(x){
 }
 function setChartRange(range){chartRange=range;updateDetail()}
 function updateDetail(){
+  renderCompanyFinance(s.stocks[chosen]);
   const x=s.stocks[chosen],change=(x.price/(x.dayOpen||x.price)-1)*100;
   $('detailName').textContent=x.name;$('detailTicker').textContent=x.ticker+' · '+x.sector;
   $('detailPrice').textContent=fmt(x.price);$('detailChange').textContent=(change>=0?'+':'')+change.toFixed(2)+'%';
@@ -309,7 +475,7 @@ function listNewCompany(){
  while(s.stocks.some(x=>x.name===name));
  const id=s.stocks.reduce((m,x)=>Math.max(m,Number(x.id)||0),-1)+1,price=Math.round((12+Math.random()*238)*100)/100;
  const x={id,name,ticker:makeTicker(),sector,price,prev:price,dayOpen:price,history:[price],dayHistory:[price],longHistory:[],dailyHistory:[],candles:[],news:[],posts:[],momentumTicks:0,momentumDirection:0};
- initStockChart(x);ensureLongHistory(x);ensureCompanyIdentity(x);x.posts=createStarterPosts(x);s.stocks.push(x);
+ initStockChart(x);ensureLongHistory(x);ensureCompanyIdentity(x);ensureCompanyFinance(x);x.posts=createStarterPosts(x);s.stocks.push(x);
  pushStockNews(x,'新股上市','ipo',x.name+'（'+x.ticker+'）正式加入模拟市场','新公司完成模拟上市，所属行业为'+sector+'，发行参考价 $'+price.toFixed(2)+'。上市初期成交与估值仍可能出现较大波动。','观察');
 }
 function triggerViralShock(){
@@ -522,7 +688,14 @@ function tick(){
     rollMarketEvent();
   }
   s.dayTicks=(s.dayTicks||0)+1;
-  if(s.dayTicks>=273){s.dayTicks=0;s.day+=1;s.stocks.forEach(x=>{if(!Array.isArray(x.dailyHistory))x.dailyHistory=[];x.dailyHistory.push(x.price);if(x.dailyHistory.length>10000)x.dailyHistory.shift();if(!Array.isArray(x.longHistory))x.longHistory=[];x.longHistory.push(x.price);if(x.longHistory.length>10000)x.longHistory.shift();x.dayOpen=x.price;x.dayHistory=[x.price]});pushEvent('交易日','', '模拟市场进入第 '+s.day+' 个交易日','一个模拟交易日已结束。');}
+  if(s.dayTicks>=273){
+    s.dayTicks=0;
+    const closedDay=s.day;
+    settleBusinessDay(closedDay);
+    s.day+=1;
+    s.stocks.forEach(x=>{if(!Array.isArray(x.dailyHistory))x.dailyHistory=[];x.dailyHistory.push(x.price);if(x.dailyHistory.length>10000)x.dailyHistory.shift();if(!Array.isArray(x.longHistory))x.longHistory=[];x.longHistory.push(x.price);if(x.longHistory.length>10000)x.longHistory.shift();x.dayOpen=x.price;x.dayHistory=[x.price]});
+    pushEvent('交易日','', '模拟市场进入第 '+s.day+' 个交易日','上一交易日已结束，企业经营账本完成一次日结，工资、采购、现金流及财务指标均已累计。');
+  }
   s.stocks.forEach(x=>{
     if(s.dayTicks>0&&s.dayTicks<273&&s.dayTicks%45===0){if(!Array.isArray(x.longHistory))x.longHistory=[];x.longHistory.push(x.price);if(x.longHistory.length>10000)x.longHistory.shift();}
     const open=x.history[x.history.length-1]||x.prev,close=x.price,wick=close*.002*(.35+Math.random());
