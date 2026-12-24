@@ -128,17 +128,17 @@ function rollMarketEvent(){
     return;
   }
   if(r<0.000380){
-    const x=randomStock(),positive=Math.random()<.20,move=(.04+Math.random()*.055)*(positive?1:-1);
+    const x=randomStock(),sentimentPositive=Math.random()<.20,move=(.04+Math.random()*.055)*(Math.random()<.5?1:-1);
     x.prev=x.price;x.price=Math.max(.5,x.price*(1+move));
     const up=['获得国家级大型项目合同','关键技术取得重大突破','重要诉讼获得有利裁决'];
     const down=['遭遇重大网络安全事故','核心工厂因事故停产','监管部门启动重大调查','关键供应商突然中断供货'];
-    const events=positive?up:down;
+    const events=sentimentPositive?up:down;
     const reaction=move>=0?'上涨':'下跌';
-    pushStockNews(x,'重大事件','major',x.name+'：'+events[Math.floor(Math.random()*events.length)],'消息公布后，市场反应为'+reaction+' '+Math.abs(move*100).toFixed(1)+'%。新闻倾向与价格反应并不必然一致。',positive?'偏正面':'偏负面');
+    pushStockNews(x,'重大事件','major',x.name+'：'+events[Math.floor(Math.random()*events.length)],'消息公布后，市场反应为'+reaction+' '+Math.abs(move*100).toFixed(1)+'%。新闻倾向与价格反应并不必然一致。',sentimentPositive?'偏正面':'偏负面');
     return;
   }
   if(r<0.001580){
-    const x=randomStock(),positive=Math.random()<.45,move=(.022+Math.random()*.038)*(positive?1:-1);
+    const x=randomStock(),sentimentPositive=Math.random()<.45,move=(.022+Math.random()*.038)*(Math.random()<.5?1:-1);
     x.prev=x.price;x.price=Math.max(.5,x.price*(1+move));
     const up=['季度营收与利润超出预期','毛利率改善，上调全年指引','核心业务订单增长明显'];
     const down=['季度利润低于市场预期','下调全年营收与利润指引','核心业务增长明显放缓','成本上升挤压利润率'];
@@ -148,7 +148,7 @@ function rollMarketEvent(){
     return;
   }
   if(r<0.009580){
-    const x=randomStock(),positive=Math.random()<.54,move=(.0035+Math.random()*.008)*(positive?1:-1);
+    const x=randomStock(),sentimentPositive=Math.random()<.54,move=(.0035+Math.random()*.008)*(Math.random()<.5?1:-1);
     x.prev=x.price;x.price=Math.max(.5,x.price*(1+move));
     const up=['新产品预售表现稳健','获得中型客户订单','渠道库存持续改善','分析师维持积极评级'];
     const down=['关键产品需求略有放缓','供应链成本小幅上升','渠道销售略低于预期','分析师下调短期目标价'];
