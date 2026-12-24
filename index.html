@@ -87,7 +87,7 @@ const financeSectorProfiles={
 let s=JSON.parse(localStorage.marketSim||'null')||{cash:100000,stocks:seed.map((x,i)=>({id:i,name:x[0],ticker:x[1],sector:x[2],price:x[3],prev:x[3],history:[x[3]]})),hold:{},trades:[],news:[],index:1000,day:1};
 const knownTickers=new Set(s.stocks.map(x=>x.ticker));
 seed.forEach(v=>{if(!knownTickers.has(v[1])){const id=s.stocks.reduce((m,x)=>Math.max(m,Number(x.id)||0),-1)+1;s.stocks.push({id,name:v[0],ticker:v[1],sector:v[2],price:v[3],prev:v[3],dayOpen:v[3],history:[v[3]],dayHistory:[v[3]],news:[],posts:[]});knownTickers.add(v[1]);}});
-s.stocks.forEach(x=>{ensureCompanyFinance(x);initStockChart(x);if(!Number.isFinite(x.dayOpen))x.dayOpen=x.price;if(!Array.isArray(x.dayHistory))x.dayHistory=Array.from({length:Math.min(273,Math.max(0,s.dayTicks||0))+1},()=>x.price);ensureLongHistory(x);if(!Array.isArray(x.news))x.news=[];x.news=x.news.filter(n=>!['macro','extreme','black'].includes(n.kind));if(!Array.isArray(x.posts)||!x.posts.length)x.posts=createStarterPosts(x);});
+s.stocks.forEach(x=>{ensureCompanyFinance(x);ensureCompanyValuation(x);initStockChart(x);if(!Number.isFinite(x.dayOpen))x.dayOpen=x.price;if(!Array.isArray(x.dayHistory))x.dayHistory=Array.from({length:Math.min(273,Math.max(0,s.dayTicks||0))+1},()=>x.price);ensureLongHistory(x);if(!Array.isArray(x.news))x.news=[];x.news=x.news.filter(n=>!['macro','extreme','black'].includes(n.kind));if(!Array.isArray(x.posts)||!x.posts.length)x.posts=createStarterPosts(x);});
 let chosen=0,side='buy',detailOpen=false,chartRange='day';s.shortHold=s.shortHold||{};if(!Array.isArray(s.marketNews))s.marketNews=[];const $=id=>document.getElementById(id),fmt=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),fee=n=>Math.max(1,n*.0008);
 function save(){localStorage.marketSim=JSON.stringify(s)}
 
@@ -133,6 +133,58 @@ function ensureCompanyFinance(x){
  };
 }
 function financeClamp(v,lo,hi){return Math.max(lo,Math.min(hi,v))}
+function expectedCompanyNetMargin(x){
+ const p=financeSectorProfiles[x.sector]||financeSectorProfiles['工业'];
+ const interestShare=(p.debtRatio||0)*(p.interestRate||0)+(p.creditLoss||0);
+ const pretaxMargin=p.grossMargin-p.payroll-p.rd-p.sga-p.depreciation-interestShare;
+ return Math.max(.012,pretaxMargin*(1-p.tax));
+}
+function ensureCompanyValuation(x){
+ ensureCompanyFinance(x);
+ const f=x.fin;
+ if(f.valuation&&f.valuation.version===1&&Number.isFinite(f.valuation.anchorPrice)&&Number.isFinite(f.valuation.baseAnnualRevenue))return;
+ const b=f.balance||{},annualRevenue=Math.max(1,Number(f.annualRevenue)||1);
+ f.valuation={
+  version:1,
+  anchorPrice:Math.max(.5,Number(x.price)||.5),
+  baseAnnualRevenue:annualRevenue,
+  baseNetMargin:expectedCompanyNetMargin(x),
+  baseGrowthRate:Number(f.growthRate)||0,
+  baseDebtRatio:Math.max(0,(Number(b.debt)||0)/annualRevenue),
+  baseCashRatio:Math.max(0,(Number(b.cash)||0)/annualRevenue),
+  targetPrice:Math.max(.5,Number(x.price)||.5),
+  lastUpdatedDay:Math.max(1,Number(s.day)||1),
+  annualizedRevenue:annualRevenue,
+  annualizedNetIncome:annualRevenue*expectedCompanyNetMargin(x),
+  profitMargin:expectedCompanyNetMargin(x),
+  valuationRatio:1
+ };
+}
+function refreshCompanyValuation(x,dayNumber){
+ ensureCompanyValuation(x);
+ const f=x.fin,b=f.balance,v=f.valuation;
+ const recent=(Array.isArray(f.journal)?f.journal:[]).filter(r=>Number.isFinite(Number(r.revenue))&&Number.isFinite(Number(r.netIncome))).slice(0,60);
+ const useTrailing=recent.length>=30;
+ const trailingRevenue=useTrailing?recent.reduce((a,r)=>a+Number(r.revenue||0),0)/recent.length*240:f.annualRevenue;
+ const trailingIncome=useTrailing?recent.reduce((a,r)=>a+Number(r.netIncome||0),0)/recent.length*240:trailingRevenue*v.baseNetMargin;
+ const annualRevenue=Math.max(1,trailingRevenue);
+ const actualMargin=trailingIncome/annualRevenue;
+ const revenueFactor=Math.pow(financeClamp(annualRevenue/v.baseAnnualRevenue,.45,3.5),.68);
+ const marginFactor=Math.pow(financeClamp(actualMargin/Math.max(.001,v.baseNetMargin),.35,1.75),.42);
+ const growthFactor=financeClamp(1+(f.growthRate-v.baseGrowthRate)*1.8,.85,1.18);
+ const demandFactor=Math.pow(financeClamp(f.demandIndex||1,.82,1.22),.25);
+ const debtRatio=Math.max(0,(Number(b.debt)||0)/annualRevenue);
+ const cashRatio=Math.max(0,(Number(b.cash)||0)/annualRevenue);
+ const leverageFactor=financeClamp(1-Math.max(0,debtRatio-v.baseDebtRatio)*.48+Math.max(0,v.baseDebtRatio-debtRatio)*.15,.72,1.12);
+ const liquidityFactor=financeClamp(1+(cashRatio-v.baseCashRatio)*.12,.90,1.10);
+ const ratio=financeClamp(revenueFactor*marginFactor*growthFactor*demandFactor*leverageFactor*liquidityFactor,.30,3.20);
+ v.targetPrice=Math.max(.5,v.anchorPrice*ratio);
+ v.annualizedRevenue=annualRevenue;
+ v.annualizedNetIncome=trailingIncome;
+ v.profitMargin=actualMargin;
+ v.valuationRatio=ratio;
+ v.lastUpdatedDay=Number(dayNumber)||Number(s.day)||1;
+}
 function settleCompanyFinanceDay(x,dayNumber){
  ensureCompanyFinance(x);
  const f=x.fin,b=f.balance;
@@ -215,7 +267,7 @@ function settleCompanyFinanceDay(x,dayNumber){
 }
 function settleBusinessDay(dayNumber){
  let settled=0,errors=0;
- s.stocks.forEach(x=>{if(settleCompanyFinanceDay(x,dayNumber)){settled++}else if(x.fin&&x.fin.lastBalanceCheck!==undefined&&Math.abs(x.fin.lastBalanceCheck)>=.01){errors++}});
+ s.stocks.forEach(x=>{if(settleCompanyFinanceDay(x,dayNumber)){settled++}else if(x.fin&&x.fin.lastBalanceCheck!==undefined&&Math.abs(x.fin.lastBalanceCheck)>=.01){errors++}refreshCompanyValuation(x,dayNumber)});
  s.financeAudit={lastDay:dayNumber,companies:settled,balanceErrors:errors};
 }
 function renderCompanyFinance(x){
@@ -233,7 +285,11 @@ function renderCompanyFinance(x){
   '<div class="finance-metric"><span>净资产</span><b>'+currency(b.equity)+'</b></div>'+
   '<div class="finance-metric"><span>员工人数</span><b>'+f.employees.toLocaleString('en-US')+'</b></div>'+
  '</div><div class="small muted" style="margin-top:8px">'+periodLabel+' · 估算市盈率 '+(profitPerYear>0?(x.price*f.sharesOutstanding/profitPerYear).toFixed(1)+'x':'亏损 / 待积累')+' · 经营压力 '+(f.distressDays>0?'需关注':'正常')+'</div>'+last+
- '<div class="small muted" style="margin-top:6px">资产负债核对误差：'+currency(f.lastBalanceCheck||0)+' · 本地模拟财务数据</div>';
+ '<div class="small muted" style="margin-top:6px">资产负债核对误差：'+currency(f.lastBalanceCheck||0)+' · 本地模拟财务数据</div>'+
+ '<div class="finance-grid" style="margin-top:10px">'+
+  '<div class="finance-metric"><span>基本面参考价</span><b>'+currency((f.valuation&&f.valuation.targetPrice)||x.price)+'</b></div>'+
+  '<div class="finance-metric"><span>市价相对估值</span><b class="'+(((x.price/Math.max(.5,(f.valuation&&f.valuation.targetPrice)||x.price)-1)*100)>2?'red':(((x.price/Math.max(.5,(f.valuation&&f.valuation.targetPrice)||x.price)-1)*100)<-2?'green':'muted'))+'">'+(((x.price/Math.max(.5,(f.valuation&&f.valuation.targetPrice)||x.price)-1)*100)>=0?'溢价 ':'折价 ')+Math.abs((x.price/Math.max(.5,(f.valuation&&f.valuation.targetPrice)||x.price)-1)*100).toFixed(1)+'%</b></div>'+
+ '</div><div class="small muted" style="margin-top:6px">估值根据模拟收入、利润率、增长、现金与债务计算；每个模拟日更新，市场价格逐步向参考价靠拢。该数值仅用于模拟器，不代表真实证券估值。</div>';
 }
 
 function initStockChart(x){
@@ -480,7 +536,7 @@ function listNewCompany(){
  while(s.stocks.some(x=>x.name===name));
  const id=s.stocks.reduce((m,x)=>Math.max(m,Number(x.id)||0),-1)+1,price=Math.round((12+Math.random()*238)*100)/100;
  const x={id,name,ticker:makeTicker(),sector,price,prev:price,dayOpen:price,history:[price],dayHistory:[price],longHistory:[],dailyHistory:[],candles:[],news:[],posts:[],momentumTicks:0,momentumDirection:0};
- initStockChart(x);ensureLongHistory(x);ensureCompanyIdentity(x);ensureCompanyFinance(x);x.fin.lastSettledDay=s.day;x.posts=createStarterPosts(x);s.stocks.push(x);
+ initStockChart(x);ensureLongHistory(x);ensureCompanyIdentity(x);ensureCompanyFinance(x);x.fin.lastSettledDay=s.day;ensureCompanyValuation(x);x.posts=createStarterPosts(x);s.stocks.push(x);
  pushStockNews(x,'新股上市','ipo',x.name+'（'+x.ticker+'）正式加入模拟市场','新公司完成模拟上市，所属行业为'+sector+'，发行参考价 $'+price.toFixed(2)+'。上市初期成交与估值仍可能出现较大波动。','观察');
 }
 function triggerViralShock(){
@@ -688,7 +744,8 @@ function tick(){
       const individualMove=direction*(.0005+Math.random()*.0035);
       const followThrough=(x.momentumTicks||0)>0?(x.momentumDirection||0)*(.001+Math.random()*.003):0;
       if((x.momentumTicks||0)>0)x.momentumTicks--;
-      x.price=Math.max(.5,x.price*(1+marketMove*.7+individualMove+followThrough));
+      const fairTarget=Number(x.fin&&x.fin.valuation&&x.fin.valuation.targetPrice),fundamentalDrift=Number.isFinite(fairTarget)&&fairTarget>0?financeClamp(Math.log(fairTarget/x.price)*.00055,-.00035,.00035):0;
+      x.price=Math.max(.5,x.price*(1+marketMove*.7+individualMove+followThrough+fundamentalDrift));
     });
     rollMarketEvent();
   }
