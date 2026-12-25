@@ -72,6 +72,22 @@
 .bank-foot{display:grid;grid-template-columns:1.3fr 1fr;gap:12px;margin-top:12px}
 .bank-foot>div{border:1px solid #edf0f3;border-radius:9px;padding:12px;min-width:0}
 @media(max-width:760px){.bank-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.bank-columns,.bank-foot{grid-template-columns:1fr}.bank-metric b{font-size:15px}}
+
+.investor-dashboard{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px}
+.investor-stat{border:1px solid #edf0f3;border-radius:9px;padding:10px;min-width:0}
+.investor-stat span{display:block;color:#7b8794;font-size:11px;margin-bottom:4px}
+.investor-stat b{font-size:18px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.investor-bar{height:6px;border-radius:99px;background:#edf0f3;overflow:hidden;margin-top:7px}
+.investor-bar i{display:block;height:100%;background:#3d8bce;border-radius:99px}
+.investor-research{border:1px solid #e8edf2;border-radius:10px;padding:11px;margin:10px 0;background:#fbfcfd}
+.investor-research-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:8px}
+.investor-research-item{background:#fff;border:1px solid #edf0f3;border-radius:8px;padding:8px;min-width:0}
+.investor-research-item span{display:block;color:#7b8794;font-size:10px}
+.investor-research-item b{display:block;font-size:13px;margin-top:3px;overflow-wrap:anywhere}
+.investor-grade{display:inline-block;padding:3px 8px;border-radius:99px;background:#eef3f8;color:#425466;font-size:11px;font-weight:700}
+.investor-records{margin-top:9px;border-top:1px solid #edf0f3;padding-top:8px}
+.investor-record{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid #f1f3f5;font-size:11px}
+@media(max-width:760px){.investor-dashboard{grid-template-columns:repeat(2,minmax(0,1fr))}.investor-research-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style><body><div class="wrap"><div class="top"><div class="brand">◧ 虚拟证券交易所</div><div class="muted">模拟市场 · USD 美元</div></div><section class="hero"><div class="muted">模拟账户净资产</div><h1 id="equity">$100,000.00</h1><div class="muted">全部行情同步更新 · 本地保存 · 非真实证券交易</div></section><div id="accountStatus" class="account-status"></div><div class="metrics"><div class="card"><div class="muted">可用现金</div><div class="big" id="cash">$100,000</div></div><div class="card"><div class="muted">多空仓位规模</div><div class="big" id="value">$0</div></div><div class="card"><div class="muted">杠杆借款</div><div class="big" id="marginDebt">$0</div></div><div class="card"><div class="muted">总盈亏</div><div class="big" id="pnl">$0</div></div><div class="card"><div class="muted">市场指数</div><div class="big" id="index">1000.00</div></div></div><div class="panel" style="margin:14px 0"><div class="head">全球市场与行业快讯 <span class="small">宏观 / 产业链 / 市场结构 · 自动模拟</span></div><div id="marketNewsList" class="market-news-list"><div class="muted small">市场暂时平静。示例事件：AI 算力需求爆发带动半导体走强；芯片供应过剩则可能令半导体板块大幅回落。</div></div></div>
 <div class="panel" style="margin:14px 0">
  <div class="head">宏观经济与银行系统 <span class="small" id="bankCycleLabel">经济周期监测 · 本地模拟</span></div>
@@ -123,7 +139,15 @@
   <div class="bank-note">模拟规则：每年 240 个交易日。活期每日按浮动年利率计息；定期锁定开立时利率，到期自动转入活期；提前支取将没收已累计利息并收取本金 1% 费用。个人贷款按日计息，先偿还应计利息、再偿还本金；逾期后利率上浮。名义收益不等于实际收益，通胀可能侵蚀购买力。</div>
  </div>
 </div>
-<div class="layout"><section class="panel"><div class="head">市场行情 <span class="small" id="clock">正在启动模拟市场…</span></div><div class="pad"><input id="search" placeholder="搜索公司名称或代码"></div><table class="market-table"><thead><tr><th>公司 / 代码</th><th>价格 / 近期走势</th><th>当日涨跌幅</th></tr></thead><tbody id="stocks"></tbody></table></section><section><div class="panel"><div class="head">交易下单</div><div class="pad"><div class="muted" id="selected">请选择一只股票</div><div class="big" id="price">—</div><div class="tabs trade-tabs"><button class="btn active" id="buyTab">买入</button><button class="btn" id="sellTab">卖出</button><button class="btn" id="shortTab">做空</button><button class="btn" id="coverTab">回补</button></div><label>新开多仓杠杆倍数</label><select id="leverage"><option value="1">1× · 不借款</option><option value="2">2× · 自有资金 50%</option><option value="3">3× · 自有资金 33.3%</option><option value="5">5× · 自有资金 20%</option><option value="8">8× · 自有资金 12.5%</option><option value="10">10× · 自有资金 10%（极限）</option></select><div class="small" style="margin-top:-6px">杠杆只影响新开多仓；做空沿用 50% 初始保证金。借款年利率 8%，每个模拟交易日计息。8× / 10× 属于极高风险档位。</div><label>交易数量（整股）</label><input id="qty" type="number" min="1" step="1" value="10"><div class="small" id="estimate">预计金额：—</div><button class="btn primary" style="width:100%;margin-top:12px" id="submit">确认买入</button><div class="small" style="margin-top:10px">手续费：成交额的 0.08%，最低 $1。多头维持保证金 6%，做空维持保证金 25%；低于要求将强制平仓，净资产不大于 0 时账户破产。</div></div></div><details class="event-rates"><summary>模拟事件频率 · 每次行情刷新约 2.2 秒</summary><div class="rate-list"><span>宏观 / 行业事件池</span><span>4,745+ 种组合</span><span>公司经营事件池</span><span>3,380+ 种组合</span><span>宏观事件（每模拟年）</span><span>24 次</span><span>公司日常经营动态（每模拟年）</span><span>180 次</span><span>普通公司消息（每模拟年）</span><span>120 次</span><span>财报与业绩变化（每模拟年）</span><span>30 次</span><span>重大经营 / 监管事件（每模拟年）</span><span>18 次</span><span>公司爆红 / 崩盘（每模拟年）</span><span>6 次</span><span>系统性风险（每模拟年）</span><span>0.55 次</span><span>历史级冲击（每模拟年）</span><span>0.12 次</span><span>偶发性公司事件（每模拟年）</span><span>12 次</span><span>个股跌停（每模拟年）</span><span>4 次</span><span>全市场熔断（每模拟年）</span><span>0.15 次</span><span>牛市阶段启动（每模拟年）</span><span>20%</span><span>熊市阶段启动（每模拟年）</span><span>12%</span><span>单次刷新换算后（牛市 / 熊市）</span><span>0.000341% / 0.000196%</span><span>趋势持续时间</span><span>20～60 模拟交易日</span><span>大盘模拟交易日上涨 / 下跌概率</span><span>53% / 47%</span><span>指数长期价格回报校准（不含股息）</span><span>约 6.3% / 年</span><span>指数年化波动率校准</span><span>约 19.5%</span></div><div class="rate-list"><span>最低股价观察条件</span><span>低于 $1 连续 30 日</span><span>整改期限</span><span>120 模拟交易日</span><span>恢复上市条件</span><span>连续 10～20 日高于 $1</span><span>普通拆股评估</span><span>股价 ≥ $800 且持续 30 日</span><span>破产保护评估</span><span>持续资不抵债 / 严重现金危机</span></div><div class="small" style="margin-top:10px">事件频率按模拟年校准；事件强度分为日常、偶发、重大、主题性机会、政策性冲击和历史级冲击。严重程度决定初始价格冲击及后续延续、部分修复的时间尺度，正负新闻标签不会直接锁定股价方向。情景参考现实中常见的政策、信用、供应链、技术突破和灾害风险，但均为虚构模拟。 证券生命周期还包括低价合规整改、场外交易、普通拆股、反向拆股、破产保护、债务重整及清算。拆股不改变股东总持有价值；破产后普通股受偿顺序最后，可能被注销。 整改期间收盘价连续 10 日不高于 $0.10，或近 1 年反向拆股、近 2 年累计比例达到 250:1，也可能失去常规整改期。大盘基础收益仍以标普500长期历史统计作为模拟参照，并非未来预测。每个模拟交易日按53%概率收涨、47%概率收跌，并按长期价格回报与波动范围抽取日收益；273次刷新组成一个模拟交易日。个股还叠加公司特异性波动、基本面、新闻和牛熊周期，因此涨跌频率与幅度各不相同。玩家不会因盈利或亏损次数被暗中惩罚。240个模拟交易日 = 1个模拟年，约40小时现实运行时间。</div></details></section></div><div class="panel" style="margin-top:16px"><div class="head">每日涨跌幅排行榜 <span class="small">按上一交易日收盘表现排序</span></div><div id="dailyLeaderboard"><div class="muted small pad">首个模拟交易日尚未收盘。收盘后将自动生成全市场涨跌幅排行榜。</div></div></div><div class="panel" style="margin-top:16px"><div class="head">我的持仓 <button class="btn" id="reset">重置账户</button></div><table><thead><tr><th>公司</th><th>数量</th><th>成本价</th><th>市值</th><th>浮动盈亏</th></tr></thead><tbody id="positions"><tr><td colspan="5" class="muted">暂无持仓</td></tr></tbody></table></div><div class="panel" style="margin-top:16px"><div class="head">最近成交</div><div id="trades" class="pad muted">暂无成交记录</div></div><p class="small">本网站为纯本地虚拟股票模拟器。公司名称、证券代码、价格与事件均为虚构，不构成投资建议，也不代表真实市场报价。</p></div>
+
+<div class="panel" style="margin:14px 0">
+ <div class="head">投资能力与业绩归因 <span class="small" id="investorRank">能力评估 · 持续更新</span></div>
+ <div class="pad">
+  <div id="investorDashboard"><div class="muted small">投资能力将在交易后逐步评估。</div></div>
+  <div class="small muted" style="margin-top:9px">评分反映研究判断、买卖时机、风险控制和宏观适应能力；平仓后还会检查相对大盘表现。市场随机波动单独保留，因此好决策也可能暂时亏损，差决策也可能因运气赚钱。评分不会直接改写成交价格或给账户发放收益。</div>
+ </div>
+</div>
+<div class="layout"><section class="panel"><div class="head">市场行情 <span class="small" id="clock">正在启动模拟市场…</span></div><div class="pad"><input id="search" placeholder="搜索公司名称或代码"></div><table class="market-table"><thead><tr><th>公司 / 代码</th><th>价格 / 近期走势</th><th>当日涨跌幅</th></tr></thead><tbody id="stocks"></tbody></table></section><section><div class="panel"><div class="head">交易下单</div><div class="pad"><div class="muted" id="selected">请选择一只股票</div><div class="big" id="price">—</div><div id="investorResearchPanel"></div><div class="tabs trade-tabs"><button class="btn active" id="buyTab">买入</button><button class="btn" id="sellTab">卖出</button><button class="btn" id="shortTab">做空</button><button class="btn" id="coverTab">回补</button></div><label>新开多仓杠杆倍数</label><select id="leverage"><option value="1">1× · 不借款</option><option value="2">2× · 自有资金 50%</option><option value="3">3× · 自有资金 33.3%</option><option value="5">5× · 自有资金 20%</option><option value="8">8× · 自有资金 12.5%</option><option value="10">10× · 自有资金 10%（极限）</option></select><div class="small" style="margin-top:-6px">杠杆只影响新开多仓；做空沿用 50% 初始保证金。借款年利率 8%，每个模拟交易日计息。8× / 10× 属于极高风险档位。</div><label>交易数量（整股）</label><input id="qty" type="number" min="1" step="1" value="10"><div class="small" id="estimate">预计金额：—</div><button class="btn primary" style="width:100%;margin-top:12px" id="submit">确认买入</button><div class="small" style="margin-top:10px">手续费：成交额的 0.08%，最低 $1。多头维持保证金 6%，做空维持保证金 25%；低于要求将强制平仓，净资产不大于 0 时账户破产。</div></div></div><details class="event-rates"><summary>模拟事件频率 · 每次行情刷新约 2.2 秒</summary><div class="rate-list"><span>宏观 / 行业事件池</span><span>4,745+ 种组合</span><span>公司经营事件池</span><span>3,380+ 种组合</span><span>宏观事件（每模拟年）</span><span>24 次</span><span>公司日常经营动态（每模拟年）</span><span>180 次</span><span>普通公司消息（每模拟年）</span><span>120 次</span><span>财报与业绩变化（每模拟年）</span><span>30 次</span><span>重大经营 / 监管事件（每模拟年）</span><span>18 次</span><span>公司爆红 / 崩盘（每模拟年）</span><span>6 次</span><span>系统性风险（每模拟年）</span><span>0.55 次</span><span>历史级冲击（每模拟年）</span><span>0.12 次</span><span>偶发性公司事件（每模拟年）</span><span>12 次</span><span>个股跌停（每模拟年）</span><span>4 次</span><span>全市场熔断（每模拟年）</span><span>0.15 次</span><span>牛市阶段启动（每模拟年）</span><span>20%</span><span>熊市阶段启动（每模拟年）</span><span>12%</span><span>单次刷新换算后（牛市 / 熊市）</span><span>0.000341% / 0.000196%</span><span>趋势持续时间</span><span>20～60 模拟交易日</span><span>大盘模拟交易日上涨 / 下跌概率</span><span>53% / 47%</span><span>指数长期价格回报校准（不含股息）</span><span>约 6.3% / 年</span><span>指数年化波动率校准</span><span>约 19.5%</span></div><div class="rate-list"><span>最低股价观察条件</span><span>低于 $1 连续 30 日</span><span>整改期限</span><span>120 模拟交易日</span><span>恢复上市条件</span><span>连续 10～20 日高于 $1</span><span>普通拆股评估</span><span>股价 ≥ $800 且持续 30 日</span><span>破产保护评估</span><span>持续资不抵债 / 严重现金危机</span></div><div class="small" style="margin-top:10px">事件频率按模拟年校准；事件强度分为日常、偶发、重大、主题性机会、政策性冲击和历史级冲击。严重程度决定初始价格冲击及后续延续、部分修复的时间尺度，正负新闻标签不会直接锁定股价方向。情景参考现实中常见的政策、信用、供应链、技术突破和灾害风险，但均为虚构模拟。 证券生命周期还包括低价合规整改、场外交易、普通拆股、反向拆股、破产保护、债务重整及清算。拆股不改变股东总持有价值；破产后普通股受偿顺序最后，可能被注销。 整改期间收盘价连续 10 日不高于 $0.10，或近 1 年反向拆股、近 2 年累计比例达到 250:1，也可能失去常规整改期。大盘基础收益仍以标普500长期历史统计作为模拟参照，并非未来预测。每个模拟交易日按53%概率收涨、47%概率收跌，并按长期价格回报与波动范围抽取日收益；273次刷新组成一个模拟交易日。个股还叠加公司特异性波动、基本面、新闻和牛熊周期，因此涨跌频率与幅度各不相同。玩家不会因盈利或亏损次数被暗中惩罚。240个模拟交易日 = 1个模拟年，约40小时现实运行时间。</div></details></section></div><div class="panel" style="margin-top:16px"><div class="head">每日涨跌幅排行榜 <span class="small">按上一交易日收盘表现排序</span></div><div id="dailyLeaderboard"><div class="muted small pad">首个模拟交易日尚未收盘。收盘后将自动生成全市场涨跌幅排行榜。</div></div></div><div class="panel" style="margin-top:16px"><div class="head">我的持仓 <button class="btn" id="reset">重置账户</button></div><table><thead><tr><th>公司</th><th>数量</th><th>成本价</th><th>市值</th><th>浮动盈亏</th></tr></thead><tbody id="positions"><tr><td colspan="5" class="muted">暂无持仓</td></tr></tbody></table></div><div class="panel" style="margin-top:16px"><div class="head">最近成交</div><div id="trades" class="pad muted">暂无成交记录</div></div><p class="small">本网站为纯本地虚拟股票模拟器。公司名称、证券代码、价格与事件均为虚构，不构成投资建议，也不代表真实市场报价。</p></div>
 <div class="detail-overlay" id="detailModal" onclick="if(event.target===this)closeDetail()">
   <section class="detail-dialog">
     <div class="detail-head"><div><div class="muted small">股票详情 · 实时模拟行情</div><b id="detailName">股票名称</b> <span class="muted small" id="detailTicker"></span></div><button class="btn" onclick="closeDetail()">← 返回行情</button></div>
@@ -169,6 +193,147 @@ seed.forEach(v=>{if(!knownTickers.has(v[1])){const id=s.stocks.reduce((m,x)=>Mat
 s.stocks.forEach(x=>{ensureCompanyCorporate(x);ensureCompanyFinance(x);ensureCompanyValuation(x);initStockChart(x);if(!Number.isFinite(x.dayOpen))x.dayOpen=x.price;if(!Array.isArray(x.dayHistory))x.dayHistory=Array.from({length:Math.min(273,Math.max(0,s.dayTicks||0))+1},()=>x.price);ensureLongHistory(x);if(!Array.isArray(x.news))x.news=[];x.news=x.news.filter(n=>!['macro','extreme','black'].includes(n.kind));if(!Array.isArray(x.posts)||!x.posts.length)x.posts=createStarterPosts(x);});
 let chosen=0,side='buy',detailOpen=false,chartRange='day';s.shortHold=s.shortHold||{};s.marginHold=s.marginHold||{};s.hold=s.hold||{};s.trades=s.trades||[];s.marginInterestAccrued=Number(s.marginInterestAccrued)||0;s.bankrupt=!!s.bankrupt;s.marketRegime=s.marketRegime||null;if(!Array.isArray(s.marketNews))s.marketNews=[];const $=id=>document.getElementById(id),fmt=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),fee=n=>Math.max(1,n*.0008);
 function save(){localStorage.marketSim=JSON.stringify(s)}
+
+function ensureInvestorSystem(){
+ if(!s.investor||typeof s.investor!=='object')s.investor={};
+ const p=s.investor;
+ if(!p.version)p.version=1;
+ if(!p.longMeta)p.longMeta={};
+ if(!p.shortMeta)p.shortMeta={};
+ if(!Array.isArray(p.closedTrades))p.closedTrades=[];
+ if(!Array.isArray(p.recentDecisions))p.recentDecisions=[];
+ p.decisions=Math.max(0,Number(p.decisions)||0);
+ // 兼容更新前已存在的持仓：不给它们虚构历史能力分数。
+ Object.keys(s.hold||{}).forEach(id=>{
+  const h=s.hold[id];if(h&&h.q>0&&!p.longMeta[id])p.longMeta[id]={q:h.q,avgPrice:h.avg||0,entryDay:s.day||1,entryIndex:s.index||1000,decisionScore:50,quality:50,timing:50,risk:50,macro:50,leverage:1,legacy:true};
+ });
+ Object.keys(s.shortHold||{}).forEach(id=>{
+  const h=s.shortHold[id];if(h&&h.q>0&&!p.shortMeta[id])p.shortMeta[id]={q:h.q,avgPrice:h.avg||0,entryDay:s.day||1,entryIndex:s.index||1000,decisionScore:50,quality:50,timing:50,risk:50,macro:50,leverage:1,legacy:true};
+ });
+}
+function investorCompanyQuality(x){
+ ensureCompanyFinance(x);
+ const f=x.fin,b=f.balance||{},annual=Math.max(1,Number(f.annualRevenue)||1);
+ const growth=financeClamp(Number(f.growthRate)||0,-.08,.22);
+ const growthScore=financeClamp(50+growth*190,25,90);
+ const marginScore=financeClamp((Number(f.grossMargin)||.3)*125,20,90);
+ const debtRatio=Math.max(0,(Number(b.debt)||0)/annual);
+ const debtScore=financeClamp(88-debtRatio*48,12,92);
+ const latest=f.lastDaily||f.lastQuarter||{};
+ const rev=Math.max(1,Number(latest.revenue)||annual/240);
+ const cfRate=Number(latest.operatingCashFlow||0)/rev;
+ const cashScore=financeClamp(55+cfRate*110,10,95);
+ const technology=financeClamp(Number(f.technologyValueFactor)||1,1,8);
+ const techScore=financeClamp(48+(technology-1)*5,40,83);
+ const penalty=Math.min(32,Math.max(0,Number(f.distressDays)||0)*.75);
+ return financeClamp(growthScore*.25+marginScore*.22+debtScore*.20+cashScore*.21+techScore*.12-penalty,5,98);
+}
+function investorMomentum(x){
+ const a=Array.isArray(x.dailyHistory)&&x.dailyHistory.length?x.dailyHistory:(Array.isArray(x.longHistory)?x.longHistory:[]);
+ if(a.length<4)return 0;
+ const n=Math.min(12,a.length-1),past=Number(a[a.length-1-n])||x.price;
+ return past>0?Number(x.price)/past-1:0;
+}
+function investorMacroFit(x,side){
+ const e=s.economy||{},sector=x.sector||'工业';
+ const cyclical=['汽车','建筑','工业','消费','零售','电商','交通','传媒'].includes(sector);
+ const defensive=['医疗','水务','能源','农业'].includes(sector);
+ let score=50;
+ if((e.cycle==='expansion'||e.cycle==='recovery')&&cyclical)score+=12;
+ if((e.cycle==='recession'||e.cycle==='slowdown')&&defensive)score+=13;
+ if((e.cycle==='recession'||e.cycle==='slowdown')&&cyclical)score-=13;
+ if(Number(e.policyRate)>6&&Number(x.fin&&x.fin.balance&&x.fin.balance.debt)>Number(x.fin&&x.fin.annualRevenue)*.7)score-=10;
+ if(Number(e.inflation)>5&&['消费','零售','工业','交通'].includes(sector))score-=5;
+ return financeClamp(side==='short'?100-score:score,5,95);
+}
+function investorResearch(x,side,q,leverage){
+ ensureCompanyFinance(x);
+ const f=x.fin,v=f.valuation||{},target=Math.max(.01,Number(v.targetPrice)||x.price),price=Math.max(.01,Number(x.price)||.01);
+ const gap=Math.log(target/price),quality=investorCompanyQuality(x),direction=side==='short'?-1:1;
+ const valuation=financeClamp(50+direction*gap*115,5,95);
+ const momentum=investorMomentum(x);
+ const timing=financeClamp(57-direction*momentum*115+(direction*gap>0?5:0),5,95);
+ const macro=investorMacroFit(x,side);
+ const equity=Math.max(1,portfolioSnapshot().equity),positionValue=Math.max(0,Number(q)||0)*price;
+ const sizeRatio=positionValue/equity,sectorExposure=s.stocks.filter(z=>z.sector===x.sector).reduce((sum,z)=>sum+((s.hold[z.id]&&s.hold[z.id].q||0)+(s.shortHold[z.id]&&s.shortHold[z.id].q||0))*z.price,0)/equity;
+ let risk=96;
+ if(sizeRatio>.12)risk-=Math.min(35,(sizeRatio-.12)*75);
+ if(sizeRatio>.28)risk-=Math.min(22,(sizeRatio-.28)*90);
+ if(sectorExposure>.3)risk-=Math.min(18,(sectorExposure-.3)*55);
+ risk-=Math.max(0,(Number(leverage)||1)-1)*5.5;
+ risk=financeClamp(risk,4,98);
+ const score=financeClamp(valuation*.30+quality*.27+timing*.16+macro*.10+risk*.17,5,98);
+ return {score,valuation,quality,timing,macro,risk,gap,momentum,sizeRatio,leverage:Number(leverage)||1,target};
+}
+function investorGrade(score){
+ return score>=78?'A · 高质量决策':score>=68?'B · 相对有利':score>=55?'C · 中性偏谨慎':score>=42?'D · 风险较高':'E · 决策质量偏弱';
+}
+function investorOpenPosition(x,direction,q,research,leverage){
+ ensureInvestorSystem();
+ const key=direction==='long'?'longMeta':'shortMeta',map=s.investor[key],old=map[x.id];
+ const entry=direction==='long'?x.price:x.price;
+ const add={q,avgPrice:entry,entryDay:Number(s.day)||1,entryIndex:Number(s.index)||1000,decisionScore:research.score,quality:research.quality,timing:research.timing,risk:research.risk,macro:research.macro,leverage:Number(leverage)||1};
+ if(old&&old.q>0){
+  const total=old.q+q,weighted=k=>((Number(old[k])||0)*old.q+(Number(add[k])||0)*q)/total;
+  ['avgPrice','decisionScore','quality','timing','risk','macro','leverage','entryIndex'].forEach(k=>old[k]=weighted(k));
+  old.q=total;old.entryDay=Math.min(Number(old.entryDay)||s.day,add.entryDay);
+ }else map[x.id]=add;
+ s.investor.decisions++;
+ s.investor.recentDecisions.unshift({day:s.day,name:x.name,direction,score:research.score,grade:investorGrade(research.score)});
+ s.investor.recentDecisions=s.investor.recentDecisions.slice(0,20);
+}
+function investorClosePosition(x,direction,q,exitPrice,reason){
+ ensureInvestorSystem();
+ const key=direction==='long'?'longMeta':'shortMeta',map=s.investor[key],m=map[x.id];
+ if(!m||!(m.q>0))return;
+ const qty=Math.min(Number(q)||0,m.q);if(!(qty>0))return;
+ const price=Math.max(.0001,Number(exitPrice)||x.price),entry=Math.max(.0001,Number(m.avgPrice)||price);
+ const assetReturn=direction==='long'?price/entry-1:entry/price-1;
+ const marketReturn=(Number(s.index)||m.entryIndex||1000)/Math.max(1,Number(m.entryIndex)||1000)-1;
+ const alpha=direction==='long'?assetReturn-marketReturn:assetReturn+marketReturn;
+ const days=Math.max(1,(Number(s.day)||1)-(Number(m.entryDay)||s.day));
+ const expectedAlpha=((Number(m.decisionScore)||50)-50)*.000025*days;
+ s.investor.closedTrades.unshift({day:s.day,name:x.name,direction,qty,entry,exit:price,days,decisionScore:Number(m.decisionScore)||50,quality:Number(m.quality)||50,timing:Number(m.timing)||50,risk:Number(m.risk)||50,macro:Number(m.macro)||50,assetReturn,marketReturn,alpha,luck:alpha-expectedAlpha,reason:reason||'平仓'});
+ s.investor.closedTrades=s.investor.closedTrades.slice(0,120);
+ m.q-=qty;if(m.q<.000001)delete map[x.id];
+}
+function investorSkillSummary(){
+ ensureInvestorSystem();
+ const p=s.investor,records=p.closedTrades||[],all=[...records,...(p.recentDecisions||[]).map(d=>({decisionScore:d.score,quality:d.score,timing:d.score,risk:d.score,macro:d.score,alpha:null}))];
+ const avg=(arr,key,def=50)=>arr.length?arr.reduce((v,r)=>v+(Number(r[key])||0),0)/arr.length:def;
+ const research=avg(all,'quality'),timing=avg(all,'timing'),risk=avg(all,'risk'),macro=avg(all,'macro');
+ const outcome=records.length?records.reduce((v,r)=>v+(r.alpha>0?1:0),0)/records.length:0.5;
+ const avgAlpha=records.length?avg(records,'alpha',0):0,avgLuck=records.length?avg(records,'luck',0):0;
+ const realized=financeClamp(50+(outcome-.5)*55+financeClamp(avgAlpha*100,-15,15),5,95);
+ const weight=financeClamp(records.length/12,0,.38);
+ const overall=financeClamp((research*.30+timing*.16+risk*.22+macro*.12+realized*.20)*(1-weight)+(realized*.42+risk*.22+research*.20+macro*.08+timing*.08)*weight,5,98);
+ const rank=records.length<3?(p.decisions<5?'新手观察期':'能力评估积累中'):overall>=82?'顶尖投资者':overall>=72?'成熟投资者':overall>=61?'稳健投资者':overall>=48?'普通投资者':'高风险交易者';
+ return {research,timing,risk,macro,realized,overall,rank,records:records.length,decisions:p.decisions,avgAlpha,avgLuck,outcome};
+}
+function investorRenderDashboard(){
+ const el=$('investorDashboard');if(!el)return;
+ const v=investorSkillSummary();
+ const metric=(label,value)=>'<div class="investor-stat"><span>'+label+'</span><b>'+value.toFixed(0)+'/100</b><div class="investor-bar"><i style="width:'+financeClamp(value,0,100)+'%"></i></div></div>';
+ const luck=v.records?'<div class="small muted" style="margin-top:8px">短期运气偏差：<b class="'+(v.avgLuck>=0?'green':'red')+'">'+(v.avgLuck>=0?'+':'')+(v.avgLuck*100).toFixed(2)+' 个百分点</b> · 平仓 '+v.records+' 笔 · 相对大盘平均超额收益 <b class="'+(v.avgAlpha>=0?'green':'red')+'">'+(v.avgAlpha>=0?'+':'')+(v.avgAlpha*100).toFixed(2)+'%</b></div>':'<div class="small muted" style="margin-top:8px">尚无完整平仓样本。盈利和亏损都可能来自运气；至少完成几笔交易后才会出现结果反馈。</div>';
+ el.innerHTML='<div class="investor-dashboard">'+metric('综合能力',v.overall)+metric('基本面研究',v.research)+metric('买卖时机',v.timing)+metric('风险管理',v.risk)+metric('宏观判断',v.macro)+metric('实战表现',v.realized)+'</div><div class="small muted" style="margin-top:8px">已作出 '+v.decisions+' 次开仓决策 · 完成 '+v.records+' 笔平仓 · 当前评级：<b>'+v.rank+'</b></div>'+luck+(v.records?'<div class="investor-records"><b class="small">最近平仓复盘</b>'+(s.investor.closedTrades.slice(0,5).map(r=>'<div class="investor-record"><span>'+r.name+' · '+(r.direction==='long'?'做多':'做空')+' · '+r.days+' 日 · '+r.reason+'</span><b class="'+(r.alpha>=0?'green':'red')+'">'+(r.alpha>=0?'+':'')+(r.alpha*100).toFixed(2)+'% α</b></div>').join(''))+'</div>':'');
+ const rank=$('investorRank');if(rank)rank.textContent=v.rank+' · '+v.records+' 笔平仓样本';
+}
+function investorRenderResearch(x){
+ const el=$('investorResearchPanel');if(!el||!x)return;
+ const q=Math.max(1,Math.floor(Number($('qty')&&$('qty').value)||1)),sideNow=side==='short'?'short':'buy',lev=Math.max(1,Number($('leverage')&&$('leverage').value)||1);
+ const r=investorResearch(x,sideNow,q,lev),gap=(r.target/x.price-1)*100;
+ const label=r.score>=70?'研究信号较强':r.score>=55?'中性，需谨慎':r.score>=42?'风险偏高':'不利信号';
+ const color=r.score>=68?'green':r.score<45?'red':'muted';
+ el.innerHTML='<div class="investor-research"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:12px">投资研究终端</b><span class="investor-grade">'+investorGrade(r.score)+'</span></div><div style="font-size:13px;margin-top:6px"><b class="'+color+'">'+label+' · '+r.score.toFixed(0)+'/100</b></div><div class="investor-research-grid">'+
+ '<div class="investor-research-item"><span>基本面质量</span><b>'+r.quality.toFixed(0)+'/100</b></div>'+
+ '<div class="investor-research-item"><span>估值参考空间</span><b class="'+(gap>=0?'green':'red')+'">'+(gap>=0?'+':'')+gap.toFixed(1)+'%</b></div>'+
+ '<div class="investor-research-item"><span>宏观环境适配</span><b>'+r.macro.toFixed(0)+'/100</b></div>'+
+ '<div class="investor-research-item"><span>入场时机</span><b>'+r.timing.toFixed(0)+'/100</b></div>'+
+ '<div class="investor-research-item"><span>仓位与杠杆风险</span><b class="'+(r.risk<45?'red':'')+'">'+r.risk.toFixed(0)+'/100</b></div>'+
+ '<div class="investor-research-item"><span>近端价格动量</span><b>'+(r.momentum>=0?'+':'')+(r.momentum*100).toFixed(1)+'%</b></div>'+
+ '</div><div class="small muted" style="margin-top:7px">该评分是公开信息的模拟研究框架，不是保证收益的预测。当前参考价 '+fmt(r.target)+'；若做空，估值与择时方向会反转。增加仓位、集中持仓和高杠杆会降低风险评分。</div></div>';
+}
+
 function totalMarginDebt(){
  return Object.values(s.marginHold||{}).reduce((sum,p)=>sum+Math.max(0,Number(p&&p.debt)||0),0);
 }
@@ -199,7 +364,7 @@ function checkMarginAndLiquidate(){
   const mh=s.marginHold[id],x=s.stocks.find(v=>String(v.id)===String(id)),h=s.hold[id];
   if(!mh||!x||!h||h.q<=0||mh.q<=0)return;
   const q=Math.min(h.q,mh.q),ratio=q/Math.max(.0000001,mh.q),debt=Math.min(mh.debt||0,(mh.debt||0)*ratio);
-  const fill=x.price*.997,gross=q*fill,commission=fee(gross);
+  const fill=x.price*.997,gross=q*fill,commission=fee(gross);investorClosePosition(x,'long',q,fill,'保证金强制平仓');
   s.cash+=gross-commission-debt;
   h.q-=q;mh.q-=q;mh.debt=Math.max(0,(mh.debt||0)-debt);
   if(h.q<.000001)delete s.hold[id];
@@ -210,7 +375,7 @@ function checkMarginAndLiquidate(){
  Object.keys(s.shortHold||{}).forEach(id=>{
   const sh=s.shortHold[id],x=s.stocks.find(v=>String(v.id)===String(id));
   if(!sh||!x||sh.q<=0)return;
-  const q=sh.q,fill=x.price*1.003,gross=q*fill,commission=fee(gross);
+  const q=sh.q,fill=x.price*1.003,gross=q*fill,commission=fee(gross);investorClosePosition(x,'short',q,fill,'空头保证金强平');
   s.cash-=gross+commission;
   delete s.shortHold[id];
   closed.push(x.name+' 空头 '+q+' 股');
@@ -708,7 +873,7 @@ function render(){
  else status.style.display='none';
  const selectedCorporate=ensureCompanyCorporate(s.stocks[chosen]),selectedFrozen=isCompanyPriceFrozen(s.stocks[chosen]);
  $('submit').disabled=!!s.bankrupt||selectedFrozen;$('detailSubmit').disabled=!!s.bankrupt||selectedFrozen;
- renderMarketNews();renderDailyLeaderboard();
+ renderMarketNews();renderDailyLeaderboard();investorRenderDashboard();investorRenderResearch(s.stocks[chosen]);
  const regimeLabel=s.marketRegime&&s.marketRegime.remainingTicks>0?(s.marketRegime.type==='bull'?' · 牛市趋势 '+Math.ceil(s.marketRegime.remainingTicks/273)+' 日':' · 熊市趋势 '+Math.ceil(s.marketRegime.remainingTicks/273)+' 日'):'';$('clock').textContent='模拟第 '+s.day+' 日 · 10 分钟 / 日 · 行情每 2.2 秒更新'+regimeLabel+((s.marketHaltTicks||0)>0?' · 全市场熔断暂停 '+s.marketHaltTicks+' 次刷新':'')+(s.bankrupt?' · 账户破产 / 交易冻结':'');
  $('stocks').innerHTML=s.stocks.filter(x=>(x.name+x.ticker+x.sector).toLowerCase().includes($('search').value.toLowerCase())).map(x=>{let c=(x.price/(x.dayOpen||x.price)-1)*100,trend=c>=0?'up':'down';return '<tr onclick="pick('+x.id+')"><td><b class="market-stock-name">'+x.name+'</b><div class="market-stock-meta">'+x.ticker+' · '+x.sector+(companyCorporateLabel(x)?' · '+companyCorporateLabel(x):'')+'</div></td><td><div class="market-price-cell">'+sparkline(x)+'<b class="market-price '+trend+'">'+fmt(x.price)+'</b></div></td><td class="market-change"><span class="change-pill '+trend+'">'+(c>=0?'+':'')+c.toFixed(2)+'%</span></td></tr>'}).join('');
  let rows=[];
@@ -744,6 +909,7 @@ function trade(){
  if((s.marketHaltTicks||0)>0)return alert('全市场熔断暂停中，暂时无法交易。');
  if((x.haltTicks||0)>0)return alert('该股票触发极端行情停牌，暂时无法交易。');
  if(!q||q<1)return alert('请输入有效整股数量');
+ const preTradeResearch=(side==='buy'||side==='short')?investorResearch(x,side,q,leverage):null;
  if(side==='buy'){
   const ownCapital=gross/leverage,borrowed=gross-ownCapital;
   if(ownCapital+f>availableCash)return alert('可用现金不足：当前杠杆下需要自有保证金 '+fmt(ownCapital)+'，另需手续费 '+fmt(f)+'。');
@@ -769,6 +935,10 @@ function trade(){
   if(gross+f>s.cash)return alert('现金不足，无法完成回补。');
   s.cash-=gross+f;sh.q-=q;if(!sh.q)delete s.shortHold[x.id];
  }
+ if(side==='buy')investorOpenPosition(x,'long',q,preTradeResearch,leverage);
+ else if(side==='short')investorOpenPosition(x,'short',q,preTradeResearch,2);
+ else if(side==='sell')investorClosePosition(x,'long',q,x.price,'正常卖出');
+ else if(side==='cover')investorClosePosition(x,'short',q,x.price,'正常回补');
  const labels={buy:leverage>1?'杠杆买入 '+leverage+'×':'买入',sell:'卖出平仓',short:'做空 2×',cover:'买入回补'};
  s.trades.unshift({side:labels[side],name:x.name,q,total:gross,time:new Date().toLocaleTimeString()});
  s.marginNotice='';checkMarginAndLiquidate();save();render();
@@ -2128,7 +2298,7 @@ function tick(){
       const followThrough=(x.momentumTicks||0)>0?(x.momentumDirection||0)*(.00018+Math.random()*.00055):0;
       if((x.momentumTicks||0)>0)x.momentumTicks--;
       // 基本面估值提供有限、缓慢的方向性机会，而不是把价格强行拉回目标价。
-      const fairTarget=Number(x.fin&&x.fin.valuation&&x.fin.valuation.targetPrice),fundamentalDrift=Number.isFinite(fairTarget)&&fairTarget>0?financeClamp(Math.log(fairTarget/x.price)*.000006,-.000025,.000025):0;
+      const fairTarget=Number(x.fin&&x.fin.valuation&&x.fin.valuation.targetPrice),fundamentalGap=Number.isFinite(fairTarget)&&fairTarget>0?financeClamp(Math.log(fairTarget/x.price)*.0000075,-.00003,.00003):0;const qualityDrift=(investorCompanyQuality(x)-50)/50*.0000009,fundamentalDrift=fundamentalGap+qualityDrift;
       const eventDrift=consumeEventPricePath(x,'eventPriceShocks');
       x.price=Math.max(.01,x.price*Math.exp(marketLogMove*.7+individualMove+followThrough+fundamentalDrift+regimeDrift+eventDrift+bankMacroSectorDriftPerTick(x.sector)));
     });
@@ -2444,5 +2614,6 @@ $('bankRepayLoanBtn').onclick=bankRepayLoan;
 $('bankTerm').onchange=bankRender;
 $('bankLoanTerm').onchange=bankRender;
 $('bankLoanRateType').onchange=bankRender;
+ensureInvestorSystem();
 
-$('leverage').onchange=estimate;$('detailLeverage').onchange=updateDetailTrade;$('detailQty').oninput=updateDetailTrade;$('buyTab').onclick=()=>changeTab('buy');$('sellTab').onclick=()=>changeTab('sell');$('shortTab').onclick=()=>changeTab('short');$('coverTab').onclick=()=>changeTab('cover');$('qty').oninput=estimate;$('submit').onclick=trade;$('search').oninput=render;$('reset').onclick=()=>{if(confirm('确定清空账户并恢复初始 100,000 美元？')){localStorage.removeItem('marketSim');location.reload()}};render();bankRender();const __originalTick=tick;tick=function(){__originalTick();bankRender()};setInterval(tick,2200);</script></body></html>
+$('leverage').onchange=()=>{estimate();investorRenderResearch(s.stocks[chosen])};$('detailLeverage').onchange=updateDetailTrade;$('detailQty').oninput=updateDetailTrade;$('buyTab').onclick=()=>changeTab('buy');$('sellTab').onclick=()=>changeTab('sell');$('shortTab').onclick=()=>changeTab('short');$('coverTab').onclick=()=>changeTab('cover');$('qty').oninput=()=>{estimate();investorRenderResearch(s.stocks[chosen])};$('submit').onclick=trade;$('search').oninput=render;$('reset').onclick=()=>{if(confirm('确定清空账户并恢复初始 100,000 美元？')){localStorage.removeItem('marketSim');location.reload()}};render();bankRender();const __originalTick=tick;tick=function(){__originalTick();bankRender()};setInterval(tick,2200);</script></body></html>
