@@ -1602,7 +1602,7 @@ function ensureIntradaySessions(x){
   const today=(Array.isArray(x.dayHistory)?x.dayHistory:[]).map(Number).filter(v=>Number.isFinite(v)&&v>0).slice(-274);
   history.push({day,prices:today.length?today:[Number(x.price)||.01],complete:false,current:true,source:'live'});
   x.intradaySessions=history.slice(-7);x.intradaySessionsVersion=2;
- }else if(!isIndependentIPO(x)&&(!Array.isArray(x.intradaySessions)||x.intradaySessionsVersion!==3)){
+ }else if(!isIndependentIPO(x)&&(!Array.isArray(x.intradaySessions)||x.intradaySessionsVersion!==4)){
   // Original launch companies may have a simulated pre-game market history.
   // Build six historical intraday sessions from their seeded longHistory, then append today's live tape.
   const long=(Array.isArray(x.longHistory)?x.longHistory:[]).map(Number).filter(v=>Number.isFinite(v)&&v>0);
@@ -1624,7 +1624,7 @@ function ensureIntradaySessions(x){
   const today=(Array.isArray(x.dayHistory)?x.dayHistory:[]).map(Number).filter(v=>Number.isFinite(v)&&v>0).slice(-274);
   sessions.push({day,prices:today.length?today:[Number(x.price)||.01],complete:false,current:true,simulatedHistory:false,source:'live'});
   x.intradaySessions=sessions.slice(-7);
-  x.intradaySessionsVersion=3;
+  x.intradaySessionsVersion=4;
  }else if(!Array.isArray(x.intradaySessions)){
   x.intradaySessions=[{day,prices:[Number(x.price)||.01],complete:false,current:true}];
  }
