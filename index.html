@@ -175,9 +175,9 @@ html{scroll-behavior:auto}
 /* Larger, right-weighted mobile market charts */
 .detail-dialog #lineChart,.detail-dialog #intradayVolumeChart{width:calc(100% + 8px);margin-left:-4px;margin-right:-4px}
 .detail-dialog #lineChart{min-height:0}
-.detail-dialog .detail-price-svg{width:100%;height:auto;max-width:none}
-.detail-dialog .detail-volume-svg{width:100%;height:auto;max-width:none}
-.detail-dialog .detail-chart-axis{font:13px system-ui,sans-serif;fill:#78838e}
+.detail-dialog .detail-price-svg{display:block;width:100%;height:auto;max-width:none;min-height:0}
+.detail-dialog .detail-volume-svg{display:block;width:100%;height:auto;max-width:none;min-height:0}
+.detail-dialog .detail-chart-axis{font:15px system-ui,sans-serif;fill:#65717d;font-weight:550}
 .detail-dialog .detail-volume-caption{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;margin:9px 0 2px;color:#7b8794;font-size:12px}
 .detail-dialog .detail-volume-caption b{color:#394653;font-size:14px;font-variant-numeric:tabular-nums}
 .detail-dialog .detail-volume-caption span{margin-left:auto;color:#98a1aa;font-size:10px}
@@ -1198,8 +1198,8 @@ function lineChartSvg(values,dayOpen,range,vwapValues){
  }else{
   const mn=Math.min(...a),mx=Math.max(...a),span=mx-mn||Math.max(1,mx*.02);
   low=mn-span*.12;high=mx+span*.12;
-  labels=range==='3d'?[['较早',0],['前一日',.33],['昨日',.67],['当前',1]]:
-   range==='week'?[['较早',0],['5日前',.28],['3日前',.57],['昨日',.85],['当前',1]]:
+  labels=range==='3d'?[['3日前',0],['2日前',.33],['昨日',.67],['当前',1]]:
+   range==='week'?[['7日前',0],['5日前',.28],['3日前',.57],['昨日',.85],['当前',1]]:
    range==='month'?[['约30日前',0],['3周前',.25],['2周前',.5],['1周前',.75],['当前',1]]:
    range==='year'?[['约1年前',0],['9个月前',.25],['6个月前',.5],['3个月前',.75],['当前',1]]:
    [['历史起点',0],['较早',.25],['中段',.5],['近期',.75],['当前',1]];
@@ -1303,47 +1303,61 @@ function updateDetail(){
   $('detailName').textContent=x.name;$('detailTicker').textContent=x.ticker+' · '+x.sector;
   $('detailPrice').textContent=fmt(x.price);$('detailChange').textContent=(change>=0?'+':'')+change.toFixed(2)+'%';
   $('detailChange').className=change>=0?'green':'red';$('detailMeta').textContent='相对当日开盘价 '+(change>=0?'+':'')+change.toFixed(2)+'% · 价格按模拟撮合更新';
-  const ranges={day:{title:'当天',hint:'0–10 分钟 · 2.2 秒一次报价'},'3d':{title:'最近 3 天',hint:'最近 2 个已完成交易日收盘价 + 当日盘中走势'},week:{title:'最近一周',hint:'最近 6 个已完成交易日收盘价 + 当日盘中走势'},month:{title:'最近一个月',hint:'每日收盘价 · 最多 30 个交易日'},year:{title:'最近一年',hint:'每日收盘价 · 最多 252 个交易日'},all:{title:'全部历史',hint:'从可用历史记录开始展示'}};
+  const ranges={
+   day:{title:'当天',hint:'盘中逐次报价 · 固定完整交易时段'},
+   '3d':{title:'最近 3 天',hint:'最多 819 次盘中报价 · 最近 3 个模拟交易日'},
+   week:{title:'最近一周',hint:'最多 1,911 次盘中报价 · 最近 7 个模拟交易日'},
+   month:{title:'最近一个月',hint:'每日收盘价 · 最多 30 个交易日'},
+   year:{title:'最近一年',hint:'每日收盘价 · 最多 252 个交易日'},
+   all:{title:'全部历史',hint:'从可用历史记录开始展示'}
+  };
   let chartValues,chartBase=x.dayOpen||x.price;
-  if(chartRange==='day')chartValues=x.dayHistory||[x.price];
-  else if(chartRange==='3d'||chartRange==='week'){
-   // Build each range from completed daily closes plus today's intraday tape.
-   // Older versions only retained a short intraday buffer, so 3d/week could
-   // accidentally render the exact same single-session series.
-   const completed=Array.isArray(x.dailyHistory)?x.dailyHistory.slice(0, -1):[];
-   const days=chartRange==='3d'?2:6;
-   const priorCloses=completed.slice(-days).map(Number).filter(v=>Number.isFinite(v)&&v>0);
-   const today=Array.isArray(x.dayHistory)?x.dayHistory.map(Number).filter(v=>Number.isFinite(v)&&v>0):[];
-   chartValues=priorCloses.concat(today);
+  const validPrices=a=>(Array.isArray(a)?a:[]).map(Number).filter(v=>Number.isFinite(v)&&v>0);
+  if(chartRange==='day'){
+   chartValues=validPrices(x.dayHistory);
    if(!chartValues.length)chartValues=[Number(x.price)||chartBase];
-   if(Math.abs(Number(chartValues[chartValues.length-1])-Number(x.price))>1e-10)chartValues.push(Number(x.price)||chartBase);
-   chartBase=chartValues[0]||x.price;
+  }else if(chartRange==='3d'||chartRange==='week'){
+   const tape=validPrices(ensureIntradayHistory(x));
+   const limit=chartRange==='3d'?819:1911;
+   chartValues=tape.slice(-limit);
+   if(!chartValues.length){
+    const completed=validPrices(x.dailyHistory).slice(-(chartRange==='3d'?2:6));
+    chartValues=completed.concat(validPrices(x.dayHistory));
+   }
+   if(!chartValues.length)chartValues=[Number(x.price)||chartBase];
+   const latest=Number(x.price)||chartBase;
+   if(Math.abs(chartValues[chartValues.length-1]-latest)>1e-10)chartValues.push(latest);
+   chartBase=chartValues[0]||latest;
   }else{
-   const storedHistory=isIndependentIPO(x)?(x.dailyHistory||[]):(x.longHistory||[]);
-   const all=storedHistory.concat([x.price]);
+   const storedHistory=isIndependentIPO(x)?validPrices(x.dailyHistory):validPrices(x.longHistory);
+   const all=storedHistory.concat([Number(x.price)||chartBase]);
    const limits={month:30,year:252,all:all.length};
    chartValues=all.slice(-Math.max(1,limits[chartRange]||all.length));
    chartBase=chartValues[0]||x.price;
   }
-  $('lineChartTitle').textContent='价格走势 · '+ranges[chartRange].title;$('lineChartHint').textContent=ranges[chartRange].hint;
+  $('lineChartTitle').textContent='价格走势 · '+ranges[chartRange].title;
+  $('lineChartHint').textContent=ranges[chartRange].hint;
   const ipoHistoryCount=(x.dailyHistory||[]).length+(chartRange==='day'?0:1);
   $('lineChartLegend').textContent=chartRange==='day'
-   ?'蓝线为盘中价格，橙线为成交量加权均价 VWAP，灰色虚线为前收盘价；下方显示逐笔区间成交量。'
+   ?'蓝线为盘中价格，橙线为成交量加权均价 VWAP，灰色虚线为前收盘价；下方显示逐次区间成交量。'
    :(chartRange==='3d'||chartRange==='week')
-    ?(isIndependentIPO(x)?'仅使用上市后已完成交易日收盘价及当日盘中报价；橙线为短周期移动平均。':'蓝线连接已完成交易日收盘价与当日盘中报价，橙线为短周期移动平均；不同周期使用不同交易日范围。')
+    ?(isIndependentIPO(x)?'蓝线只使用上市后的盘中报价，橙线为短周期移动平均；历史长度受实际上市时间限制。':'蓝线为连续盘中模拟报价，橙线为短周期移动平均；3 天和一周分别使用不同长度的报价记录。')
     :(isIndependentIPO(x)?'仅显示上市后已完成的 '+Math.max(1,ipoHistoryCount)+' 个模拟交易日收盘记录；上市前没有公开市场成交历史。':'每个点代表一个模拟交易日；原始种子公司的早期参考曲线为系统生成数据，之后持续记录实际模拟行情。');
   document.querySelectorAll('.chart-range-tabs [data-range]').forEach(el=>el.classList.toggle('active',el.dataset.range===chartRange));
-  updateDetailTrade();$('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange);
+  updateDetailTrade();
+  $('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange);
   const volumePanel=$('intradayVolumeChart');
   if(volumePanel){
    if(chartRange==='day'){
     const volumes=Array.isArray(x.dayVolumeHistory)?x.dayVolumeHistory.slice(-chartValues.length):[];
     const vwap=Array.isArray(x.dayVwapHistory)?x.dayVwapHistory.slice(-chartValues.length):[];
     $('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange,vwap);
-    volumePanel.style.display='block';volumePanel.innerHTML=intradayVolumeSvg(volumes,chartValues);
+    volumePanel.style.display='block';
+    volumePanel.innerHTML=intradayVolumeSvg(volumes,chartValues);
    }else{volumePanel.style.display='none';volumePanel.innerHTML='';}
   }
-  $('candleChart').innerHTML=candleChartSvg(x.candles);renderCommunity(x);renderStockNews(x);
+  $('candleChart').innerHTML=candleChartSvg(x.candles);
+  renderCommunity(x);renderStockNews(x);
 }
 function detailTradeSide(v){changeTab(v);updateDetailTrade();}
 function updateDetailTrade(){
