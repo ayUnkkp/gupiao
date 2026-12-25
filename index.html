@@ -3019,8 +3019,9 @@ function bankInstitutionSnapshot(){
  const equity=totalAssets-totalLiabilities;
  const riskWeightedAssets=Math.max(1,b.commercialLoanBook+b.retailLoanBook+b.securities*.20);
  const capitalAdequacyRatio=equity/riskWeightedAssets*100;
- const liquidAssets=Math.max(0,b.cashReserves)+Math.max(0,b.securities)*.85;
- const expected30DayOutflow=Math.max(1,b.externalDeposits*(.015+(Number(s.economy.bankStress)||0)*.00055)+Math.max(0,b.demand)*.04+b.timeDeposits.reduce((v,d)=>v+(Number(d.principal)||0)*(Number(d.maturityDay)<=Number(s.day)+30?.12:.015),0));
+ const liquidAssets=Math.max(0,b.cashReserves)+Math.max(0,b.securities)*.30;
+ const stressRunoff=.12+(Number(s.economy.bankStress)||0)*.0012;
+ const expected30DayOutflow=Math.max(1,b.externalDeposits*stressRunoff+b.wholesaleFunding*.25+Math.max(0,b.demand)*.04+b.timeDeposits.reduce((v,d)=>v+(Number(d.principal)||0)*(Number(d.maturityDay)<=Number(s.day)+30?.12:.015),0));
  const liquidityCoverageRatio=liquidAssets/expected30DayOutflow*100;
  b.capitalAdequacyRatio=capitalAdequacyRatio;
  b.liquidityCoverageRatio=liquidityCoverageRatio;
@@ -3153,7 +3154,7 @@ function bankApplyMacroShock(event){
 }
 
 const globalCrisisCatalog=[
- {id:'credit',title:'全球金融与信贷危机',reference:'2007–2009 年全球金融危机：批发融资冻结、资产负债表收缩与信用紧缩',channel:'银行融资、信用利差、企业再融资与家庭消费',winners:['医疗','水务'],beneficiaries:[],losers:['金融','工业','科技','消费','零售','建筑','汽车'],indexShock:[-.092,-.052],energyShock:0,foodShock:0,inflationShock:-.018,creditShock:1.65,bankShock:17,gdpShock:1.75,unemploymentShock:.60,supplyShock:2,healthShock:0,acute:[10,19],recession:[35,72],stabilization:[25,45],recovery:[65,135],inflationDaily:-.012,spreadDaily:.018,bankDaily:.24},
+ {id:'credit',title:'全球金融与信贷危机',reference:'2007–2009 年全球金融危机：批发融资冻结、资产负债表收缩与信用紧缩',channel:'银行融资、信用利差、企业再融资与家庭消费',winners:['医疗','水务'],beneficiaries:[],losers:['金融','工业','科技','消费','零售','建筑','汽车'],indexShock:[-.092,-.052],energyShock:0,foodShock:0,inflationShock:-.018,creditShock:1.65,bankShock:17,gdpShock:2.05,unemploymentShock:.85,supplyShock:2,healthShock:0,acute:[10,19],recession:[35,72],stabilization:[25,45],recovery:[65,135],inflationDaily:-.012,spreadDaily:.018,bankDaily:.24},
  {id:'pandemic',title:'全球公共卫生紧急状态',reference:'2020 年 COVID-19 冲击：封控、服务消费骤降、供应链中断与政策支持',channel:'劳动力供给、线下需求、医疗系统、跨境旅行与财政支持',winners:['医疗'],beneficiaries:['医疗','电商'],losers:['交通','零售','消费','汽车','工业','能源'],indexShock:[-.112,-.058],energyShock:-.07,foodShock:.04,inflationShock:-.12,creditShock:.72,bankShock:8,gdpShock:1.85,unemploymentShock:1.15,supplyShock:10,healthShock:24,acute:[12,23],recession:[30,65],stabilization:[25,50],recovery:[75,155],inflationDaily:-.028,spreadDaily:.009,bankDaily:.12},
  {id:'energy',title:'全球能源供应与运输危机',reference:'1970 年代石油供应冲击及现代能源运输中断的供给侧传导',channel:'能源价格、运输保险、制造成本、食品价格与实际购买力',winners:[],beneficiaries:['能源'],losers:['交通','工业','农业','消费','零售','电商','汽车'],indexShock:[-.078,-.032],energyShock:.32,foodShock:.06,inflationShock:.48,creditShock:.42,bankShock:5,gdpShock:.85,unemploymentShock:.30,supplyShock:20,healthShock:0,acute:[9,17],recession:[28,60],stabilization:[25,45],recovery:[65,125],inflationDaily:.034,spreadDaily:.006,bankDaily:.08},
  {id:'sovereign',title:'主权债务与银行体系危机',reference:'欧元区主权债务危机及历次主权—银行风险反馈',channel:'国债风险溢价、银行资产质量、政府融资成本与企业信贷',winners:['医疗','水务'],losers:['金融','建筑','工业','消费','零售','交通'],indexShock:[-.125,-.068],energyShock:0,foodShock:0,inflationShock:-.04,creditShock:2.05,bankShock:21,gdpShock:1.65,unemploymentShock:.72,supplyShock:1,healthShock:0,acute:[12,21],recession:[45,85],stabilization:[30,55],recovery:[80,160],inflationDaily:-.014,spreadDaily:.022,bankDaily:.29},
