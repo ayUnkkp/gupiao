@@ -300,7 +300,7 @@ function ensureCompanyValuation(x){
   baseGrowthRate:Number(f.growthRate)||0,
   baseDebtRatio:Math.max(0,(Number(b.debt)||0)/annualRevenue),
   baseCashRatio:Math.max(0,(Number(b.cash)||0)/annualRevenue),
-  targetPrice:Math.max(.01,Number(x.price)||.5),
+  targetPrice:Math.max(.01,Number(x.price)||.01),
   lastUpdatedDay:Math.max(1,Number(s.day)||1),
   annualizedRevenue:annualRevenue,
   annualizedNetIncome:annualRevenue*expectedCompanyNetMargin(x),
