@@ -426,6 +426,7 @@ function settleBusinessDay(dayNumber){
  let settled=0,errors=0;
  s.stocks.forEach(x=>{if(ensureCompanyCorporate(x).status==='liquidated'){settled++;return}if(settleCompanyFinanceDay(x,dayNumber)){settled++}else if(x.fin&&x.fin.lastBalanceCheck!==undefined&&Math.abs(x.fin.lastBalanceCheck)>=.01){errors++}refreshCompanyValuation(x,dayNumber)});
  processCompanyCorporateActions(dayNumber);
+ processTechnologyInnovationDay(dayNumber);
  s.financeAudit={lastDay:dayNumber,companies:settled,balanceErrors:errors};
 }
 function renderCompanyFinance(x){
@@ -884,6 +885,73 @@ function resolveCompanyRestructuring(x,dayNumber){
  pushEvent('公司重整结果','bankruptcy',c.status==='otc'?x.name+'完成重整并转入场外交易':x.name+'清算完成，普通股注销',c.status==='otc'?'公司已完成债务重整，旧股大幅稀释并暂时在场外市场交易。':'公司清算后普通股被注销，原股票停止交易。');
  return c.status;
 }
+const techInnovationProfiles={
+ '科技':[
+  {name:'端侧 AI 推理芯片',breakthrough:'公司完成低功耗端侧 AI 推理芯片工程样片，内部测试显示单位功耗推理性能较上一代明显改善。',verify:'独立实验室复测了能效与稳定性指标，关键数据与公司披露基本一致。',pilot:'两家设备制造商启动小批量验证，采购规模仍取决于终端产品上市计划。',scale:'公司完成首批量产线认证，但初期良率和单位成本仍存在爬坡压力。',commercial:'新平台开始贡献实际销售收入，客户复购情况将决定后续增长质量。'},
+  {name:'企业级 AI 软件平台',breakthrough:'公司发布新一代企业级 AI 工作流平台，在有限客户环境中展示了自动化处理能力。',verify:'第三方安全机构完成渗透测试与合规评估，部分性能指标得到验证。',pilot:'多家企业客户签署付费试点协议，实际部署范围仍处于评估阶段。',scale:'平台正式开放商业部署，实施团队和云服务成本成为扩张关键。',commercial:'续费率与订阅收入开始体现产品商业价值，但客户集中度仍需观察。'}
+ ],
+ '半导体':[
+  {name:'先进封装与芯粒互连技术',breakthrough:'公司完成新一代芯粒互连工程样品，展示更高带宽和更低互连功耗的潜力。',verify:'第三方测试完成关键电气性能验证，长期可靠性测试仍在进行。',pilot:'两家芯片设计企业启动联合验证，尚未形成大规模采购承诺。',scale:'公司通过客户工艺认证并启动小批量生产，良率和设备利用率仍待提升。',commercial:'先进封装业务开始形成持续订单，产能扩张需要更多资本投入。'},
+  {name:'新一代功率半导体材料',breakthrough:'公司宣布新材料器件样品达到预定电压与损耗指标，实验室数据优于现有产品。',verify:'独立机构完成部分性能测试，极端环境寿命与批次一致性尚未全部验证。',pilot:'工业电源和汽车零部件客户开始送样验证，车规认证周期较长。',scale:'试产线进入客户审核阶段，生产良率和材料供应稳定性成为主要挑战。',commercial:'首批产品进入商业交付，规模化利润仍取决于成本下降速度。'}
+ ],
+ '能源':[{name:'高能量密度电池体系',breakthrough:'公司公布新型电池样品测试结果，能量密度和快充性能出现阶段性改善。',verify:'第三方实验室复核部分测试数据，循环寿命、安全性与温度适应性仍需长期验证。',pilot:'汽车或储能客户接收样品并启动验证，距离定点采购仍有多个审批环节。',scale:'中试线开始运行，材料成本、生产良率和一致性尚未达到成熟量产水平。',commercial:'产品开始小规模交付，实际毛利率和客户复购将决定商业化前景。'}],
+ '医疗':[{name:'新型精准诊断技术',breakthrough:'公司公布新型诊断平台的早期研究结果，显示出改善检测灵敏度的潜力。',verify:'独立研究中心复核部分数据，临床适用性和不同人群表现仍需扩大样本验证。',pilot:'医院研究中心启动多点临床验证，监管申报材料仍在准备。',scale:'公司完成关键注册或合规节点，商业推广仍取决于支付方和医院采购。',commercial:'产品开始形成诊断服务收入，检测量、报销政策和单位经济性仍需观察。'}]
+};
+function techEligibleCompanies(){return s.stocks.filter(x=>['科技','半导体','能源','医疗','工业'].includes(x.sector)&&!isCompanyPriceFrozen(x)&&!(x.techProject&&x.techProject.active));}
+function techProjectNews(x,level,title,detail,sentiment,move){
+ pushStockNews(x,level,'technology',title,detail,sentiment);
+ if(move){x.prev=x.price;x.price=Math.max(.01,x.price*(1+move));queueEventPricePath(x,'eventPriceShocks',move,'major');x.momentumTicks=Math.max(x.momentumTicks||0,90+Math.floor(Math.random()*90));x.momentumDirection=move>=0?1:-1;}
+}
+function startTechnologyBreakthrough(){
+ const pool=techEligibleCompanies();if(!pool.length)return false;
+ const x=pool[Math.floor(Math.random()*pool.length)],profiles=techInnovationProfiles[x.sector]||techInnovationProfiles['科技'];
+ const profile=profiles[Math.floor(Math.random()*profiles.length)];
+ x.techProject={active:true,profile:profile.name,stage:'research',stageDay:Number(s.day)||1,stageDuration:18+Math.floor(Math.random()*43),startedDay:Number(s.day)||1,quality:.45+Math.random()*.35,history:[]};
+ techProjectNews(x,'研发进展',x.name+'启动'+profile.name+'研发项目',profile.breakthrough+' 公司已批准专项研发预算。项目仍处于工程验证早期，距离商业化尚有较长周期。','正向消息',.012+Math.random()*.028);
+ pushEvent('科技研发','technology',x.name+'启动'+profile.name+'研发项目','公司披露研发项目进入工程样品阶段。技术指标尚未经过完整独立验证，量产良率、客户采用和融资能力均存在不确定性。');
+ return true;
+}
+function advanceTechnologyProject(x,dayNumber){
+ const p=x.techProject;if(!p||!p.active||isCompanyPriceFrozen(x))return;
+ if(dayNumber-(Number(p.stageDay)||dayNumber)<(Number(p.stageDuration)||30))return;
+ const f=x.fin||{},b=f.balance||{},cashRatio=b.cash/Math.max(1,(f.annualRevenue||1)/240*30);
+ const stages=['research','verification','pilot','scale','commercial'],idx=stages.indexOf(p.stage);
+ if(idx<0){p.active=false;return;}
+ const stage=p.stage,quality=Number(p.quality)||.5;
+ const failureOdds={research:.13,verification:.24,pilot:.28,scale:.34,commercial:.20};
+ const failureChance=Math.max(.06,Math.min(.62,failureOdds[stage]+(cashRatio<.5?.12:cashRatio<1?.06:0)+(quality<.55?.10:0)));
+ if(Math.random()<failureChance){
+  p.active=false;p.stage='failed';p.resolvedDay=dayNumber;
+  const severity=.035+Math.random()*.075;
+  techProjectNews(x,'研发风险',x.name+'的'+p.profile+'项目未能通过阶段评审','项目阶段性评估未达到内部继续投入标准。公司将重新审查研发预算、技术路线及合作安排，已发生的研发支出可能无法收回。','负面消息',-severity);
+  if(f.operatingEffects)f.operatingEffects.push({label:p.profile+'项目延期及研发减值',category:'technology',startDay:dayNumber,endDay:dayNumber+35,demandPct:-.035,sgaPct:.035});
+  pushEvent('研发项目受挫','technology',x.name+p.profile+'项目暂缓','项目未通过当前阶段评审，公司暂停后续扩张计划。技术路线仍可能调整，但商业化时间表将延后。');
+  return;
+ }
+ const next=stages[idx+1],moves={verification:.025+Math.random()*.045,pilot:.035+Math.random()*.065,scale:.045+Math.random()*.085,commercial:.06+Math.random()*.12};
+ const titles={research:'完成工程样品阶段评审',verification:'通过独立技术验证',pilot:'获得客户试点验证',scale:'完成小批量生产认证',commercial:'实现初步商业化交付'};
+ const details={
+  research:'项目团队完成工程样品阶段评审，部分关键指标达到内部目标。公司决定继续投入，但样品性能不代表量产产品表现。',
+  verification:'项目已通过独立技术测试的关键项目。长期可靠性、批次一致性及客户实际使用表现仍需持续验证。',
+  pilot:'客户完成首轮试点验证，并同意进入下一轮测试或小批量评估。试点不构成长期采购承诺，最终订单仍取决于客户预算与产品规划。',
+  scale:'公司完成小批量生产线的阶段性认证，已开始评估生产良率、单位成本、设备利用率和供应链稳定性。',
+  commercial:'公司披露首批商业化交付已确认收入。后续增长仍取决于客户复购、毛利率、现金回款和竞争者跟进。'
+ };
+ techProjectNews(x,'技术里程碑',x.name+p.profile+titles[stage],details[stage],'正向消息',moves[stage]||.02);
+ p.history.push({stage,day:dayNumber,result:'passed'});p.stage=next||'completed';p.stageDay=dayNumber;
+ const durations={verification:16+Math.floor(Math.random()*35),pilot:25+Math.floor(Math.random()*65),scale:35+Math.floor(Math.random()*100),commercial:45+Math.floor(Math.random()*120)};
+ p.stageDuration=next?(durations[next]||0):0;p.quality=Math.min(.98,quality+.05+Math.random()*.12);
+ if(stage==='scale'){
+  f.capexRate=Math.min(.22,(Number(f.capexRate)||.06)+.025);f.researchRate=Math.max(.02,(Number(f.researchRate)||.08)*.9);
+  if(f.operatingEffects)f.operatingEffects.push({label:p.profile+'试产及量产爬坡',category:'technology',startDay:dayNumber,endDay:dayNumber+90,demandPct:.045,cogsRateDelta:.025,capexPct:.22});
+ }
+ if(stage==='commercial'){
+  p.active=false;p.resolvedDay=dayNumber;f.growthRate=Math.min(.65,(Number(f.growthRate)||.04)+.035);f.demandIndex=Math.min(1.22,(Number(f.demandIndex)||1)+.055);
+  if(f.operatingEffects)f.operatingEffects.push({label:p.profile+'商业化订单',category:'technology',startDay:dayNumber,endDay:dayNumber+180,demandPct:.12,cogsRateDelta:-.012,collectionDelta:.015});
+ }
+}
+function processTechnologyInnovationDay(dayNumber){s.stocks.forEach(x=>advanceTechnologyProject(x,dayNumber));}
+
 function recentReverseSplitExposure(c,dayNumber){
  const history=(c.reverseSplitHistory||[]).filter(e=>Number(e.day)>dayNumber-480&&Number(e.day)<=dayNumber);
  const recentYear=history.some(e=>Number(e.day)>dayNumber-240);
@@ -1422,11 +1490,12 @@ function rollMarketEvent(){
   if(cycleDraw<bullProbability){triggerMarketCycle(true);return}
   if(cycleDraw<bullProbability+bearProbability){triggerMarketCycle(false);return}
  }
- const rates=[['ipo',12],['viral',6],['macro',24],['circuit',.15],['limit',4],['historical',.12],['black',.55],['sporadic',12],['major',18],['earnings',30],['routine',180],['ordinary',120]];
+ const rates=[['innovation',2],['ipo',12],['viral',6],['macro',24],['circuit',.15],['limit',4],['historical',.12],['black',.55],['sporadic',12],['major',18],['earnings',30],['routine',180],['ordinary',120]];
  let draw=Math.random();
  for(const [kind,annualCount] of rates){
   const p=eventChancePerSimYear(annualCount);
   if(draw>=p){draw-=p;continue}
+  if(kind==='innovation'){startTechnologyBreakthrough();return}
   if(kind==='ipo'){listNewCompany();return}
   if(kind==='viral'){triggerViralShock();return}
   if(kind==='macro'){triggerMacroEvent();return}
