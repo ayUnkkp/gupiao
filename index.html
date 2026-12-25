@@ -1160,7 +1160,8 @@ function lineChartSvg(values,dayOpen,range,vwapValues){
   if(range==='day'){const mn=Math.min(...a),mx=Math.max(...a),raw=mx-mn,pad=Math.max(raw*.16,dayOpen*.0015);low=Math.min(mn-pad,dayOpen-dayOpen*.0008);high=Math.max(mx+pad,dayOpen+dayOpen*.0008);labels=[['09:30',0],['10:30',.25],['12:00',.5],['14:00',.75],['16:00',1]];}
   else{const mn=Math.min(...a),mx=Math.max(...a),span=mx-mn||Math.max(1,mx*.02);low=mn-span*.12;high=mx+span*.12;labels=range==='3d'?[['较早',0],['前一日',.33],['昨日',.67],['当前',1]]:range==='week'?[['较早',0],['5日前',.28],['3日前',.57],['昨日',.85],['当前',1]]:range==='month'?[['约30日前',0],['3周前',.25],['2周前',.5],['1周前',.75],['当前',1]]:range==='year'?[['约1年前',0],['9个月前',.25],['6个月前',.5],['3个月前',.75],['当前',1]]:[['历史起点',0],['较早',.25],['中段',.5],['近期',.75],['当前',1]];}
   const span=high-low||1,x=t=>padL+t*(w-padL-padR),y=v=>h-padB-Math.max(0,Math.min(1,(v-low)/span))*(h-padT-padB);
-  const xAt=i=>x(i/Math.max(1,a.length-1));
+  // Intraday chart uses the full 273-tick session as a fixed X-axis; do not stretch partial-day data to the right edge.
+  const xAt=i=>x(range==='day'?Math.min(1,Math.max(0,i)/273):i/Math.max(1,a.length-1));
   let grid=[0,1,2,3,4].map(i=>{let gy=padT+i*(h-padT-padB)/4,val=high-i*span/4;return '<line x1="'+padL+'" y1="'+gy+'" x2="'+(w-padR)+'" y2="'+gy+'" stroke="#edf0f3"/><text x="3" y="'+(gy+4)+'" class="chart-axis">'+fmt(val)+'</text>';}).join('');
   let ticks=labels.map(([t,v])=>'<text x="'+x(v)+'" y="'+(h-8)+'" text-anchor="middle" class="chart-axis">'+t+'</text>').join('');
   const path=a.map((v,i)=>(i?'L':'M')+xAt(i).toFixed(1)+' '+y(v).toFixed(1)).join(' ');
