@@ -1126,7 +1126,7 @@ function trade(executionPrice,silent){
  const availableCash=portfolioSnapshot().availableCash;
  if(s.bankrupt)return fail('账户已破产，交易权限已冻结。');
  if((s.marketHaltTicks||0)>0||s.marketResumePending)return fail('全市场熔断或重新开市撮合阶段，暂时无法交易。');
- if((x.haltTicks||0)>0)return fail('该股票触发极端行情停牌，暂时无法交易。');
+ if((x.haltTicks||0)>0||x.luldResumePending)return fail('该股票处于动态价格带暂停或重新开市撮合阶段，暂时无法交易。');
  if(!q||q<1||!Number.isFinite(fillPrice)||fillPrice<=0)return fail('请输入有效整股数量和价格。');
  const preTradeResearch=(side==='buy'||side==='short')?investorResearch(x,side,q,leverage):null;
  if(side==='buy'){
@@ -2843,8 +2843,8 @@ function rollMarketEvent(){
   }
   if(kind==='limit'){
    const x=randomStock(),drop=.07+Math.random()*.06,actual=applyEventPriceMove(x,-drop,5,12);
-   pushStockNews(x,'异常波动观察','halt',x.name+'：价格快速触及动态价格带','盘中出现集中卖单，买卖报价短时间内明显失衡，价格触及模拟个股异常波动暂停条件。交易所暂停该证券交易，等待报价恢复和重新撮合。本次暂停本身不代表公司被调查或经营事实发生变化。','负面消息');
-   pushEvent('个股波动暂停','extreme',x.name+'触发个股异常波动暂停','订单簿流动性短时枯竭，股价快速偏离近期参考价格，交易暂停后将重新进行价格发现。单次冲击约 '+(actual*100).toFixed(1)+'%。');return;
+   pushStockNews(x,'异常波动观察','halt',x.name+'：短时价格波动扩大','盘中出现集中买卖单，报价相对近期参考价格快速偏离。交易系统正在监测动态价格带；只有在价格持续触及边界且无法恢复撮合时，才会按规则触发个股临时暂停。本次价格变化约 '+(actual*100).toFixed(1)+'%，不代表公司经营事实发生变化。','负面消息');
+   pushEvent('个股异常波动观察','extreme',x.name+'出现异常价格波动监测','股价快速偏离近期参考价格，系统开始监测动态价格带与报价恢复情况；若连续触及边界，将按模拟 LULD 规则暂停约 4 个 tick。单次冲击约 '+(actual*100).toFixed(1)+'%。');return;
   }
   if(kind==='black'){
    ensureGlobalCrisisSystem();
