@@ -704,35 +704,17 @@ function ensureCompanyIdentity(x){
 s.stocks.forEach(ensureCompanyIdentity);
 function companyVoice(x){ensureCompanyIdentity(x);return companyVoices[x.identity.voiceIndex]||companyVoices[0]}
 function companySpecificStatement(x,headline,baseDetail,bias){
+ ensureCompanyIdentity(x);
  const choose=a=>a[Math.floor(Math.random()*a.length)];
- const id=x.identity,v=companyVoice(x),positive=bias>0,negative=bias<0;
- const outcomes=positive?[
-  '该产品近期询价明显增加，但公司仍按已确认订单安排交付。',
-  '团队正在评估扩产方案，尚未批准超出预算的长期固定投入。',
-  '现有客户已收到交付排期更新，新增需求仍需完成商务确认。'
- ]:negative?[
-  '公司已暂停相关批次的新增承诺，优先完成问题排查和客户沟通。',
-  '管理层要求采购与财务部门重新测算成本，必要时调整后续排产。',
-  '目前影响范围仍在核实，暂不对全年业绩作出新的量化判断。'
- ]:[
-  '本次调整属于日常运营安排，尚未改变公司的年度经营目标。',
-  '目前数据仍处于观察期，公司会在确认后再更新外部预期。',
-  '团队正在比较不同执行方案，现阶段不会提前承诺结果。'
- ];
- const formats=[
-  v.open[0]+'，'+id.origin+'围绕'+id.product+'完成了本轮内部复核。'+baseDetail+' '+choose(outcomes)+' '+choose(v.close),
-  '【经营更新】'+x.name+'表示，'+id.customer+'近期对'+id.product+'的关注度出现变化。'+baseDetail+' '+choose(outcomes),
-  '管理层答复投资者关注时称：'+id.product+'仍是'+id.origin+'的重点业务。'+baseDetail+' '+choose(v.close),
-  '公司内部备忘：本周重点跟踪'+id.strength+'，同时关注'+id.risk+'。'+baseDetail+' '+choose(outcomes),
-  v.open[1]+'，'+x.name+'不会仅根据行业传闻调整'+id.product+'的经营计划。'+baseDetail+' '+choose(v.close)
- ];
- return formats[Math.floor(Math.random()*formats.length)];
-}
-function uniqueCompanyHeadline(x,topic){
- const prefixes=['业务简报','运营更新','管理层回应','投资者问答','部门周报','经营观察','客户动态','项目进展'];
- return x.name+'：'+prefixes[Math.floor(Math.random()*prefixes.length)]+'｜'+topic;
-}
-function pushStockNews(x,level,kind,title,detail,sentiment){
+ const detail=String(baseDetail||'').replace(/市场反应[^。]*[。]?/g,'').replace(/股价[^。]*[。]?/g,'').replace(/板块[^。]*[。]?/g,'').replace(/影响幅度[^。]*[。]?/g,'');
+ const leads=[x.name+'在最新经营更新中表示，','根据'+x.name+'披露的最新情况，',x.name+'管理层就近期业务进展作出说明：','公司在投资者沟通中提到，'];
+ const middle=['目前工作仍按既定流程推进，尚未对外调整全年经营目标。','相关事项仍处于核实阶段，公司暂未提供可供确认的量化数据。','管理层正在结合客户反馈、交付安排及内部预算评估后续措施。','公司将以已签署合同和实际执行情况为依据，不对尚未落实的计划作出承诺。'];
+ const ending=['公司表示，后续如有达到披露标准的进展，将通过正式渠道发布。','相关团队将继续跟进，并在信息得到确认后更新投资者。','公司提醒，现阶段市场流传的部分说法尚未得到核实。','目前公司未就潜在财务影响作出进一步预测。'];
+ return choose([choose(leads)+detail+' '+choose(middle)+' '+choose(ending),'【公司公告摘要】'+x.name+'：'+headline+'。'+detail+' '+choose(ending),x.name+'表示，相关业务仍按既定流程推进。'+detail+' '+choose(middle)+' '+choose(ending)]);
+}function uniqueCompanyHeadline(x,topic){
+ const forms=[x.name+'：'+topic,x.name+'发布业务进展说明：'+topic,x.name+'就'+topic+'作出回应',x.name+'最新经营动态：'+topic,x.name+'披露相关事项进展'];
+ return forms[Math.floor(Math.random()*forms.length)];
+}function pushStockNews(x,level,kind,title,detail,sentiment){
   const item={level,kind,title,detail,sentiment,time:new Date().toLocaleTimeString()};
   x.news.unshift(item);x.news=x.news.slice(0,30);
   s.news.unshift(item);s.news=s.news.slice(0,40);
@@ -804,19 +786,19 @@ function listNewCompany(){
 function triggerViralShock(){
  const x=randomStock(),positive=Math.random()<.5;ensureCompanyIdentity(x);
  const scenarios=positive?[
-  ['产品意外走红，订单咨询激增','用户实测内容在多个社群传播，渠道开始反馈询价和试用申请增加。','公司称'+x.identity.product+'目前产能有限，新增订单必须经过交付能力确认。'],
-  ['技术演示引发关注，商业化预期升温','行业论坛集中讨论公司的技术路线，市场开始重新估算其研发成果的商业价值。','公司表示演示结果仍需客户验证，暂时不会把测试数据视作已实现收入。'],
-  ['重要客户公开展示合作成果','客户活动中出现公司的产品或服务，市场开始关注后续合作规模。','公司确认双方存在业务合作，但合同金额、期限和未来采购量尚未对外披露。']
+  ['产品关注度上升，客户咨询明显增加','近期用户实测和行业讨论带动产品曝光，销售团队收到更多试用与报价咨询。','公司表示，新增意向仍需经过商务确认，现阶段不会将咨询量计入已确认订单。'],
+  ['技术成果受到关注，客户要求进一步验证','公司近期展示的技术方案引发业内讨论，部分客户提出测试与验证需求。','公司称相关成果仍处于客户验证阶段，商业化进度取决于后续测试和合同安排。'],
+  ['合作客户公开介绍项目进展','合作方在公开活动中介绍了双方正在推进的项目，引发市场关注。','公司确认存在相关合作，但未披露合同金额及后续采购安排。']
  ]:[
-  ['质量投诉集中出现，售后压力骤增','用户集中反馈'+x.identity.product+'存在体验问题，社交平台讨论快速升温。','公司已暂停相关批次发货，安排质量团队与客户服务团队联合调查。'],
-  ['内部经营资料流出，引发市场猜测','网络流传涉及'+x.identity.risk+'的未经证实资料，投资者担忧内部控制与经营透明度。','公司正在核查文件来源和完整性，不认可未经确认的网络解读。'],
-  ['核心服务出现中断，客户开始寻求替代方案','部分客户报告服务异常，市场担心订单流失和后续赔偿。','公司确认'+x.identity.product+'相关服务受到影响，已启用备用流程并逐一联系受影响客户。']
+  ['产品质量反馈增加，公司启动专项核查','近期客户反馈集中涉及产品体验和使用稳定性，售后部门已将问题提交专项小组。','公司表示已开展批次核查，并将根据调查结果决定是否采取进一步措施。'],
+  ['未经证实的内部资料在网络流传','网络出现涉及公司经营安排的文件截图，文件来源和完整性尚未得到确认。','公司表示正在核实相关材料，不建议投资者依据未经证实的信息作出判断。'],
+  ['部分客户报告服务异常，公司启动排查','部分客户反映服务体验异常，技术团队已检查系统记录并启动应急流程。','公司表示正在逐一核实受影响情况，后续将以正式公告说明调查结果。']
  ];
  const e=scenarios[Math.floor(Math.random()*scenarios.length)],move=positive?.18+Math.random()*.32:-(.20+Math.random()*.32);
  x.prev=x.price;x.price=Math.max(.5,x.price*(1+move));x.momentumDirection=positive?1:-1;x.momentumTicks=18+Math.floor(Math.random()*24);
- const detail=companySpecificStatement(x,e[0],e[1]+' 公司回应：'+e[2]+' '+x.identity.origin+'将重点跟进'+x.identity.strength+'，并同步评估'+x.identity.risk+'。',positive?1:-1);
- const operatingEffect=registerOperatingEvent(x,{label:e[0],category:'viral',duration:30,demandPct:positive?.095:-.13,cogsRateDelta:positive?-.004:.02,sgaPct:positive?.025:.12,growthDelta:positive?.004:-.007,oneOffExpenseRate:positive?.0003:.004});
- pushStockNews(x,'市场爆点','viral',x.name+'：'+e[0],detail+' 首轮市场反应：股价'+(positive?'飙升 ':'急跌 ')+(Math.abs(move)*100).toFixed(1)+'%。经营账本已加入'+operatingEffect.duration+'个模拟日的需求与成本影响。',positive?'极度偏正面':'极度偏负面');
+ const detail=companySpecificStatement(x,e[0],e[1]+' '+e[2]+' 相关团队已安排后续跟进。',positive?1:-1);
+ registerOperatingEvent(x,{label:e[0],category:'viral',duration:30,demandPct:positive?.095:-.13,cogsRateDelta:positive?-.004:.02,sgaPct:positive?.025:.12,growthDelta:positive?.004:-.007,oneOffExpenseRate:positive?.0003:.004});
+ pushStockNews(x,'公司重大动态','viral',x.name+'：'+e[0],detail,positive?'偏正面':'偏负面');
 }
 const macroEventScenarios=[
   {title:'AI 算力需求突然爆发，芯片与科技产业链集体走强',detail:'大型模型训练、云端推理与数据中心扩建需求同时超出预期，GPU、存储和服务器订单快速增长，资金开始重新评估算力产业链的盈利空间。',impacts:[['半导体',.075,.14],['科技',.025,.055],['工业',.006,.02]],index:[.008,.016]},
@@ -907,26 +889,21 @@ function companyStatementFor(sector,relief){
  return list[Math.floor(Math.random()*list.length)];
 }
 function triggerMacroEvent(){
- const e=macroEventScenarios[Math.floor(Math.random()*macroEventScenarios.length)],sectorMoves=[],releases=[];
+ const e=macroEventScenarios[Math.floor(Math.random()*macroEventScenarios.length)],releases=[];
  e.impacts.forEach(([sector,low,high])=>{
-  const base=low+Math.random()*(high-low),affected=s.stocks.filter(x=>x.sector===sector);if(!affected.length)return;
-  let total=0;affected.forEach(x=>{x.prev=x.price;const actual=base*(.82+Math.random()*.36);x.price=Math.max(.5,x.price*(1+actual));macroOperatingImpact(x,e.title,actual);total+=actual});
-  const average=total/affected.length;sectorMoves.push(sector+' '+signedPct(average));
-  const company=affected[Math.floor(Math.random()*affected.length)];ensureCompanyIdentity(company);
-  const relief=Math.random()<.5,responseMove=(relief?1:-1)*(.008+Math.random()*.017);
-  applyEventPriceMove(company,responseMove,8,16);
-  const reactionText=relief?'公司认为自身的长期合同与客户结构能够缓冲本轮行业压力。':'公司提醒投资者，行业变化可能影响'+company.identity.risk+'，正在重新评估成本和交付安排。';
-  const baseDetail='外部变化：'+e.detail+' 对'+company.identity.product+'而言，最直接的传导渠道是'+company.identity.strength+'。'+reactionText;
-  const statement=companySpecificStatement(company,e.title,baseDetail,relief?1:-1);
-  releases.push({company,sector,statement,relief,responseMove,baseMove:average});
+  const base=low+Math.random()*(high-low),affected=s.stocks.filter(x=>x.sector===sector);
+  affected.forEach(x=>{x.prev=x.price;const actual=base*(.82+Math.random()*.36);x.price=Math.max(.5,x.price*(1+actual));macroOperatingImpact(x,e.title,actual)});
+  if(affected.length){
+   const company=affected[Math.floor(Math.random()*affected.length)];ensureCompanyIdentity(company);
+   const relief=Math.random()<.5,responseMove=(relief?1:-1)*(.008+Math.random()*.017);
+   applyEventPriceMove(company,responseMove,8,16);
+   const baseDetail=e.detail+' '+company.name+'表示，正在评估相关事项对现有合同、采购安排及日常运营的影响。目前尚未提供进一步量化判断。';
+   releases.push({company,statement:companySpecificStatement(company,e.title,baseDetail,relief?1:-1),relief});
+  }
  });
  const indexMove=e.index[0]+Math.random()*(e.index[1]-e.index[0]);s.index=Math.max(300,s.index*(1+indexMove));
- pushEvent('市场驱动事件','macro',e.title,e.detail+' 板块价格先行反应：'+sectorMoves.join('、')+'；市场指数 '+signedPct(indexMove)+'。受影响企业将分别评估自己的订单、成本和客户结构。');
- releases.forEach(({company,sector,statement,relief,responseMove,baseMove})=>{
-  const direction=responseMove>=0?'上涨':'下跌';
-  const narrative=statement+' 本次行业初始冲击约 '+signedPct(baseMove)+'；声明发布后，市场对'+company.name+'的二次反应为'+direction+' '+signedPct(responseMove)+'。';
-  pushStockNews(company,'公司官方声明','statement',uniqueCompanyHeadline(company,'回应'+sector+'行业变化'),narrative,relief?'偏正面':'偏谨慎');
- });
+ pushEvent('宏观与经济动态','macro',e.title,e.detail+' 目前各市场参与者仍在评估事件后续发展，相关信息以主管机构及企业正式披露为准。');
+ releases.forEach(({company,statement,relief})=>pushStockNews(company,'公司回应','statement',uniqueCompanyHeadline(company,'回应近期外部环境变化'),statement,relief?'偏正面':'偏谨慎'));
 }
 const companyRoutineScenarios=[
  {sectors:['科技','半导体'],headline:'研发团队完成一轮内部性能测试',cause:'行业客户正在比较同类产品的性能与总拥有成本。',inside:'测试团队完成新版本压力测试，发现少量边缘场景仍需优化。',statement:'公司称测试没有改变既定产品路线图，修复工作将纳入下一次常规更新。',bias:1},
@@ -998,10 +975,10 @@ function triggerCompanyRoutineEvent(){
  const choices=companyRoutineScenarios.filter(e=>!e.sectors||e.sectors.includes(x.sector)),e=choices[Math.floor(Math.random()*choices.length)]||companyRoutineScenarios[0];
  const direction=e.bias===0?(Math.random()<.52?1:-1):e.bias,magnitude=e.bias===0?.003+Math.random()*.004:.004+Math.random()*.008,move=direction*magnitude;
  applyEventPriceMove(x,move,3,8);
- const detail=companySpecificStatement(x,e.headline,'本次内部事项涉及'+x.identity.product+'，相关团队正在核对'+x.identity.strength+'与'+x.identity.risk+'。'+e.inside+' '+e.statement,e.bias);
- const operatingEffect=routineOperatingImpact(x,e);
- const effectNote=' 经营账本影响：'+operatingEffect.duration+'个模拟日内，相关收入、成本、回款或资本开支按事件类型调整；该变化将进入后续利润、现金流与估值。';
- pushStockNews(x,'公司日常 / 经营动态','routine',uniqueCompanyHeadline(x,e.headline),detail+' 市场反应：'+x.name+'股价'+(move>=0?'上涨 ':'下跌 ')+signedPct(move)+'。'+effectNote,move>=0?'偏正面':'偏谨慎');
+ const base='公司近期就'+e.headline+'开展内部工作。'+e.cause+' '+e.inside+' '+e.statement+' 公司表示，相关事项仍按内部流程推进，后续如有重大进展将另行披露。';
+ const detail=companySpecificStatement(x,e.headline,base,e.bias);
+ registerOperatingEvent(x,e);
+ pushStockNews(x,'公司经营动态','routine',uniqueCompanyHeadline(x,e.headline),detail,move>=0?'偏正面':'偏谨慎');
 }
 // 按长期宽基股指历史特征生成每个模拟交易日的共同市场路径。
 // 校准参照：约53%的交易日收涨、长期价格CAGR约6.3%、年化波动率约19.5%。
