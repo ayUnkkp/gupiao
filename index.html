@@ -4430,7 +4430,7 @@ function simulateMarketParticipants(x){
  }
  return {flowDrift,volume:tickVolume,retailNet,institutionalNet,shortPct:x.shortInterestShares/floatShares,squeezeRisk,normalizedFlow:Math.abs(normalized)};
 }
-const EXTENDED_SESSION_TICKS={premarket:24,afterhours:18,midnight:4,overnight:12,weekend:18};
+const EXTENDED_SESSION_TICKS={premarket:82,afterhours:82,midnight:60,overnight:82,weekend:90};
 function setMarketSession(phase){s.sessionPhase=phase;s.sessionTicks=0;}
 function applyPendingOvernightMoves(){
  const indexLog=financeClamp(Number(s.pendingOvernightIndexLogReturn)||0,-4.6,4.0);
