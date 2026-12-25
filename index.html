@@ -1676,20 +1676,25 @@ function sparkline(x){
   const extended=['premarket','afterhours','midnight','overnight','weekend'].includes(phase);
   // Only tradable extended sessions have a live tape; closed sessions retain the last regular-session path.
   const tape=phase==='premarket'?x.premarketTape:phase==='afterhours'?x.afterhoursTape:null;
-  const tapeValues=Array.isArray(tape)?tape.map(v=>Number(v&&v.price)).filter(v=>Number.isFinite(v)&&v>0).slice(-36):[];
-  let a=Array.isArray(x.dayHistory)?x.dayHistory.map(Number).filter(v=>Number.isFinite(v)&&v>0).slice(-36):[];
+  // 固定完整交易时段横轴：数据只向右新增，不把最近 N 个点重新铺满整张图。
+  // 正常交易时段为 273 次刷新；即使目前只有少量报价，也保留右侧尚未走过的时间空间。
+  const tapeValues=Array.isArray(tape)?tape.map(v=>Number(v&&v.price)).filter(v=>Number.isFinite(v)&&v>0):[];
+  let a=Array.isArray(x.dayHistory)?x.dayHistory.map(Number).filter(v=>Number.isFinite(v)&&v>0):[];
+  let extendedTape=false;
   if(!a.length)a=[Number(x.price)||.01];
   if((phase==='premarket'||phase==='afterhours')&&tapeValues.length){
    const anchor=Math.max(.01,Number(x.lastRegularClose)||Number(x.dayOpen)||Number(x.price)||.01);
-   a=[anchor].concat(tapeValues);
+   a=[anchor].concat(tapeValues);extendedTape=true;
   }
   const current=Number(x.price);
   if(Number.isFinite(current)&&current>0&&Math.abs(current-a[a.length-1])>1e-9)a.push(current);
   const mn=Math.min(...a),mx=Math.max(...a),raw=mx-mn;
   const pad=Math.max(raw*.16,(Math.max(...a)||1)*.0015);
   const low=mn-pad,high=mx+pad,span=high-low||1;
+  const fixedSlots=273;
   const pts=a.map((v,i)=>{
-   const px=1+Math.min(1,i/Math.max(1,a.length-1))*86;
+   const progress=extendedTape?Math.min(1,i/fixedSlots):Math.min(1,i/fixedSlots);
+   const px=1+progress*86;
    const py=26-((v-low)/span)*22;
    return px.toFixed(1)+','+py.toFixed(1);
   }).join(' ');
