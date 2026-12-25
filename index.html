@@ -406,14 +406,18 @@ function settleCompanyFinanceDay(x,dayNumber){
   const profitText=q.netIncome>=0?'实现净利润 '+fmt(q.netIncome):'录得净亏损 '+fmt(Math.abs(q.netIncome));
   const growthText=q.revenueGrowth===null?'这是公司建立财务账本后的首份模拟季度报告。':'营业收入较上一模拟季度'+(q.revenueGrowth>=0?'增长 ':'下降 ')+Math.abs(q.revenueGrowth*100).toFixed(1)+'%。';
   const narrative='第 '+q.quarter+' 期模拟财报：营业收入 '+fmt(q.revenue)+'，营业成本 '+fmt(q.cogs)+'，毛利润 '+fmt(q.grossProfit)+'，'+profitText+'。经营活动现金流 '+fmt(q.operatingCashFlow)+'，资本开支 '+fmt(q.capex)+'。'+growthText+'期末现金 '+fmt(b.cash)+'，有息债务 '+fmt(b.debt)+'。所有数字来自本地企业经营模拟账本。';
-  pushStockNews(x,'季度财报','earnings',x.name+'：发布第 '+q.quarter+' 期模拟财务报告',narrative,q.netIncome>=0?'盈利':'亏损');
+  const reportSentiment=q.netIncome<0||q.operatingCashFlow<0||(q.revenueGrowth!==null&&q.revenueGrowth<-.06)?'负面消息':q.netIncome>0&&q.operatingCashFlow>0&&q.revenueGrowth!==null&&q.revenueGrowth>.04?'正向消息':'中性消息';
+  applyNewsMarketReaction(x,reportSentiment,.018,.045,8,14);
+  pushStockNews(x,'季度财报','earnings',x.name+'：发布第 '+q.quarter+' 期模拟财务报告',narrative,reportSentiment);
  }
  if(f.daysSettled>=f.nextYearAt){
   f.yearsPublished=(f.yearsPublished||0)+1;
   const annual={...f.ytd,year:f.yearsPublished,closedDay:dayNumber,eps:f.ytd.netIncome/f.sharesOutstanding};
   f.annualHistory.unshift(annual);if(f.annualHistory.length>8)f.annualHistory.length=8;
   f.ytd=emptyFinancePeriod();f.nextYearAt+=240;
-  pushStockNews(x,'年度财报','earnings',x.name+'：年度经营总结','模拟年度营业收入 '+fmt(annual.revenue)+'，净利润 '+fmt(annual.netIncome)+'，经营现金流 '+fmt(annual.operatingCashFlow)+'，资本开支 '+fmt(annual.capex)+'。期末现金 '+fmt(b.cash)+'，债务 '+fmt(b.debt)+'。本报告由模拟企业财务账本生成。',annual.netIncome>=0?'盈利':'亏损');
+  const annualSentiment=annual.netIncome<0||annual.operatingCashFlow<0?'负面消息':annual.netIncome>0&&annual.operatingCashFlow>0?'正向消息':'中性消息';
+  applyNewsMarketReaction(x,annualSentiment,.025,.055,10,16);
+  pushStockNews(x,'年度财报','earnings',x.name+'：年度经营总结','模拟年度营业收入 '+fmt(annual.revenue)+'，净利润 '+fmt(annual.netIncome)+'，经营现金流 '+fmt(annual.operatingCashFlow)+'，资本开支 '+fmt(annual.capex)+'。期末现金 '+fmt(b.cash)+'，债务 '+fmt(b.debt)+'。本报告由模拟企业财务账本生成。',annualSentiment);
  }
  return Math.abs(balanceError)<.01;
 }
@@ -949,15 +953,16 @@ function triggerMacroEvent(){
   affected.forEach(x=>{x.prev=x.price;const actual=base*(.82+Math.random()*.36);x.price=Math.max(.5,x.price*(1+actual));macroOperatingImpact(x,e.title,actual)});
   if(affected.length){
    const company=affected[Math.floor(Math.random()*affected.length)];ensureCompanyIdentity(company);
-   const relief=Math.random()<.5,responseMove=(relief?1:-1)*(.008+Math.random()*.017);
-   applyEventPriceMove(company,responseMove,8,16);
-   const baseDetail=e.detail+' '+company.name+'表示，正在评估相关事项对现有合同、采购安排及日常运营的影响。目前尚未提供进一步量化判断。';
-   releases.push({company,statement:companySpecificStatement(company,e.title,baseDetail,relief?1:-1),relief});
+   const sentiment=Math.random()<.30?'正向消息':Math.random()<.42?'负面消息':'中性消息';
+   applyNewsMarketReaction(company,sentiment,.008,.025,8,16);
+   releases.push({company,statement:buildCompanyMacroResponse(company,e.title,e.detail),sentiment});
   }
  });
  const indexMove=e.index[0]+Math.random()*(e.index[1]-e.index[0]);s.index=Math.max(300,s.index*(1+indexMove));
  pushEvent('宏观与经济动态','macro',e.title,e.detail+' 目前各市场参与者仍在评估事件后续发展，相关信息以主管机构及企业正式披露为准。');
- releases.forEach(({company,statement,relief})=>pushStockNews(company,'公司回应','statement',uniqueCompanyHeadline(company,'回应近期外部环境变化'),statement,relief?'偏正面':'偏谨慎'));
+ releases.forEach(({company,statement,sentiment})=>{
+  pushStockNews(company,'公司回应','statement',uniqueCompanyHeadline(company,'回应近期外部环境变化'),statement,sentiment);
+ });
 }
 const companyRoutineScenarios=[
  {sectors:['科技','半导体'],headline:'研发团队完成一轮内部性能测试',cause:'行业客户正在比较同类产品的性能与总拥有成本。',inside:'测试团队完成新版本压力测试，发现少量边缘场景仍需优化。',statement:'公司称测试没有改变既定产品路线图，修复工作将纳入下一次常规更新。',bias:1},
@@ -1104,24 +1109,61 @@ function rollMarketEvent(){
    pushEvent('重大市场事件','black',title,'相关情况仍在发展，金融机构与企业正在评估潜在影响。现阶段尚无完整信息可供判断，投资者应留意主管机构及相关企业后续发布的正式公告。');return;
   }
   if(kind==='major'){
-   const x=randomStock(),positive=Math.random()<.20,move=(positive?1:-1)*(.03+Math.random()*.04);
-   applyEventPriceMove(x,move,10,18);
-   const up=['获得大型项目合同','关键技术完成阶段性验证','重要诉讼取得有利进展','完成非核心资产处置'];
-   const down=['发生网络安全事件','核心工厂临时停产检查','监管部门启动调查','主要供应商中断供货','重要客户调整采购安排','产品召回范围扩大'];
-   const list=positive?up:down,headline=list[Math.floor(Math.random()*list.length)];
-   registerOperatingEvent(x,{label:headline,category:'major',duration:28,demandPct:positive?.055:-.075,cogsRateDelta:positive?-.003:.018,sgaPct:positive?.015:.075,growthDelta:positive?.0025:-.004,oneOffExpenseRate:positive?.0002:.0025});
-   const detail=companySpecificStatement(x,headline,x.name+'发布公告称，'+headline+'。公司已安排相关部门核查具体情况，并将根据事项进展履行信息披露义务。',positive?1:-1);
-   pushStockNews(x,'重大事项','major',x.name+'：'+headline,detail,positive?'偏正面':'偏负面');return;
+   const x=randomStock();ensureCompanyIdentity(x);
+   const roll=Math.random(),bias=roll<.34?1:roll<.72?-1:0;
+   const pools={
+    positive:[
+     {headline:'中标城市公共设施升级项目',cause:'一家地方公共机构完成公开招标，公司收到项目中标通知。',inside:'商务负责人已组织项目经理和工程团队确认合同范围、验收节点及履约保证要求，首批设备排产已进入准备阶段。',statement:'公司表示，合同将在完成正式签署及先决条件后生效。',followUp:'项目收入将根据实际交付和验收进度确认。',impact:{demandPct:.055,growthDelta:.0025,sgaPct:.018}},
+     {headline:'新一代产品取得监管许可',cause:'监管机构完成对公司新产品的技术和合规审查，并正式授予相关许可。',inside:'法规事务负责人已收到许可文件，生产部门正在核对获批规格，销售团队开始更新客户交付计划。',statement:'公司称许可范围以监管文件为准，商业推广将分阶段开展。',followUp:'首批销售仍需结合渠道备货和客户订单推进。',impact:{demandPct:.045,growthDelta:.002,sgaPct:.025}},
+     {headline:'公司完成非核心资产出售',cause:'公司与买方完成一项非核心资产交易的交割手续。',inside:'财务负责人已确认收款安排，法务部门完成资产和合同移交，管理层表示所得资金将优先用于偿还部分借款及主营业务投入。',statement:'公司称本次交易不涉及核心产品线和主要客户合同。',followUp:'相关收益将在符合会计确认条件后计入财务报告。',impact:{sgaPct:-.018,oneOffExpenseRate:.0002}},
+     {headline:'主要客户签署多年期采购合同',cause:'一家现有大型客户完成年度供应商评审后，与公司签署多年期采购合同。',inside:'销售负责人已与客户确认年度交付框架，运营部门正在编制产能计划，采购部门同步锁定关键物料。',statement:'公司表示，合同执行仍需根据客户分批下达的采购订单安排。',followUp:'公司不会将框架金额提前全部确认为营业收入。',impact:{demandPct:.065,growthDelta:.003}}
+    ],
+    negative:[
+     {headline:'产品召回范围扩大，公司暂停相关批次出货',cause:'售后抽检发现部分产品存在一致性问题，质量部门建议扩大复核范围。',inside:'质量负责人已要求工厂暂停相关批次出库，售后团队通知经销商隔离库存，并启动客户登记和返修安排。',statement:'公司称目前尚未确认问题涉及全部产品，正在核算维修、替换和物流成本。',followUp:'调查完成后将公布召回范围及后续处理方案。',impact:{demandPct:-.075,cogsRateDelta:.02,sgaPct:.075,oneOffExpenseRate:.004}},
+     {headline:'重要客户取消部分未交付订单',cause:'客户调整采购预算并正式通知公司取消部分尚未交付的订单。',inside:'销售负责人已冻结相关订单的新增排产，财务部门正在核对预付款和违约条款，工厂将评估闲置产能的重新安排。',statement:'公司表示，已交付部分不受此次通知影响，双方仍在讨论其他合作项目。',followUp:'公司将根据合同条款确认订单取消对收入的影响。',impact:{demandPct:-.08,growthDelta:-.003,cogsRateDelta:.012}},
+     {headline:'监管部门对公司启动专项调查',cause:'监管机构就公司部分业务流程和信息披露事项启动专项调查。',inside:'法务负责人已牵头保存相关文件并协调监管问询，管理层要求业务部门暂停可能涉及调查范围的新增安排。',statement:'公司表示将配合调查，目前尚未收到最终处理决定。',followUp:'调查结果及潜在责任仍存在不确定性。',impact:{sgaPct:.09,demandPct:-.025,oneOffExpenseRate:.003}},
+     {headline:'关键供应商停止供货并要求重新谈价',cause:'一家关键零部件供应商通知公司暂停新批次发货，理由涉及付款条件和采购价格分歧。',inside:'采购负责人已启动备用供应商评估，生产部门重新排定部分产品的交付顺序，财务团队核查未结算账款。',statement:'公司称现有库存仍可支持部分生产，但无法确认全部订单能否按原计划交付。',followUp:'双方谈判结果将决定后续产能安排。',impact:{demandPct:-.055,cogsRateDelta:.025,sgaPct:.03}}
+    ],
+    neutral:[
+     {headline:'董事会任命新任财务负责人',cause:'董事会在完成候选人评估后，批准公司财务管理层人事调整。',inside:'新任财务负责人将于下个模拟月履职，现任负责人负责交接预算、融资安排和财务报告流程。',statement:'公司表示，此次任命属于管理团队正常调整，现阶段不改变已公布的经营计划。',followUp:'新管理团队将参与下一期预算审议。',impact:{sgaPct:.006}},
+     {headline:'公司启动年度内部审计',cause:'审计委员会批准对采购、费用报销及合同授权流程开展年度检查。',inside:'内审负责人已组建跨部门小组，抽查本年度采购记录和审批凭证，并向审计委员会提交阶段性报告。',statement:'公司表示，审计尚未形成最终结论，目前没有披露重大违规事项。',followUp:'如发现需要更正的问题，将按程序处理。',impact:{sgaPct:.012,oneOffExpenseRate:.0005}},
+     {headline:'公司开设新的区域客户服务中心',cause:'公司根据现有客户分布，决定在新的区域设立客户服务网点。',inside:'运营负责人已签署场地租赁和设备采购申请，人力资源部门开始招聘当地服务人员。',statement:'公司称新中心将先采用小规模运营模式，实际投入将根据客户需求逐步安排。',followUp:'服务中心预计分阶段投入使用。',impact:{sgaPct:.018,capexPct:.12}},
+     {headline:'管理层调整年度会议及预算审批流程',cause:'公司对内部决策效率进行复核后，决定调整部分预算审批权限。',inside:'首席执行官已要求各部门重新提交项目授权清单，财务和法务团队负责更新审批节点。',statement:'公司表示调整主要涉及内部治理流程，不代表已决定削减或扩大现有业务。',followUp:'新流程将从下一预算周期开始执行。',impact:{sgaPct:.003}}
+    ]
+   };
+   const list=bias>0?pools.positive:bias<0?pools.negative:pools.neutral;
+   const e=list[Math.floor(Math.random()*list.length)],sentiment=bias>0?'正向消息':bias<0?'负面消息':'中性消息';
+   applyNewsMarketReaction(x,sentiment,.025,.07,10,18);
+   registerOperatingEvent(x,{label:e.headline,category:'major',duration:28,demandPct:e.impact.demandPct,cogsRateDelta:e.impact.cogsRateDelta,sgaPct:e.impact.sgaPct,growthDelta:e.impact.growthDelta,capexPct:e.impact.capexPct,oneOffExpenseRate:e.impact.oneOffExpenseRate});
+   pushStockNews(x,'重大事项','major',x.name+'：'+e.headline,buildCompanyNewsNarrative(x,e),sentiment);return;
   }
   if(kind==='earnings'){
-   const x=randomStock(),positive=Math.random()<.45,move=(positive?1:-1)*(.02+Math.random()*.03);
-   applyEventPriceMove(x,move,8,14);
-   const up=['季度营业收入及净利润高于上年同期','毛利率改善，公司更新全年经营展望','核心业务订单保持增长','经营现金流有所改善'];
-   const down=['季度净利润低于上年同期','公司下调全年经营展望','核心业务收入增速放缓','成本上升对利润率形成压力','应收账款增幅高于营业收入'];
-   const list=positive?up:down,headline=list[Math.floor(Math.random()*list.length)];
-   registerOperatingEvent(x,{label:headline,category:'earnings',duration:36,demandPct:positive?.035:-.045,cogsRateDelta:positive?-.008:.012,growthDelta:positive?.003:-.004});
-   const detail=x.name+'公布最新季度经营信息：'+headline+'。公司表示，相关数据仍需结合业务结构、现金流及后续经营情况综合判断。详细财务数据以正式财报为准。';
-   pushStockNews(x,'季度业绩','earnings',x.name+'：'+headline,detail,positive?'偏正面':'偏谨慎');return;
+   const x=randomStock();ensureCompanyFinance(x);
+   const q=x.fin.lastQuarter||x.fin.period,previous=x.fin.quarterHistory&&x.fin.quarterHistory[1];
+   const revenue=Number(q&&q.revenue)||0,profit=Number(q&&q.netIncome)||0,cashFlow=Number(q&&q.operatingCashFlow)||0;
+   const growth=previous&&previous.revenue>0?revenue/previous.revenue-1:null;
+   const bias=(profit>0&&cashFlow>=0&&growth!==null&&growth>0)?1:(profit<0||cashFlow<0||(growth!==null&&growth<-.06))?-1:0;
+   const sentiment=bias>0?'正向消息':bias<0?'负面消息':'中性消息';
+   const headline=bias>0?'季度业绩显示盈利与经营现金流同步改善':bias<0?'季度业绩显示盈利承压或现金流转弱':'季度业绩表现分化，部分指标出现不同方向变化';
+   const deltaText=growth===null?'目前尚无可比的上一季度数据。':'营业收入较上一模拟季度'+(growth>=0?'增加 ':'减少 ')+fmt(Math.abs(revenue-(Number(previous.revenue)||0)))+'。';
+   const detail=x.name+'公布第 '+Math.max(1,Number(x.fin.quartersPublished)||1)+' 期模拟经营数据：营业收入 '+fmt(revenue)+'，净利润 '+fmt(profit)+'，经营活动现金流 '+fmt(cashFlow)+'。'+deltaText+' 财务负责人'+x.identity.staff.finance+'表示，投资者还应结合利润率、应收账款和资本开支判断经营质量。上述数字来自本地模拟经营账本，并非真实公司财报。';
+   applyNewsMarketReaction(x,sentiment,.018,.052,8,14);
+   pushStockNews(x,'季度业绩','earnings',x.name+'：'+headline,detail,sentiment);return;
+  }
+  if(kind==='routine'){triggerCompanyRoutineEvent();return}
+  if(kind==='ordinary'){
+   const x=randomStock();ensureCompanyIdentity(x);
+   const pool=[
+    {bias:1,headline:'经销商完成新一轮门店铺货',cause:'区域经销商根据近期销售情况提交补货申请。',inside:'销售负责人已核对门店库存，仓储团队安排分批出库，物流部门确认首批配送路线。',statement:'公司称本次补货规模仍属于常规渠道采购，最终销售情况取决于终端动销。'},
+    {bias:-1,headline:'部分客户推迟本月验收安排',cause:'客户内部预算审批和现场排期发生变化。',inside:'项目经理已收到客户延期通知，交付团队重新安排现场人员和设备运输计划。',statement:'公司表示合同目前仍然有效，但部分收入确认时间可能相应后移。'},
+    {bias:0,headline:'公司更新供应商准入名单',cause:'采购部门按年度制度复核供应商资质和交付记录。',inside:'采购负责人完成资料审查，将两家新供应商加入备选名单，同时保留现有主要供应渠道。',statement:'公司称名单更新属于日常管理，不代表已经改变采购份额。'},
+    {bias:1,headline:'客服团队完成重点客户续约回访',cause:'客户运营部门对即将到期的服务合同开展续约沟通。',inside:'客户成功负责人已完成首轮回访，并将续约意向交由销售团队逐一确认。',statement:'公司表示，意向续约尚需完成合同签署后才能计入正式订单。'},
+    {bias:-1,headline:'新产品上市计划推迟一个交付周期',cause:'最终测试发现部分功能仍需修正，原定上市安排需要调整。',inside:'产品负责人已通知销售团队暂停对外确认首批交付日期，研发部门正在修复问题并重新提交测试。',statement:'公司表示推迟是为了完成必要验证，目前尚未确认新的正式上市日期。'},
+    {bias:0,headline:'公司举行投资者沟通会并答复经营问题',cause:'公司按既定安排召开线上投资者交流活动。',inside:'财务负责人和业务部门代表回答了有关订单、资本开支和客户结构的问题，并记录待补充事项。',statement:'公司表示交流内容不构成新的业绩指引，正式信息仍以公告为准。'}
+   ];
+   const e=pool[Math.floor(Math.random()*pool.length)],sentiment=e.bias>0?'正向消息':e.bias<0?'负面消息':'中性消息';
+   applyNewsMarketReaction(x,sentiment,.004,.014,3,8);
+   pushStockNews(x,'公司动态','ordinary',x.name+'：'+e.headline,buildCompanyNewsNarrative(x,e),sentiment);return;
   }
   if(kind==='routine'){triggerCompanyRoutineEvent();return}
   if(kind==='ordinary'){
