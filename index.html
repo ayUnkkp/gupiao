@@ -100,7 +100,7 @@
 html{scroll-behavior:auto}
 @media(max-width:600px){.section-nav{margin-left:-2px;margin-right:-2px;gap:3px;padding:7px}.section-nav button{font-size:11px;padding:8px 10px}.section-nav-label{display:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-.position-actions{display:flex;gap:6px;justify-content:flex-end;white-space:nowrap}.position-actions .btn{padding:7px 10px;font-size:12px}.position-sell{color:#c43f4b;border-color:#efc5ca}.position-buy{color:#147b5b;border-color:#bfe4d5}@media(max-width:760px){#positions-section table{min-width:760px}#positions-section{overflow-x:auto}.position-actions .btn{padding:7px 9px}}</style><body><div class="wrap"><div class="top"><div class="brand">◧ 虚拟证券交易所</div><div class="muted">模拟市场 · USD 美元</div></div>
+.position-actions{display:flex;gap:6px;justify-content:flex-end;white-space:nowrap}.position-actions .btn{padding:7px 10px;font-size:12px}.position-sell{color:#c43f4b;border-color:#efc5ca}.position-buy{color:#147b5b;border-color:#bfe4d5}@media(max-width:760px){#positions-section table{min-width:760px}#positions-section{overflow-x:auto}.position-actions .btn{padding:7px 9px}}.market-news-list{display:grid;grid-template-columns:1fr;gap:7px;max-height:230px;overflow-y:auto;overscroll-behavior:contain;align-content:start;padding:9px 12px;scrollbar-width:thin}.market-news-item{padding:9px 11px}.market-news-title{margin:4px 0;font-size:12px}.market-news-detail{font-size:11px;line-height:1.5}.market-news-meta{font-size:10px}.stock-news-scroll{max-height:235px;overflow-y:auto;overscroll-behavior:contain;padding-right:4px;scrollbar-width:thin}.stock-news-card{margin-top:0}.stock-news-scroll .news{padding:9px 4px;font-size:12px;line-height:1.5}.stock-news-scroll .news .small{line-height:1.45}</style><body><div class="wrap"><div class="top"><div class="brand">◧ 虚拟证券交易所</div><div class="muted">模拟市场 · USD 美元</div></div>
 <nav class="section-nav" id="mainNavigation" aria-label="页面切换">
  <button type="button" class="active" data-page="overview" aria-pressed="true">总览</button>
  <button type="button" data-page="market" aria-pressed="false">市场交易</button>
@@ -109,7 +109,7 @@ html{scroll-behavior:auto}
  <button type="button" data-page="leaderboard" aria-pressed="false">排行榜</button>
  <button type="button" data-page="account" aria-pressed="false">我的账户</button>
 </nav>
-<section class="tab-page active" id="page-overview" data-page-panel="overview"><section class="hero" id="overview"><div class="muted">模拟账户净资产</div><h1 id="equity">$100,000.00</h1><div class="muted">全部行情同步更新 · 本地保存 · 非真实证券交易</div></section><div id="accountStatus" class="account-status"></div><div class="metrics"><div class="card"><div class="muted">可用现金</div><div class="big" id="cash">$100,000</div></div><div class="card"><div class="muted">多空仓位规模</div><div class="big" id="value">$0</div></div><div class="card"><div class="muted">杠杆借款</div><div class="big" id="marginDebt">$0</div></div><div class="card"><div class="muted">总盈亏</div><div class="big" id="pnl">$0</div></div><div class="card"><div class="muted">市场指数</div><div class="big" id="index">1000.00</div></div></div><div class="panel" id="market-section" style="margin:14px 0"><div class="head">全球市场与行业快讯 <span class="small">宏观 / 产业链 / 市场结构 · 自动模拟</span></div><div id="marketNewsList" class="market-news-list"><div class="muted small">市场暂时平静。示例事件：AI 算力需求爆发带动半导体走强；芯片供应过剩则可能令半导体板块大幅回落。</div></div></div>
+<section class="tab-page active" id="page-overview" data-page-panel="overview"><div class="panel" id="market-section" style="margin:0 0 14px"><div class="head">全球市场与行业快讯 <span class="small">宏观 / 产业链 / 市场结构 · 自动模拟</span></div><div id="marketNewsList" class="market-news-list"><div class="muted small">市场暂时平静。示例事件：AI 算力需求爆发带动半导体走强；芯片供应过剩则可能令半导体板块大幅回落。</div></div></div><section class="hero" id="overview"><div class="muted">模拟账户净资产</div><h1 id="equity">$100,000.00</h1><div class="muted">全部行情同步更新 · 本地保存 · 非真实证券交易</div></section><div id="accountStatus" class="account-status"></div><div class="metrics"><div class="card"><div class="muted">可用现金</div><div class="big" id="cash">$100,000</div></div><div class="card"><div class="muted">多空仓位规模</div><div class="big" id="value">$0</div></div><div class="card"><div class="muted">杠杆借款</div><div class="big" id="marginDebt">$0</div></div><div class="card"><div class="muted">总盈亏</div><div class="big" id="pnl">$0</div></div><div class="card"><div class="muted">市场指数</div><div class="big" id="index">1000.00</div></div></div>
 </section><section class="tab-page" id="page-bank" data-page-panel="bank"><div class="panel" id="bank-section" style="margin:14px 0">
  <div class="head">宏观经济与银行系统 <span class="small" id="bankCycleLabel">经济周期监测 · 本地模拟</span></div>
  <div class="pad">
@@ -168,17 +168,17 @@ html{scroll-behavior:auto}
   <div class="small muted" style="margin-top:9px">评分反映研究判断、买卖时机、风险控制和宏观适应能力；平仓后还会检查相对大盘表现。市场随机波动单独保留，因此好决策也可能暂时亏损，差决策也可能因运气赚钱。评分不会直接改写成交价格或给账户发放收益。</div>
  </div>
 </div>
-</section><section class="tab-page" id="page-market" data-page-panel="market"><div class="layout" id="trading-section"><section class="panel"><div class="head">市场行情 <span class="small" id="clock">正在启动模拟市场…</span></div><div class="pad"><input id="search" placeholder="搜索公司名称或代码"></div><table class="market-table"><thead><tr><th>公司 / 代码</th><th>价格 / 近期走势</th><th>当日涨跌幅</th></tr></thead><tbody id="stocks"></tbody></table></section><section><div class="panel"><div class="head">交易下单</div><div class="pad"><div class="muted" id="selected">请选择一只股票</div><div class="big" id="price">—</div><div class="tabs trade-tabs"><button class="btn active" id="buyTab">买入</button><button class="btn" id="sellTab">卖出</button><button class="btn" id="shortTab">做空</button><button class="btn" id="coverTab">回补</button></div><label>新开多仓杠杆倍数</label><select id="leverage"><option value="1">1× · 不借款</option><option value="2">2× · 自有资金 50%</option><option value="3">3× · 自有资金 33.3%</option><option value="5">5× · 自有资金 20%</option><option value="8">8× · 自有资金 12.5%</option><option value="10">10× · 自有资金 10%（极限）</option></select><div class="small" style="margin-top:-6px">杠杆只影响新开多仓；做空沿用 50% 初始保证金。借款年利率 8%，每个模拟交易日计息。8× / 10× 属于极高风险档位。</div><label>交易数量（整股）</label><input id="qty" type="number" min="1" step="1" value="10"><div class="small" id="estimate">预计金额：—</div><button class="btn primary" style="width:100%;margin-top:12px" id="submit">确认买入</button><div class="small" style="margin-top:10px">手续费：成交额的 0.08%，最低 $1。多头维持保证金 6%，做空维持保证金 25%；低于要求将强制平仓，净资产不大于 0 时账户破产。</div></div></div><details class="event-rates"><summary>模拟事件频率 · 每次行情刷新约 2.2 秒</summary><div class="rate-list"><span>宏观 / 行业事件池</span><span>4,745+ 种组合</span><span>公司经营事件池</span><span>3,380+ 种组合</span><span>宏观事件（每模拟年）</span><span>36 次</span><span>公司日常经营动态（每模拟年）</span><span>720 次</span><span>普通公司消息（每模拟年）</span><span>600 次</span><span>财报与业绩变化（每模拟年）</span><span>120 次</span><span>重大经营 / 监管事件（每模拟年）</span><span>36 次</span><span>公司爆红 / 崩盘（每模拟年）</span><span>6 次</span><span>系统性风险（每模拟年）</span><span>0.55 次</span><span>历史级冲击（每模拟年）</span><span>0.12 次</span><span>偶发性公司事件（每模拟年）</span><span>36 次</span><span>个股跌停（每模拟年）</span><span>4 次</span><span>全市场熔断（每模拟年）</span><span>0.15 次</span><span>牛市阶段启动（每模拟年）</span><span>20%</span><span>熊市阶段启动（每模拟年）</span><span>12%</span><span>单次刷新换算后（牛市 / 熊市）</span><span>0.000341% / 0.000196%</span><span>趋势持续时间</span><span>20～60 模拟交易日</span><span>大盘模拟交易日上涨 / 下跌概率</span><span>53% / 47%</span><span>指数长期价格回报校准（不含股息）</span><span>约 6.3% / 年</span><span>指数年化波动率校准</span><span>约 19.5%</span></div><div class="rate-list"><span>最低股价观察条件</span><span>低于 $1 连续 30 日</span><span>整改期限</span><span>120 模拟交易日</span><span>恢复上市条件</span><span>连续 10～20 日高于 $1</span><span>普通拆股评估</span><span>股价 ≥ $800 且持续 30 日</span><span>破产保护评估</span><span>持续资不抵债 / 严重现金危机</span></div><div class="small" style="margin-top:10px">事件频率按模拟年校准；事件强度分为日常、偶发、重大、主题性机会、政策性冲击和历史级冲击。严重程度决定初始价格冲击及后续延续、部分修复的时间尺度，正负新闻标签不会直接锁定股价方向。情景参考现实中常见的政策、信用、供应链、技术突破和灾害风险，但均为虚构模拟。 证券生命周期还包括低价合规整改、场外交易、普通拆股、反向拆股、破产保护、债务重整及清算。拆股不改变股东总持有价值；破产后普通股受偿顺序最后，可能被注销。 整改期间收盘价连续 10 日不高于 $0.10，或近 1 年反向拆股、近 2 年累计比例达到 250:1，也可能失去常规整改期。大盘基础收益仍以标普500长期历史统计作为模拟参照，并非未来预测。每个模拟交易日按53%概率收涨、47%概率收跌，并按长期价格回报与波动范围抽取日收益；273次刷新组成一个模拟交易日。个股还叠加公司特异性波动、基本面、新闻和牛熊周期，因此涨跌频率与幅度各不相同。玩家不会因盈利或亏损次数被暗中惩罚。240个模拟交易日 = 1个模拟年，约40小时现实运行时间。</div></details></section></div></section><section class="tab-page" id="page-leaderboard" data-page-panel="leaderboard"><div class="panel" id="leaderboard-section" style="margin-top:16px"><div class="head">每日涨跌幅排行榜 <span class="small">按上一交易日收盘表现排序</span></div><div id="dailyLeaderboard"><div class="muted small pad">首个模拟交易日尚未收盘。收盘后将自动生成全市场涨跌幅排行榜。</div></div></div></section><section class="tab-page" id="page-account" data-page-panel="account"><div class="panel" id="positions-section" style="margin-top:16px"><div class="head">我的持仓 <button class="btn" id="reset">重置账户</button></div><table><thead><tr><th>公司</th><th>数量</th><th>买入均价</th><th>现价</th><th>市值</th><th>浮动盈亏</th><th>操作</th></tr></thead><tbody id="positions"><tr><td colspan="7" class="muted">暂无持仓</td></tr></tbody></table></div><div class="panel" id="trades-section" style="margin-top:16px"><div class="head">最近成交</div><div id="trades" class="pad muted">暂无成交记录</div></div></section><p class="small">本网站为纯本地虚拟股票模拟器。公司名称、证券代码、价格与事件均为虚构，不构成投资建议，也不代表真实市场报价。</p></div>
+</section><section class="tab-page" id="page-market" data-page-panel="market"><div class="layout" id="trading-section"><section class="panel"><div class="head">市场行情 <span class="small" id="clock">正在启动模拟市场…</span></div><div class="pad"><input id="search" placeholder="搜索公司名称或代码"></div><table class="market-table"><thead><tr><th>公司 / 代码</th><th>价格 / 近期走势</th><th>当日涨跌幅</th></tr></thead><tbody id="stocks"></tbody></table></section><section><div class="panel"><div class="head">交易下单</div><div class="pad"><div class="muted" id="selected">请选择一只股票</div><div class="big" id="price">—</div><div class="tabs trade-tabs"><button class="btn active" id="buyTab">买入</button><button class="btn" id="sellTab">卖出</button><button class="btn" id="shortTab">做空</button><button class="btn" id="coverTab">回补</button></div><label>新开多仓杠杆倍数</label><select id="leverage"><option value="1">1× · 不借款</option><option value="2">2× · 自有资金 50%</option><option value="3">3× · 自有资金 33.3%</option><option value="5">5× · 自有资金 20%</option><option value="8">8× · 自有资金 12.5%</option><option value="10">10× · 自有资金 10%（极限）</option></select><div class="small" style="margin-top:-6px">杠杆只影响新开多仓；做空沿用 50% 初始保证金。借款年利率 8%，每个模拟交易日计息。8× / 10× 属于极高风险档位。</div><label>交易数量（整股）</label><input id="qty" type="number" min="1" step="1" value="10"><div class="small" id="estimate">预计金额：—</div><button class="btn primary" style="width:100%;margin-top:12px" id="submit">确认买入</button><div class="small" style="margin-top:10px">手续费：成交额的 0.08%，最低 $1。多头维持保证金 6%，做空维持保证金 25%；低于要求将强制平仓，净资产不大于 0 时账户破产。</div></div></div><details class="event-rates"><summary>模拟事件频率 · 每次行情刷新约 2.2 秒</summary><div class="rate-list"><span>宏观 / 行业事件池</span><span>4,745+ 种组合</span><span>公司经营事件池</span><span>3,380+ 种组合</span><span>宏观事件（每模拟年）</span><span>36 次</span><span>独立行业动态（每模拟年）</span><span>360 次</span><span>公司日常经营动态（每模拟年）</span><span>720 次</span><span>普通公司消息（每模拟年）</span><span>600 次</span><span>财报与业绩变化（每模拟年）</span><span>120 次</span><span>重大经营 / 监管事件（每模拟年）</span><span>36 次</span><span>公司爆红 / 崩盘（每模拟年）</span><span>6 次</span><span>系统性风险（每模拟年）</span><span>0.55 次</span><span>历史级冲击（每模拟年）</span><span>0.12 次</span><span>偶发性公司事件（每模拟年）</span><span>36 次</span><span>个股跌停（每模拟年）</span><span>4 次</span><span>全市场熔断（每模拟年）</span><span>0.15 次</span><span>牛市阶段启动（每模拟年）</span><span>20%</span><span>熊市阶段启动（每模拟年）</span><span>12%</span><span>单次刷新换算后（牛市 / 熊市）</span><span>0.000341% / 0.000196%</span><span>趋势持续时间</span><span>20～60 模拟交易日</span><span>大盘模拟交易日上涨 / 下跌概率</span><span>53% / 47%</span><span>指数长期价格回报校准（不含股息）</span><span>约 6.3% / 年</span><span>指数年化波动率校准</span><span>约 19.5%</span></div><div class="rate-list"><span>最低股价观察条件</span><span>低于 $1 连续 30 日</span><span>整改期限</span><span>120 模拟交易日</span><span>恢复上市条件</span><span>连续 10～20 日高于 $1</span><span>普通拆股评估</span><span>股价 ≥ $800 且持续 30 日</span><span>破产保护评估</span><span>持续资不抵债 / 严重现金危机</span></div><div class="small" style="margin-top:10px">事件频率按模拟年校准；事件强度分为日常、偶发、重大、主题性机会、政策性冲击和历史级冲击。严重程度决定初始价格冲击及后续延续、部分修复的时间尺度，正负新闻标签不会直接锁定股价方向。情景参考现实中常见的政策、信用、供应链、技术突破和灾害风险，但均为虚构模拟。 证券生命周期还包括低价合规整改、场外交易、普通拆股、反向拆股、破产保护、债务重整及清算。拆股不改变股东总持有价值；破产后普通股受偿顺序最后，可能被注销。 整改期间收盘价连续 10 日不高于 $0.10，或近 1 年反向拆股、近 2 年累计比例达到 250:1，也可能失去常规整改期。大盘基础收益仍以标普500长期历史统计作为模拟参照，并非未来预测。每个模拟交易日按53%概率收涨、47%概率收跌，并按长期价格回报与波动范围抽取日收益；273次刷新组成一个模拟交易日。个股还叠加公司特异性波动、基本面、新闻和牛熊周期，因此涨跌频率与幅度各不相同。玩家不会因盈利或亏损次数被暗中惩罚。240个模拟交易日 = 1个模拟年，约40小时现实运行时间。</div></details></section></div></section><section class="tab-page" id="page-leaderboard" data-page-panel="leaderboard"><div class="panel" id="leaderboard-section" style="margin-top:16px"><div class="head">每日涨跌幅排行榜 <span class="small">按上一交易日收盘表现排序</span></div><div id="dailyLeaderboard"><div class="muted small pad">首个模拟交易日尚未收盘。收盘后将自动生成全市场涨跌幅排行榜。</div></div></div></section><section class="tab-page" id="page-account" data-page-panel="account"><div class="panel" id="positions-section" style="margin-top:16px"><div class="head">我的持仓 <button class="btn" id="reset">重置账户</button></div><table><thead><tr><th>公司</th><th>数量</th><th>买入均价</th><th>现价</th><th>市值</th><th>浮动盈亏</th><th>操作</th></tr></thead><tbody id="positions"><tr><td colspan="7" class="muted">暂无持仓</td></tr></tbody></table></div><div class="panel" id="trades-section" style="margin-top:16px"><div class="head">最近成交</div><div id="trades" class="pad muted">暂无成交记录</div></div></section><p class="small">本网站为纯本地虚拟股票模拟器。公司名称、证券代码、价格与事件均为虚构，不构成投资建议，也不代表真实市场报价。</p></div>
 <div class="detail-overlay" id="detailModal" onclick="if(event.target===this)closeDetail()">
   <section class="detail-dialog">
     <div class="detail-head"><div><div class="muted small">股票详情 · 实时模拟行情</div><b id="detailName">股票名称</b> <span class="muted small" id="detailTicker"></span></div><button class="btn" style="font-weight:700;white-space:nowrap" onclick="closeDetail()">← 返回</button></div>
-    <div class="detail-body">
+    <div class="detail-body"><div class="chart-card stock-news-card"><div class="chart-title"><span>公司与行业新闻</span><span class="small muted" id="stockNewsScope">公司公告 · 所属板块动态</span></div><div id="stockNews" class="stock-news-scroll"><div class="muted small">暂无相关新闻</div></div></div>
       <div class="chart-card"><div class="chart-title"><span id="lineChartTitle">价格走势 · 当天</span><span class="small muted" id="lineChartHint"></span></div><div class="chart-range-tabs"><button class="btn" data-range="day" onclick="setChartRange('day')">当天</button><button class="btn" data-range="3d" onclick="setChartRange('3d')">3天</button><button class="btn" data-range="week" onclick="setChartRange('week')">一周</button><button class="btn" data-range="month" onclick="setChartRange('month')">一个月</button><button class="btn" data-range="year" onclick="setChartRange('year')">一年</button><button class="btn" data-range="all" onclick="setChartRange('all')">历史</button></div><div id="lineChart"></div><div class="chart-legend" id="lineChartLegend"></div></div>
       <div class="detail-quote"><div class="big" id="detailPrice">—</div><div id="detailChange" class="green">—</div><div class="muted small" id="detailMeta">—</div></div>
       <div class="chart-card"><div class="chart-title"><span>公司经营与财务</span><span class="small muted">自动结算 · 季度财报</span></div><div id="companyFinancePanel"><div class="muted small">正在读取企业财务账本…</div></div></div>
       <div class="chart-card"><div class="chart-title"><span>K 线图</span><span class="small muted">OHLC · 最近 48 根</span></div><div id="candleChart"></div><div class="chart-legend"><span class="green">■ 收涨（收盘 ≥ 开盘）</span><span class="red">■ 收跌（收盘 &lt; 开盘）</span><span>影线：最高价 / 最低价</span></div></div>
       <div class="chart-card"><div class="chart-title">交易这只股票</div><div id="detailPosition" class="small"></div><div class="tabs trade-tabs"><button class="btn" id="detailBuy" onclick="detailTradeSide('buy')">买入</button><button class="btn" id="detailSell" onclick="detailTradeSide('sell')">卖出</button><button class="btn" id="detailShort" onclick="detailTradeSide('short')">做空</button><button class="btn" id="detailCover" onclick="detailTradeSide('cover')">回补</button></div><label>新开多仓杠杆倍数</label><select id="detailLeverage"><option value="1">1× · 不借款</option><option value="2">2× · 自有资金 50%</option><option value="3">3× · 自有资金 33.3%</option><option value="5">5× · 自有资金 20%</option><option value="8">8× · 自有资金 12.5%</option><option value="10">10× · 自有资金 10%（极限）</option></select><label>交易数量（整股）</label><input id="detailQty" type="number" min="1" step="1" value="10"><div class="small" id="detailEstimate"></div><button class="btn primary" style="width:100%;margin-top:10px" id="detailSubmit" onclick="detailTrade()">确认交易</button><div class="small">杠杆仅作用于新开多仓；平仓不改变杠杆。做空仍采用原有 50% 初始保证金。多头维持保证金 6%。</div></div>
-      <div class="chart-card"><div class="chart-title"><span>相关公司 / 行业 / 市场消息</span><span class="small muted">市场变化、公司内部动态与官方声明</span></div><div id="stockNews"><div class="muted small">暂无公司新闻</div></div></div>
+      
       <div class="chart-card"><div class="chart-title"><span>股民讨论区</span><span class="small muted">模拟社区 · 自动更新</span></div><div class="community-intro">这里有不同性格的模拟用户：认真分析、随口吐槽、生活闲聊、看不懂行情也来发言。内容纯属虚构，不代表投资建议。</div><div id="stockCommunity"><div class="muted small">正在等待用户发言…</div></div></div>
       <div class="small muted">每根 K 线代表一次模拟行情更新，并非真实交易所的分钟或日线数据。</div>
     </div>
@@ -212,7 +212,7 @@ let s=JSON.parse(localStorage.marketSim||'null')||{cash:100000,stocks:seed.map((
 const knownTickers=new Set(s.stocks.map(x=>x.ticker));
 seed.forEach(v=>{if(!knownTickers.has(v[1])){const id=s.stocks.reduce((m,x)=>Math.max(m,Number(x.id)||0),-1)+1;s.stocks.push({id,name:v[0],ticker:v[1],sector:v[2],price:v[3],prev:v[3],dayOpen:v[3],history:[v[3]],dayHistory:[v[3]],news:[],posts:[]});knownTickers.add(v[1]);}});
 s.stocks.forEach(x=>{ensureCompanyCorporate(x);ensureCompanyFinance(x);ensureCompanyValuation(x);initStockChart(x);if(!Number.isFinite(x.dayOpen))x.dayOpen=x.price;if(!Array.isArray(x.dayHistory))x.dayHistory=Array.from({length:Math.min(273,Math.max(0,s.dayTicks||0))+1},()=>x.price);ensureLongHistory(x);if(!Array.isArray(x.news))x.news=[];x.news=x.news.filter(n=>!['macro','extreme','black'].includes(n.kind));if(!Array.isArray(x.posts)||!x.posts.length)x.posts=createStarterPosts(x);});
-let chosen=0,side='buy',detailOpen=false,chartRange='day';s.shortHold=s.shortHold||{};s.marginHold=s.marginHold||{};s.hold=s.hold||{};s.trades=s.trades||[];s.marginInterestAccrued=Number(s.marginInterestAccrued)||0;s.bankrupt=!!s.bankrupt;s.marketRegime=s.marketRegime||null;if(!Array.isArray(s.marketNews))s.marketNews=[];const $=id=>document.getElementById(id),fmt=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),fee=n=>Math.max(1,n*.0008);
+let chosen=0,side='buy',detailOpen=false,chartRange='day';s.shortHold=s.shortHold||{};s.marginHold=s.marginHold||{};s.hold=s.hold||{};s.trades=s.trades||[];s.marginInterestAccrued=Number(s.marginInterestAccrued)||0;s.bankrupt=!!s.bankrupt;s.marketRegime=s.marketRegime||null;if(!Array.isArray(s.marketNews))s.marketNews=[];if(!Array.isArray(s.sectorNews))s.sectorNews=[];const $=id=>document.getElementById(id),fmt=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),fee=n=>Math.max(1,n*.0008);
 function save(){localStorage.marketSim=JSON.stringify(s)}
 
 function ensureInvestorSystem(){
@@ -786,6 +786,14 @@ function ensureLongHistory(x){
   x.longHistorySeeded=true;
 }
 function setChartRange(range){chartRange=range;updateDetail()}
+function renderStockNews(x){
+ const el=$('stockNews');if(!el)return;
+ const own=(Array.isArray(x.news)?x.news:[]).map(n=>({...n,feedScope:'company'}));
+ const sector=(Array.isArray(s.sectorNews)?s.sectorNews:[]).filter(n=>n.sector===x.sector).map(n=>({...n,feedScope:'sector'}));
+ const items=[...own,...sector].sort((a,b)=>(Number(b.ts)||0)-(Number(a.ts)||0)).slice(0,24);
+ const scope=$('stockNewsScope');if(scope)scope.textContent=x.sector+'板块 · 本公司公告';
+ el.innerHTML=items.map(n=>'<div class="news"><span class="event-tag '+(n.kind||'')+'">'+(n.feedScope==='sector'?'行业消息':(n.level||'公司公告'))+'</span>'+(n.sentiment?'<span class="event-tag">'+n.sentiment+'</span>':'')+'<b>'+n.title+'</b><div class="small">'+n.detail+'</div><div class="small muted">'+(n.time||'')+'</div></div>').join('')||'<div class="muted small" style="padding:8px 0">这家公司及所属板块暂时没有新公告。</div>';
+}
 function updateDetail(){
   renderCompanyFinance(s.stocks[chosen]);
   const x=s.stocks[chosen],change=(x.price/(x.dayOpen||x.price)-1)*100;
@@ -799,7 +807,7 @@ function updateDetail(){
   $('lineChartTitle').textContent='价格走势 · '+ranges[chartRange].title;$('lineChartHint').textContent=ranges[chartRange].hint;
   $('lineChartLegend').textContent=chartRange==='day'?'横轴固定 10 分钟；纵轴根据当日真实高低点自动调整，不人为扩大涨跌幅':'每个模拟交易日约 6 个采样点；最早一年的曲线为启动时生成的虚拟历史，之后持续记录实际模拟行情。';
   document.querySelectorAll('.chart-range-tabs [data-range]').forEach(el=>el.classList.toggle('active',el.dataset.range===chartRange));
-  updateDetailTrade();$('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange);$('candleChart').innerHTML=candleChartSvg(x.candles);renderCommunity(x);$('stockNews').innerHTML=x.news.slice(0,12).map(n=>'<div class="news"><span class="event-tag '+(n.kind||'')+'">'+n.level+'</span><span class="event-tag">'+(n.sentiment||'市场观察')+'</span><b>'+n.title+'</b><div class="small">'+n.detail+'</div><div class="small muted">'+(n.time||'')+'</div></div>').join('')||'<div class="muted small">这只股票暂时没有新消息。市场平静时，价格仍会正常波动。</div>';
+  updateDetailTrade();$('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange);$('candleChart').innerHTML=candleChartSvg(x.candles);renderCommunity(x);renderStockNews(x);
 }
 function detailTradeSide(v){changeTab(v);updateDetailTrade();}
 function updateDetailTrade(){
@@ -842,9 +850,10 @@ function estimate(){
  $('estimate').textContent=msg;
 }
 function renderMarketNews(){
-  const el=$('marketNewsList');if(!el)return;
-  const items=(s.marketNews||[]).slice(0,10);
-  el.innerHTML=items.map(n=>'<article class="market-news-item"><div><span class="event-tag '+(n.kind||'macro')+'">'+n.level+'</span></div><div class="market-news-title">'+n.title+'</div><div class="market-news-detail">'+n.detail+'</div><div class="market-news-meta">'+(n.time||'')+'</div></article>').join('')||'<div class="muted small">市场暂时平静。模拟事件会随机出现，例如 AI 算力需求暴增、芯片供应过剩、能源短缺、利率变化或大型竞争者退出市场。</div>';
+ const el=$('marketNewsList');if(!el)return;
+ // 旧存档迁移：仅保留历史宏观/系统性市场公告，不再把单家公司消息混进顶部。
+ const items=(s.marketNews||[]).filter(n=>n.scope==='market'||n.scope==='sector'||(!n.scope&&!n.companyId&&(n.kind==='macro'||n.kind==='black'))).slice(0,40);
+ el.innerHTML=items.map(n=>'<article class="market-news-item"><div><span class="event-tag '+(n.kind||'macro')+'">'+(n.scope==='sector'?'行业消息':n.level)+'</span>'+(n.sector?'<span class="event-tag">'+n.sector+'</span>':'')+'</div><div class="market-news-title">'+n.title+'</div><div class="market-news-detail">'+n.detail+'</div><div class="market-news-meta">'+(n.time||'')+'</div></article>').join('')||'<div class="muted small">暂无宏观或行业快讯。相关事件出现后会显示在这里。</div>';
 }
 
 function captureDailyLeaderboard(closedDay){
@@ -974,9 +983,16 @@ function trade(){
  s.marginNotice='';checkMarginAndLiquidate();save();render();
 }
 function pushEvent(level,kind,title,detail){
-  const item={level,kind,title,detail,time:new Date().toLocaleTimeString()};
-  s.news.unshift(item);s.news=s.news.slice(0,40);s.marketNews.unshift(item);s.marketNews=s.marketNews.slice(0,24);
-  // 市场级事件只进入全市场快讯；不再复制到每家公司的专属新闻流。
+  const scope=(kind==='macro'||kind==='black')?'market':'system';
+  const item={level,kind,title,detail,time:new Date().toLocaleTimeString(),ts:Date.now(),scope};
+  s.news.unshift(item);s.news=s.news.slice(0,40);
+  if(scope==='market'){s.marketNews.unshift(item);s.marketNews=s.marketNews.slice(0,60);}
+}
+function pushSectorNews(sector,level,kind,title,detail,sentiment){
+ const item={level,kind:kind||'sector',title,detail,time:new Date().toLocaleTimeString(),ts:Date.now(),scope:'sector',sector,sentiment:classifyNewsSentiment(sentiment)};
+ s.sectorNews.unshift(item);s.sectorNews=s.sectorNews.slice(0,120);
+ s.marketNews.unshift(item);s.marketNews=s.marketNews.slice(0,60);
+ s.news.unshift(item);s.news=s.news.slice(0,80);
 }
 const companyIdentityOptions={
  '科技':{products:['企业云平台','开发者工具','数据分析系统','智能办公套件','网络安全服务','AI推理平台'],customers:['中型企业客户','跨国软件团队','云服务运营商','公共机构采购部门'],strengths:['订阅续费','算力效率','企业客户留存','软件交付速度'],risks:['云资源成本','客户预算收紧','产品迭代延期','数据合规审查']},
@@ -1767,10 +1783,10 @@ function uniqueCompanyHeadline(x,topic){
  const forms=[x.name+'：'+topic,x.name+'发布业务进展说明：'+topic,x.name+'就'+topic+'作出回应',x.name+'最新经营动态：'+topic,x.name+'披露相关事项进展'];
  return forms[Math.floor(Math.random()*forms.length)];
 }function pushStockNews(x,level,kind,title,detail,sentiment){
-  const item={level,kind,title,detail,sentiment:classifyNewsSentiment(sentiment),time:new Date().toLocaleTimeString()};
-  x.news.unshift(item);x.news=x.news.slice(0,30);
-  s.news.unshift(item);s.news=s.news.slice(0,40);
-  s.marketNews.unshift({...item,title:x.name+' · '+title});s.marketNews=s.marketNews.slice(0,24);
+  const item={level,kind,title,detail,sentiment:classifyNewsSentiment(sentiment),time:new Date().toLocaleTimeString(),ts:Date.now(),scope:'company',companyId:x.id,sector:x.sector};
+  if(!Array.isArray(x.news))x.news=[];
+  x.news.unshift(item);x.news=x.news.slice(0,40);
+  s.news.unshift(item);s.news=s.news.slice(0,80);
 }
 
 const communityUsers=[
@@ -2006,6 +2022,12 @@ function triggerMacroEvent(){
    }
   }
  });
+  sectorShocks.forEach(({sector,move})=>{
+   const sentiment=move>0?'正向消息':move<0?'负面消息':'中性消息';
+   const effect=move>0?'需求或经营预期改善':move<0?'成本、需求或经营预期承压':'影响方向仍有分化';
+   pushSectorNews(sector,'行业动态','sector',sector+'板块：'+e.title,
+    '宏观事件对'+sector+'行业的直接影响估计为 '+(move>=0?'+':'')+(move*100).toFixed(1)+'%。市场关注'+effect+'，不同公司的订单结构、成本暴露和财务状况不同，实际反应可能存在明显差异。',sentiment);
+  });
  applyMacroEventNetwork(sectorShocks,e.title,tier);
  const indexMove=e.index[0]+Math.random()*(e.index[1]-e.index[0]);
  s.index=Math.max(300,s.index*(1+indexMove));queueEventPricePath(s,'marketPriceShocks',indexMove,tier);
@@ -2293,6 +2315,39 @@ function triggerHistoricalMarketEvent(){
 function eventChancePerSimYear(expectedEvents){
  return 1-Math.exp(-Math.max(0,expectedEvents)/(240*273));
 }
+const sectorNewsScenarios={
+ '科技':[['企业云服务续约与AI推理需求变化','企业客户正在重估云计算和AI推理预算，订单转化率与算力成本成为行业关注重点。'],['软件行业加大网络安全与合规投入','客户采购重点转向数据保护、系统韧性和监管合规，安全支出增加但项目审查周期也有所延长。'],['企业IT预算趋于审慎，软件采购周期拉长','部分客户推迟非核心软件采购，厂商开始通过续约折扣和模块化定价维持客户留存。']],
+ '半导体':[['先进封装产能利用率出现变化','高性能计算芯片需求与先进封装交付能力之间仍存在差异，供应商调整产能排期。'],['芯片库存周期出现分化','消费电子库存逐步正常化，但部分工业与汽车芯片仍处于较长的去库存阶段。'],['晶圆代工报价与设备交期重新评估','厂商根据制程需求和资本开支计划重新安排产能，成熟制程与先进制程订单表现分化。']],
+ '工业':[['制造业设备更新订单出现变化','企业资本开支计划与产线自动化需求影响新订单，交付周期和售后服务收入受到关注。'],['工业原材料和物流成本波动','钢材、零部件及运输报价变化令制造商重新核算合同毛利和库存策略。'],['工厂自动化改造项目增加','企业希望以自动化改善产能利用率，但项目验收及客户预算安排仍影响收入确认。']],
+ '汽车':[['汽车行业价格竞争与终端库存变化','厂商调整促销力度和经销商库存目标，销量、单车利润和交付节奏出现分化。'],['动力电池材料价格出现波动','电池材料采购报价变化影响整车厂成本预期，长期供货合同缓冲了部分短期影响。'],['汽车零部件认证与新车型排产调整','车企重新安排新车型验证、零部件认证和供应商交付窗口。']],
+ '能源':[['电力需求与燃料成本预期变化','发电负荷、燃料采购和电网调峰需求共同影响能源企业的现金流预期。'],['储能项目招标与并网进度更新','电网侧储能和工商业储能项目持续推进，但审批、并网和融资条件影响项目节奏。'],['能源设施检修与运输安排调整','部分能源企业调整设备检修窗口，运输成本和可用产能成为市场关注点。']],
+ '医疗':[['医疗产品采购与医保支付预期变化','医院采购预算、支付政策和产品组合变化影响医疗企业订单节奏。'],['临床研发项目与注册审评进度分化','研发企业继续推进临床与注册节点，研究结果和监管审评时间仍存在不确定性。'],['医药供应链与质量检查要求提高','生产企业增加批次追溯和质量检查投入，部分交付周期出现变化。']],
+ '金融':[['信贷需求与贷款质量指标变化','企业融资需求、逾期贷款和拨备水平影响银行对未来净息差及信用成本的评估。'],['存款竞争加剧，银行调整负债成本','金融机构重新安排存款产品和批发融资结构，负债成本与流动性储备受到关注。'],['支付与金融科技服务交易量变化','线上支付和企业结算活动影响手续费收入，同时系统稳定和合规投入持续增加。']],
+ '消费':[['居民消费结构与品牌促销力度变化','消费者在必需品和可选消费之间调整支出，品牌商通过促销和产品组合应对需求变化。'],['食品与日用消费品原料成本波动','原料、包装和运输价格影响制造商毛利率，企业调整采购合同与零售价格。'],['消费品牌渠道库存出现分化','渠道补货和终端动销速度不同，品牌企业更加关注库存周转与折扣水平。']],
+ '零售':[['零售商同店销售与客流数据分化','不同区域门店客流、客单价和促销转化出现差异，零售商调整排班和门店组合。'],['零售库存周转与折扣力度变化','部分品类库存高于目标水平，促销力度和补货速度成为毛利率关键变量。'],['门店租金与履约成本重新谈判','零售企业审查租赁合同、配送费用与门店坪效，成本控制和服务体验之间需要平衡。']],
+ '电商':[['平台订单量与广告变现效率变化','活跃买家、商家投放预算和履约成本共同影响平台的收入质量。'],['仓储配送网络优化，物流履约成本变化','平台调整仓库布局和配送班次，以订单密度和准时率改善单位履约成本。'],['平台商家竞争与退货率变化','商家促销活动和商品结构变化影响平台交易额、退款率与客户服务成本。']],
+ '传媒':[['数字广告预算与订阅续费率变化','广告主预算和用户付费意愿出现分化，内容平台调整广告库存及订阅套餐。'],['影视与数字内容制作成本变化','制作费用、版权采购和发行回款周期影响媒体企业的现金流计划。'],['内容平台用户参与度与版权安排更新','平台根据用户留存表现调整内容排期，并重新评估版权授权成本。']],
+ '农业':[['主要农产品天气与单产预期变化','降水、温度和灌溉条件影响作物单产预期，农资采购和粮食库存策略随之调整。'],['化肥、种子与农机投入成本变化','农业投入品报价变化影响种植成本，农户调整采购时间和种植结构。'],['农产品收购价格与加工需求变化','粮食、油料及食品加工企业的采购需求影响农业企业销售和库存周转。']],
+ '水务':[['城市供水与污水处理项目招标更新','公共部门持续推进管网维护、漏损控制与污水回用，项目回款周期仍是关键变量。'],['水务设施能耗及维护成本变化','电力价格、药剂和设备维护费用影响水务企业的运营成本。'],['工业循环用水需求与水价审批变化','工业客户节水投资及地方水价审批影响水处理项目的收益预期。']],
+ '建筑':[['公共工程和房地产项目融资条件变化','项目融资成本、土地供应与开工许可影响建筑企业的新订单和施工安排。'],['水泥、钢材与劳务成本变化','建筑材料和劳动力报价变化促使承包商重新核算项目毛利与合同报价。'],['城市更新和节能改造项目招标增加','公共住房、建筑节能和基础设施改造为建筑企业带来不同类型的项目机会。']],
+ '交通':[['航空、铁路与公路货运需求变化','货运量、客运量和运力利用率分化，运输企业调整班次和线路安排。'],['燃料成本与运输价格出现波动','燃油、电力及保险报价影响运输企业单位成本，部分合同启动价格调整机制。'],['港口拥堵与多式联运效率变化','港口周转和铁路联运效率影响物流时效，货主重新分配运输路线。']]
+};
+function triggerSectorNewsEvent(){
+ const sectors=Object.keys(sectorNewsScenarios),sector=sectors[Math.floor(Math.random()*sectors.length)];
+ const choices=sectorNewsScenarios[sector],event=choices[Math.floor(Math.random()*choices.length)];
+ const bias=Math.random()<.38?1:Math.random()<.62?-1:0,sentiment=bias>0?'正向消息':bias<0?'负面消息':'中性消息';
+ const companies=s.stocks.filter(x=>x.sector===sector&&!isCompanyPriceFrozen(x));
+ if(companies.length){
+  const scale=.002+Math.random()*.006;
+  companies.forEach(x=>{
+   x.prev=x.price;const exposure=.55+Math.random()*.9,sign=Math.random()<.18?-1:1;
+   const move=scale*exposure*(bias===0?sign:bias);
+   x.price=Math.max(.01,x.price*(1+move));queueEventPricePath(x,'eventPriceShocks',move,'routine');
+  });
+ }
+ const impact=bias>0?'需求、订单或利润预期有所改善':bias<0?'需求、成本或融资预期承压':'行业内部不同企业的经营情况出现分化';
+ pushSectorNews(sector,'行业动态','sector',sector+'板块：'+event[0],event[1]+' '+impact+'。板块内企业在客户结构、成本、库存和资产负债表方面存在差异，市场对各家公司的定价并不完全相同。',sentiment);
+}
 function rollMarketEvent(){
  if((s.marketHaltTicks||0)>0)return;
  if(!s.marketRegime||s.marketRegime.remainingTicks<=0){
@@ -2300,7 +2355,7 @@ function rollMarketEvent(){
   if(cycleDraw<bullProbability){triggerMarketCycle(true);return}
   if(cycleDraw<bullProbability+bearProbability){triggerMarketCycle(false);return}
  }
- const rates=[['innovation',2],['ipo',12],['viral',6],['macro',36],['circuit',.15],['limit',4],['historical',.12],['black',.55],['sporadic',36],['major',36],['earnings',120],['routine',720],['ordinary',600]];
+ const rates=[['innovation',2],['ipo',12],['viral',6],['macro',36],['sector',360],['circuit',.15],['limit',4],['historical',.12],['black',.55],['sporadic',36],['major',36],['earnings',120],['routine',720],['ordinary',600]];
  let draw=Math.random();
  for(const [kind,annualCount] of rates){
   const p=eventChancePerSimYear(annualCount);
@@ -2309,6 +2364,7 @@ function rollMarketEvent(){
   if(kind==='ipo'){listNewCompany();return}
   if(kind==='viral'){triggerViralShock();return}
   if(kind==='macro'){triggerMacroEvent();return}
+  if(kind==='sector'){triggerSectorNewsEvent();return}
   if(kind==='historical'){triggerHistoricalMarketEvent();return}
   if(kind==='sporadic'){triggerSporadicCompanyEvent();return}
   if(kind==='circuit'){
