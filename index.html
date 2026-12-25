@@ -703,6 +703,221 @@ function ensureCompanyMarketProfile(x){
  if(!x.luldTier)x.luldTier=cap>=50000000000?'tier1':'tier2';
 }
 
+
+const stockMarketPhaseLabels={
+ range:'横盘整理',accumulation:'吸筹阶段',uptrend:'上涨趋势',
+ distribution:'高位派发',downtrend:'下跌趋势'
+};
+function stockMarketPhaseDays(phase){
+ const durations={range:[12,36],accumulation:[8,24],uptrend:[7,28],distribution:[6,20],downtrend:[8,26]};
+ const range=durations[phase]||durations.range;
+ return range[0]+Math.floor(Math.random()*(range[1]-range[0]+1));
+}
+function ensureStockMarketBehavior(x){
+ if(!x)return null;
+ const baseVol=financeClamp(Number(x.annualVolatility)||.25,.10,.85);
+ if(!x.marketBehavior||Number(x.marketBehavior.version)!==1){
+  const tickerSeed=String(x.ticker||x.name||'').split('').reduce((sum,ch)=>sum+ch.charCodeAt(0),0);
+  const seed=Math.abs((Number(x.id)||1)*104729+tickerSeed*97)%100;
+  const phase=seed<38?'range':seed<53?'accumulation':seed<72?'uptrend':seed<85?'distribution':'downtrend';
+  const durations={range:12,accumulation:8,uptrend:7,distribution:6,downtrend:8};
+  x.marketBehavior={
+   version:1,phase,phaseStartDay:Math.max(1,Number(s.day)||1),
+   phaseTicksRemaining:(durations[phase]+seed%17)*273,
+   rangeAnchor:Math.max(.01,Number(x.price)||.01),
+   rangeWidth:financeClamp(baseVol*.16,.025,.09),
+   falseBreakoutTicks:0,falseBreakoutDirection:0,
+   dailyVariance:baseVol*baseVol/240,lastDailyReturn:0
+  };
+ }
+ const b=x.marketBehavior;
+ if(!Number.isFinite(Number(b.rangeAnchor))||Number(b.rangeAnchor)<=0)b.rangeAnchor=Math.max(.01,Number(x.price)||.01);
+ if(!Number.isFinite(Number(b.rangeWidth)))b.rangeWidth=financeClamp(baseVol*.16,.025,.09);
+ if(!Number.isFinite(Number(b.phaseTicksRemaining)))b.phaseTicksRemaining=stockMarketPhaseDays(b.phase)*273;
+ if(!Number.isFinite(Number(b.dailyVariance))||Number(b.dailyVariance)<=0)b.dailyVariance=baseVol*baseVol/240;
+ if(!Number.isFinite(Number(x.dynamicAnnualVolatility)))x.dynamicAnnualVolatility=baseVol;
+ return b;
+}
+function stockMarketPhaseVolatilityMultiplier(phase){
+ return phase==='range'?.78:phase==='accumulation'?.88:phase==='uptrend'?1.02:phase==='distribution'?1.20:1.24;
+}
+function stockMarketPhaseVolumeMultiplier(phase){
+ return phase==='range'?.84:phase==='accumulation'?.94:phase==='uptrend'?1.10:phase==='distribution'?1.22:1.16;
+}
+function stockMarketPhaseDrift(x,b){
+ const price=Math.max(.01,Number(x.price)||.01),anchor=Math.max(.01,Number(b.rangeAnchor)||price);
+ let drift=0;
+ if(b.phase==='range'){
+  const gap=Math.log(anchor/price);
+  drift=financeClamp(gap*.00017,-.000045,.000045);
+  const upper=anchor*(1+b.rangeWidth),lower=anchor*(1-b.rangeWidth);
+  if(price>upper)drift-=.000004;
+  else if(price<lower)drift+=.000004;
+ }else if(b.phase==='accumulation')drift=.0000015;
+ else if(b.phase==='uptrend')drift=.0000031;
+ else if(b.phase==='distribution')drift=-.0000013;
+ else if(b.phase==='downtrend')drift=-.0000032;
+ if(Number(b.falseBreakoutTicks)>0){
+  drift-=Math.sign(Number(b.falseBreakoutDirection)||0)*.000006;
+  b.falseBreakoutTicks=Math.max(0,Number(b.falseBreakoutTicks)-1);
+  if(!b.falseBreakoutTicks)b.falseBreakoutDirection=0;
+ }
+ return financeClamp(drift,-.00006,.00006);
+}
+function updateCompanyRealizedVolatility(x,dayNumber){
+ const b=ensureStockMarketBehavior(x);
+ if(!b||isCompanyPriceFrozen(x))return;
+ const open=Math.max(.01,Number(x.dayOpen)||Number(x.price)||.01);
+ const close=Math.max(.01,Number(x.price)||open);
+ const dailyReturn=Math.log(close/open);
+ const base=financeClamp(Number(x.annualVolatility)||.25,.10,.85);
+ const longRunVariance=base*base/240;
+ const previous=financeClamp(Number(b.dailyVariance)||longRunVariance,longRunVariance*.20,longRunVariance*6.25);
+ const leverage=dailyReturn<0?1.28:1;
+ // GARCH-like volatility clustering: yesterday's variance persists, while large
+ // daily moves (especially negative ones) raise the next session's volatility.
+ const nextVariance=longRunVariance*.05+dailyReturn*dailyReturn*.10*leverage+previous*.85;
+ b.dailyVariance=financeClamp(nextVariance,longRunVariance*.20,longRunVariance*6.25);
+ b.lastDailyReturn=dailyReturn;
+ b.volatilityUpdatedDay=Number(dayNumber)||Number(s.day)||1;
+ x.dynamicAnnualVolatility=financeClamp(Math.sqrt(b.dailyVariance*240),.08,.98);
+ const ratio=x.dynamicAnnualVolatility/base;
+ x.volatilityRegime=ratio>1.55?'高波动':ratio<.78?'低波动':'常态波动';
+}
+function stockMarketPhaseScore(x){
+ const price=Math.max(.01,Number(x.price)||.01);
+ const fair=Number(x.fin&&x.fin.valuation&&x.fin.valuation.targetPrice);
+ const valuation=fair>0?financeClamp(Math.log(fair/price),-.8,.8):0;
+ const history=(Array.isArray(x.dailyHistory)?x.dailyHistory:[]).slice(-5).concat([price]).filter(v=>Number(v)>0);
+ const momentum=history.length>1?financeClamp(Math.log(price/history[0])/.12,-1,1):0;
+ const quality=financeClamp((investorCompanyQuality(x)-50)/50,-1,1);
+ const adv=Math.max(1000,Number(x.avgDailyVolume)||1000);
+ const institutional=financeClamp((Number(x.institutionalNetFlowToday)||Number(x.lastInstitutionalNetFlow)||0)/adv,-1,1);
+ const rotation=getSectorCapitalRotationSignal(x.sector);
+ const market=s.marketRegime&&s.marketRegime.type==='bull'?.18:s.marketRegime&&s.marketRegime.type==='bear'?-.18:0;
+ const economy=s.economy&&s.economy.cycle==='expansion'?.08:s.economy&&s.economy.cycle==='recession'?-.12:0;
+ return financeClamp(valuation*.34+quality*.20+momentum*.20+institutional*.12+rotation*.12+market+economy,-1,1);
+}
+function beginStockMarketPhase(x,phase,dayNumber){
+ const b=ensureStockMarketBehavior(x);
+ if(!b)return;
+ b.phase=phase;
+ b.phaseStartDay=Number(dayNumber)||Number(s.day)||1;
+ b.phaseTicksRemaining=stockMarketPhaseDays(phase)*273;
+ b.falseBreakoutTicks=0;b.falseBreakoutDirection=0;
+ if(phase==='range'){
+  b.rangeAnchor=Math.max(.01,Number(x.price)||.01);
+  b.rangeWidth=financeClamp((Number(x.dynamicAnnualVolatility)||Number(x.annualVolatility)||.25)*.16,.025,.09);
+ }
+ b.lastPhaseChangeDay=b.phaseStartDay;
+}
+function chooseStockMarketPhase(score){
+ const draw=Math.random();
+ if(score>.30)return draw<.34?'accumulation':'uptrend';
+ if(score<-.30)return draw<.34?'distribution':'downtrend';
+ if(draw<.44)return 'range';
+ if(draw<.61)return 'accumulation';
+ if(draw<.76)return 'uptrend';
+ if(draw<.88)return 'distribution';
+ return 'downtrend';
+}
+function updateStockMarketBehaviorDaily(x,dayNumber){
+ const b=ensureStockMarketBehavior(x);
+ if(!b||isCompanyPriceFrozen(x))return;
+ const day=Math.max(1,Number(dayNumber)||Number(s.day)||1);
+ const close=Math.max(.01,Number(x.price)||.01);
+ const bar=x.currentDailyKline||{};
+ const high=Math.max(close,Number(bar.high)||close),low=Math.min(close,Number(bar.low)||close);
+ const anchor=Math.max(.01,Number(b.rangeAnchor)||close);
+ const upper=anchor*(1+b.rangeWidth),lower=Math.max(.01,anchor*(1-b.rangeWidth));
+ const adv=Math.max(1000,Number(x.avgDailyVolume)||1000);
+ const volumeRatio=Math.max(0,Number(x.volumeToday)||0)/adv;
+ const institutionalFlow=financeClamp((Number(x.institutionalNetFlowToday)||0)/adv,-1,1);
+ const score=stockMarketPhaseScore(x);
+ let transitioned=false;
+ if(['range','accumulation','distribution'].includes(b.phase)){
+  const upBreak=close>upper*1.003,downBreak=close<lower*.997;
+  if(upBreak||downBreak){
+   const direction=upBreak?1:-1;
+   const conviction=.38+financeClamp((volumeRatio-1)*.12,-.12,.20)+Math.max(0,direction*institutionalFlow)*.14+Math.max(0,direction*score)*.10;
+   if(Math.random()<financeClamp(conviction,.22,.78)){
+    beginStockMarketPhase(x,direction>0?'uptrend':'downtrend',day);
+    b.rangeAnchor=close;transitioned=true;
+   }else{
+    b.falseBreakoutTicks=546;b.falseBreakoutDirection=direction;
+    b.phaseTicksRemaining=Math.max(Number(b.phaseTicksRemaining)||0,273*3);
+   }
+  }else if(high>upper*1.008&&close<=upper){
+   b.falseBreakoutTicks=546;b.falseBreakoutDirection=1;
+  }else if(low<lower*.992&&close>=lower){
+   b.falseBreakoutTicks=546;b.falseBreakoutDirection=-1;
+  }
+ }
+ if(!transitioned){
+  b.phaseTicksRemaining=Math.max(0,(Number(b.phaseTicksRemaining)||0)-273);
+  if(b.phaseTicksRemaining<=0){
+   beginStockMarketPhase(x,chooseStockMarketPhase(score),day);
+   transitioned=true;
+  }
+ }
+ if(b.phase==='range'&&!transitioned){
+  b.rangeAnchor=anchor*.997+close*.003;
+ }
+ b.lastDailyClose=close;b.lastUpdatedDay=day;
+}
+function ensureSectorCapitalRotation(){
+ const sectors=Object.keys(companyRiskProfiles);
+ if(!s.sectorCapitalRotation||Number(s.sectorCapitalRotation.version)!==1){
+  s.sectorCapitalRotation={version:1,lastDay:0,flows:{}};
+ }
+ sectors.forEach(sector=>{
+  if(!Number.isFinite(Number(s.sectorCapitalRotation.flows[sector])))s.sectorCapitalRotation.flows[sector]=0;
+ });
+ return s.sectorCapitalRotation;
+}
+function getSectorCapitalRotationSignal(sector){
+ const state=ensureSectorCapitalRotation();
+ return financeClamp(Number(state.flows[sector])||0,-1,1);
+}
+function updateSectorCapitalRotation(dayNumber){
+ const state=ensureSectorCapitalRotation(),day=Number(dayNumber)||Number(s.day)||1;
+ if(Number(state.lastDay)===day)return;
+ const e=s.economy||{};
+ const cycle=e.cycle==='expansion'?.55:e.cycle==='recovery'?.32:e.cycle==='slowdown'?-.20:e.cycle==='recession'?-.55:0;
+ const rate=financeClamp(((Number(e.policyRate)||3)-3)/4,-.65,.85);
+ const inflation=financeClamp(((Number(e.inflation)||2)-2)/4,-.65,.85);
+ const confidence=financeClamp(((Number(e.marketConfidence)||50)-50)/40,-1,1);
+ const bankStress=financeClamp(((Number(e.bankStress)||30)-30)/55,0,1);
+ const targets={},sectors=Object.keys(companyRiskProfiles);
+ sectors.forEach(sector=>{
+  const members=s.stocks.filter(x=>x.sector===sector&&!isCompanyPriceFrozen(x));
+  let momentum=0,quality=0,institutional=0;
+  if(members.length){
+   members.forEach(x=>{
+    const hist=(Array.isArray(x.dailyHistory)?x.dailyHistory:[]).slice(-6).concat([Number(x.price)||.01]).filter(v=>Number(v)>0);
+    if(hist.length>1)momentum+=financeClamp(Math.log(hist[hist.length-1]/hist[0])/.12,-1,1);
+    quality+=financeClamp((investorCompanyQuality(x)-50)/50,-1,1);
+    institutional+=financeClamp((Number(x.lastInstitutionalNetFlow)||0)/Math.max(1000,Number(x.avgDailyVolume)||1000),-1,1);
+   });
+   momentum/=members.length;quality/=members.length;institutional/=members.length;
+  }
+  let macro=0;
+  if(['科技','半导体','传媒'].includes(sector))macro=cycle*.58-rate*.28+confidence*.18;
+  else if(['工业','汽车','建筑','交通'].includes(sector))macro=cycle*.72-rate*.10+confidence*.10;
+  else if(sector==='金融')macro=cycle*.22+rate*.22-bankStress*.72+confidence*.08;
+  else if(sector==='能源')macro=cycle*.18+inflation*.34+confidence*.08;
+  else if(['医疗','水务','农业'].includes(sector))macro=-cycle*.24+bankStress*.16;
+  else if(['消费','零售','电商'].includes(sector))macro=cycle*.45+confidence*.15;
+  targets[sector]=financeClamp(macro+momentum*.20+quality*.08+institutional*.16,-1,1);
+ });
+ const mean=sectors.reduce((sum,sector)=>sum+targets[sector],0)/Math.max(1,sectors.length);
+ sectors.forEach(sector=>{
+  const centered=financeClamp(targets[sector]-mean,-1,1);
+  state.flows[sector]=financeClamp((Number(state.flows[sector])||0)*.82+centered*.18,-1,1);
+ });
+ state.lastDay=day;state.macroCycle=e.cycle||'moderate';
+}
+
 function ensureCompanyFinance(x){
  if(x.fin&&x.fin.version===1&&x.fin.balance&&x.fin.period){
   const f=x.fin,b=f.balance;ensureOperatingFinance(f);
@@ -1542,6 +1757,10 @@ function renderDetailStats(x,change){
  const compact=v=>Number(v||0).toLocaleString('en-US',{notation:'compact',maximumFractionDigits:2});
  const compactMoney=v=>'$'+compact(v);
  ensureMarketParticipants(x);
+ const marketBehavior=ensureStockMarketBehavior(x);
+ const phaseLabel=stockMarketPhaseLabels[marketBehavior.phase]||'正常波动';
+ const rotationSignal=getSectorCapitalRotationSignal(x.sector);
+ const rotationLabel=rotationSignal>.12?'机构净流入':rotationSignal<-.12?'机构净流出':'资金流中性';
  const adv=Math.max(0,Number(x.avgDailyVolume)||0),lastVolume=Math.max(0,Number(x.lastDailyVolume)||0);
  const turnover=floatShares>0?lastVolume/floatShares*100:0;
  const volumeRatio=adv>0&&lastVolume>0?(lastVolume/adv).toFixed(2)+'x':'—';
@@ -1554,7 +1773,7 @@ function renderDetailStats(x,change){
   ['股民持股比例',((Number(x.retailLongShares)||0)/Math.max(1,floatShares)*100).toFixed(2)+'%'],['机构持股比例',((Number(x.institutionalLongShares)||0)/Math.max(1,floatShares)*100).toFixed(2)+'%'],['空头持仓比例',((Number(x.shortInterestShares)||0)/Math.max(1,floatShares)*100).toFixed(2)+'%'],
   ['上日股民净买入',compact(Number(x.lastRetailNetFlow)||0)+' 股'],['上日机构净买入',compact(Number(x.lastInstitutionalNetFlow)||0)+' 股'],['上日空头开仓 / 回补',compact(Number(x.lastShortOpened)||0)+' / '+compact(Number(x.lastShortCovered)||0)+' 股'],
   ['空头回补天数',adv>0?((Number(x.shortInterestShares)||0)/adv).toFixed(2)+' 天':'—'],['融券年化费率',Number(x.shortBorrowRate||0).toFixed(2)+'%'],
-  [isIPO?'上市以来最高':'52周最高',fmt(yearHigh)],[isIPO?'上市以来最低':'52周最低',fmt(yearLow)],['Beta / 年化波动',Number(x.marketBeta||1).toFixed(2)+' / '+volatility]
+  [isIPO?'上市以来最高':'52周最高',fmt(yearHigh)],[isIPO?'上市以来最低':'52周最低',fmt(yearLow)],['Beta / 年化波动',Number(x.marketBeta||1).toFixed(2)+' / '+volatility],['行情阶段',phaseLabel],['动态波动率',((Number(x.dynamicAnnualVolatility)||Number(x.annualVolatility)||.25)*100).toFixed(1)+'% · '+(x.volatilityRegime||'常态波动')],['行业资金流',rotationLabel]
  ];
  const stats=$('detailStats');
  if(stats)stats.innerHTML=metrics.map(m=>'<div class="detail-stat"><span class="detail-stat-label">'+m[0]+'</span><b class="detail-stat-value"'+(m[2]?' title="'+m[2]+'"':'')+'>'+m[1]+'</b></div>').join('');
@@ -3900,7 +4119,7 @@ function simulateMarketParticipants(x){
  const retailNet=retailBuy-retailSell;
 
  // Institutions: slower flows driven mainly by valuation, company quality and risk appetite.
- const institutionalSignal=financeClamp(valuationSignal*.52+qualitySignal*.30+(Number(x.marketFlowPressure)||0)*.12+(Math.random()-.5)*.24,-1,1);
+ const institutionalSignal=financeClamp(valuationSignal*.48+qualitySignal*.28+(Number(x.marketFlowPressure)||0)*.10+getSectorCapitalRotationSignal(x.sector)*.22+(Math.random()-.5)*.24,-1,1);
  const institutionalBuyRate=financeClamp(.20+Math.max(0,institutionalSignal)*.18+Math.random()*.08,.05,.50);
  const institutionalSellRate=financeClamp(.20+Math.max(0,-institutionalSignal)*.18+Math.random()*.08,.05,.50);
  const institutionalBuy=tickVolume*institutionalBuyRate;
@@ -3931,7 +4150,7 @@ function simulateMarketParticipants(x){
  x.institutionalNetFlowToday+=institutionalNet;
  x.shortOpenedToday+=shortOpen;
  x.shortCoveredToday+=voluntaryCover+forcedCover;
- const dailyVolatility=financeClamp(Number(x.annualVolatility)||.25,.10,.85)/Math.sqrt(252);
+ const dailyVolatility=financeClamp(Number(x.dynamicAnnualVolatility)||Number(x.annualVolatility)||.25,.08,.98)/Math.sqrt(252);
  const flowDrift=financeClamp(normalized*dailyVolatility*.0008,-.00008,.00008);
  if(forcedCover>tickVolume*.08&&squeezeRisk>.12&&Number(x.lastSqueezeDay)!==Number(s.day)){
   x.lastSqueezeDay=Number(s.day)||1;
@@ -3964,7 +4183,9 @@ function tick(){
       if((x.luldReferenceTicks||0)>0)x.luldReferenceTicks--;
       // 公司特异性波动独立于大盘；个股总波动通常高于宽基指数。
       ensureCompanyMarketProfile(x);
-      const individualMove=standardNormalShock()*(Number(x.annualVolatility||.25)/Math.sqrt(240*273));
+      const marketBehavior=ensureStockMarketBehavior(x);
+      const effectiveAnnualVolatility=financeClamp((Number(x.dynamicAnnualVolatility)||Number(x.annualVolatility)||.25)*stockMarketPhaseVolatilityMultiplier(marketBehavior.phase),.08,1.12);
+      const individualMove=standardNormalShock()*(effectiveAnnualVolatility/Math.sqrt(240*273));
       // 新闻后的惯性只保留温和延续，避免追涨/追跌成为无脑稳赢策略。
       const followThrough=(x.momentumTicks||0)>0?(x.momentumDirection||0)*(.00018+Math.random()*.00055):0;
       if((x.momentumTicks||0)>0)x.momentumTicks--;
@@ -3972,17 +4193,19 @@ function tick(){
       const fairTarget=Number(x.fin&&x.fin.valuation&&x.fin.valuation.targetPrice),fundamentalGap=Number.isFinite(fairTarget)&&fairTarget>0?financeClamp(Math.log(fairTarget/x.price)*.0000075,-.00003,.00003):0;const qualityDrift=(investorCompanyQuality(x)-50)/50*.0000009,fundamentalDrift=fundamentalGap+qualityDrift;
       const eventDrift=consumeEventPricePath(x,'eventPriceShocks');
       const participantFlow=simulateMarketParticipants(x);
+      const behaviorDrift=stockMarketPhaseDrift(x,marketBehavior);
       const priceBeforeTick=Math.max(.01,Number(x.price)||.01);
-      x.price=Math.max(.01,x.price*Math.exp(Number(x.marketBeta||1)*marketLogMove+individualMove+followThrough+fundamentalDrift+regimeDrift+eventDrift+participantFlow.flowDrift+bankMacroSectorDriftPerTick(x.sector)+crisisSectorDriftPerTick(x.sector)));
+      x.price=Math.max(.01,x.price*Math.exp(Number(x.marketBeta||1)*marketLogMove+individualMove+followThrough+fundamentalDrift+regimeDrift+behaviorDrift+eventDrift+participantFlow.flowDrift+bankMacroSectorDriftPerTick(x.sector)+crisisSectorDriftPerTick(x.sector)));
       const realizedAbsMove=Math.abs(Math.log(Math.max(.01,x.price)/priceBeforeTick));
-      const expectedTickSigma=Math.max(.00015,financeClamp(Number(x.annualVolatility)||.25,.10,.85)/Math.sqrt(252*273));
+      const expectedTickSigma=Math.max(.00015,effectiveAnnualVolatility/Math.sqrt(252*273));
       const shockRatio=realizedAbsMove/expectedTickSigma;
       const priceActivity=financeClamp(.84+Math.max(0,shockRatio-.70)*.30,.78,3.35);
       const sessionTrend=Math.abs(Math.log(Math.max(.01,x.price)/Math.max(.01,Number(x.dayOpen)||priceBeforeTick)));
       const trendActivity=1+Math.min(.18,sessionTrend*.75);
       const flowActivity=1+Math.min(.16,Math.abs(Number(x.marketFlowPressure)||0)*.16);
       const eventActivity=consumeCompanyVolumePulse(x);
-      const tradedShares=Math.max(1,Math.round(participantFlow.volume*priceActivity*trendActivity*flowActivity*eventActivity));
+      const behaviorActivity=stockMarketPhaseVolumeMultiplier(marketBehavior.phase);
+      const tradedShares=Math.max(1,Math.round(participantFlow.volume*priceActivity*trendActivity*flowActivity*eventActivity*behaviorActivity));
       x.marketParticipantVolume=(Number(x.marketParticipantVolume)||0)+tradedShares;
       x.volumeToday=(Number(x.volumeToday)||0)+tradedShares;
     });
@@ -4024,7 +4247,7 @@ function tick(){
     generateDailyCompanyNews(closedDay);
     chargeMarginInterest();
     s.day+=1;
-    s.stocks.forEach(x=>{finalizeDailyKline(x,closedDay);if(!Array.isArray(x.dailyHistory))x.dailyHistory=[];x.dailyHistory.push(x.price);if(x.dailyHistory.length>1500)x.dailyHistory.shift();if(!Array.isArray(x.longHistory))x.longHistory=[];x.longHistory.push(x.price);if(x.longHistory.length>1500)x.longHistory.shift();const playerVolume=Math.max(0,Number(x.volumeToday)||0);
+    s.stocks.forEach(x=>{finalizeDailyKline(x,closedDay);updateCompanyRealizedVolatility(x,closedDay);updateStockMarketBehaviorDaily(x,closedDay);if(!Array.isArray(x.dailyHistory))x.dailyHistory=[];x.dailyHistory.push(x.price);if(x.dailyHistory.length>1500)x.dailyHistory.shift();if(!Array.isArray(x.longHistory))x.longHistory=[];x.longHistory.push(x.price);if(x.longHistory.length>1500)x.longHistory.shift();const playerVolume=Math.max(0,Number(x.volumeToday)||0);
       const riskProfile=companyRiskProfiles[x.sector]||companyRiskProfiles['工业'];
       const shares=Math.max(1,Number(x.sharesOutstanding)||1);
       const floatShares=Math.max(1,Number(x.freeFloatShares)||shares*(Number(x.freeFloatPct)||.6));
@@ -4041,6 +4264,7 @@ function tick(){
       x.lastDailyVolume=Math.max(0,Math.round(playerVolume));
       x.avgDailyVolume=Math.max(1000,(Number(x.avgDailyVolume)||structuralADV)*.85+x.lastDailyVolume*.15);
       x.volumeToday=0;x.lastChartVolumeTotal=0;x.dayOpen=x.price;x.dayHistory=[x.price];x.dayVolumeHistory=[0];x.dayVwapHistory=[x.price];x.extremeDailyCapDay=0});
+    updateSectorCapitalRotation(closedDay);
     s.indexDayOpen=s.index;s.marketCircuitLevel=0;
     pushEvent('交易日','', '模拟市场进入第 '+s.day+' 个交易日','上一交易日已结束，企业经营账本完成一次日结，工资、采购、现金流及财务指标均已累计。');
   }
