@@ -875,7 +875,7 @@ function updateOrderTypeUi(){
   if(lg)lg.style.display=type==='limit'||type==='stopLimit'?'block':'none';
   if(sg)sg.style.display=type==='stopLimit'||type==='stopMarket'?'block':'none';
   if(tg)tg.style.display=isTrailingOrder(type)?'block':'none';
-  const desc=$(prefix+'OrderDescription');if(desc)desc.textContent=info.description;
+  const desc=$(prefix+'OrderDescription');if(desc)desc.textContent=info.description+' 条件单不会预先冻结资金；触发成交时会重新检查可用资金和持仓。';
   const lim=$(prefix+'LimitPrice');if(lim)lim.value=orderDraft.limitPrice||'';
   const stop=$(prefix+'StopPrice');if(stop)stop.value=orderDraft.stopPrice||'';
   const trail=$(prefix+'TrailValue');if(trail)trail.value=orderDraft.trailValue||2;
@@ -890,8 +890,14 @@ function chooseOrderType(type){
  if(!orderTypeInfo[type])return;
  if(isTrailingOrder(type)&&side!=='sell'&&side!=='cover'){alert('跟踪止损只适用于卖出已有多头仓位或回补已有空头仓位。');return}
  const price=Number(s.stocks[chosen]&&s.stocks[chosen].price)||1,buy=isBuyOrder(side);
- if((type==='limit'||type==='stopLimit')&&!Number(orderDraft.limitPrice))orderDraft.limitPrice=(price*(buy?1.005:.995)).toFixed(2);
- if((type==='stopLimit'||type==='stopMarket')&&!Number(orderDraft.stopPrice))orderDraft.stopPrice=(price*(buy?1.01:.99)).toFixed(2);
+ if(type==='limit'&&!Number(orderDraft.limitPrice))orderDraft.limitPrice=(price*(buy?.995:1.005)).toFixed(2);
+ if(type==='stopLimit'||type==='stopMarket'){
+  if(!Number(orderDraft.stopPrice))orderDraft.stopPrice=(price*(buy?1.01:.99)).toFixed(2);
+  if(type==='stopLimit'&&!Number(orderDraft.limitPrice)){
+   const stop=Number(orderDraft.stopPrice)||price;
+   orderDraft.limitPrice=(stop*(buy?1.005:.995)).toFixed(2);
+  }
+ }
  if(isTrailingOrder(type)&&!(Number(orderDraft.trailValue)>0)){orderDraft.trailValue=2;orderDraft.trailUnit='percent'}
  orderDraft.type=type;s.orderDraft=orderDraft;save();updateOrderTypeUi();closeOrderTypeSheet();
 }
@@ -922,11 +928,13 @@ function orderConditionText(order){
 function renderPendingOrders(){
  const el=$('pendingOrders');if(!el)return;
  const count=$('pendingOrderCount');if(count)count.textContent=(s.pendingOrders||[]).length+' 笔';
- const items=s.pendingOrders||[];
- el.innerHTML=items.length?'<div class="pending-order-list">'+items.slice(0,30).map(o=>{
+ const items=s.pendingOrders||[],history=(s.orderHistory||[]).slice(0,5);
+ const active=items.length?'<div class="pending-order-list">'+items.slice(0,30).map(o=>{
   const x=s.stocks.find(z=>z.id===o.stockId),sideName={buy:'买入',sell:'卖出',short:'做空',cover:'回补'}[o.side]||o.side;
-  return '<div class="pending-order"><div class="pending-order-head"><b>'+(x?x.name+' · '+x.ticker:'未知证券')+' · '+sideName+'</b><button class="btn pending-order-cancel" onclick="cancelPendingOrder('+o.id+')">撤单</button></div><div class="pending-order-meta">'+orderTypeLabel(o.type)+' · '+o.qty+' 股<br>'+orderConditionText(o)+'<br>提交于第 '+o.createdDay+' 模拟日</div></div>';
+  return '<div class="pending-order"><div class="pending-order-head"><b>'+(x?x.name+' · '+x.ticker:'未知证券')+' · '+sideName+'</b><button class="btn pending-order-cancel" onclick="cancelPendingOrder('+o.id+')">撤单</button></div><div class="pending-order-meta">'+orderTypeLabel(o.type)+' · '+o.qty+' 股<br>'+orderConditionText(o)+'<br>有效期：撤销前持续有效（GTC） · 第 '+o.createdDay+' 模拟日提交</div></div>';
  }).join('')+'</div>':'<div class="muted small">暂无待成交订单。限价单与条件单会在达到设定条件后自动执行。</div>';
+ const recent=history.length?'<div class="small muted" style="margin-top:12px">最近订单记录</div>'+history.map(o=>'<div class="pending-order-meta">'+(o.name||s.stocks.find(x=>x.id===o.stockId)?.name||'证券')+' · '+orderTypeLabel(o.type)+' · '+(o.status||'已结束')+(o.reason?' · '+o.reason:'')+'</div>').join(''):'';
+ el.innerHTML=active+recent;
 }
 function cancelPendingOrder(id){
  const order=s.pendingOrders.find(o=>Number(o.id)===Number(id));if(!order)return;
