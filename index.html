@@ -2771,8 +2771,10 @@ function rollMarketEvent(){
  }
  const rates=[['innovation',2],['ipo',12],['viral',6],['macro',36],['sector',360],['limit',4],['historical',.12],['black',.18],['tail',.10],['sporadic',36],['major',36],['earnings',120],['routine',720],['ordinary',600]];
  let draw=Math.random();
+ const systemicRisk=s.globalCrisis?Math.max(10,...Object.values(s.globalCrisis.risk||{}).map(v=>Number(v)||0)):18;
+ const systemicCrisisAnnualRate=financeClamp(.10+systemicRisk*.004,.10,.42);
  for(const [kind,annualCount] of rates){
-  const p=eventChancePerSimYear(annualCount);
+  const p=eventChancePerSimYear(kind==='black'?systemicCrisisAnnualRate:annualCount);
   if(draw>=p){draw-=p;continue}
   if(kind==='innovation'){startEraBreakthrough();return}
   if(kind==='ipo'){listNewCompany();return}
