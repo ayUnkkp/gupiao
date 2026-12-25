@@ -490,7 +490,14 @@ function ensureCompanyMarketProfile(x){
  x.freeFloatPct=financeClamp(Number(x.freeFloatPct),.08,.95);
  x.freeFloatShares=shares*x.freeFloatPct;
  const otcFactor=x.corporate&&x.corporate.status==='otc'?.25:1;
- x.avgDailyVolume=Math.max(1000,x.freeFloatShares*p.turnover*otcFactor);
+ const targetADV=Math.max(1000,x.freeFloatShares*p.turnover*otcFactor);
+ const profileChanged=Number(x.marketProfileShares)!==shares||Math.abs((Number(x.marketProfileFloatPct)||0)-x.freeFloatPct)>.0001||(!!x.marketProfileOtc)!==!!(x.corporate&&x.corporate.status==='otc');
+ if(!Number.isFinite(Number(x.avgDailyVolume))||Number(x.avgDailyVolume)<=0)x.avgDailyVolume=targetADV;
+ else if(profileChanged&&Number(x.marketProfileShares)>0){
+  const oldTarget=Math.max(1000,Number(x.marketProfileShares)*(Number(x.marketProfileFloatPct)||x.freeFloatPct)*(p.turnover)*(x.marketProfileOtc?.25:1));
+  x.avgDailyVolume=Math.max(1000,Number(x.avgDailyVolume)*targetADV/oldTarget);
+ }
+ x.marketProfileShares=shares;x.marketProfileFloatPct=x.freeFloatPct;x.marketProfileOtc=!!(x.corporate&&x.corporate.status==='otc');
  if(!Number.isFinite(Number(x.volumeToday)))x.volumeToday=0;
  if(!x.luldTier)x.luldTier=cap>=50000000000?'tier1':'tier2';
 }
@@ -1291,7 +1298,7 @@ function pick(i){
 function trade(executionPrice,silent){
  const fail=message=>{if(!silent)alert(message);return false};
  const x=s.stocks[chosen],q=Math.floor(+$('qty').value),h=s.hold[x.id]||{q:0,avg:0},sh=s.shortHold[x.id]||{q:0,avg:0};
- const fillPrice=Number(executionPrice)>0?Number(executionPrice):Number(x.price),corporate=ensureCompanyCorporate(x);
+ const fillPrice=Number(executionPrice)>0?Number(executionPrice):Number(x.price),quoteBefore=Number(x.price)||fillPrice,corporate=ensureCompanyCorporate(x);
  if(corporate.status==='restructuring')return fail('该公司正在进行破产保护与债务重整，股票暂时停牌。');
  if(corporate.status==='liquidated')return fail('该公司已完成清算，普通股已注销，不能继续交易。');
  const gross=q*fillPrice,f=fee(gross),leverage=Math.max(1,Math.min(10,Number($('leverage').value)||1));
@@ -1319,6 +1326,11 @@ function trade(executionPrice,silent){
   if(q>sh.q)return fail('空头数量不足，回补只能买回已有的做空仓位。');
   if(gross+f>s.cash)return fail('现金不足，无法完成回补。');
   s.cash-=gross+f;sh.q-=q;if(!sh.q)delete s.shortHold[x.id];
+ }
+ x.volumeToday=(Number(x.volumeToday)||0)+q;
+ if(['market','stopMarket','trailingStopMarket'].includes(activeOrderExecutionType)){
+  const permanentImpact=financeClamp((fillPrice/Math.max(.01,quoteBefore)-1)*.22,-.01,.01);
+  x.price=Math.max(.01,x.price*(1+permanentImpact));
  }
  if(side==='buy')investorOpenPosition(x,'long',q,preTradeResearch,leverage,fillPrice);
  else if(side==='short')investorOpenPosition(x,'short',q,preTradeResearch,2,fillPrice);
@@ -3181,7 +3193,9 @@ function tick(){
     settleBusinessDay(closedDay);
     chargeMarginInterest();
     s.day+=1;
-    s.stocks.forEach(x=>{if(!Array.isArray(x.dailyHistory))x.dailyHistory=[];x.dailyHistory.push(x.price);if(x.dailyHistory.length>1500)x.dailyHistory.shift();if(!Array.isArray(x.longHistory))x.longHistory=[];x.longHistory.push(x.price);if(x.longHistory.length>1500)x.longHistory.shift();x.lastDailyVolume=Number(x.volumeToday)||0;x.volumeToday=0;x.dayOpen=x.price;x.dayHistory=[x.price];x.extremeDailyCapDay=0});
+    s.stocks.forEach(x=>{if(!Array.isArray(x.dailyHistory))x.dailyHistory=[];x.dailyHistory.push(x.price);if(x.dailyHistory.length>1500)x.dailyHistory.shift();if(!Array.isArray(x.longHistory))x.longHistory=[];x.longHistory.push(x.price);if(x.longHistory.length>1500)x.longHistory.shift();x.lastDailyVolume=Number(x.volumeToday)||0;
+      x.avgDailyVolume=Math.max(1000,(Number(x.avgDailyVolume)||1000)*.85+x.lastDailyVolume*.15);
+      x.volumeToday=0;x.dayOpen=x.price;x.dayHistory=[x.price];x.extremeDailyCapDay=0});
     s.indexDayOpen=s.index;s.marketCircuitLevel=0;
     pushEvent('交易日','', '模拟市场进入第 '+s.day+' 个交易日','上一交易日已结束，企业经营账本完成一次日结，工资、采购、现金流及财务指标均已累计。');
   }
