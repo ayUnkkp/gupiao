@@ -287,7 +287,7 @@ function investorResearch(x,side,q,leverage){
  return {score,valuation,quality,qualityFit,timing,macro,risk,gap,momentum,sizeRatio,leverage:Number(leverage)||1,target};
 }
 function investorGrade(score){
- return score>=78?'A · 高质量决策':score>=68?'B · 相对有利':score>=55?'C · 中性偏谨慎':score>=42?'D · 风险较高':'E · 决策质量偏弱';
+ return score>=78?'A · 综合指标':score>=68?'B · 综合指标':score>=55?'C · 综合指标':score>=42?'D · 综合指标':'E · 综合指标';
 }
 function investorOpenPosition(x,direction,q,research,leverage){
  ensureInvestorSystem();
@@ -343,16 +343,16 @@ function investorRenderResearch(x){
  const el=$('investorResearchPanel');if(!el||!x)return;
  const q=Math.max(1,Math.floor(Number($('qty')&&$('qty').value)||1)),sideNow=side==='short'?'short':'buy',lev=Math.max(1,Number($('leverage')&&$('leverage').value)||1);
  const r=investorResearch(x,sideNow,q,lev),gap=(r.target/x.price-1)*100;
- const label=r.score>=70?'研究信号较强':r.score>=55?'中性，需谨慎':r.score>=42?'风险偏高':'不利信号';
+ const label='综合量化指标';
  const color=r.score>=68?'green':r.score<45?'red':'muted';
- el.innerHTML='<div class="investor-research"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:12px">投资研究终端</b><span class="investor-grade">'+investorGrade(r.score)+'</span></div><div style="font-size:13px;margin-top:6px"><b class="'+color+'">'+label+' · '+r.score.toFixed(0)+'/100</b></div><div class="investor-research-grid">'+
+ el.innerHTML='<div class="investor-research"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="font-size:12px">公司与市场指标</b><span class="investor-grade">'+investorGrade(r.score)+'</span></div><div style="font-size:13px;margin-top:6px"><b class="'+color+'">'+label+' · '+r.score.toFixed(0)+'/100</b></div><div class="investor-research-grid">'+
  '<div class="investor-research-item"><span>基本面质量</span><b>'+r.quality.toFixed(0)+'/100</b></div>'+
  '<div class="investor-research-item"><span>估值参考空间</span><b class="'+(gap>=0?'green':'red')+'">'+(gap>=0?'+':'')+gap.toFixed(1)+'%</b></div>'+
  '<div class="investor-research-item"><span>宏观环境适配</span><b>'+r.macro.toFixed(0)+'/100</b></div>'+
  '<div class="investor-research-item"><span>入场时机</span><b>'+r.timing.toFixed(0)+'/100</b></div>'+
  '<div class="investor-research-item"><span>仓位与杠杆风险</span><b class="'+(r.risk<45?'red':'')+'">'+r.risk.toFixed(0)+'/100</b></div>'+
  '<div class="investor-research-item"><span>近端价格动量</span><b>'+(r.momentum>=0?'+':'')+(r.momentum*100).toFixed(1)+'%</b></div>'+
- '</div><div class="small muted" style="margin-top:7px">该评分是公开信息的模拟研究框架，不是保证收益的预测。当前参考价 '+fmt(r.target)+'；若做空，估值与择时方向会反转。增加仓位、集中持仓和高杠杆会降低风险评分。</div></div>';
+ '</div><div class="small muted" style="margin-top:7px">该分数为模拟器内部量化指标，仅汇总公司质量、估值、价格动量、宏观环境及账户风险数据；不构成买入、卖出或做空建议，也不代表未来收益。当前模型参考价 '+fmt(r.target)+'；若做空，估值与择时方向会反转。增加仓位、集中持仓和高杠杆会降低风险评分。</div></div>';
 }
 
 function totalMarginDebt(){
