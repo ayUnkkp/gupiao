@@ -362,7 +362,7 @@ if(s.marketModelVersion!==2){s.marketDayPath=null;s.marketDayPathDay=0;s.marketM
 s.dividendIncomeTotal=Number(s.dividendIncomeTotal)||0;
 const knownTickers=new Set(s.stocks.map(x=>x.ticker));
 seed.forEach(v=>{if(!knownTickers.has(v[1])){const id=s.stocks.reduce((m,x)=>Math.max(m,Number(x.id)||0),-1)+1;s.stocks.push({id,name:v[0],ticker:v[1],sector:v[2],price:v[3],prev:v[3],dayOpen:v[3],history:[v[3]],dayHistory:[v[3]],news:[],posts:[]});knownTickers.add(v[1]);}});
-s.stocks.forEach(x=>{ensureCompanyCorporate(x);ensureCompanyFinance(x);ensureCompanyMarketProfile(x);ensureCompanyValuation(x);initStockChart(x);if(!Number.isFinite(x.dayOpen))x.dayOpen=x.price;if(!Array.isArray(x.dayHistory))x.dayHistory=Array.from({length:Math.min(273,Math.max(0,s.dayTicks||0))+1},()=>x.price);ensureLongHistory(x);if(Array.isArray(x.longHistory)&&x.longHistory.length>1500)x.longHistory=x.longHistory.slice(-1500);if(Array.isArray(x.dailyHistory)&&x.dailyHistory.length>1500)x.dailyHistory=x.dailyHistory.slice(-1500);if(!Array.isArray(x.news))x.news=[];x.news=x.news.filter(n=>!['macro','extreme','black'].includes(n.kind));if(!Array.isArray(x.posts)||!x.posts.length)x.posts=createStarterPosts(x);});
+s.stocks.forEach(x=>{ensureCompanyCorporate(x);ensureCompanyFinance(x);ensureCompanyMarketProfile(x);ensureCompanyValuation(x);initStockChart(x);if(!Number.isFinite(x.dayOpen))x.dayOpen=x.price;if(!Array.isArray(x.dayHistory))x.dayHistory=Array.from({length:Math.min(273,Math.max(0,s.dayTicks||0))+1},()=>x.price);ensureLongHistory(x);if(Array.isArray(x.longHistory)&&x.longHistory.length>1500)x.longHistory=x.longHistory.slice(-1500);if(Array.isArray(x.dailyHistory)&&x.dailyHistory.length>1500)x.dailyHistory=x.dailyHistory.slice(-1500);if(!Array.isArray(x.news))x.news=[];x.news=x.news.filter(n=>!['macro','extreme','black'].includes(n.kind));if(!Array.isArray(x.posts)||!x.posts.length)x.posts=createStarterPosts(x);else migrateBlandStarterPosts(x);});
 let chosen=0,side='buy',detailOpen=false,chartRange='day';let orderDraft=Object.assign({type:'market',limitPrice:'',stopPrice:'',trailValue:2,trailUnit:'percent'},s.orderDraft||{}),activeOrderExecutionType=null;s.shortHold=s.shortHold||{};s.marginHold=s.marginHold||{};s.hold=s.hold||{};s.trades=s.trades||[];s.marginInterestAccrued=Number(s.marginInterestAccrued)||0;s.bankrupt=!!s.bankrupt;s.marketRegime=s.marketRegime||null;if(!Array.isArray(s.marketNews))s.marketNews=[];if(!Array.isArray(s.sectorNews))s.sectorNews=[];if(!Array.isArray(s.pendingOrders))s.pendingOrders=[];if(!Array.isArray(s.orderHistory))s.orderHistory=[];s.nextOrderId=Math.max(1,Number(s.nextOrderId)||1);const $=id=>document.getElementById(id),fmt=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),fee=n=>Math.max(1,n*.0008);
 function save(){
  const persist=()=>localStorage.setItem('marketSim',JSON.stringify(s));
@@ -2436,30 +2436,64 @@ const communityUsers=[
 function pickCommunityUser(){return communityUsers[Math.floor(Math.random()*communityUsers.length)]}
 function makeCommunityPost(x){
  const choose=a=>a[Math.floor(Math.random()*a.length)],user=pickCommunityUser();
- const company=x.name,sector=x.sector;
+ const company=x.name,sector=x.sector,price=Number(x.price)||0,prev=Number(x.prev)||price;
+ const change=prev?((price/prev)-1)*100:0,absChange=Math.abs(change);
+ const fin=x.fin||{},income=Number(fin.revenueQuarter)||Number(fin.quarterlyRevenue)||0;
+ const cash=Number(fin.cash)||Number(fin.cashBalance)||0,debt=Number(fin.debt)||Number(fin.totalDebt)||0;
+ const fval=v=>'$'+Number(v).toLocaleString('en-US',{maximumFractionDigits:0});
+ const recent=(Array.isArray(x.news)?x.news:[]).find(n=>n&&n.title&&n.kind!=='market');
+ const newsTitle=recent?String(recent.title):'最近的经营动态';
+ const ticker=x.ticker||'这只股票';
+ const move=change>1.2?'今天这波上涨':change< -1.2?'今天这波下跌':'今天这点波动';
+ const metric=income>0?('我看到季度收入大概 '+fval(income)+'，但收入规模不等于现金真的收回来。'):null;
  const groups=[
- ['观察',['最近在重新看'+company+'的业务结构，感觉有些细节值得继续研究。','这家公司过去几个交易日的表现和我原先预期不太一样。','我更关心'+company+'接下来能不能把现有业务稳定做好。','单看今天的价格变化还不足以下结论，还是得结合后面的公告。']],
- ['基本面',['相比短期涨跌，我想知道'+company+'的现金流情况有没有改善。','如果收入增长主要靠降价换来的，我觉得还得谨慎看待。','我会更关注客户留存和应收账款，而不是只看营收数字。','这家公司真正的竞争优势是什么？我还没完全想明白。']],
- ['看多',['我对'+company+'的长期方向仍然有兴趣，但不会因为一天上涨就改变计划。','如果后续订单能兑现，现在的投入也许会有回报。','我觉得市场可能低估了它某项业务的成长空间，继续观察。']],
- ['看空',['我担心的不是短期波动，而是管理层能不能兑现之前的承诺。','如果成本一直降不下来，利润改善可能很难持续。','目前估值对未来增长的要求不低，任何失误都可能被放大。']],
- ['提问',['有人研究过'+company+'的主要客户集中度吗？想了解一下。','这家公司最近的收入增长主要来自哪个业务？公告里有点难找。','想请教一下，分析'+sector+'公司时大家最先看哪几个指标？']],
- ['交易记录',['之前关注过'+company+'一段时间，后来没敢下单，现在还在观察。','我给自己设了价格提醒，不打算一直盯着屏幕。','今天只是小幅调整了仓位，暂时没有新的交易计划。']],
- ['风险',['最近市场消息不少，我反而更想先检查一下自己的仓位风险。','单一公司出现问题时，分散持仓确实能减少一些意外冲击。','我现在会特别留意负债和短期偿债安排。']],
- ['日常',['今天本来只打算看一眼，结果又读了半小时公告。','刚忙完工作，来看看大家最近都在关注什么。','这几天信息太多了，我先把关注列表整理一下。']],
- ['讨论',['大家觉得管理层这次的解释充分吗？我觉得还有几个问题没回答。','我更想听听实际客户的反馈，而不是只看市场情绪。','这条消息还需要后续数据验证，现在争论结论有点早。']],
- ['情绪',['持仓以后才发现，耐心有时候比判断方向还难。','今天波动有点大，我决定先关掉行情页面一会儿。','市场每天都有新故事，最难的是分清哪些值得认真看。']]
+  ['多头观点',['我先说结论：我偏多。'+company+'在'+sector+'这条赛道还有空间，市场现在可能只盯着短期数字，没把后面的增长算进去。','我不觉得'+company+'已经贵到完全不能碰。只要核心业务没掉链子，回调反而值得研究。','看多不是因为今天涨了，而是我认为它的产品/服务还有议价空间。当然，管理层得拿业绩证明。']],
+  ['空头观点',['我偏空，先别急着反驳。'+company+'最大的问题是市场给它的预期太高，稍微 miss 一次，估值就可能重新定价。','这价格我是真不敢追。'+company+'要是下个季度交不出增长，故事讲得再漂亮也没用。','有人只看增长率，我更想看增长要花多少钱买回来。获客、研发、资本开支都不是免费的。']],
+  ['基本面分析',['我把'+company+'放进观察名单了，但先盯三个东西：毛利率、经营现金流，还有应收账款。营收好看不代表回款好看。','这家公司到底有没有护城河？如果客户换供应商没什么成本，那所谓竞争优势可能没想象中牢。','我比较在意资产负债表。行业景气的时候谁都能讲增长，融资环境一紧就知道谁是真健康。']],
+  ['技术派',['图上这个位置有点尴尬：'+move+'之后，离前面成交密集区不远。我不会在这里追，等方向确认再说。','短线已经有点过热了吧？我宁愿错过第一段，也不想在情绪最热的时候接最后一棒。','这根走势看着强，但量能有没有跟上才是重点。光看一条线就喊突破，太早了。']],
+  ['吐槽',['又开始讲长期价值了？跌的时候大家都说长期，涨的时候突然全变成价值投资者了😂','这家公司公告写得跟论文一样，重点能不能先放前面？我看半天还不知道到底赚没赚钱。','今天又被行情教育了一次。我的策略很简单：少看评论区，多看账户，虽然账户也不太想看。']],
+  ['自信发言',['我早就说过'+company+'会走成这样了。可惜当时仓位没上够，现在说什么都晚了。','别看我现在没买，我对这家公司研究得比不少持仓的人都深。等真正的机会出现我自然会进。','我个人判断这波还没结束，目标价先不说，反正我觉得市场低估它了。']],
+  ['质疑管理层',['管理层每次都说执行顺利，那到底顺利在哪里？给个可核对的指标行不行，别总是愿景和路线图。','我想问问董事会：回购、扩产、并购这些决定，到底有没有给普通股东创造回报？','如果经营真的改善，就把现金流和利润率摆出来。光靠措辞越来越积极说服不了我。']],
+  ['散户经历',['我上周追进去今天就回撤，经典操作。现在不敢补仓了，先看看自己是不是根本没搞懂这家公司。','之前赚一点就跑了，结果它继续涨。现在又想买回来——人性真的很难搞。','我就买了很小一笔，主要想逼自己认真跟踪这家公司，结果每天都忍不住看价格。']],
+  ['行业观察',['做'+sector+'的朋友怎么看？我感觉行业订单和融资环境比单家公司新闻更重要，周期来了谁都躲不过。','同行最近都在扩产，'+company+'如果跟着砸资本开支，未来两年折旧压力可能不小。','这个行业不是没有需求，而是需求能不能转成利润。价格战一打起来，规模大也未必舒服。']],
+  ['财务细节',['我不太相信只看净利润的分析。折旧、一次性收益、股权激励都要拆开看，不然很容易被 headline number 带着走。','应收账款和库存如果跑得比收入快，我会先打个问号。利润表很漂亮，现金流却可能在报警。','我更想看自由现金流，不是公司说自己有多大市场，而是最后能留下多少真金白银。']],
+  ['新闻反应',[recent?'刚看到「'+newsTitle+'」。这条消息听起来不错，但我想知道它对收入、利润到底有多大影响，别把普通进展吹成拐点。':'没有新的硬数据之前，我不会因为几条市场传闻改变判断。','消息出来先别急着喊利好。关键是市场之前预期多少，以及这件事最后能不能落到财报里。']],
+  ['生活闲聊',['今天午休刷到'+company+'，本来只想看两分钟，结果又把公告翻出来看了一遍。','我同事也买了这只，刚刚还问我是不是该割肉。我说我又不是客服，哈哈。','说真的，研究股票最费时间的不是算估值，是忍住不跟评论区吵架。']]
  ];
- const group=choose(groups),open=choose(['我个人的看法是：','刚看完资料，想说一句：','说个不一定成熟的观察：','顺便问问大家，','这两天我在想：','记录一下自己的想法：','不构成建议，只是个人观察：']);
- const close=choose(['',' 当然还要等后续信息确认。',' 也欢迎有不同资料的朋友补充。',' 暂时先记下这个观察。',' 不急着下结论。',' 以上只是我自己的理解。']);
- return {name:user[0],role:user[1],tag:group[0],content:open+choose(group[1])+close,time:new Date().toLocaleTimeString(),likes:Math.floor(Math.random()*24),id:Date.now()+Math.random()};
+ const group=choose(groups),tag=group[0];
+ let body=choose(group[1]);
+ if(metric&&Math.random()<.30)body+=' '+metric;
+ if(cash>0&&debt>0&&Math.random()<.14)body+=' 另外账上现金约 '+fval(cash)+'、有息债务约 '+fval(debt)+'，这两个数得放一起看。';
+ const openings=['','我直说了：','个人观点，不一定对：','别光看股价，我想说：','先泼一盆冷水：','可能有人不同意，但：'];
+ const endings=['',' 当然我也可能看错。',' 反正我不会只凭一条消息下单。',' 有持不同观点的来辩，最好带数据。',' 先放这儿，过几天回来对答案。',' 不是荐股，纯粹说说我的判断。'];
+ return {name:user[0],role:user[1],tag,content:choose(openings)+body+choose(endings),time:new Date().toLocaleTimeString(),likes:Math.floor(Math.random()*32),id:Date.now()+Math.random()};
 }
 function createStarterPosts(x){
+ const company=x.name,sector=x.sector,price=Number(x.price)||0;
+ const fin=x.fin||{},quality=typeof investorCompanyQuality==='function'?investorCompanyQuality(x):50;
+ const revenue=Number(fin.revenueQuarter)||Number(fin.quarterlyRevenue)||0;
+ const cash=Number(fin.cash)||Number(fin.cashBalance)||0;
+ const recent=(Array.isArray(x.news)?x.news:[]).find(n=>n&&n.title);
+ const fval=v=>'$'+Number(v).toLocaleString('en-US',{maximumFractionDigits:0});
  const starters=[
-  {name:'林女士',role:'长期投资者',tag:'研究',content:'刚把公司的业务介绍和最近几份公告存下来，准备有空时仔细看。'},
-  {name:'David',role:'财务从业者',tag:'提问',content:'有人留意到最近应收账款的变化吗？我想确认一下回款节奏。'},
-  {name:'小陈',role:'新手投资者',tag:'讨论',content:'第一次关注这家公司，想先了解它主要靠哪些产品或服务赚钱。'}
+  {name:'阿凯',role:'个人投资者',tag:'看多',content:'我先站多头。'+company+'做的'+sector+'业务不是没机会，关键是后面能不能把订单变成利润。我会盯下一份财报，不会只看今天涨跌。'},
+  {name:'老周',role:'价值投资者',tag:'质疑',content:'先别吹估值。'+company+'到底值多少钱，要看现金流、负债和未来几年能赚多少。只拿行业故事来算目标价，我不认。'},
+  {name:'Milo',role:'短线交易者',tag:'吐槽',content:'这走势挺会折腾人。'+(price?'现价 '+fval(price)+'，':'')+'我不猜顶底，先看成交量和前高能不能有效突破。追进去被套可没人替我扛。'}
  ];
- return starters.map((p,i)=>({...p,time:i===0?'刚刚':i===1?'几分钟前':'稍早',likes:Math.floor(Math.random()*12),id:Date.now()+x.id*10+i}));
+ if(revenue>0)starters[1].content+=' 我还想拆一下季度收入 '+fval(revenue)+' 的质量。';
+ if(cash>0&&Math.random()<.5)starters[0].content+=' 现金储备也值得跟踪。';
+ if(recent)starters[2].content+=' 刚看到「'+recent.title+'」，但这消息到底值几个点还得看后续。';
+ starters.forEach((p,i)=>{p.time=i===0?'刚刚':i===1?'几分钟前':'稍早';p.likes=Math.floor(Math.random()*18);p.id=Date.now()+x.id*10+i});
+ return starters;
+}
+function migrateBlandStarterPosts(x){
+ if(!Array.isArray(x.posts)||x.posts.length!==3)return;
+ const bland=[
+ '刚把公司的业务介绍和最近几份公告存下来，准备有空时仔细看。',
+ '有人留意到最近应收账款的变化吗？我想确认一下回款节奏。',
+ '第一次关注这家公司，想先了解它主要靠哪些产品或服务赚钱。'
+ ];
+ if(bland.every(t=>x.posts.some(p=>p.content===t)))x.posts=createStarterPosts(x);
 }
 function renderCommunity(x){
   const el=$('stockCommunity');if(!el)return;
