@@ -877,6 +877,7 @@ function resolveCompanyRestructuring(x,dayNumber){
   recordCorporateEvent(x,'重整完成','bankruptcy',x.name+'完成债务重整，旧股遭遇大幅稀释','法院批准模拟重整方案。债权人同意削减部分债务并延长剩余债务期限，新投资者向公司注入资金；原普通股未被完全注销，但新股发行造成显著稀释，原股东仅保留重整后公司的少数权益。公司股票恢复场外交易，未来仍需满足上市条件才能重新上市。','负面消息');
  }else{
   c.status='liquidated';c.resolutionDay=0;c.aboveOneDays=0;x.prev=x.price;x.price=0;x.momentumTicks=0;x.eventPriceShocks=[];
+  const oldMargin=s.marginHold&&s.marginHold[x.id];if(oldMargin&&Number(oldMargin.debt)>0)s.cash-=Number(oldMargin.debt);if(s.marginHold)delete s.marginHold[x.id];if(s.shortHold)delete s.shortHold[x.id];
   recordCorporateEvent(x,'破产清算','bankruptcy',x.name+'重整失败并进入清算，普通股注销','债权人及法院未能批准可行的持续经营重整方案，公司进入清算程序。担保及无担保债权人的受偿顺序均优先于普通股股东，原普通股被注销，普通股股东未获剩余分配。该证券停止交易。','负面消息');
  }
  pushEvent('公司重整结果','bankruptcy',c.status==='otc'?x.name+'完成重整并转入场外交易':x.name+'清算完成，普通股注销',c.status==='otc'?'公司已完成债务重整，旧股大幅稀释并暂时在场外市场交易。':'公司清算后普通股被注销，原股票停止交易。');
