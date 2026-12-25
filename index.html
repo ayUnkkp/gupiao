@@ -1205,8 +1205,8 @@ function ensureEarningsConsensus(x){
  x.earningsConsensus={quarter,expectedRevenue,expectedEPS:expectedRevenue*expectedMargin/shares,expectedMargin,createdDay:Number(s.day)||1};
  return x.earningsConsensus;
 }
-function calculateEarningsSurprise(x,q){
- const consensus=ensureEarningsConsensus(x);
+function calculateEarningsSurprise(x,q,consensusOverride){
+ const consensus=consensusOverride||ensureEarningsConsensus(x);
  const expectedRevenue=Math.max(1,Number(consensus.expectedRevenue)||1);
  const expectedEPS=Number(consensus.expectedEPS)||0;
  q.expectedRevenue=expectedRevenue;q.expectedEPS=expectedEPS;
@@ -1408,7 +1408,7 @@ function settleCompanyFinanceDay(x,dayNumber){
   const q={...f.period,quarter:f.quartersPublished,closedDay:dayNumber,eps:f.period.netIncome/f.sharesOutstanding};
   const previous=f.quarterHistory[0];
   q.revenueGrowth=previous&&previous.revenue>0?q.revenue/previous.revenue-1:null;
-  calculateEarningsSurprise(x,q);
+  calculateEarningsSurprise(x,q,consensus);
   f.quarterHistory.unshift(q);if(f.quarterHistory.length>12)f.quarterHistory.length=12;
   f.lastQuarter=q;f.period=emptyFinancePeriod();f.nextQuarterAt+=60;x.earningsConsensus=null;ensureEarningsConsensus(x);
   const profitText=q.netIncome>=0?'实现净利润 '+fmt(q.netIncome):'录得净亏损 '+fmt(Math.abs(q.netIncome));
