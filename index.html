@@ -1978,115 +1978,199 @@ function rollCommunityPost(){
   if(Math.random()<.10){const x=randomStock();x.posts.unshift(makeCommunityPost(x));x.posts=x.posts.slice(0,24)}
 }
 function randomStock(){const pool=s.stocks.filter(x=>!isCompanyPriceFrozen(x));const source=pool.length?pool:s.stocks;return source[Math.floor(Math.random()*source.length)]}
+// 美国市场专属的新股原型库。名称采用轻微拼写变化，原型均为美国上市公司；海外市场留待后续独立扩展。
 const ipoCompanyCatalog=[
- ['微硬科技','MSFX','科技','Microsoft','企业软件与云平台','企业级客户关系、长期订阅和云基础设施','云服务资本开支与企业IT预算',93],
- ['谷戈科技','GOOX','科技','Google','搜索广告与AI云服务','数据规模、广告系统和AI研发','广告周期与监管审查',95],
- ['美塔网络','METX','科技','Meta','社交平台与数字广告','用户网络效应、推荐算法和广告变现','平台监管与用户增长放缓',90],
- ['甲骨问软件','ORCX','科技','Oracle','企业数据库与云基础设施','关键系统黏性、企业合同和数据库技术','大型客户迁移与云竞争',88],
- ['阿多比创意','ADBX','科技','Adobe','创意软件与数字工作流','专业软件生态、订阅续费和创作者工具','生成式AI替代与订阅价格压力',86],
- ['赛富施云','CRMX','科技','Salesforce','企业客户管理与数据云','企业客户关系、软件生态和高续费率','企业软件预算与产品整合',84],
- ['思柯网络','CSCX','科技','Cisco','网络设备与企业安全','企业网络基础设施和长期维护合同','硬件周期与网络技术迭代',82],
- ['亚马迅云','AMZX','科技','Amazon Web Services','云计算与开发者基础设施','规模化云平台、开发者生态和算力调度','数据中心投资与云价格竞争',94],
+ // Technology / software
+ ['Qualcom Inc.','QCOMX','科技','Qualcomm','无线通信芯片、专利授权与车载连接','通信标准、专利组合、终端厂商关系','手机周期、专利争议与客户集中',90],
+ ['Intell Corporation','INTLX','半导体','Intel','CPU、数据中心处理器与芯片制造','x86生态、企业客户和制造资产','制程执行、资本开支和竞争压力',84],
+ ['Broadcom Systems','BRCMX','半导体','Broadcom','网络芯片、连接芯片与基础设施软件','高性能网络芯片、企业软件现金流','客户集中、并购整合与半导体周期',94],
+ ['Micronn Technology','MCRNX','半导体','Micron','DRAM、NAND与高带宽存储','存储工艺、规模生产和产品组合','存储价格周期、库存和资本开支',86],
+ ['Marvell Technologyx','MRVLX','半导体','Marvell','数据中心互连、定制芯片与网络处理器','高速互连、定制ASIC和云客户合作','大客户项目周期与研发投入',88],
+ ['Lam Researchh','LAMX','半导体','Lam Research','晶圆制造刻蚀与沉积设备','工艺设备技术、客户认证和服务网络','晶圆厂资本开支与出口限制',91],
+ ['KLA Corporationx','KLAX','半导体','KLA','半导体检测、量测与良率控制','关键工艺检测技术和高客户切换成本','芯片设备周期与客户资本预算',93],
+ ['Applied Materialss','AMATX','半导体','Applied Materials','晶圆制造设备与材料工程','设备平台、工艺协同和全球客户支持','半导体周期、出口限制和研发成本',92],
+ ['Synopsysx','SNPSX','科技','Synopsys','芯片设计自动化与IP授权','EDA工具链、设计生态和高续费率','客户研发预算与行业监管',94],
+ ['Cadence Designn','CDNSX','科技','Cadence Design Systems','电子设计自动化与系统仿真','软件工具链、客户黏性和技术壁垒','研发预算周期与产品竞争',93],
+ ['Intuitx','INTUX','科技','Intuit','财税软件、个人金融与中小企业服务','数据积累、订阅模式和产品交叉销售','监管变化、产品替代与获客成本',89],
+ ['Palantirr Technologies','PLTRX','科技','Palantir','政府与企业数据分析平台','复杂系统部署、客户嵌入和软件扩展','政府合同波动与估值压力',88],
+ ['Snowflak Inc.','SNOWX','科技','Snowflake','云数据平台与数据分析','数据平台生态、消费型计费和开发者采用','云厂商竞争与客户优化支出',88],
+ ['Datadogg','DDOGX','科技','Datadog','云监控、日志分析与安全平台','开发者生态、产品扩展和订阅续费','云支出周期与平台竞争',89],
+ ['Cloudflair','NETX','科技','Cloudflare','内容分发、网络安全与边缘计算','全球网络节点、开发者平台和安全产品','基础设施投入与安全事件',90],
+ ['CrowdStrik','CRWDX','科技','CrowdStrike','终端安全与云威胁检测','威胁情报、订阅平台和客户数据网络','重大服务事故与安全竞争',91],
+ ['Fortinett','FTNTX','科技','Fortinet','网络防火墙与企业安全设备','软硬件整合、渠道网络和企业客户','硬件更新周期与价格竞争',88],
+ ['Palo Alto Networkx','PANWX','科技','Palo Alto Networks','网络安全平台与云安全','安全产品整合、订阅收入和客户扩展','竞争加剧与产品整合执行',92],
+ ['Zscalerr','ZSX','科技','Zscaler','零信任网络安全与云访问','云原生架构、企业迁移和订阅续费','企业IT预算与竞争性定价',88],
+ ['ServiceNoww','NOWX','科技','ServiceNow','企业工作流与IT服务管理','流程嵌入、企业合同和平台扩展','大型项目销售周期与估值',92],
+ ['Workdayy','WDAYX','科技','Workday','人力资源与财务云软件','核心业务系统黏性、订阅合同和客户数据','企业软件预算与实施周期',88],
+ ['Atlassiann','TEAMX','科技','Atlassian','协作开发与项目管理软件','开发者社区、产品生态和订阅模式','中小企业支出与产品竞争',85],
+ ['Roblox Corporationx','RBLXX','科技','Roblox','用户创作游戏平台与虚拟经济','创作者网络、用户时长和虚拟商品体系','内容安全、支付分成与用户周期',84],
+ ['Unity Softwaree','U X','科技','Unity','游戏引擎与实时3D开发工具','开发者生态、跨平台工具和技术积累','客户流失、广告周期与产品转型',80],
+ ['Electronic Artss','EAX','传媒','Electronic Arts','体育游戏与互动娱乐','知名游戏IP、在线服务和玩家社区','爆款依赖与游戏开发延期',89],
+ ['Take-Two Interactivee','TTW O','传媒','Take-Two','主机游戏与大型游戏IP','长生命周期IP、发行能力和玩家社群','大作延期与开发成本',90],
+ ['AppLovinn','APPX','科技','AppLovin','移动广告与应用变现技术','广告算法、数据反馈和开发者网络','广告周期、平台政策和客户集中',87],
+ ['The Trade Deskx','TTDX','科技','The Trade Desk','程序化广告与媒体采购平台','独立广告交易平台、数据和客户关系','广告预算与大型平台竞争',88],
 
- ['英维达芯片','NVDX','半导体','NVIDIA','GPU与AI加速芯片','软硬件生态、开发者平台和高性能计算','先进制程供给与客户资本开支',96],
- ['超威微芯','AMDX','半导体','AMD','CPU、GPU与数据中心芯片','高性能架构、产品迭代和多市场布局','晶圆代工依赖与产品周期',89],
- ['台积芯片','TSMX','半导体','TSMC','先进晶圆代工与封装','制程研发、良率管理和客户认证壁垒','资本开支、地缘与产能周期',97],
- ['英特芯科技','INTX','半导体','Intel','处理器与芯片制造','芯片设计、制造工艺和企业客户基础','制程执行与制造投资回报',86],
- ['高通微芯','QCOMX','半导体','Qualcomm','移动通信与车载芯片','通信专利、低功耗设计和客户认证','手机周期与专利监管',90],
- ['美光存储','MUXX','半导体','Micron','DRAM与NAND存储','存储工艺、规模生产和产品组合','存储价格周期与库存波动',85],
- ['阿斯迈设备','ASMX','半导体','ASML','光刻设备与精密光学','高端设备技术壁垒和长期客户认证','出口限制与客户资本开支',98],
+ // Industrials / aerospace / defense
+ ['Caterpillarr','CATRX','工业','Caterpillar','工程机械、矿山设备与动力系统','经销商网络、售后零件和设备可靠性','矿业周期、基建投资和原材料成本',89],
+ ['Deere & Companyx','DEERX','工业','Deere','农业机械与精准农业','设备渠道、售后网络和农场数据','农场收入与农机更新周期',91],
+ ['GE Aerospacex','GEAX','工业','GE Aerospace','航空发动机与维修服务','发动机技术、长期维修合同和认证壁垒','航空周期、质量事件和项目执行',94],
+ ['RTX Corporationx','RTX X','工业','RTX','航空系统、发动机与防务设备','长期政府合同、航空技术和售后服务','项目成本、监管和交付风险',91],
+ ['Lockheed Martinn','LMTX','工业','Lockheed Martin','军用飞机、导弹与国防系统','国防合同、系统集成和长期项目经验','政府预算、项目延期和成本超支',92],
+ ['Northrop Grummann','NOCX','工业','Northrop Grumman','航空航天、卫星与国防系统','高端系统工程、政府客户和技术积累','项目执行、预算变化和合同风险',90],
+ ['General Dynamicss','GDX','工业','General Dynamics','国防装备、造船与航空系统','长期国防订单、制造能力和客户关系','政府采购节奏与项目成本',88],
+ ['Eaton Corporationx','ETNX','工业','Eaton','电力管理与工业设备','电气产品渠道、工程能力和售后服务','工业投资周期与原材料成本',91],
+ ['Emerson Electricx','EMRX','工业','Emerson','工业自动化与过程控制','控制系统、软件服务和工业客户关系','制造业资本开支与项目周期',87],
+ ['Rockwell Automationn','ROKX','工业','Rockwell Automation','工厂自动化与控制软件','自动化平台、客户切换成本和服务网络','制造业投资与订单波动',89],
+ ['Parker Hannifinn','PHX','工业','Parker Hannifin','运动控制与工业零部件','产品广度、工程设计和分销网络','工业周期与原材料成本',89],
+ ['Illinois Tool Workss','ITWX','工业','Illinois Tool Works','专业工业设备与零部件','细分市场地位、定价纪律和运营效率','制造业需求与并购整合',87],
+ ['Trane Technologiess','TTX','工业','Trane Technologies','暖通空调与建筑气候系统','高效设备、服务合同和建筑客户渠道','建筑周期与能源法规',90],
+ ['Carrier Globalx','CARRX','工业','Carrier Global','空调、制冷与楼宇系统','安装基础、维修服务和能效产品','住宅建设与设备更新周期',86],
+ ['Waste Managementt','WMX','工业','Waste Management','固废处理与回收服务','区域网络、长期合同和设施规模','监管、燃料成本与资本开支',90],
+ ['Republic Servicess','RSGX','工业','Republic Services','垃圾收集与环境服务','路线密度、地方网络和长期客户合同','劳动力成本与环境监管',87],
+ ['FedEx Corporationx','FDXX','交通','FedEx','快递、航空货运与物流','全球网络、分拣自动化和企业客户','燃油、人工和货运量周期',88],
+ ['United Parcel Servicex','UPSX','交通','UPS','包裹物流与供应链服务','末端配送密度、企业合同和网络效率','人工成本与跨境贸易量',90],
 
- ['西门智造','SIEX','工业','Siemens','工业自动化与数字工厂','工业软件、自动化设备和项目交付','制造业资本开支周期',91],
- ['霍尼威尔工业','HNWX','工业','Honeywell','工业控制与航空系统','关键工业客户、系统集成和售后服务','项目周期与产品质量责任',86],
- ['卡特彼尔装备','CATX','工业','Caterpillar','工程机械与矿山设备','经销服务网络、设备可靠性和售后收入','矿业周期与原材料成本',87],
- ['施耐德电能','SNEX','工业','Schneider Electric','电气设备与能源管理','配电系统、能源软件和长期维护合同','电力设备交付与项目融资',89],
- ['艾比比自动化','ABBX','工业','ABB','机器人与电气自动化','运动控制、机器人和全球服务网络','工业投资周期与项目执行',88],
- ['博世智造','BOSX','工业','Bosch','汽车零部件与工业技术','精密制造、传感器和长期客户合作','汽车周期与研发投入',88],
+ // Consumer / retail / restaurants
+ ['Procter & Gamblee','PGEX','消费','Procter & Gamble','家庭与个人护理用品','品牌忠诚、研发和零售货架覆盖','渠道议价与成本上涨',93],
+ ['PepsiCo Corporationx','PEPX','消费','PepsiCo','饮料与休闲食品','多品类品牌、零售渠道和规模采购','原料价格与健康消费趋势',91],
+ ['Mondelez Internationalx','MDLX','消费','Mondelez','零食与包装食品','品牌矩阵、渠道铺货和复购率','可可等原材料价格',87],
+ ['Colgate-Palmolivee','CLX','消费','Colgate-Palmolive','口腔护理与家庭清洁','品牌信任、渠道覆盖和复购需求','原料成本与新兴市场汇率',86],
+ ['Kimberly-Clarkx','KMBX','消费','Kimberly-Clark','纸品与个人护理用品','日常刚需品牌、零售渠道和规模制造','纸浆成本与零售商议价',84],
+ ['General Millss','GISX','消费','General Mills','包装食品与宠物食品','品牌组合、食品渠道和稳定需求','原料通胀与消费者降级',84],
+ ['Kraft Heinzx','KHX','消费','Kraft Heinz','包装食品与调味品','成熟品牌、渠道铺货和规模采购','品牌老化与原材料成本',78],
+ ['Cola-Cola Consolidatedx','CCX','消费','Coca-Cola Consolidated','饮料装瓶与区域配送','区域装瓶网络、配送密度和渠道关系','原料价格与饮料消费变化',82],
+ ['Chipotle Mexican Grillx','CMGX','消费','Chipotle','连锁餐饮与数字化点餐','品牌定位、门店效率和数字订单','食品安全、工资和门店扩张',90],
+ ['Yum! Brandss','YUMX','消费','Yum! Brands','快餐连锁与加盟经营','全球品牌、加盟网络和供应链规模','餐饮消费周期与加盟商经营',87],
+ ['Domino Pizza Groupx','DPZX','消费','Domino’s Pizza','披萨外卖与数字订餐','配送网络、数字订单和门店密度','食品成本与外卖竞争',86],
+ ['Lowe Companiesx','LOWX','零售','Lowe’s','家居建材与装修零售','门店网络、专业客户和供应链','住房周期与装修支出',86],
+ ['TJX Companiess','TJXX','零售','TJX Companies','折扣服饰与家居零售','买手采购能力、库存周转和低价定位','库存供给与可选消费周期',91],
+ ['Ross Storess','ROSTX','零售','Ross Stores','折扣服饰与家居零售','低价采购、门店效率和库存纪律','消费周期与商品供给',86],
+ ['Best Buyy','BBYX','零售','Best Buy','消费电子零售与安装服务','专业服务、门店体验和品牌渠道','电子产品周期与线上竞争',80],
+ ['Dollar Generall','DGX','零售','Dollar General','社区折扣零售','门店覆盖、低价定位和刚需商品','低收入消费压力与物流成本',82],
+ ['Dollar Treee','DLTRX','零售','Dollar Tree','折扣零售与日用品','低价采购、门店网络和商品周转','商品成本与门店运营效率',80],
+ ['Target Corporationx','TGTX2','零售','Target','综合零售与自有品牌','门店体验、自有品牌和供应链','库存失误与可选消费周期',84],
+ ['Kroger Companyx','KRX','零售','Kroger','食品杂货与药房零售','门店密度、采购体系和会员数据','食品价格竞争与人工成本',85],
+ ['Etsy Incorprated','ETSYX','电商','Etsy','手工艺与特色商品平台','差异化供给、创作者社区和搜索流量','消费者可选支出与平台获客',82],
+ ['eBay Marketplacex','EBYX','电商','eBay','第三方交易市场','长尾商品供给、买卖双方网络和交易信任','平台活跃度与新平台竞争',84],
+ ['DoorDash Technologiesx','DASHX','电商','DoorDash','本地配送与商户平台','订单密度、配送调度和商户网络','骑手成本、补贴和地方监管',88],
+ ['Booking Holdingsx','BKNGX','电商','Booking Holdings','在线旅游预订与住宿平台','全球酒店供给、品牌流量和转化数据','旅游周期与搜索平台竞争',93],
+ ['Expedia Groupx','EXPEX','电商','Expedia','在线旅游与机票酒店预订','多品牌流量、供应商关系和广告投放','旅游需求与获客成本',84],
 
- ['特思拉汽车','TSLX','汽车','Tesla','电动车与智能驾驶','软件迭代、品牌认知和直销体系','价格竞争与产能利用率',90],
- ['丰田汽轮','TOYX','汽车','Toyota','混合动力与全球整车制造','制造效率、供应链管理和品牌渠道','转型速度与汇率风险',94],
- ['大从汽车','VOWX','汽车','Volkswagen','乘用车与汽车平台','多品牌平台、制造规模和供应商体系','车型转型与组织效率',87],
- ['梅赛得斯汽车','MBX','汽车','Mercedes-Benz','高端乘用车与汽车软件','高端品牌、定价能力和全球经销网络','豪华车需求与电动化投入',89],
- ['比亚帝汽车','BYDX','汽车','BYD','电动车与动力电池','垂直整合、电池技术和成本控制','价格竞争与海外扩张成本',92],
- ['蔚莱汽车','NIOX','汽车','NIO','高端电动车与换电服务','用户服务、换电网络和品牌社区','现金消耗与规模化压力',78],
- ['小朋汽车','XPEX','汽车','XPeng','智能电动车与辅助驾驶','智能驾驶研发和电子电气架构','研发投入与交付规模',80],
+ // Healthcare / biotech / devices
+ ['AbbVie Incorprated','ABBVX','医疗','AbbVie','免疫学、肿瘤与创新药','成熟药品现金流、研发管线和商业化能力','专利到期与临床失败',91],
+ ['Bristol Myers Squibbx','BMYX','医疗','Bristol Myers Squibb','肿瘤、免疫与心血管药物','研发管线、临床经验和全球销售','专利悬崖与研发替代',87],
+ ['Amgen Biotechx','AMGNX','医疗','Amgen','生物制药与创新疗法','生物药研发、制造能力和专利组合','临床结果与药品定价',90],
+ ['Gilead Sciencess','GILDX','医疗','Gilead Sciences','抗病毒与肿瘤治疗','专业研发、临床开发和成熟药品现金流','药物管线集中与专利到期',87],
+ ['Regeneron Pharmx','REGNX','医疗','Regeneron','抗体药物与生物技术','抗体研发平台、临床数据和合作网络','临床失败与产品集中',93],
+ ['Vertex Pharmaceuticx','VRTX','医疗','Vertex Pharmaceuticals','罕见病与创新疗法','高壁垒药物研发和专业商业化','管线集中与新疗法研发风险',92],
+ ['Moderna Therapeuticx','MRNAX','医疗','Moderna','mRNA平台与疫苗研发','平台技术、研发速度和合作网络','产品需求波动与临床失败',84],
+ ['Dexcom Medicalx','DXCMX','医疗','Dexcom','连续血糖监测设备','医疗数据、设备生态和患者黏性','医保覆盖与设备竞争',89],
+ ['Boston Scientificx','BSX','医疗','Boston Scientific','介入医疗器械与微创治疗','临床证据、医生培训和医院渠道','产品召回与医疗审批',91],
+ ['Stryker Corporationx','SYKX','医疗','Stryker','骨科、手术与医疗设备','医生关系、产品创新和医院采购渠道','医院预算与产品质量风险',90],
+ ['Edwards Lifesciencesx','EWX','医疗','Edwards Lifesciences','心脏瓣膜与重症监护设备','临床技术、医生培训和高端器械认证','临床竞争与医保支付',89],
+ ['Intuitive Surgicalx','ISRGX','医疗','Intuitive Surgical','手术机器人与耗材服务','设备装机基础、耗材复购和医生培训','手术量周期与新竞争者',96],
+ ['Thermo Fisher Scientificx','TMOX','医疗','Thermo Fisher','实验室设备、试剂与生命科学服务','产品广度、客户认证和实验室渠道','科研预算与生物科技融资周期',92],
+ ['Danaher Corporationx','DHRX','医疗','Danaher','生命科学工具与诊断设备','技术平台、并购整合和客户工作流','实验室资本开支与整合风险',91],
+ ['IQVIA Holdingsx','IQVX','医疗','IQVIA','临床研究与医药数据服务','临床试验网络、数据资产和药企客户','药企研发预算与项目延期',86],
 
- ['壳牌电能','SHLX','能源','Shell','综合能源与天然气','全球能源交易、项目组合和现金流管理','油气价格与能源转型投资',90],
- ['道达尔新能','TTEX','能源','TotalEnergies','油气与可再生能源','综合能源资产和跨周期资本配置','大宗商品价格与项目风险',88],
- ['维斯塔思风电','VWSX','能源','Vestas','风力发电设备','风机技术、安装服务和全球订单','原材料、融资成本和项目延期',83],
- ['宁德时界储能','CATLX','能源','CATL','动力电池与储能系统','电池研发、规模制造和供应链管理','电池价格与客户集中',94],
- ['新纪元电力','NEXX','能源','NextEra Energy','公用事业与可再生能源','电网资产、长期合同和项目储备','利率与电力监管',87],
- ['贝派能源','BPXX','能源','BP','石油天然气与低碳能源','能源交易、上游资产和转型项目','油价周期与资产减值',85],
+ // Financial services / payments / insurance
+ ['Morgan Stanleyy','MSX','金融','Morgan Stanley','财富管理与投资银行','高净值客户、资产管理和资本市场业务','市场波动与客户资产流动',91],
+ ['BlackRockk','BLKX','金融','BlackRock','资产管理与ETF平台','规模效应、投资产品和机构渠道','市场下跌与管理费率压力',96],
+ ['Charles Schwabb','SCHWX','金融','Charles Schwab','证券经纪与财富管理','客户资产规模、低成本平台和投顾服务','市场交易量与利率变化',87],
+ ['CME Groupp','CMEX','金融','CME Group','期货与衍生品交易所','流动性网络、清算系统和市场数据','交易量周期与监管变化',93],
+ ['Intercontinental Exchangex','ICEX','金融','ICE','交易所、清算与金融数据','交易基础设施、数据订阅和清算网络','交易活动和监管政策',91],
+ ['S&P Globalx','SPGX','金融','S&P Global','信用评级、指数与金融数据','评级品牌、指数授权和数据订阅','债券发行周期与监管',94],
+ ['Moody Analyticsx','MCOX','金融','Moody’s','信用评级与风险分析','评级数据、品牌和金融机构客户','债券发行周期与信用事件',89],
+ ['American Expressx','AXPX2','金融','American Express','信用卡与高端支付服务','客户忠诚、商户网络和消费数据','信用损失与高端消费周期',90],
+ ['Discover Financialx','DFSX','金融','Discover','信用卡与消费金融','支付网络、客户数据和信贷运营','信用损失与资金成本',83],
+ ['Fiserv Corporationx','FISVX','金融','Fiserv','支付处理与金融科技基础设施','银行客户关系、支付技术和交易规模','银行IT预算与支付竞争',90],
+ ['Fidelity National Informationx','FISX','金融','FIS','银行软件与支付处理','金融机构系统嵌入和长期合同','银行技术投资与产品整合',85],
+ ['Aflac Insurancex','AFLX','金融','Aflac','补充医疗与人寿保险','代理渠道、品牌和保险续保','理赔成本与投资收益率',85],
+ ['Progressive Insurancex','PGRX','金融','Progressive','汽车保险与数据定价','精算模型、数字获客和理赔效率','赔付通胀与竞争性定价',92],
+ ['Chubb Limitedx','CBX','金融','Chubb','商业财产险与高端保险','承保纪律、全球网络和风险定价','巨灾损失与再保险成本',90],
+ ['Travelers Companyx','TRVX','金融','Travelers','商业与个人财产保险','经纪渠道、风险管理和承保能力','灾害损失与赔付通胀',87],
 
- ['洛氏诊断','ROCX','医疗','Roche','诊断设备与创新药','研发管线、临床能力和全球医疗渠道','临床失败与专利到期',94],
- ['诺华医药','NOVX','医疗','Novartis','创新药与生物制药','研发效率、专利组合和全球注册能力','药品专利悬崖与研发风险',91],
- ['赛诺斐制药','SNYX','医疗','Sanofi','疫苗与处方药','疫苗研发、成熟产品渠道和全球销售','临床结果与医保定价',86],
- ['默克医研','MRKX','医疗','Merck','创新药与生命科学工具','药物研发和实验室产品组合','临床开发与专利竞争',90],
- ['强生医科','JNJX','医疗','Johnson & Johnson','医疗器械与创新药','医疗机构关系、产品组合和全球合规','诉讼风险与产品召回',92],
- ['美敦力医疗','MDTX','医疗','Medtronic','心血管与手术医疗设备','临床验证、医院渠道和器械生态','医院采购预算与监管审批',89],
+ // Energy / utilities / infrastructure
+ ['ConocoPhillipsx','COPX','能源','ConocoPhillips','上游石油天然气勘探生产','低成本资源、项目组合和资本纪律','油气价格与储量替代',90],
+ ['Occidental Petroleumx','OXYX','能源','Occidental Petroleum','油气生产与碳管理技术','资源资产、化工业务和碳捕集项目','债务、油价和大型项目回报',83],
+ ['EOG Resourcesx','EOGX','能源','EOG Resources','页岩油气勘探生产','钻井效率、资源质量和成本控制','油气价格与产量变化',89],
+ ['Schlumberger Limitedx','SLBX','能源','SLB','油田服务与能源技术','全球服务网络、技术装备和长期客户','上游资本开支与地缘风险',87],
+ ['Baker Hughesx','BKRX','能源','Baker Hughes','油田设备与能源技术','压缩机、能源装备和服务合同','油气项目周期与能源转型',84],
+ ['Duke Energyx','DUKX','能源','Duke Energy','电力与天然气公用事业','受监管资产、稳定客户和基础设施','利率、监管回报与资本开支',87],
+ ['Southern Companyx','SOX','能源','Southern Company','电力公用事业与发电','区域电网、受监管收益和长期资产','电厂建设成本与监管审批',86],
+ ['Dominion Energyx','D X','能源','Dominion Energy','电力与天然气基础设施','公用事业网络、长期需求和资产基础','融资成本与监管政策',82],
+ ['Vistra Corporationx','VSTX','能源','Vistra','发电与电力零售','发电资产组合、电力交易和灵活调度','电价波动与燃料成本',88],
+ ['Constellation Energyx','CEGX','能源','Constellation Energy','核电与无碳电力供应','稳定发电资产、长期电力合同和核电运营','电力市场价格与核设施维护',92],
+ ['Enphase Energyx','ENPHX','能源','Enphase Energy','太阳能微型逆变器与储能','电力电子技术、安装商网络和软件管理','利率、住宅太阳能需求与库存',83],
+ ['First Solarx','FSLRX','能源','First Solar','薄膜太阳能组件制造','组件技术、美国制造布局和长期订单','补贴政策、组件价格和产能扩张',86],
+ ['Clean Harborsx','CLHX','能源','Clean Harbors','危险废物处理与环境服务','许可资质、处理设施和工业客户','环境监管与设施资本开支',86],
 
- ['摩根大同','JPMX','金融','JPMorgan Chase','商业银行与投资银行','存款基础、风险管理和综合金融服务','信用周期与资本监管',96],
- ['花启银行','CITX','金融','Citigroup','跨境银行与机构金融','全球结算网络和机构客户关系','跨境风险与合规成本',86],
- ['贝宝支付','PYPLX','金融','PayPal','数字钱包与商户支付','双边网络效应、商户覆盖和支付数据','支付费率竞争与欺诈损失',87],
- ['万仕达支付','MSTX','金融','Mastercard','银行卡网络与支付技术','全球支付网络、品牌受理和交易数据','监管费率与新支付方式',94],
- ['美洲运通','AXPX','金融','American Express','信用卡与高端支付服务','客户忠诚、商户网络和消费数据','信用损失与高端消费周期',90],
- ['高圣资本','GSX','金融','Goldman Sachs','投资银行与资产管理','机构客户、资本市场和专业交易能力','市场波动与交易收入周期',91],
- ['嘉欣理财','SCHX','金融','Charles Schwab','证券经纪与财富管理','客户资产规模、低成本平台和投顾服务','市场交易量与利率变化',85],
+ // Media / communications
+ ['Comcast Corporationx','CMCSX','传媒','Comcast','宽带网络与媒体内容','宽带基础设施、客户关系和内容资产','宽带竞争与传统电视用户流失',86],
+ ['Charter Communicationsx','CHTRX','传媒','Charter Communications','有线宽带与通信服务','区域网络覆盖、客户规模和基础设施','光纤与无线替代竞争',82],
+ ['Warner Music Groupx','WMGX','传媒','Warner Music Group','音乐版权与艺人经纪','版权目录、艺人关系和全球发行','流媒体分成与版权周期',87],
+ ['Live Nation Entertainmentx','LYVX','传媒','Live Nation','现场演出与票务平台','场馆网络、艺人资源和票务系统','演出取消与监管审查',88],
+ ['Fox Corporationx','FOXX','传媒','Fox Corporation','新闻、体育与电视内容','体育版权、新闻品牌和广告渠道','广告周期与媒体消费变化',83],
+ ['Pinterest Incorpx','PINSX','传媒','Pinterest','视觉发现与数字广告','兴趣数据、购物导流和用户意图','广告周期与平台竞争',85],
+ ['Snap Incorpx','SNAPX','传媒','Snap','社交通信与增强现实广告','年轻用户网络、AR工具和广告产品','广告周期与用户增长',80],
+ ['Roku Incorpx','ROKUX','传媒','Roku','流媒体操作系统与广告平台','电视操作系统入口、广告数据和内容分发','广告预算与电视平台竞争',82],
+ ['Trade Desk Mediax','TTDX2','传媒','The Trade Desk','程序化广告与媒体采购平台','独立广告交易、数据和客户关系','广告预算与大型平台竞争',88],
 
- ['可口克乐','KOXX','消费','Coca-Cola','软饮料与全球饮品品牌','品牌认知、渠道覆盖和稳定复购','糖税、包装成本与消费偏好',94],
- ['百世可乐','PEPX','消费','PepsiCo','饮料与休闲食品','多品类品牌、零售渠道和规模采购','原料价格与健康消费趋势',91],
- ['雀潮食品','NESX','消费','Nestle','食品饮料与营养产品','品牌组合、研发和全球分销','原料成本与产品召回',92],
- ['联合力华','ULVX','消费','Unilever','家庭护理与个人护理','多品牌矩阵、渠道和产品创新','促销竞争与原料通胀',88],
- ['保洁日化','PGXX','消费','Procter & Gamble','家庭与个人护理用品','品牌忠诚、研发和零售货架覆盖','渠道议价与成本上涨',93],
- ['优衣酷服饰','UNQX','消费','Uniqlo / Fast Retailing','基础服饰与生活方式零售','供应链效率、产品标准化和品牌定位','库存与全球采购成本',85],
- ['乐适食品','MDLX','消费','Mondelez','零食与包装食品','品牌矩阵、渠道铺货和复购率','可可等原材料价格',84],
-
- ['沃尔贸零售','WMTX','零售','Walmart','综合零售与仓储配送','采购规模、物流网络和价格竞争力','人工成本与零售利润率',95],
- ['塔吉得百货','TGTX','零售','Target','综合百货与自有品牌','门店体验、自有品牌和供应链','库存失误与可选消费周期',84],
- ['开市科会员店','COSTX','零售','Costco','会员仓储零售','会员续费、低毛利高周转和采购规模','会员增长与商品结构',95],
- ['家德宝建材','HDX','零售','Home Depot','家居建材零售','专业客户渠道、门店网络和供应链','住房周期与装修需求',88],
- ['宜嘉家居','IKEX','零售','IKEA','家具与家居用品','规模采购、设计标准化和品牌认知','物流成本与可选消费',84],
- ['乐购优选','TSCOX','零售','Tesco','食品杂货与社区零售','门店密度、采购体系和会员数据','食品价格竞争与人工成本',82],
-
- ['阿里芭芭电商','BABAX','电商','Alibaba','综合电商与商家服务','商家网络、交易生态和云服务','平台监管与补贴竞争',93],
- ['拼多朵商城','PDDX','电商','PDD Holdings','低价电商与供应链平台','需求聚合、算法分发和低价采购','商家质量与平台治理',89],
- ['京咚物流','JDX','电商','JD.com','自营电商与物流履约','仓储配送、自营供应链和交付速度','履约成本与价格竞争',87],
- ['商派飞平台','SHOPX','电商','Shopify','商家SaaS与跨境电商','商户工具、支付生态和开发者插件','商家经营周期与平台竞争',88],
- ['易贝商城','EBYX','电商','eBay','第三方交易市场','长尾商品供给、买卖双方网络和交易信任','平台活跃度与新平台竞争',82],
- ['美团优选','MTNX','电商','Meituan','本地生活与即时配送','本地商户网络、订单密度和配送调度','补贴、骑手成本与监管',87],
- ['亚马迅商贸','AMZX2','电商','Amazon','综合电商与第三方卖家服务','物流基础设施、商家生态和会员体系','物流成本与平台监管',95],
-
- ['奈飞克传媒','NFLX2','传媒','Netflix','流媒体与原创内容','订阅规模、内容数据和全球发行','内容采购与用户流失',91],
- ['华纳兄弟探界','WBDX','传媒','Warner Bros. Discovery','影视制作与流媒体','内容版权库、制作能力和发行渠道','高额内容成本与债务',84],
- ['索尼娱业','SONX','传媒','Sony','影视音乐与互动娱乐','内容IP、游戏生态和全球发行','爆款周期与制作成本',91],
- ['环球映业','CMCX','传媒','Comcast / Universal','影视娱乐与媒体网络','内容资产、渠道和综合媒体运营','线性电视衰退与版权成本',86],
- ['迪斯尼影业','DIS2X','传媒','Disney','影视IP与主题娱乐','全球IP、授权收入和跨媒介经营','内容制作成本与园区周期',96],
- ['思播体音乐','SPTX','传媒','Spotify','音乐流媒体与播客','用户订阅、推荐系统和音频生态','版权分成与订阅价格',87],
-
- ['先正大种业','SGRX','农业','Syngenta','种子、植保与农业科技','作物科学、渠道和农艺服务','天气、农产品价格与监管',88],
- ['拜洱作物','BAYX','农业','Bayer Crop Science','作物保护与种子','研发管线、农业渠道和产品组合','监管审批与专利纠纷',89],
- ['科迪华农科','CTVX','农业','Corteva','种子与农业化学品','种质研发、田间验证和农户渠道','气候风险与农业投入周期',86],
- ['约翰迪迩农机','DEEX','农业','John Deere','农业机械与精准农业','设备渠道、售后网络和农场数据','农场收入与农机更新周期',92],
- ['阿彻丹尼农产','ADMX','农业','ADM','农产品加工与贸易','全球采购、仓储和大宗商品物流','农产品价差与贸易政策',87],
-
- ['威力雅水务','VEOX','水务','Veolia','水处理与环境服务','长期运营合同、工程能力和水务技术','能源成本与公共项目回款',90],
- ['苏伊土水务','SEZX','水务','Suez','城市供水与污水处理','市政客户、特许经营和项目管理','水价监管与资本开支',88],
- ['赛莱墨净水','XYLX','水务','Xylem','水泵、监测与水处理设备','设备技术、数字监测和售后服务','市政预算与工业投资周期',86],
- ['艺康水处理','ECLX','水务','Ecolab','工业水处理与卫生解决方案','客户黏性、服务网络和化学技术','客户工厂开工率与化学品成本',87],
-
- ['圣戈板建材','SGOX','建筑','Saint-Gobain','建筑材料与节能改造','材料研发、建筑渠道和全球品牌','建筑周期与能源成本',88],
- ['豪瑞建工','HOLX','建筑','Holcim','水泥、骨料与低碳建材','区域产能、物流网络和材料配方','基建投资与碳排监管',88],
- ['福陆工成','FLRX','建筑','Fluor','工程设计与大型项目承包','工程管理、项目执行和专业人才','项目延期与成本超支',83],
- ['艾科姆建设','ACMX','建筑','AECOM','工程咨询与基础设施设计','专业设计能力、公共部门客户和项目经验','公共预算与合同执行',86],
- ['斯堪建工','SKAX','建筑','Skanska','建筑施工与基础设施','项目管理、安全体系和区域承包网络','劳务、利率与固定价合同风险',84],
-
- ['联邦快运','FDXX','交通','FedEx','快递与航空货运','物流网络、分拣自动化和全球客户','燃油、人工和货运量周期',90],
- ['优必速物流','UPSX','交通','UPS','包裹物流与供应链服务','末端配送密度、企业合同和网络效率','人工成本与跨境贸易量',91],
- ['马仕基航运','MAEX','交通','Maersk','集装箱航运与综合物流','全球航线、港口资源和物流整合','运价周期与航运供需',89],
- ['达飞海云','CMAX','交通','CMA CGM','集装箱航运与港口物流','航线网络、船队规模和物流服务','燃油价格与全球贸易周期',87],
- ['优步运力','UBRX','交通','Uber','出行平台与城市配送','双边网络、算法调度和城市覆盖','司机供给、监管和补贴',89],
- ['迪迪出行','DIDX','交通','DiDi','网约车与出行服务','本地出行网络、调度算法和用户规模','监管、司机成本与安全事件',84]
+ // Agriculture / water / construction
+ ['Archer Daniels Midlandx','ADMX','农业','ADM','农产品加工、仓储与贸易','全球采购网络、仓储物流和加工规模','农产品价差与贸易政策',87],
+ ['Bunge Globalx','BGX','农业','Bunge','粮油加工与农产品贸易','全球供应链、压榨产能和贸易网络','农产品价格与汇率',86],
+ ['Tyson Foodss','TSNX','农业','Tyson Foods','肉类加工与食品供应链','规模化加工、零售客户和冷链网络','饲料成本与食品安全风险',82],
+ ['Mosaic Companyx','MOSX','农业','Mosaic','磷肥与钾肥生产','矿产资源、化肥产能和全球渠道','化肥价格与农业需求',84],
+ ['CF Industriesx','CFX','农业','CF Industries','氮肥与农业营养品','低成本天然气采购和大型生产设施','天然气价格与化肥供需',87],
+ ['American Water Workss','AWKX','水务','American Water Works','市政供水与污水处理','受监管水务资产、长期客户和基础设施','利率、费率审批和管网投资',91],
+ ['Essential Utilitiesx','WTRGX','水务','Essential Utilities','供水与天然气公用事业','区域特许经营、稳定客户和基础设施','监管回报与资本开支',85],
+ ['Quanta Servicess','PWRX','建筑','Quanta Services','电网、通信与能源基础设施施工','专业工程队伍、项目执行和长期订单','劳动力短缺与项目成本',91],
+ ['Jacobs Solutionsx','JX','建筑','Jacobs Solutions','工程咨询与基础设施项目','专业技术、公共客户和复杂项目经验','政府预算与合同执行',86],
+ ['Vulcan Materialss','VMCX','建筑','Vulcan Materials','骨料、水泥与建筑材料','采石场资源、运输半径和区域定价','基建周期与运输成本',88],
+ ['Martin Marietta Materialx','MLMX','建筑','Martin Marietta','骨料与建筑材料','区域资源储备、物流和基础设施客户','建筑周期与许可审批',87],
+ ['Builders FirstSourcex','BLDRX','建筑','Builders FirstSource','住宅建筑材料与预制组件','区域配送、预制加工和承包商关系','住宅开工与按揭利率',85],
+ ['Lennar Corporationx','LENX','建筑','Lennar','住宅开发与房屋销售','土地储备、建造效率和区域品牌','按揭利率与住房需求',87],
+ ['D.R. Hortonx','DHI X','建筑','D.R. Horton','住宅建造与土地开发','规模化住宅建造、土地采购和销售网络','融资条件与住宅库存',88]
 ];
+function makeTicker(preferred){
+ const chars='ABCDEFGHJKLMNPQRSTUVWXYZ';let t='';
+ if(preferred&&!s.stocks.some(x=>x.ticker===preferred))return preferred;
+ do{t='';for(let i=0;i<4;i++)t+=chars[Math.floor(Math.random()*chars.length)}while(s.stocks.some(x=>x.ticker===t));
+ return t;
+}
+function ipoStrengthTier(score){
+ return score>=93?'全球龙头竞争档':score>=88?'成熟强势竞争档':score>=83?'专业领先竞争档':'成长型挑战者档';
+}
+function listNewCompany(){
+ if(s.stocks.length>=160)return;
+ const available=ipoCompanyCatalog.filter(c=>!s.stocks.some(x=>x.name===c[0]||x.ticker===c[1]));
+ if(!available.length)return;
+ const c=available[Math.floor(Math.random()*available.length)];
+ const [name,preferredTicker,sector,benchmark,product,edge,risk,baseStrength]=c;
+ const strength=Math.max(60,Math.min(99,baseStrength+Math.round((Math.random()-.5)*6)));
+ const archetype=ipoStrengthTier(strength);
+ const id=s.stocks.reduce((m,x)=>Math.max(m,Number(x.id)||0),-1)+1;
+ const shares=1800000+Math.floor(Math.random()*4200000);
+ const price=Math.round((6+Math.random()*34)*100)/100;
+ const ticker=makeTicker(preferredTicker);
+ const x={id,name,ticker,sector,price,prev:price,dayOpen:price,history:[price],dayHistory:[price],longHistory:[],dailyHistory:[],candles:[],news:[],posts:[],momentumTicks:0,momentumDirection:0,sharesOutstanding:shares,
+  ipoMeta:{market:'US',country:'United States',exchange:Math.random()<.58?'NASDAQ':'NYSE',benchmark,product,edge,risk,competitiveStrength:strength,competitiveTier:archetype,listedDay:s.day||1,independent:true}};
+ initStockChart(x);ensureLongHistory(x);ensureCompanyIdentity(x);ensureCompanyFinance(x);ensureCompanyCorporate(x);
+ x.fin.lastSettledDay=s.day;
+ x.fin.marketShare=.001+Math.random()*.0045;
+ x.fin.growthRate=financeClamp(x.fin.growthRate+(strength-80)*.00035,-.06,.22);
+ x.fin.researchRate=financeClamp(x.fin.researchRate*(.9+strength/850),.005,.3);
+ x.fin.grossMargin=financeClamp(x.fin.grossMargin+(strength-80)*.00025,.06,.9);
+ x.fin.technologyValueFactor=financeClamp(1+(strength-65)/40,1,8);
+ x.fin.ipoProfile={referenceSector:sector,competitiveStrength:strength,competitiveTier:archetype,profile:edge};
+ x.identity.product=product;x.identity.strength=edge;x.identity.risk=risk;
+ x.fin.valuation=null;ensureCompanyValuation(x);
+ x.posts=createStarterPosts(x);s.stocks.push(x);
+ const marketCap=price*shares;
+ pushStockNews(x,'新股上市','ipo',x.name+'（'+x.ticker+'）正式加入美股模拟市场',
+  '新公司在美国模拟证券市场完成上市，所属板块为'+sector+'，业务方向为'+product+'。竞争力参考档位：'+archetype+'（内部能力指数 '+strength+'/100）；初始模拟市值约 '+fmt(marketCap)+'，初始行业份额约 '+(x.fin.marketShare*100).toFixed(2)+'%。该公司是独立虚构主体，仅参考美国上市企业的行业能力画像，不继承对标企业的真实收入、资产、客户、知识产权或市场份额。', '观察');
+}
+
 function makeTicker(preferred){
  const chars='ABCDEFGHJKLMNPQRSTUVWXYZ';let t='';
  if(preferred&&!s.stocks.some(x=>x.ticker===preferred))return preferred;
