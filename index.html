@@ -2500,7 +2500,7 @@ function applyEventPriceMove(x,move,minTicks,maxTicks,allowMicrocapExtreme){
 }
 function luldReferencePrice(x){
  if(Number(x.luldReferenceTicks)>0&&Number(x.luldReferencePrice)>0)return Number(x.luldReferencePrice);
- const recent=Array.isArray(x.history)?x.history.slice(-120).map(Number).filter(v=>v>0):[];
+ const recent=Array.isArray(x.history)?x.history.slice(-4).map(Number).filter(v=>v>0):[];
  if(recent.length)return recent.reduce((a,v)=>a+v,0)/recent.length;
  return Math.max(.01,Number(x.prev)||Number(x.price)||.01);
 }
@@ -2536,7 +2536,7 @@ function enforceDailyMarketControls(){
    x.luldBandTicks=x.luldBandSide===side?(Number(x.luldBandTicks)||0)+1:1;
    x.luldBandSide=side;x.price=side==='up'?upper:lower;
    if(x.luldBandTicks>=7){
-    x.haltTicks=Math.max(Number(x.haltTicks)||0,136);
+    x.haltTicks=Math.max(Number(x.haltTicks)||0,4);
     x.luldReferencePrice=x.price;x.luldReferenceTicks=0;
     x.luldBandTicks=0;x.luldBandSide=null;x.luldResumePending=false;
     const direction=side==='up'?'上涨':'下跌';
@@ -2936,7 +2936,7 @@ function tick(){
       x.prev=x.price;
       if(isCompanyPriceFrozen(x))return;
       if((x.haltTicks||0)>0){x.haltTicks--;if(!x.haltTicks)x.luldResumePending=true;return}
-      if(x.luldResumePending){x.luldResumePending=false;x.luldReferencePrice=x.price;x.luldReferenceTicks=136;x.luldBandTicks=0;x.luldBandSide=null;}
+      if(x.luldResumePending){x.luldResumePending=false;x.luldReferencePrice=x.price;x.luldReferenceTicks=4;x.luldBandTicks=0;x.luldBandSide=null;}
       if((x.luldReferenceTicks||0)>0)x.luldReferenceTicks--;
       // 公司特异性波动独立于大盘；个股总波动通常高于宽基指数。
       const individualMove=(Math.random()-.5)*.0036;
