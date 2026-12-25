@@ -235,6 +235,12 @@ html{scroll-behavior:auto}
 .kline-card .kline-ma-legend{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:8px 0 4px;font-size:11px;font-variant-numeric:tabular-nums}
 .kline-card .kline-ma-item{white-space:nowrap;font-weight:650}
 .kline-card .kline-svg{display:block;width:100%;height:auto;overflow:visible}
+.kline-card #candleChart,.kline-card #klineVolumeChart{width:100%;margin:0}
+.kline-card #candleChart .kline-svg{width:100%;height:auto;display:block}
+.kline-card #klineVolumeChart .kline-svg{width:100%;height:auto;display:block}
+.kline-card .kline-axis{font:15px system-ui,sans-serif;fill:#78838e}
+@media(max-width:600px){.kline-card #candleChart .kline-svg,.kline-card #klineVolumeChart .kline-svg{width:100%}.kline-card .kline-axis{font-size:14px}}
+
 .kline-card .kline-volume-title{display:flex;justify-content:space-between;align-items:center;margin:8px 0 2px;color:#677380;font-size:12px}
 .kline-card .kline-volume-title b{color:#46515e}
 .kline-card .kline-volume-title span{font-variant-numeric:tabular-nums}
@@ -1905,7 +1911,7 @@ function klineX(index,view,w,padL,padR){
  const step=(w-padL-padR)/view.capacity;return padL+(view.offset+index+.5)*step;
 }
 function candleChartSvg(view){
- const a=view.bars,w=780,h=424,padL=58,padR=8,padT=18,padB=48;
+ const a=view.bars,w=780,h=620,padL=66,padR=12,padT=26,padB=68;
  if(!a.length)return '<div class="muted small" style="padding:24px 4px">上市后的 K 线数据正在积累。</div>';
  const min=Math.min(...a.map(v=>Number(v.low)||v.close)),max=Math.max(...a.map(v=>Number(v.high)||v.close)),extra=Math.max((max-min)*.10,max*.0015),lo=Math.max(.01,min-extra),hi=max+extra,span=hi-lo||1;
  const x=i=>klineX(i,view,w,padL,padR),y=v=>h-padB-(Math.max(lo,Math.min(hi,Number(v)||lo))-lo)/span*(h-padT-padB);
@@ -1927,7 +1933,7 @@ function candleChartSvg(view){
  return '<svg class="chart-svg kline-svg" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="蜡烛K线图，横轴为模拟交易日，包含OHLC和移动平均线">'+blank+grid+candles+maPaths+ticks+xAxisTitle+'</svg>';
 }
 function klineVolumeSvg(view){
- const a=view.bars,w=780,h=150,padL=58,padR=8,padT=8,padB=22;
+ const a=view.bars,w=780,h=220,padL=66,padR=12,padT=12,padB=30;
  if(!a.length)return '';
  const known=a.map(v=>v.volumeKnown?Math.max(0,Number(v.volume)||0):0),max=Math.max(1,...known),step=(w-padL-padR)/view.capacity,bw=Math.max(4,Math.min(14,step*.66));
  const bars=a.map((bar,i)=>{
