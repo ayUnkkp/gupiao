@@ -1978,26 +1978,157 @@ function rollCommunityPost(){
   if(Math.random()<.10){const x=randomStock();x.posts.unshift(makeCommunityPost(x));x.posts=x.posts.slice(0,24)}
 }
 function randomStock(){const pool=s.stocks.filter(x=>!isCompanyPriceFrozen(x));const source=pool.length?pool:s.stocks;return source[Math.floor(Math.random()*source.length)]}
-const ipoNameA=['星河','蓝鲸','极光','云帆','深空','青禾','赤霄','量子','远山','北辰','灵犀','天际','新曜','山海','光年','长风','银杉','火种','霁月','海图','矩阵','晨星','沧澜','逐浪'];
-const ipoNameB={科技:['智能','云端','数据','软件'],半导体:['微芯','晶圆','光电','芯源'],工业:['精工','装备','制造','机器人'],汽车:['动力','汽车','智行','电驱'],能源:['能源','储能','电力','新能'],医疗:['生物','医疗','制药','诊断'],金融:['资本','银行','支付','金融'],消费:['生活','食品','饮品','消费'],零售:['零售','商贸','百货','供应链'],电商:['网络','商城','电商','物流'],传媒:['传媒','影业','内容','互娱']};
-Object.assign(ipoNameB,{农业:['种业','农科','农机','农服'],水务:['水务','净水','水源','环保水务'],建筑:['建工','建材','建筑科技','工程'],交通:['轨交','交通','物流','航运']});
-function makeTicker(){
+const ipoCompanyCatalog=[
+ ['微硬科技','MSFX','科技','Microsoft','企业软件与云平台','企业级客户关系、长期订阅和云基础设施','云服务资本开支与企业IT预算',93],
+ ['谷戈科技','GOOX','科技','Google','搜索广告与AI云服务','数据规模、广告系统和AI研发','广告周期与监管审查',95],
+ ['美塔网络','METX','科技','Meta','社交平台与数字广告','用户网络效应、推荐算法和广告变现','平台监管与用户增长放缓',90],
+ ['甲骨问软件','ORCX','科技','Oracle','企业数据库与云基础设施','关键系统黏性、企业合同和数据库技术','大型客户迁移与云竞争',88],
+ ['阿多比创意','ADBX','科技','Adobe','创意软件与数字工作流','专业软件生态、订阅续费和创作者工具','生成式AI替代与订阅价格压力',86],
+ ['赛富施云','CRM X','科技','Salesforce','企业客户管理与数据云','企业客户关系、软件生态和高续费率','企业软件预算与产品整合',84],
+ ['思柯网络','CSCX','科技','Cisco','网络设备与企业安全','企业网络基础设施和长期维护合同','硬件周期与网络技术迭代',82],
+ ['亚马迅云','AMZX','科技','Amazon Web Services','云计算与开发者基础设施','规模化云平台、开发者生态和算力调度','数据中心投资与云价格竞争',94],
+
+ ['英维达芯片','NVDX','半导体','NVIDIA','GPU与AI加速芯片','软硬件生态、开发者平台和高性能计算','先进制程供给与客户资本开支',96],
+ ['超威微芯','AMDX','半导体','AMD','CPU、GPU与数据中心芯片','高性能架构、产品迭代和多市场布局','晶圆代工依赖与产品周期',89],
+ ['台积芯片','TSMX','半导体','TSMC','先进晶圆代工与封装','制程研发、良率管理和客户认证壁垒','资本开支、地缘与产能周期',97],
+ ['英特芯科技','INTX','半导体','Intel','处理器与芯片制造','芯片设计、制造工艺和企业客户基础','制程执行与制造投资回报',86],
+ ['高通微芯','QCOMX','半导体','Qualcomm','移动通信与车载芯片','通信专利、低功耗设计和客户认证','手机周期与专利监管',90],
+ ['美光存储','MUXX','半导体','Micron','DRAM与NAND存储','存储工艺、规模生产和产品组合','存储价格周期与库存波动',85],
+ ['阿斯迈设备','ASMX','半导体','ASML','光刻设备与精密光学','高端设备技术壁垒和长期客户认证','出口限制与客户资本开支',98],
+
+ ['西门智造','SIEX','工业','Siemens','工业自动化与数字工厂','工业软件、自动化设备和项目交付','制造业资本开支周期',91],
+ ['霍尼威尔工业','HNWX','工业','Honeywell','工业控制与航空系统','关键工业客户、系统集成和售后服务','项目周期与产品质量责任',86],
+ ['卡特彼尔装备','CATX','工业','Caterpillar','工程机械与矿山设备','经销服务网络、设备可靠性和售后收入','矿业周期与原材料成本',87],
+ ['施耐德电能','SNE X','工业','Schneider Electric','电气设备与能源管理','配电系统、能源软件和长期维护合同','电力设备交付与项目融资',89],
+ ['艾比比自动化','ABBX','工业','ABB','机器人与电气自动化','运动控制、机器人和全球服务网络','工业投资周期与项目执行',88],
+ ['博世智造','BOSX','工业','Bosch','汽车零部件与工业技术','精密制造、传感器和长期客户合作','汽车周期与研发投入',88],
+
+ ['特思拉汽车','TSLX','汽车','Tesla','电动车与智能驾驶','软件迭代、品牌认知和直销体系','价格竞争与产能利用率',90],
+ ['丰田汽轮','TOYX','汽车','Toyota','混合动力与全球整车制造','制造效率、供应链管理和品牌渠道','转型速度与汇率风险',94],
+ ['大从汽车','VOWX','汽车','Volkswagen','乘用车与汽车平台','多品牌平台、制造规模和供应商体系','车型转型与组织效率',87],
+ ['梅赛得斯汽车','MBX','汽车','Mercedes-Benz','高端乘用车与汽车软件','高端品牌、定价能力和全球经销网络','豪华车需求与电动化投入',89],
+ ['比亚帝汽车','BYDX','汽车','BYD','电动车与动力电池','垂直整合、电池技术和成本控制','价格竞争与海外扩张成本',92],
+ ['蔚莱汽车','NIOX','汽车','NIO','高端电动车与换电服务','用户服务、换电网络和品牌社区','现金消耗与规模化压力',78],
+ ['小朋汽车','XPEX','汽车','XPeng','智能电动车与辅助驾驶','智能驾驶研发和电子电气架构','研发投入与交付规模',80],
+
+ ['壳牌电能','SHLX','能源','Shell','综合能源与天然气','全球能源交易、项目组合和现金流管理','油气价格与能源转型投资',90],
+ ['道达尔新能','TTE X','能源','TotalEnergies','油气与可再生能源','综合能源资产和跨周期资本配置','大宗商品价格与项目风险',88],
+ ['维斯塔思风电','VWSX','能源','Vestas','风力发电设备','风机技术、安装服务和全球订单','原材料、融资成本和项目延期',83],
+ ['宁德时界储能','CATLX','能源','CATL','动力电池与储能系统','电池研发、规模制造和供应链管理','电池价格与客户集中',94],
+ ['新纪元电力','NEXX','能源','NextEra Energy','公用事业与可再生能源','电网资产、长期合同和项目储备','利率与电力监管',87],
+ ['贝派能源','BPXX','能源','BP','石油天然气与低碳能源','能源交易、上游资产和转型项目','油价周期与资产减值',85],
+
+ ['洛氏诊断','ROCX','医疗','Roche','诊断设备与创新药','研发管线、临床能力和全球医疗渠道','临床失败与专利到期',94],
+ ['诺华医药','NOVX','医疗','Novartis','创新药与生物制药','研发效率、专利组合和全球注册能力','药品专利悬崖与研发风险',91],
+ ['赛诺斐制药','SNYX','医疗','Sanofi','疫苗与处方药','疫苗研发、成熟产品渠道和全球销售','临床结果与医保定价',86],
+ ['默克医研','MRKX','医疗','Merck','创新药与生命科学工具','药物研发和实验室产品组合','临床开发与专利竞争',90],
+ ['强生医科','J N JX','医疗','Johnson & Johnson','医疗器械与创新药','医疗机构关系、产品组合和全球合规','诉讼风险与产品召回',92],
+ ['美敦力医疗','MDTX','医疗','Medtronic','心血管与手术医疗设备','临床验证、医院渠道和器械生态','医院采购预算与监管审批',89],
+
+ ['摩根大同','JPMX','金融','JPMorgan Chase','商业银行与投资银行','存款基础、风险管理和综合金融服务','信用周期与资本监管',96],
+ ['花启银行','CITX','金融','Citigroup','跨境银行与机构金融','全球结算网络和机构客户关系','跨境风险与合规成本',86],
+ ['贝宝支付','PYPLX','金融','PayPal','数字钱包与商户支付','双边网络效应、商户覆盖和支付数据','支付费率竞争与欺诈损失',87],
+ ['万仕达支付','MSTX','金融','Mastercard','银行卡网络与支付技术','全球支付网络、品牌受理和交易数据','监管费率与新支付方式',94],
+ ['美洲运通','AXPX','金融','American Express','信用卡与高端支付服务','客户忠诚、商户网络和消费数据','信用损失与高端消费周期',90],
+ ['高圣资本','GSX','金融','Goldman Sachs','投资银行与资产管理','机构客户、资本市场和专业交易能力','市场波动与交易收入周期',91],
+ ['嘉欣理财','SCHX','金融','Charles Schwab','证券经纪与财富管理','客户资产规模、低成本平台和投顾服务','市场交易量与利率变化',85],
+
+ ['可口克乐','KOXX','消费','Coca-Cola','软饮料与全球饮品品牌','品牌认知、渠道覆盖和稳定复购','糖税、包装成本与消费偏好',94],
+ ['百世可乐','PEPX','消费','PepsiCo','饮料与休闲食品','多品类品牌、零售渠道和规模采购','原料价格与健康消费趋势',91],
+ ['雀潮食品','NESX','消费','Nestle','食品饮料与营养产品','品牌组合、研发和全球分销','原料成本与产品召回',92],
+ ['联合力华','ULVX','消费','Unilever','家庭护理与个人护理','多品牌矩阵、渠道和产品创新','促销竞争与原料通胀',88],
+ ['保洁日化','PGXX','消费','Procter & Gamble','家庭与个人护理用品','品牌忠诚、研发和零售货架覆盖','渠道议价与成本上涨',93],
+ ['优衣酷服饰','UNQX','消费','Uniqlo / Fast Retailing','基础服饰与生活方式零售','供应链效率、产品标准化和品牌定位','库存与全球采购成本',85],
+ ['乐适食品','MDLX','消费','Mondelez','零食与包装食品','品牌矩阵、渠道铺货和复购率','可可等原材料价格',84],
+
+ ['沃尔贸零售','WMTX','零售','Walmart','综合零售与仓储配送','采购规模、物流网络和价格竞争力','人工成本与零售利润率',95],
+ ['塔吉得百货','TGTX','零售','Target','综合百货与自有品牌','门店体验、自有品牌和供应链','库存失误与可选消费周期',84],
+ ['开市科会员店','COSTX','零售','Costco','会员仓储零售','会员续费、低毛利高周转和采购规模','会员增长与商品结构',95],
+ ['家德宝建材','HDX','零售','Home Depot','家居建材零售','专业客户渠道、门店网络和供应链','住房周期与装修需求',88],
+ ['宜嘉家居','IKEX','零售','IKEA','家具与家居用品','规模采购、设计标准化和品牌认知','物流成本与可选消费',84],
+ ['乐购优选','TSCOX','零售','Tesco','食品杂货与社区零售','门店密度、采购体系和会员数据','食品价格竞争与人工成本',82],
+
+ ['阿里芭芭电商','BABA X','电商','Alibaba','综合电商与商家服务','商家网络、交易生态和云服务','平台监管与补贴竞争',93],
+ ['拼多朵商城','PDDX','电商','PDD Holdings','低价电商与供应链平台','需求聚合、算法分发和低价采购','商家质量与平台治理',89],
+ ['京咚物流','JDX','电商','JD.com','自营电商与物流履约','仓储配送、自营供应链和交付速度','履约成本与价格竞争',87],
+ ['商派飞平台','SHOPX','电商','Shopify','商家SaaS与跨境电商','商户工具、支付生态和开发者插件','商家经营周期与平台竞争',88],
+ ['易贝商城','EBYX','电商','eBay','第三方交易市场','长尾商品供给、买卖双方网络和交易信任','平台活跃度与新平台竞争',82],
+ ['美团优选','MTNX','电商','Meituan','本地生活与即时配送','本地商户网络、订单密度和配送调度','补贴、骑手成本与监管',87],
+ ['亚马迅商贸','AMZX2','电商','Amazon','综合电商与第三方卖家服务','物流基础设施、商家生态和会员体系','物流成本与平台监管',95],
+
+ ['奈飞克传媒','NFLX2','传媒','Netflix','流媒体与原创内容','订阅规模、内容数据和全球发行','内容采购与用户流失',91],
+ ['华纳兄弟探界','WBDX','传媒','Warner Bros. Discovery','影视制作与流媒体','内容版权库、制作能力和发行渠道','高额内容成本与债务',84],
+ ['索尼娱业','SONX','传媒','Sony','影视音乐与互动娱乐','内容IP、游戏生态和全球发行','爆款周期与制作成本',91],
+ ['环球映业','CMCX','传媒','Comcast / Universal','影视娱乐与媒体网络','内容资产、渠道和综合媒体运营','线性电视衰退与版权成本',86],
+ ['迪斯尼影业','DIS2X','传媒','Disney','影视IP与主题娱乐','全球IP、授权收入和跨媒介经营','内容制作成本与园区周期',96],
+ ['思播体音乐','SPTX','传媒','Spotify','音乐流媒体与播客','用户订阅、推荐系统和音频生态','版权分成与订阅价格',87],
+
+ ['先正大种业','SGRX','农业','Syngenta','种子、植保与农业科技','作物科学、渠道和农艺服务','天气、农产品价格与监管',88],
+ ['拜洱作物','BAYX','农业','Bayer Crop Science','作物保护与种子','研发管线、农业渠道和产品组合','监管审批与专利纠纷',89],
+ ['科迪华农科','CT V X','农业','Corteva','种子与农业化学品','种质研发、田间验证和农户渠道','气候风险与农业投入周期',86],
+ ['约翰迪迩农机','DEEX','农业','John Deere','农业机械与精准农业','设备渠道、售后网络和农场数据','农场收入与农机更新周期',92],
+ ['阿彻丹尼农产','ADMX','农业','ADM','农产品加工与贸易','全球采购、仓储和大宗商品物流','农产品价差与贸易政策',87],
+
+ ['威力雅水务','VEOX','水务','Veolia','水处理与环境服务','长期运营合同、工程能力和水务技术','能源成本与公共项目回款',90],
+ ['苏伊土水务','SEZX','水务','Suez','城市供水与污水处理','市政客户、特许经营和项目管理','水价监管与资本开支',88],
+ ['赛莱墨净水','XYLX','水务','Xylem','水泵、监测与水处理设备','设备技术、数字监测和售后服务','市政预算与工业投资周期',86],
+ ['艺康水处理','ECLX','水务','Ecolab','工业水处理与卫生解决方案','客户黏性、服务网络和化学技术','客户工厂开工率与化学品成本',87],
+
+ ['圣戈板建材','SGOX','建筑','Saint-Gobain','建筑材料与节能改造','材料研发、建筑渠道和全球品牌','建筑周期与能源成本',88],
+ ['豪瑞建工','HOLX','建筑','Holcim','水泥、骨料与低碳建材','区域产能、物流网络和材料配方','基建投资与碳排监管',88],
+ ['福陆工成','FLRX','建筑','Fluor','工程设计与大型项目承包','工程管理、项目执行和专业人才','项目延期与成本超支',83],
+ ['艾科姆建设','ACMX','建筑','AECOM','工程咨询与基础设施设计','专业设计能力、公共部门客户和项目经验','公共预算与合同执行',86],
+ ['斯堪建工','SKAX','建筑','Skanska','建筑施工与基础设施','项目管理、安全体系和区域承包网络','劳务、利率与固定价合同风险',84],
+
+ ['联邦快运','FDXX','交通','FedEx','快递与航空货运','物流网络、分拣自动化和全球客户','燃油、人工和货运量周期',90],
+ ['优必速物流','UPSX','交通','UPS','包裹物流与供应链服务','末端配送密度、企业合同和网络效率','人工成本与跨境贸易量',91],
+ ['马仕基航运','MAEX','交通','Maersk','集装箱航运与综合物流','全球航线、港口资源和物流整合','运价周期与航运供需',89],
+ ['达飞海云','CMAX','交通','CMA CGM','集装箱航运与港口物流','航线网络、船队规模和物流服务','燃油价格与全球贸易周期',87],
+ ['优步运力','UBRX','交通','Uber','出行平台与城市配送','双边网络、算法调度和城市覆盖','司机供给、监管和补贴',89],
+ ['迪迪出行','DIDX','交通','DiDi','网约车与出行服务','本地出行网络、调度算法和用户规模','监管、司机成本与安全事件',84]
+];
+function makeTicker(preferred){
  const chars='ABCDEFGHJKLMNPQRSTUVWXYZ';let t='';
- do{t='';for(let i=0;i<4;i++)t+=chars[Math.floor(Math.random()*chars.length)];}
+ if(preferred&&!s.stocks.some(x=>x.ticker===preferred))return preferred;
+ do{t='';for(let i=0;i<4;i++)t+=chars[Math.floor(Math.random()*chars.length)]}
  while(s.stocks.some(x=>x.ticker===t));
  return t;
 }
+function ipoStrengthTier(score){
+ return score>=93?'全球龙头竞争档':score>=88?'成熟强势竞争档':score>=83?'专业领先竞争档':'成长型挑战者档';
+}
 function listNewCompany(){
  if(s.stocks.length>=100)return;
- const sectors=Object.keys(ipoNameB),sector=sectors[Math.floor(Math.random()*sectors.length)];
- let name;
- do{name=ipoNameA[Math.floor(Math.random()*ipoNameA.length)]+ipoNameB[sector][Math.floor(Math.random()*ipoNameB[sector].length)];}
- while(s.stocks.some(x=>x.name===name));
- const id=s.stocks.reduce((m,x)=>Math.max(m,Number(x.id)||0),-1)+1,price=Math.round((12+Math.random()*238)*100)/100;
- const x={id,name,ticker:makeTicker(),sector,price,prev:price,dayOpen:price,history:[price],dayHistory:[price],longHistory:[],dailyHistory:[],candles:[],news:[],posts:[],momentumTicks:0,momentumDirection:0};
- initStockChart(x);ensureLongHistory(x);ensureCompanyIdentity(x);ensureCompanyFinance(x);ensureCompanyCorporate(x);x.fin.lastSettledDay=s.day;ensureCompanyValuation(x);x.posts=createStarterPosts(x);s.stocks.push(x);
- pushStockNews(x,'新股上市','ipo',x.name+'（'+x.ticker+'）正式加入模拟市场','新公司完成模拟上市，所属行业为'+sector+'，发行参考价 $'+price.toFixed(2)+'。上市初期成交与估值仍可能出现较大波动。','观察');
+ const available=ipoCompanyCatalog.filter(c=>!s.stocks.some(x=>x.name===c[0]||x.ticker===c[1]));
+ if(!available.length)return;
+ const c=available[Math.floor(Math.random()*available.length)];
+ const [name,preferredTicker,sector,benchmark,product,edge,risk,baseStrength]=c;
+ const strength=Math.max(60,Math.min(99,baseStrength+Math.round((Math.random()-.5)*6)));
+ const archetype=ipoStrengthTier(strength);
+ const id=s.stocks.reduce((m,x)=>Math.max(m,Number(x.id)||0),-1)+1;
+ // 新上市公司只借鉴现实企业的行业能力画像，不继承其现实收入、资产、客户或市场份额。
+ const shares=1800000+Math.floor(Math.random()*4200000);
+ const price=Math.round((6+Math.random()*34)*100)/100;
+ const ticker=makeTicker(preferredTicker);
+ const x={id,name,ticker,sector,price,prev:price,dayOpen:price,history:[price],dayHistory:[price],longHistory:[],dailyHistory:[],candles:[],news:[],posts:[],momentumTicks:0,momentumDirection:0,sharesOutstanding:shares,
+  ipoMeta:{benchmark,product,edge,risk,competitiveStrength:strength,competitiveTier:archetype,listedDay:s.day||1,independent:true}};
+ initStockChart(x);ensureLongHistory(x);ensureCompanyIdentity(x);ensureCompanyFinance(x);ensureCompanyCorporate(x);
+ x.fin.lastSettledDay=s.day;
+ x.fin.marketShare=.001+Math.random()*.0045;
+ x.fin.growthRate=financeClamp(x.fin.growthRate+(strength-80)*.00035,-.06,.22);
+ x.fin.researchRate=financeClamp(x.fin.researchRate*(.9+strength/850),.005,.3);
+ x.fin.grossMargin=financeClamp(x.fin.grossMargin+(strength-80)*.00025,.06,.9);
+ x.fin.technologyValueFactor=financeClamp(1+(strength-65)/40,1,8);
+ x.fin.ipoProfile={referenceSector:sector,competitiveStrength:strength,competitiveTier:archetype,profile:edge};
+ // 真实行业企业的竞争能力只作为产品与执行水平参考；市场份额从极低水平独立积累。
+ x.identity.product=product;x.identity.strength=edge;x.identity.risk=risk;
+ x.fin.valuation=null;ensureCompanyValuation(x);
+ x.posts=createStarterPosts(x);s.stocks.push(x);
+ const marketCap=price*shares;
+ pushStockNews(x,'新股上市','ipo',x.name+'（'+x.ticker+'）正式加入模拟市场',
+  '新公司在'+sector+'板块完成模拟上市，业务方向为'+product+'。竞争力参考档位：'+archetype+'（内部能力指数 '+strength+'/100）；初始模拟市值约 '+fmt(marketCap)+'，初始行业份额约 '+(x.fin.marketShare*100).toFixed(2)+'%。该公司是独立虚构主体，仅参考现实企业的行业能力画像，不继承对标企业的真实收入、资产、客户、知识产权或市场份额。', '观察');
 }
+
 function triggerViralShock(){
  const x=randomStock();ensureCompanyIdentity(x);
  const scenarios=[
