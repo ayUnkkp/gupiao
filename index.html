@@ -186,6 +186,20 @@ html{scroll-behavior:auto}
  .detail-dialog .detail-chart-axis{font-size:13px}
  .detail-dialog .detail-volume-caption{font-size:12px}
 }
+
+/* Broker-style K-line module, adapted to the exchange's light theme */
+.kline-period-tabs,.kline-range-tabs{display:flex;gap:6px;overflow-x:auto;white-space:nowrap;scrollbar-width:none;margin:8px 0}
+.kline-period-tabs::-webkit-scrollbar,.kline-range-tabs::-webkit-scrollbar{display:none}
+.kline-period-tabs .btn,.kline-range-tabs .btn{flex:0 0 auto;padding:7px 12px;font-size:12px;color:#66717d;background:#fff}
+.kline-period-tabs .btn.active,.kline-range-tabs .btn.active{color:#1d5f9e;background:#eaf3ff;border-color:#aacbeb;font-weight:750}
+.kline-ma-legend{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:8px 0 4px;font-size:11px;font-variant-numeric:tabular-nums}
+.kline-ma-item{white-space:nowrap;font-weight:650}
+.kline-svg{display:block;width:100%;height:auto;overflow:visible}
+.kline-volume-title{display:flex;justify-content:space-between;align-items:center;margin:8px 0 2px;color:#677380;font-size:12px}
+.kline-volume-title b{color:#46515e}
+.kline-volume-title span{font-variant-numeric:tabular-nums}
+.kline-note{font-size:11px;color:#89939e;line-height:1.55;margin-top:8px}
+@media(max-width:600px){.kline-card{padding:11px}.kline-period-tabs .btn,.kline-range-tabs .btn{padding:7px 10px}.kline-ma-legend{gap:9px;font-size:10px}}
 </style><body><div class="wrap"><div class="top"><div class="brand">◧ 虚拟证券交易所</div><div class="muted">模拟市场 · USD 美元</div></div>
 <nav class="section-nav" id="mainNavigation" aria-label="页面切换">
  <button type="button" class="active" data-page="overview" aria-pressed="true">总览</button>
@@ -293,10 +307,25 @@ html{scroll-behavior:auto}
         <div class="chart-title"><span>公司经营与财务</span><span class="small muted">自动结算 · 季度财报</span></div>
         <div id="companyFinancePanel"><div class="muted small">正在读取企业财务账本…</div></div>
       </div>
-      <div class="chart-card">
-        <div class="chart-title"><span>K 线图</span><span class="small muted">OHLC · 最近 48 根</span></div>
+      <div class="chart-card kline-card">
+        <div class="chart-title"><span>K 线图</span><span class="small muted" id="klineHint">周K · OHLC + 成交量</span></div>
+        <div class="kline-period-tabs" role="group" aria-label="K线周期">
+          <button type="button" class="btn" data-kline-period="day" onclick="setKlinePeriod('day')">日K</button>
+          <button type="button" class="btn active" data-kline-period="week" onclick="setKlinePeriod('week')">周K</button>
+          <button type="button" class="btn" data-kline-period="month" onclick="setKlinePeriod('month')">月K</button>
+          <button type="button" class="btn" data-kline-period="quarter" onclick="setKlinePeriod('quarter')">季K</button>
+          <button type="button" class="btn" data-kline-period="year" onclick="setKlinePeriod('year')">年K</button>
+        </div>
+        <div class="kline-range-tabs" role="group" aria-label="显示K线根数">
+          <button type="button" class="btn" data-kline-limit="30" onclick="setKlineLimit(30)">30根</button>
+          <button type="button" class="btn active" data-kline-limit="60" onclick="setKlineLimit(60)">60根</button>
+          <button type="button" class="btn" data-kline-limit="120" onclick="setKlineLimit(120)">120根</button>
+        </div>
+        <div id="klineMaLegend" class="kline-ma-legend"></div>
         <div id="candleChart"></div>
-        <div class="chart-legend"><span class="green">■ 收涨（收盘 ≥ 开盘）</span><span class="red">■ 收跌（收盘 &lt; 开盘）</span><span>影线：最高价 / 最低价</span></div>
+        <div class="kline-volume-title"><b>成交量 VOL</b><span id="klineVolumeTotal">—</span></div>
+        <div id="klineVolumeChart"></div>
+        <div class="chart-legend" id="klineLegend">红色空心：收涨 · 绿色实心：收跌 · 均线按所选周期计算。</div>
       </div>
       <div class="chart-card stock-news-card">
         <div class="chart-title"><span>公司与行业新闻</span><span class="small muted" id="stockNewsScope">公司公告 · 所属板块动态</span></div>
@@ -378,7 +407,7 @@ s.dividendIncomeTotal=Number(s.dividendIncomeTotal)||0;
 const knownTickers=new Set(s.stocks.map(x=>x.ticker));
 seed.forEach(v=>{if(!knownTickers.has(v[1])){const id=s.stocks.reduce((m,x)=>Math.max(m,Number(x.id)||0),-1)+1;s.stocks.push({id,name:v[0],ticker:v[1],sector:v[2],price:v[3],prev:v[3],dayOpen:v[3],history:[v[3]],dayHistory:[v[3]],news:[],posts:[]});knownTickers.add(v[1]);}});
 s.stocks.forEach(x=>{ensureCompanyCorporate(x);ensureCompanyFinance(x);ensureCompanyMarketProfile(x);ensureCompanyValuation(x);initStockChart(x);if(!Number.isFinite(x.dayOpen))x.dayOpen=x.price;if(!Array.isArray(x.dayHistory))x.dayHistory=[Number(x.dayOpen)||Number(x.price)||.01];ensureLongHistory(x);ensureIntradaySessions(x);ensureDayFlowHistory(x);if(Array.isArray(x.longHistory)&&x.longHistory.length>1500)x.longHistory=x.longHistory.slice(-1500);if(Array.isArray(x.dailyHistory)&&x.dailyHistory.length>1500)x.dailyHistory=x.dailyHistory.slice(-1500);if(!Array.isArray(x.news))x.news=[];x.news=x.news.filter(n=>!['macro','extreme','black'].includes(n.kind));if(!Array.isArray(x.posts)||!x.posts.length)x.posts=createStarterPosts(x);else migrateBlandStarterPosts(x);});
-let chosen=0,side='buy',detailOpen=false,chartRange='day';let orderDraft=Object.assign({type:'market',limitPrice:'',stopPrice:'',trailValue:2,trailUnit:'percent'},s.orderDraft||{}),activeOrderExecutionType=null;s.shortHold=s.shortHold||{};s.marginHold=s.marginHold||{};s.hold=s.hold||{};s.trades=s.trades||[];s.marginInterestAccrued=Number(s.marginInterestAccrued)||0;s.bankrupt=!!s.bankrupt;s.marketRegime=s.marketRegime||null;if(!Array.isArray(s.marketNews))s.marketNews=[];if(!Array.isArray(s.sectorNews))s.sectorNews=[];if(!Array.isArray(s.pendingOrders))s.pendingOrders=[];if(!Array.isArray(s.orderHistory))s.orderHistory=[];s.nextOrderId=Math.max(1,Number(s.nextOrderId)||1);const $=id=>document.getElementById(id),fmt=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),fee=n=>Math.max(1,n*.0008);
+let chosen=0,side='buy',detailOpen=false,chartRange='day',klinePeriod='week',klineLimit=60;let orderDraft=Object.assign({type:'market',limitPrice:'',stopPrice:'',trailValue:2,trailUnit:'percent'},s.orderDraft||{}),activeOrderExecutionType=null;s.shortHold=s.shortHold||{};s.marginHold=s.marginHold||{};s.hold=s.hold||{};s.trades=s.trades||[];s.marginInterestAccrued=Number(s.marginInterestAccrued)||0;s.bankrupt=!!s.bankrupt;s.marketRegime=s.marketRegime||null;if(!Array.isArray(s.marketNews))s.marketNews=[];if(!Array.isArray(s.sectorNews))s.sectorNews=[];if(!Array.isArray(s.pendingOrders))s.pendingOrders=[];if(!Array.isArray(s.orderHistory))s.orderHistory=[];s.nextOrderId=Math.max(1,Number(s.nextOrderId)||1);const $=id=>document.getElementById(id),fmt=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),fee=n=>Math.max(1,n*.0008);
 function save(){
  const persist=()=>localStorage.setItem('marketSim',JSON.stringify(s));
  try{persist();return}
@@ -388,6 +417,7 @@ function save(){
    if(Array.isArray(x.dailyHistory)&&x.dailyHistory.length>1500)x.dailyHistory=x.dailyHistory.slice(-1500);
    if(Array.isArray(x.history)&&x.history.length>120)x.history=x.history.slice(-120);
    if(Array.isArray(x.candles)&&x.candles.length>120)x.candles=x.candles.slice(-120);
+   if(Array.isArray(x.dailyKlines)&&x.dailyKlines.length>1500)x.dailyKlines=x.dailyKlines.slice(-1500);
    if(Array.isArray(x.news)&&x.news.length>20)x.news=x.news.slice(0,20);
    if(Array.isArray(x.posts)&&x.posts.length>12)x.posts=x.posts.slice(0,12);
   });
@@ -1221,6 +1251,7 @@ function intradayVolumeSvg(volumes,prices){
  return '<div class="detail-volume-caption">成交量 VOL：<b>'+compactTotal+' 股</b><span>每柱合并 2 次报价</span></div><svg class="chart-svg detail-volume-svg" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="盘中成交量柱状图">'+grid+bars+'</svg>';
 }
 function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapacity,isIPO){
+ let low,high,labels,ipoOffset=0;
  let points=[];
  const multi=(range==='3d'||range==='week')&&Array.isArray(sessionSeries)&&sessionSeries.length>0;
  if(multi){const n=sessionSeries.length;sessionSeries.forEach((session,si)=>{const vals=validChartPrices(session.values);vals.forEach((value,i)=>{const progress=session.current?Math.min(1,i/273):(session.closeOnly&&vals.length===1?.985:i/Math.max(1,vals.length-1));points.push({value,x:(si+progress)/n,session:si,closeOnly:!!session.closeOnly})})})}
@@ -1232,7 +1263,7 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
  });
  if(!points.length)points=[{value:Number(dayOpen)||1,x:0}];
  const a=points.map(p=>p.value),w=780,h=320,padL=48,padR=8,padT=18,padB=40;
- let low,high,labels,ipoOffset=0;
+
  if(range==='day'){const mn=Math.min(...a),mx=Math.max(...a),raw=mx-mn,pad=Math.max(raw*.16,dayOpen*.0015);low=Math.min(mn-pad,dayOpen-dayOpen*.0008);high=Math.max(mx+pad,dayOpen+dayOpen*.0008);labels=[['09:30',0],['10:30',.25],['12:00',.5],['14:00',.75],['16:00',1]]}
  else{const mn=Math.min(...a),mx=Math.max(...a),span=mx-mn||Math.max(1,mx*.02);low=mn-span*.12;high=mx+span*.12;labels=ipoOffset>0?(range==='month'?[['30个交易日前',0],['上市日',ipoOffset],['当前',1]]:range==='year'?[['252个交易日前',0],['上市日',ipoOffset],['当前',1]]:[['周期起点',0],['上市日',ipoOffset],['当前',1]]):range==='3d'?[['3日前',0],['2日前',.333],['昨日',.667],['当前',1]]:range==='week'?[['7日前',0],['5日前',.286],['3日前',.571],['昨日',.857],['当前',1]]:range==='month'?[['约30日前',0],['3周前',.25],['2周前',.5],['1周前',.75],['当前',1]]:range==='year'?[['约1年前',0],['9个月前',.25],['6个月前',.5],['3个月前',.75],['当前',1]]:[['历史起点',0],['较早',.25],['中段',.5],['近期',.75],['当前',1]]}
  const span=high-low||1,x=t=>padL+t*(w-padL-padR),y=v=>h-padB-Math.max(0,Math.min(1,(v-low)/span))*(h-padT-padB),xAt=i=>x(points[i].x);
@@ -1250,14 +1281,154 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
 }
 function validChartPrices(values){return (Array.isArray(values)?values:[]).map(Number).filter(v=>Number.isFinite(v)&&v>0)}
 
-function candleChartSvg(candles){
-  if(!Array.isArray(candles)||!candles.length)return '<div class="muted small" style="padding:18px 4px">上市后的 K 线数据正在积累；完成首次行情更新后显示。</div>';
-  const a=candles.slice(-48),w=720,h=230,pad=18,lo=Math.min(...a.map(c=>c.low)),hi=Math.max(...a.map(c=>c.high)),span=hi-lo||1;
-  const y=v=>h-pad-(v-lo)/span*(h-pad*2),step=(w-pad*2)/a.length,bw=Math.max(4,step*.56);
-  let grid=[0,1,2,3].map(i=>{let gy=pad+i*(h-pad*2)/3;let val=hi-i*span/3;return '<line x1="'+pad+'" y1="'+gy+'" x2="'+(w-pad)+'" y2="'+gy+'" stroke="#edf0f3"/><text x="2" y="'+(gy-4)+'" class="chart-axis">'+fmt(val)+'</text>';}).join('');
-  let bars=a.map((c,i)=>{let cx=pad+step*i+step/2,up=c.close>=c.open,color=up?'#159568':'#d84d59',top=y(Math.max(c.open,c.close)),bottom=y(Math.min(c.open,c.close)),body=Math.max(2,bottom-top);return '<g><line x1="'+cx+'" y1="'+y(c.high)+'" x2="'+cx+'" y2="'+y(c.low)+'" stroke="'+color+'" stroke-width="1.5"/><rect x="'+(cx-bw/2)+'" y="'+top+'" width="'+bw+'" height="'+body+'" fill="'+color+'" rx="1"/></g>';}).join('');
-  return '<svg class="chart-svg" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="K线图">'+grid+bars+'</svg>';
+function ensureDailyKlineHistory(x){
+ if(!Array.isArray(x.dailyKlines))x.dailyKlines=[];
+ if(Number(x.dailyKlineVersion)!==1){
+  const ipo=isIndependentIPO(x);
+  const source=(ipo?(Array.isArray(x.dailyHistory)?x.dailyHistory:[]):(Array.isArray(x.longHistory)?x.longHistory:[])).map(Number).filter(v=>Number.isFinite(v)&&v>0);
+  const actualCount=ipo?source.length:Math.min(source.length,(Array.isArray(x.dailyHistory)?x.dailyHistory.length:0));
+  const referenceCount=ipo?0:Math.max(0,source.length-actualCount);
+  const adv=Math.max(1000,Number(x.avgDailyVolume)||1000);
+  x.dailyKlines=source.map((close,i)=>{
+   const open=i?source[i-1]:close,reference=i<referenceCount,seed=(Math.abs(Number(x.id)||1)*97+i*37+11)%101,delta=Math.abs(close-open);
+   const wick=reference?Math.max(close*.0012,delta*.22+close*(.0008+(seed%13)*.00016)):0;
+   const estimatedVolume=reference?Math.max(1,Math.round(adv*(.58+(seed%43)/55))):0;
+   return {
+    day:Math.max(1,(Number(s.day)||1)-source.length+i),
+    open:Math.max(.01,open),
+    high:reference?Math.max(open,close)+wick:Math.max(open,close),
+    low:reference?Math.max(.01,Math.min(open,close)-wick):Math.max(.01,Math.min(open,close)),
+    close,volume:estimatedVolume,volumeKnown:reference,volumeEstimated:reference,
+    closeOnly:!reference,source:reference?'reference':'close-only'
+   };
+  }).slice(-1500);
+  x.dailyKlineVersion=1;
+ }
+ return x.dailyKlines;
 }
+function restoreCurrentDailyKline(x){
+ const day=Math.max(1,Number(s.day)||1);
+ if(x.currentDailyKline&&Number(x.currentDailyKline.day)===day)return x.currentDailyKline;
+ const prices=(Array.isArray(x.dayHistory)?x.dayHistory:[]).map(Number).filter(v=>Number.isFinite(v)&&v>0);
+ if(!prices.length)return null;
+ const volumes=(Array.isArray(x.dayVolumeHistory)?x.dayVolumeHistory:[]).map(v=>Math.max(0,Number(v)||0));
+ const open=Math.max(.01,Number(x.dayOpen)||prices[0]);
+ x.currentDailyKline={
+  day,open,high:Math.max(open,...prices),low:Math.min(open,...prices),close:prices[prices.length-1],
+  volume:volumes.reduce((sum,v)=>sum+v,0),volumeKnown:true,volumeEstimated:false,
+  closeOnly:false,source:'live',ticks:prices.length
+ };
+ return x.currentDailyKline;
+}
+function recordDailyKlineTick(x,price,volume){
+ ensureDailyKlineHistory(x);
+ const day=Math.max(1,Number(s.day)||1),p=Math.max(.01,Number(price)||Number(x.price)||.01);
+ if(!x.currentDailyKline||Number(x.currentDailyKline.day)!==day){
+  if(!x.currentDailyKline&&Array.isArray(x.dayHistory)&&x.dayHistory.length>1){
+   restoreCurrentDailyKline(x);
+   return;
+  }
+  x.currentDailyKline={day,open:Math.max(.01,Number(x.dayOpen)||p),high:Math.max(Number(x.dayOpen)||p,p),low:Math.min(Number(x.dayOpen)||p,p),close:p,volume:0,volumeKnown:true,volumeEstimated:false,closeOnly:false,source:'live',ticks:0};
+ }
+ const bar=x.currentDailyKline;
+ bar.high=Math.max(Number(bar.high)||p,p);bar.low=Math.min(Number(bar.low)||p,p);bar.close=p;
+ bar.volume=Math.max(0,Number(bar.volume)||0)+Math.max(0,Number(volume)||0);
+ bar.volumeKnown=true;bar.volumeEstimated=false;bar.closeOnly=false;bar.source='live';bar.ticks=Math.max(0,Number(bar.ticks)||0)+1;
+}
+function finalizeDailyKline(x,dayNumber){
+ ensureDailyKlineHistory(x);
+ const bar=x.currentDailyKline;
+ if(!bar||Number(bar.day)!==Number(dayNumber))return;
+ bar.close=Math.max(.01,Number(x.price)||Number(bar.close)||.01);
+ bar.high=Math.max(Number(bar.high)||bar.close,bar.open,bar.close);
+ bar.low=Math.min(Number(bar.low)||bar.close,bar.open,bar.close);
+ const copy={...bar,complete:true};
+ const existing=x.dailyKlines.findIndex(v=>Number(v.day)===Number(dayNumber));
+ if(existing>=0)x.dailyKlines[existing]=copy;else x.dailyKlines.push(copy);
+ if(x.dailyKlines.length>1500)x.dailyKlines=x.dailyKlines.slice(-1500);
+ x.currentDailyKline=null;
+}
+function aggregateKlineBars(dailyBars,periodDays){
+ const out=[];
+ for(let i=0;i<dailyBars.length;i+=periodDays){
+  const group=dailyBars.slice(i,i+periodDays);if(!group.length)continue;
+  const first=group[0],last=group[group.length-1];
+  out.push({
+   dayStart:Number(first.day)||0,dayEnd:Number(last.day)||0,
+   open:Number(first.open)||Number(first.close)||.01,
+   high:Math.max(...group.map(v=>Number(v.high)||Number(v.close)||.01)),
+   low:Math.min(...group.map(v=>Number(v.low)||Number(v.close)||.01)),
+   close:Number(last.close)||.01,
+   volume:group.reduce((sum,v)=>sum+(v.volumeKnown?Math.max(0,Number(v.volume)||0):0),0),
+   volumeKnown:group.some(v=>v.volumeKnown),volumeEstimated:group.some(v=>v.volumeEstimated),
+   volumePartial:group.some(v=>v.volumeKnown)&&!group.every(v=>v.volumeKnown),
+   closeOnly:group.every(v=>v.closeOnly),sessions:group.length
+  });
+ }
+ return out;
+}
+function prepareKlineView(x){
+ ensureDailyKlineHistory(x);
+ const periodMap={day:1,week:5,month:21,quarter:63,year:252},capacityMap={day:60,week:52,month:24,quarter:20,year:10};
+ const periodDays=periodMap[klinePeriod]||5,capacity=capacityMap[klinePeriod]||52,daily=x.dailyKlines.slice();
+ const current=restoreCurrentDailyKline(x);
+ if(current){const idx=daily.findIndex(v=>Number(v.day)===Number(current.day));if(idx>=0)daily[idx]=current;else daily.push(current)}
+ const aggregated=aggregateKlineBars(daily,periodDays);
+ const bars=aggregated.slice(-Math.max(1,Math.min(klineLimit,capacity))),ipo=isIndependentIPO(x);
+ return {bars,periodDays,capacity:ipo?capacity:Math.max(1,bars.length),offset:ipo?Math.max(0,capacity-bars.length):0,ipo,reference:bars.some(v=>v.volumeEstimated),unknownVolume:bars.some(v=>!v.volumeKnown),partialVolume:bars.some(v=>v.volumePartial)};
+}
+function klineMa(bars,n){
+ return bars.map((bar,i)=>{if(i+1<n)return null;let sum=0;for(let j=i-n+1;j<=i;j++)sum+=Number(bars[j].close)||0;return sum/n});
+}
+function klineX(index,view,w,padL,padR){
+ const step=(w-padL-padR)/view.capacity;return padL+(view.offset+index+.5)*step;
+}
+function candleChartSvg(view){
+ const a=view.bars,w=780,h=330,padL=54,padR=8,padT=18,padB=36;
+ if(!a.length)return '<div class="muted small" style="padding:24px 4px">上市后的 K 线数据正在积累。</div>';
+ const min=Math.min(...a.map(v=>Number(v.low)||v.close)),max=Math.max(...a.map(v=>Number(v.high)||v.close)),extra=Math.max((max-min)*.10,max*.0015),lo=Math.max(.01,min-extra),hi=max+extra,span=hi-lo||1;
+ const x=i=>klineX(i,view,w,padL,padR),y=v=>h-padB-(Math.max(lo,Math.min(hi,Number(v)||lo))-lo)/span*(h-padT-padB);
+ const grid=[0,1,2,3,4].map(i=>{const gy=padT+i*(h-padT-padB)/4,val=hi-i*span/4;return '<line x1="'+padL+'" y1="'+gy+'" x2="'+(w-padR)+'" y2="'+gy+'" stroke="#e8edf1" stroke-width="1"/><text x="2" y="'+(gy+4)+'" class="chart-axis kline-axis">'+fmt(val)+'</text>'}).join('');
+ const step=(w-padL-padR)/view.capacity,bw=Math.max(2.2,Math.min(11,step*.56));
+ const candles=a.map((bar,i)=>{
+  const cx=x(i),open=Number(bar.open)||bar.close,close=Number(bar.close)||open,high=Number(bar.high)||Math.max(open,close),low=Number(bar.low)||Math.min(open,close),up=close>=open,color=up?'#d84d59':'#159568';
+  const bodyTop=y(Math.max(open,close)),bodyBottom=y(Math.min(open,close)),bodyH=Math.max(2,bodyBottom-bodyTop);
+  const title='第 '+bar.dayStart+'–'+bar.dayEnd+' 模拟交易日 · 开 '+fmt(open)+' · 高 '+fmt(high)+' · 低 '+fmt(low)+' · 收 '+fmt(close);
+  return '<g><title>'+title+'</title><line x1="'+cx.toFixed(2)+'" y1="'+y(high).toFixed(2)+'" x2="'+cx.toFixed(2)+'" y2="'+y(low).toFixed(2)+'" stroke="'+color+'" stroke-width="1.5"/><rect x="'+(cx-bw/2).toFixed(2)+'" y="'+bodyTop.toFixed(2)+'" width="'+bw.toFixed(2)+'" height="'+bodyH.toFixed(2)+'" fill="'+(up?'#fff':'#159568')+'" stroke="'+color+'" stroke-width="1.7" rx=".5"/></g>';
+ }).join('');
+ const maSpecs=[{n:5,c:'#e6a23c',label:'MA5'},{n:10,c:'#3389d6',label:'MA10'},{n:20,c:'#d56aa5',label:'MA20'},{n:60,c:'#42a8b8',label:'MA60'}];
+ const maPaths=maSpecs.map(spec=>{const vals=klineMa(a,spec.n),points=[];vals.forEach((v,i)=>{if(v!==null)points.push((points.length?'L':'M')+x(i).toFixed(2)+' '+y(v).toFixed(2))});return points.length>1?'<path d="'+points.join(' ')+'" fill="none" stroke="'+spec.c+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>':''}).join('');
+ const labels=[];for(let q=0;q<5;q++){const idx=Math.min(a.length-1,Math.max(0,Math.round((a.length-1)*q/4))),bar=a[idx];if(!labels.some(v=>v.idx===idx))labels.push({idx,lab:'D'+bar.dayEnd})}
+ const ticks=labels.map(v=>'<text x="'+x(v.idx).toFixed(2)+'" y="'+(h-10)+'" text-anchor="middle" class="chart-axis kline-axis">'+v.lab+'</text>').join('');
+ const blank=view.ipo&&view.offset>0?'<rect x="'+padL+'" y="'+padT+'" width="'+Math.max(0,x(0)-step/2-padL)+'" height="'+(h-padT-padB)+'" fill="#f1f3f5"/><text x="'+(padL+(x(0)-step/2-padL)/2)+'" y="'+(padT+22)+'" text-anchor="middle" fill="#8b949e" font-size="12">上市前 · 无K线</text><line x1="'+(x(0)-step/2)+'" y1="'+padT+'" x2="'+(x(0)-step/2)+'" y2="'+(h-padB)+'" stroke="#9aa3ad" stroke-dasharray="4 4"/>' : '';
+ return '<svg class="chart-svg kline-svg" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="蜡烛K线图，包含OHLC和移动平均线">'+blank+grid+candles+maPaths+ticks+'</svg>';
+}
+function klineVolumeSvg(view){
+ const a=view.bars,w=780,h=126,padL=54,padR=8,padT=8,padB=20;
+ if(!a.length)return '';
+ const known=a.map(v=>v.volumeKnown?Math.max(0,Number(v.volume)||0):0),max=Math.max(1,...known),step=(w-padL-padR)/view.capacity,bw=Math.max(2.2,Math.min(11,step*.56));
+ const bars=a.map((bar,i)=>{
+  if(!bar.volumeKnown||!(Number(bar.volume)>0))return '';
+  const cx=padL+(view.offset+i+.5)*step,bh=Math.max(1,(bar.volume/max)*(h-padT-padB)),up=bar.close>=bar.open,color=up?'#d84d59':'#159568';
+  return '<rect x="'+(cx-bw/2).toFixed(2)+'" y="'+(h-padB-bh).toFixed(2)+'" width="'+bw.toFixed(2)+'" height="'+bh.toFixed(2)+'" fill="'+(up?'#fff':'#159568')+'" stroke="'+color+'" stroke-width="1.5"/>';
+ }).join('');
+ return '<svg class="chart-svg kline-svg" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="与K线逐根对应的成交量柱状图"><line x1="'+padL+'" y1="'+(h-padB)+'" x2="'+(w-padR)+'" y2="'+(h-padB)+'" stroke="#e4e9ee"/>'+bars+'</svg>';
+}
+function renderKlineChart(x){
+ const view=prepareKlineView(x);
+ $('candleChart').innerHTML=candleChartSvg(view);
+ $('klineVolumeChart').innerHTML=klineVolumeSvg(view);
+ $('klineVolumeTotal').textContent=view.reference?'参考历史成交量为模型估算':view.partialVolume?'部分旧交易日成交量未保存':view.unknownVolume?'旧交易日成交量未保存':'';
+ const maSpecs=[{n:5,c:'#e6a23c',label:'MA5'},{n:10,c:'#3389d6',label:'MA10'},{n:20,c:'#d56aa5',label:'MA20'},{n:60,c:'#42a8b8',label:'MA60'}];
+ $('klineMaLegend').innerHTML=maSpecs.map(v=>{const values=klineMa(view.bars,v.n),last=values[values.length-1];return '<span class="kline-ma-item" style="color:'+v.c+'">'+v.label+' '+(last===null||last===undefined?'—':fmt(last))+'</span>'}).join('');
+ $('klineHint').textContent=(klinePeriod==='day'?'日K':klinePeriod==='week'?'周K':klinePeriod==='month'?'月K':klinePeriod==='quarter'?'季K':'年K')+' · '+view.bars.length+' 根';
+ $('klineLegend').textContent=view.ipo?'仅显示上市后OHLC；上市前留白。'+(view.unknownVolume?'旧日成交量未保存，新积累的数据会显示VOL。':''):'红色空心=收涨 · 绿色实心=收跌 · 均线按所选周期计算。'+(view.reference?'早期参考OHLC/VOL为系统估算，后续为逐笔模拟数据。':'');
+ document.querySelectorAll('[data-kline-period]').forEach(el=>el.classList.toggle('active',el.dataset.klinePeriod===klinePeriod));
+ document.querySelectorAll('[data-kline-limit]').forEach(el=>el.classList.toggle('active',Number(el.dataset.klineLimit)===klineLimit));
+}
+function setKlinePeriod(period){if(!['day','week','month','quarter','year'].includes(period))return;klinePeriod=period;const x=s.stocks[chosen];if(x)renderKlineChart(x)}
+function setKlineLimit(limit){klineLimit=[30,60,120].includes(Number(limit))?Number(limit):60;const x=s.stocks[chosen];if(x)renderKlineChart(x)}
+
 function ensureLongHistory(x){
  if(ensureIPOHistory(x))return;
  if(Array.isArray(x.longHistory)&&x.longHistoryDailyV2&&x.longHistory.length>=365)return;
@@ -1352,7 +1523,7 @@ function updateDetail(){
  updateDetailTrade();const ipoCapacity=chartRange==='month'?30:chartRange==='year'?252:chartValues.length;$('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange,undefined,sessionSeries,isIndependentIPO(x)?ipoCapacity:chartValues.length,isIndependentIPO(x));
  const volume=$('intradayVolumeChart');
  if(volume){if(chartRange==='day'){const vols=Array.isArray(x.dayVolumeHistory)?x.dayVolumeHistory.slice(-chartValues.length):[],vwap=Array.isArray(x.dayVwapHistory)?x.dayVwapHistory.slice(-chartValues.length):[];$('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange,vwap,null,chartValues.length,isIndependentIPO(x));volume.style.display='block';volume.innerHTML=intradayVolumeSvg(vols,chartValues)}else{volume.style.display='none';volume.innerHTML=''}}
- $('candleChart').innerHTML=candleChartSvg(x.candles);renderCommunity(x);renderStockNews(x);
+ renderKlineChart(x);renderCommunity(x);renderStockNews(x);
 }
 function detailTradeSide(v){changeTab(v);updateDetailTrade();}
 function updateDetailTrade(){
@@ -3764,6 +3935,7 @@ function tick(){
     const priorVWAP=Number(x.dayVwapHistory[x.dayVwapHistory.length-1])||Number(x.dayOpen)||close;
     const nextVWAP=tickVolume>0?(priorVWAP*priorVolume+close*tickVolume)/Math.max(1,priorVolume+tickVolume):priorVWAP;
     x.dayHistory.push(close);x.dayVolumeHistory.push(tickVolume);x.dayVwapHistory.push(nextVWAP);
+    recordDailyKlineTick(x,close,tickVolume);
     recordIntradaySessionQuote(x,close);
     if(x.dayHistory.length>274)x.dayHistory.shift();
     if(x.dayVolumeHistory.length>274)x.dayVolumeHistory.shift();
@@ -3780,7 +3952,7 @@ function tick(){
     generateDailyCompanyNews(closedDay);
     chargeMarginInterest();
     s.day+=1;
-    s.stocks.forEach(x=>{if(!Array.isArray(x.dailyHistory))x.dailyHistory=[];x.dailyHistory.push(x.price);if(x.dailyHistory.length>1500)x.dailyHistory.shift();if(!Array.isArray(x.longHistory))x.longHistory=[];x.longHistory.push(x.price);if(x.longHistory.length>1500)x.longHistory.shift();const playerVolume=Math.max(0,Number(x.volumeToday)||0);
+    s.stocks.forEach(x=>{finalizeDailyKline(x,closedDay);if(!Array.isArray(x.dailyHistory))x.dailyHistory=[];x.dailyHistory.push(x.price);if(x.dailyHistory.length>1500)x.dailyHistory.shift();if(!Array.isArray(x.longHistory))x.longHistory=[];x.longHistory.push(x.price);if(x.longHistory.length>1500)x.longHistory.shift();const playerVolume=Math.max(0,Number(x.volumeToday)||0);
       const riskProfile=companyRiskProfiles[x.sector]||companyRiskProfiles['工业'];
       const shares=Math.max(1,Number(x.sharesOutstanding)||1);
       const floatShares=Math.max(1,Number(x.freeFloatShares)||shares*(Number(x.freeFloatPct)||.6));
@@ -3801,11 +3973,8 @@ function tick(){
     pushEvent('交易日','', '模拟市场进入第 '+s.day+' 个交易日','上一交易日已结束，企业经营账本完成一次日结，工资、采购、现金流及财务指标均已累计。');
   }
   s.stocks.forEach(x=>{
-    const open=x.history[x.history.length-1]||x.prev,close=x.price,wick=close*.002*(.35+Math.random());
-    x.history.push(close);if(x.history.length>120)x.history.shift();
+    x.history.push(x.price);if(x.history.length>120)x.history.shift();
     ensureDayFlowHistory(x);
-    x.candles.push({open,high:Math.max(open,close)+wick,low:Math.max(.01,Math.min(open,close)-wick),close});
-    if(x.candles.length>120)x.candles.shift();
   });
   checkMarginAndLiquidate();save();render();
 }
