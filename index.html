@@ -2643,7 +2643,7 @@ const historicalSingleStockEvents=[
  {key:'takeover',bias:1,sectors:null,range:[.35,.85],headline:'公司收到具有实质条件的收购要约',cause:'潜在收购方提出较最近交易价格明显溢价的现金或换股方案，董事会确认已聘请顾问评估交易条件，但交易仍需尽调、股东及监管批准。',reference:'现实中的并购控制权溢价与交易完成风险',impact:{duration:30}},
  {key:'patentVictory',bias:1,sectors:['科技','半导体','工业'],range:[.45,1.5],headline:'核心专利诉讼取得关键胜诉',cause:'法院就影响公司核心产品的专利争议作出有利裁决，公司获得继续销售或开展许可谈判的空间；上诉和执行仍可能改变最终结果。',reference:'现实中的关键知识产权诉讼、禁售风险与许可收入重估',impact:{duration:36,demandPct:.055,growthDelta:.003}},
  {key:'ipoFrenzy',bias:1,filter:'ipo',sectors:null,range:[1,7.351],headline:'新股上市首日流通股稀缺，引发极端抢购',cause:'新股初始流通股数量有限，市场需求远超可交易供给，投资者以远高于发行价的价格争夺有限筹码。价格可能剧烈波动，首日高点不代表企业基本面同步增长。',reference:'1998 年 TheGlobe.com、1999 年 VA Linux 以及 2025 年 Newsmax 等极端 IPO 首日表现',impact:{duration:12}},
- {key:'shortSqueeze',bias:1,filter:'microcap',range:[1.5,30],headline:'低流通股公司遭遇极端空头挤压',cause:'可流通股份有限、空头回补需求集中，叠加社交媒体传播和追涨买盘，买卖盘失衡造成价格短时间内急升。若基本面没有同步改善，行情可能快速反转。',reference:'1996 年 Comparator Systems 极端交易案例及其他低流通股挤压行情',impact:{duration:18}},
+ {key:'shortSqueeze',bias:1,filter:'microcap',range:[1.5,30.25],headline:'低流通股公司遭遇极端空头挤压',cause:'可流通股份有限、空头回补需求集中，叠加社交媒体传播和追涨买盘，买卖盘失衡造成价格短时间内急升。若基本面没有同步改善，行情可能快速反转。',reference:'1996 年 Comparator Systems 极端交易案例及其他低流通股挤压行情',impact:{duration:18}},
  {key:'clinicalFailure',bias:-1,sectors:['医疗'],range:[-.95,-.72],headline:'关键临床试验未达到主要终点',cause:'关键临床试验未达到预设主要终点，或出现无法接受的安全性问题，核心候选药物的商业化概率大幅下降；若公司高度依赖单一项目，股权价值可能接近归零。',reference:'现实中的临床试验失败及单一产品型生物科技公司估值崩塌',impact:{duration:60,demandPct:-.16,growthDelta:-.012,oneOffExpenseRate:.008}},
  {key:'accountingFraud',bias:-1,sectors:null,range:[-.90,-.60],headline:'审计发现重大会计错报，监管部门启动调查',cause:'审计或监管核查发现收入确认、关联交易或现金余额披露存在重大疑点，管理层可信度和财务报表可靠性受到冲击，融资和客户合同可能同步受影响。',reference:'现实中的上市公司财务造假、审计意见保留和监管停牌事件',impact:{duration:55,demandPct:-.10,sgaPct:.12,oneOffExpenseRate:.01}},
  {key:'debtDefault',bias:-1,sectors:null,range:[-.85,-.48],headline:'公司触发债务契约，紧急再融资谈判失败',cause:'经营现金流不足以覆盖近期到期债务，贷款人拒绝豁免财务契约或延长期限，公司面临交叉违约、债务重组乃至破产保护风险。',reference:'现实中的高杠杆企业债务违约与困境重组',impact:{duration:55,demandPct:-.11,sgaPct:.08,oneOffExpenseRate:.012}},
@@ -2789,8 +2789,8 @@ function rollMarketEvent(){
   if(kind==='limit'){
    const x=randomStock(),drop=.07+Math.random()*.06,actual=applyEventPriceMove(x,-drop,5,12);
    x.haltTicks=8;
-   pushStockNews(x,'交易暂停','halt',x.name+'：流动性骤降触发动态价格带暂停','盘中出现集中卖单，买卖报价短时间内明显失衡，价格触及模拟美国市场的个股动态价格保护区间。交易所暂停该证券交易，等待报价恢复和重新撮合。本次暂停本身不代表公司被调查或经营事实发生变化。','负面消息');
-   pushEvent('个股波动暂停','extreme',x.name+'触发个股动态价格保护','订单簿流动性短时枯竭，股价快速偏离近期参考价格，交易暂停后将重新进行价格发现。单次冲击约 '+(actual*100).toFixed(1)+'%。');return;
+   pushStockNews(x,'交易暂停','halt',x.name+'：流动性骤降触发动态价格带暂停','盘中出现集中卖单，买卖报价短时间内明显失衡，价格触及模拟个股异常波动暂停条件。交易所暂停该证券交易，等待报价恢复和重新撮合。本次暂停本身不代表公司被调查或经营事实发生变化。','负面消息');
+   pushEvent('个股波动暂停','extreme',x.name+'触发个股异常波动暂停','订单簿流动性短时枯竭，股价快速偏离近期参考价格，交易暂停后将重新进行价格发现。单次冲击约 '+(actual*100).toFixed(1)+'%。');return;
   }
   if(kind==='black'){
    const scenarios=[
