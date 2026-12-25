@@ -2987,12 +2987,12 @@ function ensureBankSystem(){
  const defaults={policyRate:4.25,targetInflation:2,inflation:2.4,gdpGrowth:2.1,unemployment:5.2,creditSpread:.9,bankStress:7,productivityIndex:100,educationIndex:100,healthIndex:100,infrastructureIndex:100,livingStandardIndex:100,socialDevelopment:100,marketConfidence:65,publicDebtRatio:98,supplyChainPressure:12,healthSystemPressure:5,energyPriceIndex:100,foodPriceIndex:100,realIncomeIndex:100,industrialProductionIndex:100,fiscalImpulse:0,crisisCreditPremium:0,recessionSignalDays:0,recoverySignalDays:0,industrialProductionMomentum:0,realIncomeMomentum:0,cycle:'moderate',lastPolicyChangeDay:0,lastSocialUpdateDay:0,lastEconomicDay:0};
  s.economy=Object.assign(defaults,s.economy||{});
  s.economy.policyRate=financeClamp(Number(s.economy.policyRate)||4.25,.05,15);
- s.bank=Object.assign({demand:0,timeDeposits:[],loans:[],ledger:[],nextId:1,insuranceLimit:250000,distressDays:0,lastSettledDay:0,interestIncomePending:0,interestExpensePending:0,resolutionCount:0,cashReserves:12000000,securities:40000000,commercialLoanBook:70000000,externalDeposits:110000000,wholesaleFunding:2000000,retailLoanBook:0,loanInterestReceivable:0,loanLossAllowance:0,liquidationLosses:0,capitalAdequacyRatio:12.8,liquidityCoverageRatio:2500,lastCapitalUpdateDay:0},s.bank||{});
+ s.bank=Object.assign({demand:0,timeDeposits:[],loans:[],ledger:[],nextId:1,insuranceLimit:250000,distressDays:0,lastSettledDay:0,interestIncomePending:0,interestExpensePending:0,resolutionCount:0,cashReserves:12000000,securities:40000000,commercialLoanBook:70000000,externalDeposits:110000000,wholesaleFunding:2000000,retailLoanBook:0,loanInterestReceivable:0,loanLossAllowance:0,liquidationLosses:0,capitalAdequacyRatio:12.8,liquidityCoverageRatio:2500,lastCapitalUpdateDay:0,bankInterestIncomePending:0,bankProvisionPending:0,bankDepositExpensePending:0},s.bank||{});
  if(!Array.isArray(s.bank.timeDeposits))s.bank.timeDeposits=[];
  if(!Array.isArray(s.bank.loans))s.bank.loans=[];
  if(!Array.isArray(s.bank.ledger))s.bank.ledger=[];
  s.bank.demand=Math.max(0,Number(s.bank.demand)||0);
- ['cashReserves','securities','commercialLoanBook','externalDeposits','wholesaleFunding','retailLoanBook','loanInterestReceivable','loanLossAllowance','liquidationLosses'].forEach(k=>s.bank[k]=Math.max(0,Number(s.bank[k])||0));
+ ['cashReserves','securities','commercialLoanBook','externalDeposits','wholesaleFunding','retailLoanBook','loanInterestReceivable','loanLossAllowance','liquidationLosses','bankInterestIncomePending','bankProvisionPending','bankDepositExpensePending'].forEach(k=>s.bank[k]=Math.max(0,Number(s.bank[k])||0));
  s.bank.timeDeposits.forEach(d=>{d.principal=Math.max(0,Number(d.principal)||0);d.rate=Number(d.rate)||0;d.accruedInterest=Math.max(0,Number(d.accruedInterest)||0);});
  s.bank.loans.forEach(l=>{l.principal=Math.max(0,Number(l.principal)||0);l.interestAccrued=Math.max(0,Number(l.interestAccrued)||0);});
  ['energyPriceIndex','foodPriceIndex','realIncomeIndex','industrialProductionIndex'].forEach(k=>s.economy[k]=financeClamp(Number(s.economy[k])||100,30,400));
@@ -3495,6 +3495,9 @@ function bankDailySettlement(dayNumber){
  b.dailyDepositExpense=depositExpense;
  b.dailyLoanIncome=loanIncome;
  b.dailyCreditProvision=provision;
+ b.bankDepositExpensePending+=depositExpense;
+ b.bankInterestIncomePending+=loanIncome;
+ b.bankProvisionPending+=provision;
  b.equityExpenseAccrued=(Number(b.equityExpenseAccrued)||0)+b.dailyDepositExpense;
  const stillActive=[];
  s.bank.timeDeposits.forEach(d=>{
@@ -3516,8 +3519,10 @@ function bankDailySettlement(dayNumber){
  });
  if(dayNumber%30===0){
   if(b.interestIncomePending>.01)bankLedger('存款利息',b.interestIncomePending,'活期与定期存款累计利息入账。');
-  if(b.dailyLoanIncome>.01)bankLedger('贷款利息收入',b.dailyLoanIncome,'个人贷款与商业贷款按日计提利息收入。');
-  if(b.dailyCreditProvision>.01)bankLedger('信用损失准备',-b.dailyCreditProvision,'依据失业、信贷利差与银行压力估计预期信用损失。');
+  if(b.bankInterestIncomePending>.01)bankLedger('贷款利息收入',b.bankInterestIncomePending,'个人贷款与商业贷款累计应计利息收入。');
+  if(b.bankProvisionPending>.01)bankLedger('信用损失准备',-b.bankProvisionPending,'依据失业、信贷利差与银行压力估计累计预期信用损失。');
+  if(b.bankDepositExpensePending>.01)bankLedger('存款资金成本',-b.bankDepositExpensePending,'活期和定期存款累计应计利息成本。');
+  b.bankInterestIncomePending=0;b.bankProvisionPending=0;b.bankDepositExpensePending=0;
   if(b.interestExpensePending>.01)bankLedger('贷款计息',-b.interestExpensePending,'个人贷款累计应计利息，尚未从现金中扣除。');
   b.interestIncomePending=0;b.interestExpensePending=0;
  }
@@ -3563,7 +3568,7 @@ function bankBreakTermDeposit(){
  if(!confirm('提前支取将没收全部累计利息，并收取本金 1% 的费用。继续吗？'))return;
  const payout=d.principal*.99;
  if(!bankRaiseLiquidity(payout))return alert('银行当前可用流动性不足，暂时无法完成提前支取。');
- s.bank.cashReserves-=payout;s.bank.liquidationLosses=Math.max(0,s.bank.liquidationLosses-(d.principal-payout-d.accruedInterest));s.bank.timeDeposits=s.bank.timeDeposits.filter(v=>Number(v.id)!==id);
+ s.bank.cashReserves-=payout;s.bank.timeDeposits=s.bank.timeDeposits.filter(v=>Number(v.id)!==id);
  s.bank.capitalAdequacyRatio=bankInstitutionSnapshot().capitalAdequacyRatio;
  bankLedger('定期提前支取',payout,'提前支取 '+d.days+' 日定期；没收利息 '+fmt(d.accruedInterest)+'，收取本金 1% 费用。');
  save();render();bankRender();
