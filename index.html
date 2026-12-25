@@ -701,9 +701,9 @@ const companyVoices=[
 ];
 function ensureCompanyIdentity(x){
  const o=companyIdentityOptions[x.sector]||companyIdentityOptions['工业'];
- const voice=companyVoices[(Math.abs(Number(x.id)||0)+Math.floor(Math.random()*companyVoices.length))%companyVoices.length];
  const choose=a=>a[Math.floor(Math.random()*a.length)];
  if(!x.identity||!x.identity.product||!x.identity.voice){
+  const voice=companyVoices[(Math.abs(Number(x.id)||0)+Math.floor(Math.random()*companyVoices.length))%companyVoices.length];
   x.identity={product:choose(o.products),customer:choose(o.customers),strength:choose(o.strengths),risk:choose(o.risks),voice:voice.name,voiceIndex:companyVoices.indexOf(voice),origin:choose(['华东运营中心','北方制造基地','南部研发中心','西部物流枢纽','海外业务团队','总部战略办公室'])};
  }
  if(!x.identity.staff){
@@ -713,16 +713,15 @@ function ensureCompanyIdentity(x){
   x.identity.staff={ceo:make(1),finance:make(2),operations:make(3),research:make(4),procurement:make(5),sales:make(6),quality:make(7),hr:make(8),legal:make(9)};
  }
 }
-
 function companyVoice(x){ensureCompanyIdentity(x);return companyVoices[x.identity.voiceIndex]||companyVoices[0]}
 function companyEventActor(x,words){
  ensureCompanyIdentity(x);
  const t=String(words||''),s=x.identity.staff;
+ if(/质量|召回|投诉|售后|检修|停产|设备|产线|安全事故/.test(t))return {role:'运营与质量负责人',name:s.quality};
  if(/临床|研发|技术|测试|产品|算法|芯片|设计|版本|认证/.test(t))return {role:'研发负责人',name:s.research};
  if(/采购|供应商|交货|库存|物流|运输|原材料|零件/.test(t))return {role:'采购负责人',name:s.procurement};
  if(/财务|回款|费用|现金|债务|审计|利润|财报|付款/.test(t))return {role:'财务负责人',name:s.finance};
  if(/招聘|裁员|人力|培训|薪酬|员工|岗位|排班/.test(t))return {role:'人力资源负责人',name:s.hr};
- if(/质量|召回|投诉|售后|检修|停产|设备|产线|安全事故/.test(t))return {role:'运营与质量负责人',name:s.quality};
  if(/客户|订单|销售|营销|渠道|合同|续约|交付/.test(t))return {role:'商务负责人',name:s.sales};
  if(/监管|诉讼|合规|调查|董事会|任命|信息安全|数据泄露/.test(t))return {role:'法务与合规负责人',name:s.legal};
  return {role:'首席执行官',name:s.ceo};
