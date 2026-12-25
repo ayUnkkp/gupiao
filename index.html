@@ -101,65 +101,65 @@ html{scroll-behavior:auto}
 @media(max-width:600px){.section-nav{margin-left:-2px;margin-right:-2px;gap:3px;padding:7px}.section-nav button{font-size:11px;padding:8px 10px}.section-nav-label{display:none}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 .position-actions{display:flex;gap:6px;justify-content:flex-end;white-space:nowrap}.position-actions .btn{padding:7px 10px;font-size:12px}.position-sell{color:#c43f4b;border-color:#efc5ca}.position-buy{color:#147b5b;border-color:#bfe4d5}@media(max-width:760px){#positions-section table{min-width:760px}#positions-section{overflow-x:auto}.position-actions .btn{padding:7px 9px}}.market-news-list{display:grid;grid-template-columns:1fr;gap:7px;max-height:230px;overflow-y:auto;overscroll-behavior:contain;align-content:start;padding:9px 12px;scrollbar-width:thin}.market-news-item{padding:9px 11px}.market-news-title{margin:4px 0;font-size:12px}.market-news-detail{font-size:11px;line-height:1.5}.market-news-meta{font-size:10px}.stock-news-scroll{max-height:235px;overflow-y:auto;overscroll-behavior:contain;padding-right:4px;scrollbar-width:thin}.stock-news-card{margin-top:0}.stock-news-scroll .news{padding:9px 4px;font-size:12px;line-height:1.5}.stock-news-scroll .news .small{line-height:1.45}.order-entry{margin:12px 0 14px;padding:10px 11px;border:1px solid #e8ecf0;border-radius:10px;background:#fbfcfd}.order-picker-row{display:flex;align-items:center;justify-content:space-between;gap:12px}.order-picker-label{font-size:12px;color:#66717d;font-weight:650}.order-picker{display:flex;align-items:center;gap:18px;min-width:132px;justify-content:space-between;font-weight:700}.order-params{margin-top:9px}.order-params input,.order-params select{margin:5px 0 8px}.order-param-inline{display:grid;grid-template-columns:1fr 1.15fr;gap:8px}.order-description{line-height:1.45}.order-sheet-backdrop{display:none;position:fixed;inset:0;z-index:250;background:rgba(10,15,22,.55);align-items:flex-end;justify-content:center}.order-sheet-backdrop.open{display:flex}.order-sheet{width:min(760px,100%);max-height:88dvh;overflow-y:auto;background:#fff;border-radius:22px 22px 0 0;padding:12px 18px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -16px 50px rgba(0,0,0,.2)}.order-sheet-grab{width:48px;height:5px;border-radius:99px;background:#d7dce2;margin:0 auto 15px}.order-sheet-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}.order-sheet-header h2{font-size:23px;margin:0}.order-sheet-group{font-size:13px;color:#89939e;margin:13px 4px 7px}.order-option{display:flex;width:100%;align-items:center;gap:12px;text-align:left;background:#fff;border:1px solid transparent;border-radius:12px;padding:13px 11px;margin:3px 0;color:#17202b;cursor:pointer}.order-option.selected{border-color:#aab5c0;background:#f8fafc}.order-option:disabled{opacity:.42;cursor:not-allowed}.order-option-icon{width:34px;flex:none;text-align:center;color:#687483;font-size:23px}.order-option-text{display:flex;flex-direction:column;gap:3px;flex:1}.order-option-text b{font-size:15px}.order-option-text small{color:#7b8794;font-size:12px;line-height:1.45}.order-option-check{width:15px;height:15px;border:1px solid #cbd3dc;border-radius:50%;flex:none}.order-option.selected .order-option-check{border:5px solid #16845e}.order-sheet-note{margin-top:13px;padding:10px 12px;border-radius:9px;background:#f4f6f8;color:#738091;font-size:11px;line-height:1.5}.pending-order-list{display:grid;gap:8px}.pending-order{border:1px solid #e8ecf0;border-radius:9px;padding:10px}.pending-order-head{display:flex;justify-content:space-between;gap:10px;align-items:center}.pending-order-meta{font-size:11px;color:#788593;line-height:1.55;margin-top:5px}.pending-order-cancel{color:#b43e49;border-color:#efc5ca;padding:6px 9px;font-size:11px}.order-help{margin-top:8px;font-size:11px;color:#7b8794;line-height:1.45}
-/* Stock detail terminal layout */
-.detail-overlay{background:#101214;color:#edf0f3;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);overscroll-behavior:contain}
-.detail-dialog{background:#101214;color:#edf0f3;width:min(980px,100%);height:100%;max-height:100dvh;overflow-y:auto;overscroll-behavior:contain}
-.detail-head{position:sticky;top:0;background:rgba(16,18,20,.96);backdrop-filter:blur(14px);border-bottom:1px solid #272b30;padding:12px 16px;min-height:64px;gap:12px}
+/* Stock detail layout — follow the site's light theme */
+.detail-overlay{background:#fff;color:#17202b;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);overscroll-behavior:contain}
+.detail-dialog{background:#fff;color:#17202b;width:min(980px,100%);height:100%;max-height:100dvh;overflow-y:auto;overscroll-behavior:contain}
+.detail-head{position:sticky;top:0;background:rgba(255,255,255,.97);backdrop-filter:blur(14px);border-bottom:1px solid #edf0f3;padding:12px 16px;min-height:64px;gap:12px}
 .detail-head-main{min-width:0;flex:1}
-.detail-kicker{font-size:10px;color:#818991;letter-spacing:.04em}
+.detail-kicker{font-size:10px;color:#87919c;letter-spacing:.04em}
 .detail-heading{display:flex;align-items:baseline;gap:8px;min-width:0;flex-wrap:wrap}
-.detail-heading b{font-size:17px;color:#f4f6f8}
-.detail-ticker{font-size:11px;color:#8b939c}
-.detail-back{background:#1b1f23!important;color:#e8ebee!important;border-color:#32383e!important}
+.detail-heading b{font-size:17px;color:#17202b}
+.detail-ticker{font-size:11px;color:#87919c}
+.detail-back{background:#fff!important;color:#17202b!important;border-color:#dfe4e9!important}
 .detail-body{padding:0 16px 34px}
 .detail-overview{padding:18px 2px 12px}
 .detail-price-block{padding:0 0 12px}
-.detail-price-label{font-size:12px;color:#929aa2;margin-bottom:3px}
+.detail-price-label{font-size:12px;color:#7b8794;margin-bottom:3px}
 .detail-price-row{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
-.detail-price-row .big{font-size:34px;line-height:1.15;font-weight:780;letter-spacing:-.03em;color:#f4f6f8;font-variant-numeric:tabular-nums}
+.detail-price-row .big{font-size:34px;line-height:1.15;font-weight:780;letter-spacing:-.03em;color:#17202b;font-variant-numeric:tabular-nums}
 .detail-price-row #detailChange{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
-.detail-dialog .green{color:#13bd83!important}
-.detail-dialog .red{color:#ef5362!important}
-.detail-meta{color:#8e969f;font-size:11px;line-height:1.55;margin-top:8px}
-.detail-status{display:inline-flex;align-items:center;margin-top:8px;border:1px solid #2e5447;border-radius:4px;padding:3px 8px;color:#42c99a;background:#13241e;font-size:11px}
+.detail-dialog .green{color:#079b69!important}
+.detail-dialog .red{color:#d83252!important}
+.detail-meta{color:#7b8794;font-size:11px;line-height:1.55;margin-top:8px}
+.detail-status{display:inline-flex;align-items:center;margin-top:8px;border:1px solid #bde8d5;border-radius:4px;padding:3px 8px;color:#159568;background:#eaf7f1;font-size:11px}
 .detail-stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:13px;margin-top:7px}
-.detail-stat{min-width:0;padding:9px 0 10px;border-bottom:1px solid #292e33}
-.detail-stat-label{display:block;color:#939ba3;font-size:11px;line-height:1.35;margin-bottom:4px}
-.detail-stat-value{display:block;color:#e8ebee;font-size:13px;line-height:1.3;font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.detail-market-strip{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 0 4px;color:#aab1b8;font-size:11px}
-.detail-data-note{font-size:10px;color:#68717a;line-height:1.5;margin-top:5px}
-.detail-dialog .chart-card{background:#15181b;border:1px solid #292e33;border-radius:8px;padding:14px;margin:12px 0;color:#e6e9ec;box-shadow:none}
-.detail-dialog .chart-title{color:#e8ebee;font-size:14px}
-.detail-dialog .small,.detail-dialog .muted{color:#929ba4}
+.detail-stat{min-width:0;padding:9px 0 10px;border-bottom:1px solid #edf0f3}
+.detail-stat-label{display:block;color:#87919c;font-size:11px;line-height:1.35;margin-bottom:4px}
+.detail-stat-value{display:block;color:#17202b;font-size:13px;line-height:1.3;font-weight:650;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.detail-market-strip{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 0 4px;color:#66717d;font-size:11px}
+.detail-data-note{font-size:10px;color:#98a1aa;line-height:1.5;margin-top:5px}
+.detail-dialog .chart-card{background:#fff;border:1px solid #edf0f3;border-radius:8px;padding:14px;margin:12px 0;color:#17202b;box-shadow:none}
+.detail-dialog .chart-title{color:#17202b;font-size:14px}
+.detail-dialog .small,.detail-dialog .muted{color:#7b8794}
 .detail-dialog .chart-range-tabs{display:flex;gap:12px;flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;margin:8px -2px 12px;padding:0 2px 5px;scrollbar-width:none}
 .detail-dialog .chart-range-tabs::-webkit-scrollbar{display:none}
-.detail-dialog .chart-range-tabs .btn{flex:none;padding:6px 4px;border:0;border-radius:0;background:transparent;color:#929aa3;font-size:12px}
-.detail-dialog .chart-range-tabs .btn.active{background:transparent;color:#f1f3f5;border-bottom:2px solid #e58b39}
-.detail-dialog .chart-svg{background:#15181b}
-.detail-dialog .chart-axis{fill:#89929b}
-.detail-dialog .chart-legend{color:#8e969f}
-.detail-dialog .finance-metric{background:#191d21;border:1px solid #2a3036;border-radius:6px}
-.detail-dialog .finance-metric span{color:#929ba4}
-.detail-dialog .finance-metric b{color:#e9edf0}
-.detail-dialog .news{border-bottom:1px solid #292e33;color:#e3e7ea}
+.detail-dialog .chart-range-tabs .btn{flex:none;padding:6px 4px;border:0;border-radius:0;background:transparent;color:#7b8794;font-size:12px}
+.detail-dialog .chart-range-tabs .btn.active{background:transparent;color:#17202b;border-bottom:2px solid #e58b39}
+.detail-dialog .chart-svg{background:#fff}
+.detail-dialog .chart-axis{fill:#89939e}
+.detail-dialog .chart-legend{color:#7b8794}
+.detail-dialog .finance-metric{background:#fff;border:1px solid #edf0f3;border-radius:6px}
+.detail-dialog .finance-metric span{color:#7b8794}
+.detail-dialog .finance-metric b{color:#17202b}
+.detail-dialog .news{border-bottom:1px solid #f0f2f4;color:#17202b}
 .detail-dialog .stock-news-scroll .news{padding:11px 3px}
-.detail-dialog .event-tag{background:#252b31;color:#c0c7ce}
-.detail-dialog .event-tag.earnings{background:#3d3020;color:#e7b66a}
-.detail-dialog .event-tag.major{background:#432b22;color:#eda27e}
-.detail-dialog .event-tag.black{background:#40252b;color:#f08b96}
-.detail-dialog .event-tag.extreme{background:#352941;color:#c7a6ed}
-.detail-dialog .event-tag.macro{background:#253446;color:#a9c8ef}
+.detail-dialog .event-tag{background:#f0f3f6;color:#677380}
+.detail-dialog .event-tag.earnings{background:#fff5e6;color:#a86a12}
+.detail-dialog .event-tag.major{background:#fff0e8;color:#b45424}
+.detail-dialog .event-tag.black{background:#fceced;color:#bb3f4b}
+.detail-dialog .event-tag.extreme{background:#f3eafd;color:#7541a5}
+.detail-dialog .event-tag.macro{background:#eaf1ff;color:#315fa8}
 .detail-dialog .trade-tabs{padding:12px 0}
-.detail-dialog .trade-tabs .btn,.detail-dialog .btn{background:#20252a;color:#e4e8eb;border-color:#353b42}
-.detail-dialog .trade-tabs .btn.active{background:#17372d;color:#43cb9c;border-color:#2c7059}
-.detail-dialog .trade-tabs button[data-side="short"].active{background:#3d2c22;color:#e8a77b;border-color:#79513a}
-.detail-dialog .trade-tabs button[data-side="cover"].active{background:#25344a;color:#a9c5f0;border-color:#425d83}
-.detail-dialog .order-entry{background:#191d21;border-color:#30363d}
-.detail-dialog .order-picker-label,.detail-dialog label{color:#aab2b9}
-.detail-dialog input,.detail-dialog select{background:#20252a;color:#edf0f3;border-color:#3a424a}
-.detail-dialog select:disabled{background:#191d21;color:#78818a}
-.detail-dialog .primary{background:#db7c2d!important;color:#fff!important;border:0}
-.detail-dialog .community-intro{color:#929ba4}
+.detail-dialog .trade-tabs .btn,.detail-dialog .btn{background:#fff;color:#17202b;border-color:#dfe4e9}
+.detail-dialog .trade-tabs .btn.active{background:#eaf7f1;color:#159568;border-color:#bde8d5}
+.detail-dialog .trade-tabs button[data-side="short"].active{background:#fff0e8;color:#b45424;border-color:#f0c7b3}
+.detail-dialog .trade-tabs button[data-side="cover"].active{background:#eef3ff;color:#315fa8;border-color:#c8d6f5}
+.detail-dialog .order-entry{background:#fbfcfd;border-color:#e8ecf0}
+.detail-dialog .order-picker-label,.detail-dialog label{color:#66717d}
+.detail-dialog input,.detail-dialog select{background:#fff;color:#17202b;border-color:#dfe4e9}
+.detail-dialog select:disabled{background:#f4f6f8;color:#89939e}
+.detail-dialog .primary{background:#17202b!important;color:#fff!important;border:0}
+.detail-dialog .community-intro{color:#7b8794}
 .detail-footnote{padding:6px 2px 20px}
 @media(max-width:600px){
  .detail-head{padding-left:14px;padding-right:14px}
@@ -1119,7 +1119,7 @@ function lineChartSvg(values,dayOpen,range){
   if(range==='day'){const mn=Math.min(...a),mx=Math.max(...a),raw=mx-mn,pad=Math.max(raw*.16,dayOpen*.0015);low=mn-pad;high=mx+pad;labels=[['0分',0],['2.5分',.25],['5分',.5],['7.5分',.75],['10分',1]];}
   else{const mn=Math.min(...a),mx=Math.max(...a),span=mx-mn||Math.max(1,mx*.02);low=mn-span*.12;high=mx+span*.12;labels=[['较早',0],['25%',.25],['50%',.5],['75%',.75],['当前',1]];}
   const span=high-low||1,x=t=>padL+t*(w-padL-padR),y=v=>h-padB-Math.max(0,Math.min(1,(v-low)/span))*(h-padT-padB);
-  let grid=[0,1,2,3,4].map(i=>{let gy=padT+i*(h-padT-padB)/4,val=high-i*span/4;return '<line x1="'+padL+'" y1="'+gy+'" x2="'+(w-padR)+'" y2="'+gy+'" stroke="#292f36"/><text x="3" y="'+(gy+4)+'" class="chart-axis">'+fmt(val)+'</text>';}).join('');
+  let grid=[0,1,2,3,4].map(i=>{let gy=padT+i*(h-padT-padB)/4,val=high-i*span/4;return '<line x1="'+padL+'" y1="'+gy+'" x2="'+(w-padR)+'" y2="'+gy+'" stroke="#edf0f3"/><text x="3" y="'+(gy+4)+'" class="chart-axis">'+fmt(val)+'</text>';}).join('');
   let ticks=labels.map(([t,v])=>'<text x="'+x(v)+'" y="'+(h-8)+'" text-anchor="middle" class="chart-axis">'+t+'</text>').join('');
   let path=a.map((v,i)=>(i?'L':'M')+x(range==='day'?Math.min(1,i/273):i/Math.max(1,a.length-1)).toFixed(1)+' '+y(v).toFixed(1)).join(' ');
   let last=a.length-1;
@@ -1128,7 +1128,7 @@ function lineChartSvg(values,dayOpen,range){
 function candleChartSvg(candles){
   const a=candles.slice(-48),w=720,h=230,pad=18,lo=Math.min(...a.map(c=>c.low)),hi=Math.max(...a.map(c=>c.high)),span=hi-lo||1;
   const y=v=>h-pad-(v-lo)/span*(h-pad*2),step=(w-pad*2)/a.length,bw=Math.max(4,step*.56);
-  let grid=[0,1,2,3].map(i=>{let gy=pad+i*(h-pad*2)/3;let val=hi-i*span/3;return '<line x1="'+pad+'" y1="'+gy+'" x2="'+(w-pad)+'" y2="'+gy+'" stroke="#292f36"/><text x="2" y="'+(gy-4)+'" class="chart-axis">'+fmt(val)+'</text>';}).join('');
+  let grid=[0,1,2,3].map(i=>{let gy=pad+i*(h-pad*2)/3;let val=hi-i*span/3;return '<line x1="'+pad+'" y1="'+gy+'" x2="'+(w-pad)+'" y2="'+gy+'" stroke="#edf0f3"/><text x="2" y="'+(gy-4)+'" class="chart-axis">'+fmt(val)+'</text>';}).join('');
   let bars=a.map((c,i)=>{let cx=pad+step*i+step/2,up=c.close>=c.open,color=up?'#159568':'#d84d59',top=y(Math.max(c.open,c.close)),bottom=y(Math.min(c.open,c.close)),body=Math.max(2,bottom-top);return '<g><line x1="'+cx+'" y1="'+y(c.high)+'" x2="'+cx+'" y2="'+y(c.low)+'" stroke="'+color+'" stroke-width="1.5"/><rect x="'+(cx-bw/2)+'" y="'+top+'" width="'+bw+'" height="'+body+'" fill="'+color+'" rx="1"/></g>';}).join('');
   return '<svg class="chart-svg" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="K线图">'+grid+bars+'</svg>';
 }
