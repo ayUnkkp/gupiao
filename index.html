@@ -2434,66 +2434,72 @@ const communityUsers=[
  ['阿凯','个人投资者'],['林女士','长期投资者'],['周先生','行业观察者'],['小陈','新手投资者'],['Milo','自由职业者'],['老许','退休职员'],['Nina','产品经理'],['David','财务从业者'],['小周','学生'],['陈叔','个体经营者'],['Leo','软件工程师'],['王女士','普通股民'],['K先生','独立研究者'],['橙子','上班族'],['Rita','设计师'],['赵先生','企业管理者'],['阿哲','短线交易者'],['Emma','数据分析师']
 ];
 function pickCommunityUser(){return communityUsers[Math.floor(Math.random()*communityUsers.length)]}
+function companyForumProfile(x){
+ ensureCompanyIdentity(x);
+ const m=x.ipoMeta||{},i=x.identity||{};
+ const product=String(m.product||i.product||x.sector+'业务').trim();
+ const edge=String(m.edge||i.strength||'客户关系与运营能力').trim();
+ const risk=String(m.risk||i.risk||'经营成本与行业竞争').trim();
+ const customer=String(i.customer||'核心客户').trim();
+ const benchmark=String(m.benchmark||'同行企业').trim();
+ const sector=String(x.sector||'综合').trim();
+ const sectorAngles={
+  '半导体':['晶圆良率和先进封装进度','客户库存与订单能见度','制程迭代带来的折旧压力','大客户认证和供应链替代'],
+  '科技':['订阅续费和客户流失率','云资源成本与毛利率','产品迭代能否转成付费席位','大客户合同和软件竞争'],
+  '医疗':['临床数据和审批节点','医院准入与医保支付','研发投入能否形成商业化收入','产品质量和合规风险'],
+  '金融':['净息差和存款成本','不良贷款与拨备覆盖','流动性和资本充足水平','贷款增长背后的信用风险'],
+  '工业':['在手订单和项目验收','产能利用率与售后收入','原材料成本和应收账款','设备更新周期与客户资本开支'],
+  '汽车':['交付量和单车毛利','电池成本与供应商议价','召回风险和售后负担','新车型订单能否持续'],
+  '能源':['商品价格和单位开采成本','产能利用率与项目回报','资本开支和自由现金流','政策补贴与并网进度'],
+  '消费':['复购率和品牌溢价','渠道库存和促销折扣','原材料涨价向售价传导','新品成功率和消费者偏好'],
+  '零售':['同店销售和客流变化','库存周转与折扣力度','租金人工和门店坪效','会员复购和线上线下协同'],
+  '电商':['活跃买家和订单转化','履约成本与退货率','商家留存和广告变现','补贴停止后的真实需求'],
+  '传媒':['订阅续费和用户流失','版权成本与内容回收','广告预算和填充率','爆款依赖与内容供给'],
+  '农业':['单产和农产品价格','天气风险与投入品成本','种子复购和渠道覆盖','季节性现金流与库存'],
+  '水务':['处理量和运营效率','能源成本与水价监管','特许经营合同和回款','设备维护与项目资本开支'],
+  '建筑':['项目毛利和工程回款','在手订单与交付延期','原材料成本和融资利率','土地敞口与客户信用'],
+  '交通':['运力利用率和单位成本','燃料电力成本与票价','项目建设周期和资本开支','长期合同与客流变化']
+ };
+ const angles=sectorAngles[sector]||['核心产品竞争力','客户需求和订单兑现','成本结构与现金流','行业竞争和估值压力'];
+ return {name:String(x.name||'该公司'),ticker:String(x.ticker||''),sector,product,edge,risk,customer,benchmark,angle:angles[Math.abs(Number(x.id)||0)%angles.length],angles,price:Number(x.price)||0,prev:Number(x.prev)||Number(x.price)||0,fin:x.fin||{}};
+}
 function makeCommunityPost(x){
- const choose=a=>a[Math.floor(Math.random()*a.length)],user=pickCommunityUser();
- const company=x.name,sector=x.sector,price=Number(x.price)||0,prev=Number(x.prev)||price;
- const change=prev?((price/prev)-1)*100:0,absChange=Math.abs(change);
- const fin=x.fin||{},income=Number(fin.revenueQuarter)||Number(fin.quarterlyRevenue)||0;
- const cash=Number(fin.cash)||Number(fin.cashBalance)||0,debt=Number(fin.debt)||Number(fin.totalDebt)||0;
- const fval=v=>'$'+Number(v).toLocaleString('en-US',{maximumFractionDigits:0});
+ const choose=a=>a[Math.floor(Math.random()*a.length)],user=pickCommunityUser(),p=companyForumProfile(x);
+ const move=p.prev?((p.price/p.prev)-1)*100:0,abs=Math.abs(move);
+ const fin=p.fin||{},revenue=Number(fin.revenueQuarter)||Number(fin.quarterlyRevenue)||0,cash=Number(fin.cash)||Number(fin.cashBalance)||0,debt=Number(fin.debt)||Number(fin.totalDebt)||0;
+ const money=v=>'$'+Number(v).toLocaleString('en-US',{maximumFractionDigits:0});
  const recent=(Array.isArray(x.news)?x.news:[]).find(n=>n&&n.title&&n.kind!=='market');
- const newsTitle=recent?String(recent.title):'最近的经营动态';
- const ticker=x.ticker||'这只股票';
- const move=change>1.2?'今天这波上涨':change< -1.2?'今天这波下跌':'今天这点波动';
- const metric=income>0?('我看到季度收入大概 '+fval(income)+'，但收入规模不等于现金真的收回来。'):null;
+ const newsLine=recent?'刚看到「'+recent.title+'」，但这对'+p.product+'的实际订单和利润能贡献多少？我想先看后续数据。':'暂时没看到能改变经营判断的新公告，我先盯业务数据。';
+ const profileLine=p.name+'主要做'+p.product+'，我觉得真正该研究的是'+p.edge+'；但它绕不开的风险是'+p.risk+'。';
  const groups=[
-  ['多头观点',['我先说结论：我偏多。'+company+'在'+sector+'这条赛道还有空间，市场现在可能只盯着短期数字，没把后面的增长算进去。','我不觉得'+company+'已经贵到完全不能碰。只要核心业务没掉链子，回调反而值得研究。','看多不是因为今天涨了，而是我认为它的产品/服务还有议价空间。当然，管理层得拿业绩证明。']],
-  ['空头观点',['我偏空，先别急着反驳。'+company+'最大的问题是市场给它的预期太高，稍微 miss 一次，估值就可能重新定价。','这价格我是真不敢追。'+company+'要是下个季度交不出增长，故事讲得再漂亮也没用。','有人只看增长率，我更想看增长要花多少钱买回来。获客、研发、资本开支都不是免费的。']],
-  ['基本面分析',['我把'+company+'放进观察名单了，但先盯三个东西：毛利率、经营现金流，还有应收账款。营收好看不代表回款好看。','这家公司到底有没有护城河？如果客户换供应商没什么成本，那所谓竞争优势可能没想象中牢。','我比较在意资产负债表。行业景气的时候谁都能讲增长，融资环境一紧就知道谁是真健康。']],
-  ['技术派',['图上这个位置有点尴尬：'+move+'之后，离前面成交密集区不远。我不会在这里追，等方向确认再说。','短线已经有点过热了吧？我宁愿错过第一段，也不想在情绪最热的时候接最后一棒。','这根走势看着强，但量能有没有跟上才是重点。光看一条线就喊突破，太早了。']],
-  ['吐槽',['又开始讲长期价值了？跌的时候大家都说长期，涨的时候突然全变成价值投资者了😂','这家公司公告写得跟论文一样，重点能不能先放前面？我看半天还不知道到底赚没赚钱。','今天又被行情教育了一次。我的策略很简单：少看评论区，多看账户，虽然账户也不太想看。']],
-  ['自信发言',['我早就说过'+company+'会走成这样了。可惜当时仓位没上够，现在说什么都晚了。','别看我现在没买，我对这家公司研究得比不少持仓的人都深。等真正的机会出现我自然会进。','我个人判断这波还没结束，目标价先不说，反正我觉得市场低估它了。']],
-  ['质疑管理层',['管理层每次都说执行顺利，那到底顺利在哪里？给个可核对的指标行不行，别总是愿景和路线图。','我想问问董事会：回购、扩产、并购这些决定，到底有没有给普通股东创造回报？','如果经营真的改善，就把现金流和利润率摆出来。光靠措辞越来越积极说服不了我。']],
-  ['散户经历',['我上周追进去今天就回撤，经典操作。现在不敢补仓了，先看看自己是不是根本没搞懂这家公司。','之前赚一点就跑了，结果它继续涨。现在又想买回来——人性真的很难搞。','我就买了很小一笔，主要想逼自己认真跟踪这家公司，结果每天都忍不住看价格。']],
-  ['行业观察',['做'+sector+'的朋友怎么看？我感觉行业订单和融资环境比单家公司新闻更重要，周期来了谁都躲不过。','同行最近都在扩产，'+company+'如果跟着砸资本开支，未来两年折旧压力可能不小。','这个行业不是没有需求，而是需求能不能转成利润。价格战一打起来，规模大也未必舒服。']],
-  ['财务细节',['我不太相信只看净利润的分析。折旧、一次性收益、股权激励都要拆开看，不然很容易被 headline number 带着走。','应收账款和库存如果跑得比收入快，我会先打个问号。利润表很漂亮，现金流却可能在报警。','我更想看自由现金流，不是公司说自己有多大市场，而是最后能留下多少真金白银。']],
-  ['新闻反应',[recent?'刚看到「'+newsTitle+'」。这条消息听起来不错，但我想知道它对收入、利润到底有多大影响，别把普通进展吹成拐点。':'没有新的硬数据之前，我不会因为几条市场传闻改变判断。','消息出来先别急着喊利好。关键是市场之前预期多少，以及这件事最后能不能落到财报里。']],
-  ['生活闲聊',['今天午休刷到'+company+'，本来只想看两分钟，结果又把公告翻出来看了一遍。','我同事也买了这只，刚刚还问我是不是该割肉。我说我又不是客服，哈哈。','说真的，研究股票最费时间的不是算估值，是忍住不跟评论区吵架。']]
+  ['业务拆解',[profileLine+' 这比单看股价有用。','别只说'+p.name+'属于'+p.sector+'，它的收入到底靠'+p.product+'怎么实现？客户愿不愿意持续付钱才关键。','我看这家公司不是看名字，重点是'+p.customer+'的需求能不能持续，'+p.edge+'是不是同行短期复制不了。']],
+  ['多头研究',['我偏多的理由不是今天涨了，而是'+p.name+'在'+p.product+'上有机会把'+p.edge+'变成更高的客户黏性。','如果'+p.name+'能把'+p.edge+'兑现成订单，同时控制住'+p.risk+'，现在的悲观预期可能太重了。','我愿意继续跟踪'+p.name+'，尤其想看'+p.product+'的渗透率。如果这块真做起来，利润弹性可能比收入增速更重要。']],
+  ['空头质疑',['我对'+p.name+'比较谨慎。'+p.risk+'不是小问题，市场现在似乎把'+p.edge+'想得太理想了。','看多的人能不能解释一下：'+p.name+'的'+p.product+'如果遇到价格竞争，毛利率还能守住吗？','这家公司最大的风险就是'+p.risk+'。如果这个问题没有改善，所谓成长空间可能只是估值故事。']],
+  ['行业内行',['做'+p.sector+'的都知道，'+p.angle+'比宣传材料重要。'+p.name+'在这方面有数据可以验证吗？','我更想把'+p.name+'和'+p.benchmark+'比较，尤其是'+p.product+'的成本、客户转换成本和交付能力。',''+p.customer+'买'+p.product+'时，真正在意的是性能、价格还是服务？这会直接决定'+p.name+'的议价能力。']],
+  ['财务挑刺',[revenue>0?'季度收入 '+money(revenue)+' 看起来有规模，但'+p.product+'的收入确认和回款节奏要拆开看。':'我想看'+p.product+'这块的毛利率和现金回款，光有销售额不够。','别只看利润表。'+p.name+'要持续投入'+p.product+'，研发和资本开支最后能不能换来现金流？',''+p.risk+'可能先反映在营运资本里。我会盯应收、库存和经营现金流，不会只听管理层讲增长。']],
+  ['走势与交易',[move>1.5?'今天涨了 '+move.toFixed(2)+'%，但我不觉得这就证明'+p.name+'的'+p.edge+'突然变强了。':move< -1.5?'今天跌了 '+abs.toFixed(2)+'%，评论区开始找理由了；我更想知道这波下跌有没有改变'+p.product+'的基本面。':'今天价格没什么方向，倒适合冷静研究'+p.name+'的'+p.risk+'。','我做短线，但这只票不能只看K线。'+p.angle+'如果恶化，图形再好看也可能是假突破。','现在争论涨跌没意思，先看'+p.name+'能否守住关键价格，同时确认'+p.product+'业务有没有新变化。']],
+  ['情绪吐槽',['又有人把'+p.name+'吹成行业救世主了？先把'+p.risk+'解决了再说吧。','这家公司业务介绍写得真漂亮，'+p.product+'到底赚不赚钱，能不能给普通股东看点硬数字？','看评论区一半人只看涨跌。'+p.name+'真正的胜负手明明是'+p.edge+'，不是今天红还是绿。']],
+  ['消息讨论',[newsLine,'消息出来先别急着喊利好。对'+p.name+'来说，只有能改善'+p.product+'订单、毛利或现金流的变化才值得重新估值。','这条新闻如果和'+p.risk+'有关，我会先看影响范围、持续时间以及管理层有没有给出可验证的处理方案。']]
  ];
- const group=choose(groups),tag=group[0];
+ const group=choose(groups),open=choose(['','我直说：','个人看法，欢迎反驳：','别急着站队，我觉得：','说个可能不讨喜的观点：','']);
  let body=choose(group[1]);
- if(metric&&Math.random()<.30)body+=' '+metric;
- if(cash>0&&debt>0&&Math.random()<.14)body+=' 另外账上现金约 '+fval(cash)+'、有息债务约 '+fval(debt)+'，这两个数得放一起看。';
- const openings=['','我直说了：','个人观点，不一定对：','别光看股价，我想说：','先泼一盆冷水：','可能有人不同意，但：'];
- const endings=['',' 当然我也可能看错。',' 反正我不会只凭一条消息下单。',' 有持不同观点的来辩，最好带数据。',' 先放这儿，过几天回来对答案。',' 不是荐股，纯粹说说我的判断。'];
- return {name:user[0],role:user[1],tag,content:choose(openings)+body+choose(endings),time:new Date().toLocaleTimeString(),likes:Math.floor(Math.random()*32),id:Date.now()+Math.random()};
+ if(cash>0&&debt>0&&Math.random()<.16)body+=' 账上现金约 '+money(cash)+'，债务约 '+money(debt)+'，这两个数得放一起看。';
+ return {name:user[0],role:user[1],tag:group[0],content:open+body,time:new Date().toLocaleTimeString(),likes:Math.floor(Math.random()*32),id:Date.now()+Math.random()};
 }
 function createStarterPosts(x){
- const company=x.name,sector=x.sector,price=Number(x.price)||0;
- const fin=x.fin||{},quality=typeof investorCompanyQuality==='function'?investorCompanyQuality(x):50;
- const revenue=Number(fin.revenueQuarter)||Number(fin.quarterlyRevenue)||0;
- const cash=Number(fin.cash)||Number(fin.cashBalance)||0;
- const recent=(Array.isArray(x.news)?x.news:[]).find(n=>n&&n.title);
- const fval=v=>'$'+Number(v).toLocaleString('en-US',{maximumFractionDigits:0});
+ const p=companyForumProfile(x),choose=a=>a[Math.floor(Math.random()*a.length)];
  const starters=[
-  {name:'阿凯',role:'个人投资者',tag:'看多',content:'我先站多头。'+company+'做的'+sector+'业务不是没机会，关键是后面能不能把订单变成利润。我会盯下一份财报，不会只看今天涨跌。'},
-  {name:'老周',role:'价值投资者',tag:'质疑',content:'先别吹估值。'+company+'到底值多少钱，要看现金流、负债和未来几年能赚多少。只拿行业故事来算目标价，我不认。'},
-  {name:'Milo',role:'短线交易者',tag:'吐槽',content:'这走势挺会折腾人。'+(price?'现价 '+fval(price)+'，':'')+'我不猜顶底，先看成交量和前高能不能有效突破。追进去被套可没人替我扛。'}
+  {name:'阿凯',role:'个人投资者',tag:'业务分析',content:'我先研究'+p.name+'的'+p.product+'。它的优势是'+p.edge+'，但我最担心'+p.risk+'。这两个因素最后都会反映到利润上。'},
+  {name:'老周',role:'价值投资者',tag:'估值质疑',content:'别拿行业热度直接给'+p.name+'估值。它做'+p.product+'，我想看'+p.angle+'，再判断现在的价格有没有把好消息提前算进去。'},
+  {name:'Milo',role:'短线交易者',tag:'交易讨论',content:'我看'+p.name+'不只盯K线。'+choose(p.angles)+'要是出现变化，走势可能比评论区反应得更快。'}
  ];
- if(revenue>0)starters[1].content+=' 我还想拆一下季度收入 '+fval(revenue)+' 的质量。';
- if(cash>0&&Math.random()<.5)starters[0].content+=' 现金储备也值得跟踪。';
- if(recent)starters[2].content+=' 刚看到「'+recent.title+'」，但这消息到底值几个点还得看后续。';
- starters.forEach((p,i)=>{p.time=i===0?'刚刚':i===1?'几分钟前':'稍早';p.likes=Math.floor(Math.random()*18);p.id=Date.now()+x.id*10+i});
+ starters.forEach((post,i)=>{post.time=i===0?'刚刚':i===1?'几分钟前':'稍早';post.likes=Math.floor(Math.random()*18);post.id=Date.now()+x.id*10+i});
  return starters;
 }
 function migrateBlandStarterPosts(x){
  if(!Array.isArray(x.posts)||x.posts.length!==3)return;
- const bland=[
- '刚把公司的业务介绍和最近几份公告存下来，准备有空时仔细看。',
- '有人留意到最近应收账款的变化吗？我想确认一下回款节奏。',
- '第一次关注这家公司，想先了解它主要靠哪些产品或服务赚钱。'
- ];
- if(bland.every(t=>x.posts.some(p=>p.content===t)))x.posts=createStarterPosts(x);
+ const knownNames=['阿凯','老周','Milo'];
+ if(x.posts.every((p,i)=>p.name===knownNames[i]&&['看多','质疑','吐槽'].includes(p.tag)||p.name===knownNames[i]&&['业务分析','估值质疑','交易讨论'].includes(p.tag)))x.posts=createStarterPosts(x);
 }
 function renderCommunity(x){
   const el=$('stockCommunity');if(!el)return;
