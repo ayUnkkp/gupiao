@@ -469,7 +469,7 @@ function renderCompanyFinance(x){
   '<div class="finance-metric"><span>基本面参考价</span><b>'+currency((f.valuation&&f.valuation.targetPrice)||x.price)+'</b></div>'+
   '<div class="finance-metric"><span>市价相对估值</span><b class="'+(((x.price/Math.max(.01,(f.valuation&&f.valuation.targetPrice)||x.price)-1)*100)>2?'red':(((x.price/Math.max(.01,(f.valuation&&f.valuation.targetPrice)||x.price)-1)*100)<-2?'green':'muted'))+'">'+(((x.price/Math.max(.01,(f.valuation&&f.valuation.targetPrice)||x.price)-1)*100)>=0?'溢价 ':'折价 ')+Math.abs((x.price/Math.max(.01,(f.valuation&&f.valuation.targetPrice)||x.price)-1)*100).toFixed(1)+'%</b></div>'+
  '</div><div class="small muted" style="margin-top:6px">估值根据模拟收入、利润率、增长、现金与债务计算；每个模拟日更新，市场价格逐步向参考价靠拢。该数值仅用于模拟器，不代表真实证券估值。</div>'+
- '<div class="small muted" style="margin-top:8px">当前经营影响：'+(activeLabels.length?activeLabels.join('、'):'暂无持续中的经营冲击')+'；一次性经营费用待结算 '+currency(f.pendingOneOffExpenses||0)+'</div>'+renderTechnologyProjectSummary(x)+renderEraBreakthroughSummary(x);
+ '<div class="small muted" style="margin-top:8px">当前经营影响：'+(activeLabels.length?activeLabels.join('、'):'暂无持续中的经营冲击')+'；一次性经营费用待结算 '+currency(f.pendingOneOffExpenses||0)+'</div>'+renderTechnologyProjectSummary(x)+renderEraBreakthroughSummary(x)+renderEraDisruptionSummary(x);
 }
 
 function initStockChart(x){
@@ -1146,7 +1146,8 @@ const eraBreakthroughProfiles=[
  {id:'soil-restoration-inputs',sector:'农业',name:'土壤修复与低投入生物肥料',needs:['food','environment','materials'],problem:'土壤退化和化肥成本压力影响长期产量，农户需要兼顾土地健康与短期现金回报。',breakthrough:'公司开发新型生物投入品，初步显示可改善部分土壤指标并降低特定地块的化肥需求。',verification:'独立农艺试验验证跨土壤类型效果、作物安全性和连续使用后的实际收益。',pilot:'合作农场开展整季对照试验，效果受气候、土壤和作物品种影响。',scale:'生产与渠道覆盖逐步扩大，生物制剂保质期和农户技术支持成为主要难点。',commercial:'复购和稳定农艺收益开始形成商业模式，区域适用性决定扩张边界。',benefitSectors:['消费','水务'],growthBoost:.03,demandBoost:.075,marginBoost:.01,capexBoost:.012,rdCostRate:.005,riskFactor:1.1,timeline:1.35},
  {id:'low-energy-water-reuse',sector:'水务',name:'低能耗海水淡化与污水再生膜系统',needs:['water','power','environment'],problem:'缺水城市与工业区需要稳定水源，但淡化和深度处理的能源、膜更换及浓盐水处置成本较高。',breakthrough:'公司完成新型过滤膜和能量回收模块原型，初步降低单位产水能耗。',verification:'第三方核验水质、能耗、膜寿命和浓盐水处理方案，长期污染与堵塞风险仍需观察。',pilot:'市政或工业客户开展连续示范运行，实际吨水成本和维护周期进入评估。',scale:'公司通过工程验收并扩大设备供应，项目融资、许可和施工周期仍较长。',commercial:'多个客户开始采购并签署维护合同，商业价值取决于全生命周期成本和回款能力。',benefitSectors:['农业','工业','能源','建筑'],growthBoost:.038,demandBoost:.095,marginBoost:.009,capexBoost:.03,rdCostRate:.007,riskFactor:1.16,timeline:1.32},
  {id:'modular-affordable-homes',sector:'建筑',name:'低成本模块化住房与节能改造系统',needs:['housing','materials','environment'],problem:'住房建设周期长、成本高，老旧建筑能耗也增加家庭和公共部门负担。',breakthrough:'公司完成标准化模块住房与高效围护结构原型，施工步骤和现场工时有所减少。',verification:'独立机构验证结构安全、消防、隔音、耐久和实际能耗，地方建筑规范仍需逐项适配。',pilot:'公共住房或城市更新项目开展示范建设，土地、审批和基础设施接入仍决定最终成本。',scale:'标准构件产线扩大，物流、设计适配和施工质量管理成为扩张关键。',commercial:'多个地区开始批量采购或采用节能改造服务，项目现金回收和政策预算决定增长速度。',benefitSectors:['工业','交通','能源'],growthBoost:.035,demandBoost:.09,marginBoost:.006,capexBoost:.03,rdCostRate:.005,riskFactor:1.12,timeline:1.28},
- {id:'rail-intermodal',sector:'交通',name:'低成本铁路多式联运与智能调度系统',needs:['mobility','energy','environment'],problem:'港口拥堵、公路运输成本和高排放使跨区域货运效率受限。',breakthrough:'公司完成铁路、港口和公路节点的统一调度平台及自动化装卸方案原型。',verification:'第三方核验周转时间、准点率、装卸成本和设备安全，跨运营商数据仍需协调。',pilot:'两个物流枢纽开展实际货运试点，网络密度和各方协作决定效率收益。',scale:'系统扩展到更多线路与枢纽，基础设施投资、审批和建设周期构成主要约束。',commercial:'运营商签订长期调度和设施服务合同，利用率与单位货运成本决定现金流质量。',benefitSectors:['工业','电商','能源','零售'],growthBoost:.034,demandBoost:.085,marginBoost:.007,capexBoost:.032,rdCostRate:.006,riskFactor:1.15,timeline:1.38}
+ {id:'rail-intermodal',sector:'交通',name:'低成本铁路多式联运与智能调度系统',needs:['mobility','energy','environment'],problem:'港口拥堵、公路运输成本和高排放使跨区域货运效率受限。',breakthrough:'公司完成铁路、港口和公路节点的统一调度平台及自动化装卸方案原型。',verification:'第三方核验周转时间、准点率、装卸成本和设备安全，跨运营商数据仍需协调。',pilot:'两个物流枢纽开展实际货运试点，网络密度和各方协作决定效率收益。',scale:'系统扩展到更多线路与枢纽，基础设施投资、审批和建设周期构成主要约束。',commercial:'运营商签订长期调度和设施服务合同，利用率与单位货运成本决定现金流质量。',benefitSectors:['工业','电商','能源','零售'],growthBoost:.034,demandBoost:.085,marginBoost:.007,capexBoost:.032,rdCostRate:.006,riskFactor:1.15,timeline:1.38} ,
+ {id:'low-cost-ai-inference',sector:'科技',name:'低成本模型推理与轻量化 AI 架构',needs:['power','labor'],problem:'企业希望大规模使用 AI，但高昂的模型推理费用、算力采购和数据中心投入限制了普及。',breakthrough:'公司推出轻量化模型、量化推理和软硬件协同优化方案，在维持目标任务质量的前提下显著降低单次推理成本。',verification:'独立测试机构在相同任务集和服务质量门槛下对比单位任务成本、延迟、能耗和错误率，确认成本优势并非来自单纯降低服务质量。',pilot:'多家企业客户开展真实业务试点，验证低成本方案能否在客服、开发、办公和数据处理工作流中稳定运行。',scale:'平台完成大规模部署，推理调度、端侧适配和服务可靠性逐渐成熟，旧有高成本算力配置面临重新评估。',commercial:'低成本推理开始大范围商业交付，AI 应用需求可能快速扩张，但每单位算力收入和高成本基础设施的定价权受到压力。',benefitSectors:['科技','传媒','电商','金融','工业','零售'],growthBoost:.052,demandBoost:.14,marginBoost:.018,capexBoost:.012,rdCostRate:.012,riskFactor:1.16,timeline:.96,reboundPotential:.88}
 ];
 function ensureEraNeedState(){
  if(!s.eraNeeds||typeof s.eraNeeds!=='object')s.eraNeeds={};
@@ -1220,20 +1221,112 @@ function startEraBreakthrough(){
  pushEvent('时代性突破','era',x.name+'尝试解决'+profile.problem,detail+' 当前关联的时代需求：'+eraNeedSummary(profile.needs)+'。');
  return true;
 }
-function applyEraIndustrySpillovers(x,profile,dayNumber){
- const endDay=dayNumber+180;
- (profile.benefitSectors||[]).forEach(sector=>{
-  s.stocks.forEach(peer=>{
-   if(peer.id===x.id||peer.sector!==sector||isCompanyPriceFrozen(peer))return;
-   ensureCompanyFinance(peer);
-   peer.fin.operatingEffects.push({label:profile.name+'带动的配套需求',category:'era',startDay:dayNumber,endDay,demandPct:.012,cogsRateDelta:0});
-  });
- });
- s.stocks.filter(peer=>peer.id!==x.id&&peer.sector===x.sector&&!isCompanyPriceFrozen(peer)).forEach(peer=>{
-  ensureCompanyFinance(peer);
-  peer.fin.operatingEffects.push({label:profile.name+'带来的竞争加剧',category:'era',startDay:dayNumber,endDay,demandPct:-.012,sgaPct:.006});
- });
+const eraDisruptionRules={
+ 'low-cost-ai-inference':{sectors:{'半导体':.34,'科技':.18,'能源':.10},keywords:['GPU','算力','AI推理','云服务运营商','服务器','数据中心','加速器','高性能控制芯片','先进封装方案','AI推理平台'],keywordExposure:.88,severity:.96,reason:'单位推理成本下降削弱了部分高成本算力租赁、数据中心扩建和同质化 AI 服务的稀缺性溢价；但使用量扩张可能继续支撑部分算力需求。'},
+ 'utility-digital-twin':{sectors:{'能源':.14,'水务':.16,'工业':.10},keywords:['人工巡检','传统抄表','人工调度','传统运维','旧式控制系统'],keywordExposure:.72,severity:.70,reason:'自动调度和预测性维护压缩部分依赖人工巡检、低效率运维和旧式控制设备的业务空间。'},
+ 'sic-power-device':{sectors:{'半导体':.18,'工业':.08},keywords:['硅基功率器件','传统功率模块','IGBT','高损耗逆变器','传统逆变器'],keywordExposure:.82,severity:.82,reason:'更高效率的功率器件可能挤压部分传统硅基功率模块和低效率电力转换方案。'},
+ 'industrial-water-loop':{sectors:{'水务':.20,'工业':.08},keywords:['传统污水处理','工业供水','高耗水工艺','一次性用水','污水外排'],keywordExposure:.78,severity:.75,reason:'工厂内部循环利用增加后，部分依赖新增取水、排水和传统处理量计费的模式可能承压。'},
+ 'low-carbon-cement':{sectors:{'工业':.22,'建筑':.18},keywords:['传统水泥','熟料','普通硅酸盐','混凝土','传统建材'],keywordExposure:.82,severity:.84,reason:'替代胶凝材料获得工程标准认可后，传统高排放熟料产能和高成本水泥生产线可能面临需求迁移。'},
+ 'affordable-ev-fleet':{sectors:{'汽车':.13,'能源':.22,'工业':.08},keywords:['内燃机','发动机','变速箱','燃油','汽油','柴油','石油','天然气供应合同'],keywordExposure:.82,severity:.76,reason:'低全生命周期成本的电动商用车扩大车队替换时，燃油供应和部分传统动力总成的长期需求可能受到挤压。'},
+ 'long-duration-storage':{sectors:{'能源':.20,'工业':.06},keywords:['天然气供应合同','燃气发电','煤电','火电','燃料发电','化石能源'],keywordExposure:.82,severity:.72,reason:'长时储能若在成本和可靠性上达标，可能减少部分化石燃料调峰机组的利用小时数，但也可能扩大电网和可再生能源的整体规模。'},
+ 'geothermal-drilling':{sectors:{'能源':.14},keywords:['天然气供应合同','燃料','化石能源','燃气','煤炭','石油开采'],keywordExposure:.78,severity:.62,reason:'低成本稳定地热若可复制，可能在适宜地区替代部分燃料供热和发电需求。'},
+ 'rapid-infection-diagnostics':{sectors:{'医疗':.14},keywords:['传统检验','中心实验室','手工检测','传统诊断','低自动化检测'],keywordExposure:.80,severity:.70,reason:'快速院内检测可能把部分检测需求从集中式、周转较慢的传统流程转移到更及时的检测平台。'},
+ 'low-cost-medicine-platform':{sectors:{'医疗':.12,'工业':.06},keywords:['传统批次生产','高成本制剂','低效率药品制造','传统药品代工'],keywordExposure:.78,severity:.68,reason:'连续制造工艺可能压低部分高成本、低效率批次生产线的加工溢价。'},
+ 'inclusive-payment-rails':{sectors:{'金融':.18},keywords:['跨境汇款','传统汇兑','支付手续费','转账手续费','高费率结算'],keywordExposure:.86,severity:.78,reason:'低费率结算网络可能压缩依赖跨境汇款价差、转账手续费和低效率清算流程的收入。'},
+ 'affordable-nutrition':{sectors:{'消费':.16,'农业':.10},keywords:['畜牧','肉类','饲料','传统蛋白','肉制品','动物蛋白'],keywordExposure:.78,severity:.68,reason:'低成本替代蛋白若获得稳定复购，可能改变部分传统动物蛋白和饲料链条的边际需求。'},
+ 'food-cold-chain':{sectors:{'零售':.12,'交通':.06},keywords:['传统仓储','常温仓库','高损耗冷链','低效率批发','人工温控'],keywordExposure:.72,severity:.62,reason:'分布式冷链可能把损耗和仓储成本优势转移给新型节点网络，低效率仓储与批发环节承压。'},
+ 'logistics-coordination':{sectors:{'交通':.18,'电商':.08},keywords:['公路货运','空驶率','传统运输','低效率仓配','人工路线调度'],keywordExposure:.78,severity:.68,reason:'路线协同和提高装载率会压缩高空驶率、低资产利用率运营商的成本优势。'},
+ 'adaptive-public-learning':{sectors:{'传媒':.18},keywords:['线下培训','传统教辅','语言培训','标准化课程','传统课程内容'],keywordExposure:.80,severity:.70,reason:'低成本自适应学习可能替代部分标准化课程、重复性辅导和低差异化内容服务。'},
+ 'drought-resilient-agri':{sectors:{'农业':.12,'水务':.10},keywords:['高耗水灌溉','传统灌溉','低效率灌溉','高耗水种植'],keywordExposure:.78,severity:.65,reason:'耐旱品种和精准灌溉可能减少部分高耗水投入，同时降低缺水地区农业产量波动。'},
+ 'soil-restoration-inputs':{sectors:{'农业':.12},keywords:['化肥','化学肥料','传统土壤改良','高投入农资'],keywordExposure:.76,severity:.64,reason:'生物投入品和土壤修复若持续有效，可能降低部分传统化学农资的边际使用量。'},
+ 'low-energy-water-reuse':{sectors:{'水务':.18,'能源':.08},keywords:['高能耗淡化','传统淡化','高耗能水处理','传统过滤膜'],keywordExposure:.80,severity:.72,reason:'单位产水能耗下降可能压缩高能耗淡化和传统水处理设备的成本竞争力。'},
+ 'modular-affordable-homes':{sectors:{'建筑':.22,'工业':.10},keywords:['传统施工','现场浇筑','传统水泥','高工时建筑','现场施工'],keywordExposure:.80,severity:.72,reason:'标准化模块住房可能减少现场工时和传统施工环节，低效率承包模式需要转型。'},
+ 'rail-intermodal':{sectors:{'交通':.22,'能源':.08},keywords:['长途公路货运','卡车运输','柴油货运','航空货运','公路物流','柴油','燃油'],keywordExposure:.80,severity:.72,reason:'铁路多式联运若在时效和成本上形成优势，部分长距离公路货运和高燃料消耗运输路线可能失去份额。'}
+};
+function eraCompanyDisruptionExposure(peer,profile,rule){
+ ensureCompanyIdentity(peer);ensureCompanyFinance(peer);
+ const identity=peer.identity||{},description=[peer.name,peer.sector,identity.product,identity.customer,identity.strength,identity.risk].join(' ');
+ let base=Number((rule.sectors||{})[peer.sector])||0;
+ const matches=(rule.keywords||[]).filter(k=>description.includes(k));
+ if(matches.length)base=Math.max(base,Number(rule.keywordExposure)||.78);
+ if(base<=0)return {exposure:0,matches};
+ const f=peer.fin||{},b=f.balance||{},monthlyRevenue=Math.max(1,(Number(f.annualRevenue)||1)/240*30);
+ const cashMonths=(Number(b.cash)||0)/monthlyRevenue,debtRatio=(Number(b.debt)||0)/Math.max(1,Number(f.annualRevenue)||1);
+ const research=Math.max(0,Number(f.researchRate)||0);
+ const adaptability=financeClamp(1-Math.min(.22,research*1.15)-Math.min(.12,Math.max(0,cashMonths)*.025)+(cashMonths<.6?.13:0)+Math.max(0,debtRatio-.7)*.10,.68,1.22);
+ return {exposure:financeClamp(base*(Number(rule.severity)||.75)*adaptability,0,1.05),matches};
 }
+function renderEraDisruptionSummary(x){
+ const ledger=x&&x.eraImpactLedger;if(!ledger||typeof ledger!=='object')return '';
+ const day=Number(s.day)||1,items=Object.values(ledger).filter(v=>Number(v.endDay)>=day).sort((a,b)=>Number(b.day||0)-Number(a.day||0)).slice(0,2);
+ if(!items.length)return '';
+ const parts=items.map(v=>{
+  const label=v.type==='disrupted'?'替代压力':v.type==='benefit'?'新增需求':'竞争变化';
+  const degree=v.type==='disrupted'?(v.exposure>.7?'较高':v.exposure>.35?'中等':'有限'):'受益';
+  return v.name+' · '+label+'（'+degree+'）';
+ });
+ return '<div class="small muted" style="margin-top:8px">产业变革影响：'+parts.join('；')+'。具体影响会随客户采用、成本和公司转型能力变化。</div>';
+}
+function applyEraIndustrySpillovers(x,profile,dayNumber,stage){
+ const phase={pilot:.20,scale:.55,commercial:1}[stage]||0;
+ if(!phase)return {beneficiaries:0,pressured:0};
+ const rule=eraDisruptionRules[profile.id]||{sectors:{},keywords:[],severity:.55,reason:'新方案可能改变部分旧有业务模式。'};
+ const endDay=dayNumber+(stage==='pilot'?100:stage==='scale'?230:420);
+ const benefited=[],pressured=[];
+ s.stocks.forEach(peer=>{
+  if(peer.id===x.id||isCompanyPriceFrozen(peer))return;
+  const isBeneficiary=(profile.benefitSectors||[]).includes(peer.sector);
+  const detected=eraCompanyDisruptionExposure(peer,profile,rule);
+  const rawExposure=detected.exposure;
+  const benefitBase=isBeneficiary?(Number(profile.reboundPotential)||.46):0;
+  const netExposure=financeClamp(rawExposure-benefitBase*.34,0,1.05);
+  if(netExposure>=.12){
+   const impact=netExposure*phase*(.88+Math.random()*.24);
+   const f=peer.fin,b=f.balance||{};
+   f.operatingEffects.push({label:profile.name+'带来的产业替代压力',category:'era',startDay:dayNumber,endDay,demandPct:-.041*impact,cogsRateDelta:.009*impact,sgaPct:.011*impact});
+   if(stage==='scale'||stage==='commercial'){
+    f.growthRate=financeClamp((Number(f.growthRate)||0)-.027*impact,-.15,.65);
+    f.marketShare=financeClamp((Number(f.marketShare)||.08)*(1-.035*impact),.005,.95);
+   }
+   if(stage==='commercial')f.grossMargin=financeClamp((Number(f.grossMargin)||.30)-.012*impact,.05,.92);
+   const baseDrop=stage==='pilot'?.024:stage==='scale'?.070:.125;
+   const move=Math.random()<.86?-(baseDrop*impact*(.78+Math.random()*.42)):(.006+Math.random()*.018)*impact;
+   peer.prev=peer.price;peer.price=Math.max(.01,peer.price*(1+move));
+   queueEventPricePath(peer,'eventPriceShocks',move,stage==='commercial'?'policy':'major');
+   peer.momentumTicks=Math.max(peer.momentumTicks||0,70+Math.floor(Math.random()*100));peer.momentumDirection=move>=0?1:-1;
+   if(!peer.eraImpactLedger)peer.eraImpactLedger={};
+   peer.eraImpactLedger[profile.id]={name:profile.name,type:'disrupted',exposure:netExposure,day:dayNumber,endDay,stage};
+   const hit=detected.matches.length?'其现有产品或客户结构与受影响业务存在较高重合。':'其所在行业包含部分可能被新方案替代的传统业务。';
+   const detail=profile.name+'进入'+eraStageLabel(stage)+'阶段。'+rule.reason+' '+hit+' 公司仍可通过降价、改造产线、开发新产品、收购或与新技术合作进行转型，但订单结构、毛利率和资产回报可能承压。';
+   pushStockNews(peer,'产业替代风险','era',peer.name+'面临'+profile.name+'带来的竞争压力',detail,'负面消息');
+   pressured.push(peer.name+'（'+peer.sector+'）');
+  }else if(isBeneficiary){
+   const support=financeClamp(benefitBase*phase,0,.9),f=peer.fin;
+   f.operatingEffects.push({label:profile.name+'带来的新增市场需求',category:'era',startDay:dayNumber,endDay,demandPct:.018*support,cogsRateDelta:-.003*support});
+   if(stage==='commercial'){
+    f.growthRate=financeClamp((Number(f.growthRate)||0)+.006*support,-.15,.65);
+    f.demandIndex=financeClamp((Number(f.demandIndex)||1)+.012*support,.82,1.30);
+   }
+   const move=(.009+Math.random()*.022)*support;
+   peer.prev=peer.price;peer.price=Math.max(.01,peer.price*(1+move));
+   queueEventPricePath(peer,'eventPriceShocks',move,stage==='commercial'?'windfall':'major');
+   peer.momentumTicks=Math.max(peer.momentumTicks||0,55+Math.floor(Math.random()*80));peer.momentumDirection=1;
+   if(!peer.eraImpactLedger)peer.eraImpactLedger={};
+   peer.eraImpactLedger[profile.id]={name:profile.name,type:'benefit',exposure:support,day:dayNumber,endDay,stage};
+   const detail=profile.name+'进入'+eraStageLabel(stage)+'阶段，可能增加该行业的产品需求和配套订单。最终受益仍取决于客户采用速度、价格竞争和公司的实际交付能力。';
+   pushStockNews(peer,'产业需求受益','era',peer.name+'可能受益于'+profile.name,detail,'正向消息');
+   benefited.push(peer.name+'（'+peer.sector+'）');
+  }else if(peer.sector===x.sector){
+   peer.fin.operatingEffects.push({label:profile.name+'带来的同业竞争',category:'era',startDay:dayNumber,endDay,demandPct:-.006*phase,sgaPct:.003*phase});
+  }
+ });
+ if(pressured.length||benefited.length){
+  const summary='阶段：'+eraStageLabel(stage)+'。受到替代压力的公司：'+(pressured.length?pressured.slice(0,6).join('、'):'尚无明显公司')+'。可能受益的配套公司：'+(benefited.length?benefited.slice(0,6).join('、'):'尚无明显公司')+'。影响强度按企业产品结构、财务实力和研发转型能力区分，不对整个行业一刀切。';
+  pushEvent('产业结构变化','era',profile.name+'开始重分配行业利润',summary);
+ }
+ return {beneficiaries:benefited.length,pressured:pressured.length};
+}
+
 function advanceEraBreakthroughProject(x,dayNumber){
  const p=x.eraProject;if(!p||!p.active||isCompanyPriceFrozen(x))return;
  const profile=p.profileData||eraBreakthroughProfiles.find(v=>v.id===p.profileId);
@@ -1271,6 +1364,7 @@ function advanceEraBreakthroughProject(x,dayNumber){
  const durations={verification:24+Math.floor(Math.random()*48),pilot:35+Math.floor(Math.random()*85),scale:55+Math.floor(Math.random()*105),commercial:65+Math.floor(Math.random()*125)};
  p.stageDuration=next?Math.round((durations[next]||60)*(profile.timeline||1)):0;
  p.quality=Math.min(.97,quality+.055+Math.random()*.13);
+ const spilloverResult=applyEraIndustrySpillovers(x,profile,dayNumber,stage);
  if(stage==='scale'){
   f.capexRate=Math.min(.30,(Number(f.capexRate)||.06)+(Number(profile.capexBoost)||.02));
   f.pendingOneOffExpenses=(Number(f.pendingOneOffExpenses)||0)+Math.max(1,(Number(f.annualRevenue)||1)*.002);
@@ -1282,8 +1376,7 @@ function advanceEraBreakthroughProject(x,dayNumber){
   f.demandIndex=Math.min(1.30,(Number(f.demandIndex)||1)+(Number(profile.demandBoost)||.08)*.55);
   f.marketShare=Math.min(.65,(Number(f.marketShare)||.08)+.025);
   f.operatingEffects.push({label:profile.name+'商业化应用',category:'era',startDay:dayNumber,endDay:dayNumber+210,demandPct:Number(profile.demandBoost)||.08,cogsRateDelta:-(Number(profile.marginBoost)||.008),collectionDelta:.008});
-  applyEraIndustrySpillovers(x,profile,dayNumber);
-  pushEvent('产业结构变化','era',profile.name+'开始改变'+x.sector+'行业竞争格局',x.name+'完成初步商业化交付，配套产业需求开始扩张，同行企业也将面临新的成本、产品和客户竞争。实际影响仍取决于后续采用速度与市场规模。');
+  pushEvent('产业结构变化','era',profile.name+'开始改变'+x.sector+'行业竞争格局',x.name+'完成初步商业化交付，配套产业需求可能扩张，而依赖旧技术、旧设备、旧供应链或高成本商业模式的企业将面临替代压力。受影响程度取决于产品结构、客户采用速度、融资能力和转型速度，不会对整个行业一刀切。');
  }
 }
 function processEraBreakthroughDay(dayNumber){s.stocks.forEach(x=>advanceEraBreakthroughProject(x,dayNumber));}
