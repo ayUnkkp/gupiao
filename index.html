@@ -1183,29 +1183,68 @@ function ensureDayFlowHistory(x){
  if(x.dayVolumeHistory.length>274)x.dayVolumeHistory=x.dayVolumeHistory.slice(-274);
  if(x.dayVwapHistory.length>274)x.dayVwapHistory=x.dayVwapHistory.slice(-274);
 }
+function buildSimulatedHistoricalIntraday(open,close,stockId,day){
+ const count=48,from=Math.max(.01,Number(open)||Number(close)||.01),to=Math.max(.01,Number(close)||from);
+ const sigma=financeClamp(Number(stockId)||1,1,999999)*.013+Math.abs(Number(day)||0)*.007;
+ const dailyVol=financeClamp(Number((s.stocks||[]).find(v=>Number(v.id)===Number(stockId))?.annualVolatility)||.28,.10,.85)/Math.sqrt(252);
+ const wave=Math.min(.018,Math.max(.002,dailyVol*.72));
+ const logMove=Math.log(to/from),prices=[];
+ for(let i=0;i<count;i++){
+  const t=i/(count-1),bridge=Math.sin(Math.PI*t);
+  const noise=bridge*wave*(Math.sin((i+1)*(.61+sigma%1.7)+sigma)+.38*Math.sin((i+3)*(.29+sigma%1.1)+day*.17));
+  prices.push(from*Math.exp(logMove*t+noise));
+ }
+ prices[0]=from;prices[count-1]=to;
+ return prices;
+}
 function ensureIntradaySessions(x){
  const day=Math.max(1,Number(s.day)||1);
  if(isIndependentIPO(x)&&x.intradaySessionsVersion!==2){
-  // IPOs have no pre-listing tape: rebuild from actual post-listing closes and today's quotes.
+  // New IPOs only receive history from their listing date onward. Never seed pre-IPO prices.
   const closes=(Array.isArray(x.dailyHistory)?x.dailyHistory:[]).map(Number).filter(v=>Number.isFinite(v)&&v>0);
-  const first=Math.max(1,day-closes.length);
-  const history=closes.map((v,i)=>({day:first+i,prices:[v],complete:true,closeOnly:true}));
+  const first=day-closes.length;
+  const history=closes.map((v,i)=>({day:first+i,prices:[v],complete:true,closeOnly:true,source:'post-ipo-close'}));
   const today=(Array.isArray(x.dayHistory)?x.dayHistory:[]).map(Number).filter(v=>Number.isFinite(v)&&v>0).slice(-274);
-  history.push({day,prices:today.length?today:[Number(x.price)||.01],complete:false,current:true});
+  history.push({day,prices:today.length?today:[Number(x.price)||.01],complete:false,current:true,source:'live'});
   x.intradaySessions=history.slice(-7);x.intradaySessionsVersion=2;
- }else if(!Array.isArray(x.intradaySessions)||x.intradaySessionsVersion!==1){
-  const closes=(Array.isArray(x.dailyHistory)?x.dailyHistory:[]).map(Number).filter(v=>Number.isFinite(v)&&v>0);
-  const first=Math.max(1,day-closes.length);
-  const history=closes.map((v,i)=>({day:first+i,prices:[v],complete:true,closeOnly:true}));
+ }else if(!isIndependentIPO(x)&&(!Array.isArray(x.intradaySessions)||x.intradaySessionsVersion!==3)){
+  // Original launch companies may have a simulated pre-game market history.
+  // Build six historical intraday sessions from their seeded longHistory, then append today's live tape.
+  const long=(Array.isArray(x.longHistory)?x.longHistory:[]).map(Number).filter(v=>Number.isFinite(v)&&v>0);
+  const completedDays=Array.isArray(x.dailyHistory)?x.dailyHistory.length:0;
+  const past=completedDays>0?long:long.slice(0,-1);
+  const closes=past.slice(-6),sessions=[];
+  const baseStart=Math.max(0,past.length-closes.length);
+  closes.forEach((close,i)=>{
+   const previousIndex=baseStart+i-1;
+   const open=previousIndex>=0?past[previousIndex]:close/(1+((Number(x.id)||1)%2?.006:-.006));
+   const sessionDay=day-closes.length+i;
+   sessions.push({
+    day:sessionDay,
+    prices:buildSimulatedHistoricalIntraday(open,close,x.id,sessionDay),
+    complete:true,current:false,closeOnly:false,simulatedHistory:true,
+    source:'simulated-prelaunch-history'
+   });
+  });
   const today=(Array.isArray(x.dayHistory)?x.dayHistory:[]).map(Number).filter(v=>Number.isFinite(v)&&v>0).slice(-274);
-  history.push({day,prices:today.length?today:[Number(x.price)||.01],complete:false,current:true});
-  x.intradaySessions=history.slice(-7);x.intradaySessionsVersion=1;
+  sessions.push({day,prices:today.length?today:[Number(x.price)||.01],complete:false,current:true,simulatedHistory:false,source:'live'});
+  x.intradaySessions=sessions.slice(-7);
+  x.intradaySessionsVersion=3;
+ }else if(!Array.isArray(x.intradaySessions)){
+  x.intradaySessions=[{day,prices:[Number(x.price)||.01],complete:false,current:true}];
  }
  x.intradaySessions=x.intradaySessions.filter(v=>v&&Array.isArray(v.prices));
  if(!x.intradaySessions.length)x.intradaySessions=[{day,prices:[Number(x.price)||.01],complete:false,current:true}];
- x.intradaySessions.forEach(v=>{v.prices=v.prices.map(Number).filter(n=>Number.isFinite(n)&&n>0).slice(-274);if(!v.prices.length)v.prices=[Number(x.price)||.01]});
+ x.intradaySessions.forEach(v=>{
+  v.prices=v.prices.map(Number).filter(n=>Number.isFinite(n)&&n>0).slice(-274);
+  if(!v.prices.length)v.prices=[Number(x.price)||.01];
+ });
  let last=x.intradaySessions[x.intradaySessions.length-1];
- if(Number(last.day)!==day){last.complete=true;last.current=false;x.intradaySessions.push({day,prices:[Number(x.dayOpen)||Number(x.price)||.01],complete:false,current:true});x.intradaySessions=x.intradaySessions.slice(-7)}
+ if(Number(last.day)!==day){
+  last.complete=true;last.current=false;
+  x.intradaySessions.push({day,prices:[Number(x.dayOpen)||Number(x.price)||.01],complete:false,current:true,source:'live'});
+  x.intradaySessions=x.intradaySessions.slice(-7);
+ }
  if(Array.isArray(x.intradayHistory))delete x.intradayHistory;
  return x.intradaySessions;
 }
@@ -1538,7 +1577,7 @@ function updateDetail(){
  if(chartRange==='day'){chartValues=valid(x.dayHistory);if(!chartValues.length)chartValues=[Number(x.price)||chartBase]}
  else if(chartRange==='3d'||chartRange==='5d'||chartRange==='week'){
   const all=ensureIntradaySessions(x),limit=chartRange==='3d'?3:chartRange==='5d'?5:7;
-  sessionSeries=all.slice(-limit).map(v=>({day:v.day,values:valid(v.prices),complete:!!v.complete,closeOnly:!!v.closeOnly,current:!!v.current})).filter(v=>v.values.length);
+  sessionSeries=all.slice(-limit).map(v=>({day:v.day,values:valid(v.prices),complete:!!v.complete,closeOnly:!!v.closeOnly,current:!!v.current,simulatedHistory:!!v.simulatedHistory})).filter(v=>v.values.length);
   if(!sessionSeries.length)sessionSeries=[{day:s.day,values:[Number(x.price)||chartBase],current:true}];
   chartValues=sessionSeries.flatMap(v=>v.values);chartBase=chartValues[0]||x.price;
  }else{
@@ -1549,7 +1588,7 @@ function updateDetail(){
  $('lineChartHint').textContent=sessionSeries?'已记录 '+sessionSeries.length+' / '+(chartRange==='3d'?3:chartRange==='5d'?5:7)+' 个交易日 · '+sessionSeries.filter(v=>v.closeOnly).length+' 天仅收盘价':(isIndependentIPO(x)&&(chartRange==='month'||chartRange==='year')?'上市后实际记录 '+Math.max(0,chartValues.length-1)+' 个完整交易日 · 上市前留白':ranges[chartRange].hint);
  const ipoHistoryCount=(x.dailyHistory||[]).length+(chartRange==='day'?0:1);
  if(chartRange==='day')$('lineChartLegend').textContent='蓝线为盘中价格，橙线为成交量加权均价 VWAP，灰色虚线为前收盘价；下方显示逐次区间成交量。';
- else if(sessionSeries){const old=sessionSeries.filter(v=>v.closeOnly).length;$('lineChartLegend').textContent=(isIndependentIPO(x)?'只显示上市后数据。':'')+(old?'过去 '+old+' 个交易日只有收盘价，显示为独立圆点；当前及后续完整盘中数据才绘制连续曲线。':'蓝线按交易日独立绘制，橙线只在各交易日内部计算短期均线，不跨日混算。')+' 虚线分隔交易日，不连接隔夜跳空。'}
+ else if(sessionSeries){const old=sessionSeries.filter(v=>v.closeOnly).length,simulated=sessionSeries.filter(v=>v.simulatedHistory).length;$('lineChartLegend').textContent=(isIndependentIPO(x)?'只显示上市后数据。':'')+(simulated?'其中 '+simulated+' 天为开局前系统模拟历史；':'')+(old?'过去 '+old+' 个交易日只有收盘价，显示为独立圆点。':'蓝线按交易日独立绘制，橙线在各交易日内部计算短期均线。')+' 当前交易日使用真实模拟报价；虚线分隔交易日。'}
  else $('lineChartLegend').textContent=isIndependentIPO(x)?'目前只有 '+Math.max(0,chartValues.length-1)+' 个已完成交易日的真实收盘记录；月线按30个交易日、年线按252个交易日定位。两种周期可能使用同一批上市后价格点，但上市前区域明确留白，不伪造价格。':'每个点代表一个模拟交易日；原始种子公司的早期参考曲线为系统生成数据，之后持续记录实际模拟行情。';
  document.querySelectorAll('.chart-range-tabs [data-range]').forEach(el=>el.classList.toggle('active',el.dataset.range===chartRange));
  updateDetailTrade();
