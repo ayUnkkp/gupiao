@@ -2182,48 +2182,6 @@ function listNewCompany(){
   '新公司在美国模拟证券市场完成上市，所属板块为'+sector+'，业务方向为'+product+'。竞争力参考档位：'+archetype+'（内部能力指数 '+strength+'/100）；初始模拟市值约 '+fmt(marketCap)+'，初始行业份额约 '+(x.fin.marketShare*100).toFixed(2)+'%。该公司是独立虚构主体，仅参考美国上市企业的行业能力画像，不继承对标企业的真实收入、资产、客户、知识产权或市场份额。', '观察');
 }
 
-function makeTicker(preferred){
- const chars='ABCDEFGHJKLMNPQRSTUVWXYZ';let t='';
- if(preferred&&!s.stocks.some(x=>x.ticker===preferred))return preferred;
- do{t='';for(let i=0;i<4;i++)t+=chars[Math.floor(Math.random()*chars.length)]}
- while(s.stocks.some(x=>x.ticker===t));
- return t;
-}
-function ipoStrengthTier(score){
- return score>=93?'全球龙头竞争档':score>=88?'成熟强势竞争档':score>=83?'专业领先竞争档':'成长型挑战者档';
-}
-function listNewCompany(){
- if(s.stocks.length>=100)return;
- const available=ipoCompanyCatalog.filter(c=>!s.stocks.some(x=>x.name===c[0]||x.ticker===c[1]));
- if(!available.length)return;
- const c=available[Math.floor(Math.random()*available.length)];
- const [name,preferredTicker,sector,benchmark,product,edge,risk,baseStrength]=c;
- const strength=Math.max(60,Math.min(99,baseStrength+Math.round((Math.random()-.5)*6)));
- const archetype=ipoStrengthTier(strength);
- const id=s.stocks.reduce((m,x)=>Math.max(m,Number(x.id)||0),-1)+1;
- // 新上市公司只借鉴现实企业的行业能力画像，不继承其现实收入、资产、客户或市场份额。
- const shares=1800000+Math.floor(Math.random()*4200000);
- const price=Math.round((6+Math.random()*34)*100)/100;
- const ticker=makeTicker(preferredTicker);
- const x={id,name,ticker,sector,price,prev:price,dayOpen:price,history:[price],dayHistory:[price],longHistory:[],dailyHistory:[],candles:[],news:[],posts:[],momentumTicks:0,momentumDirection:0,sharesOutstanding:shares,
-  ipoMeta:{benchmark,product,edge,risk,competitiveStrength:strength,competitiveTier:archetype,listedDay:s.day||1,independent:true}};
- initStockChart(x);ensureLongHistory(x);ensureCompanyIdentity(x);ensureCompanyFinance(x);ensureCompanyCorporate(x);
- x.fin.lastSettledDay=s.day;
- x.fin.marketShare=.001+Math.random()*.0045;
- x.fin.growthRate=financeClamp(x.fin.growthRate+(strength-80)*.00035,-.06,.22);
- x.fin.researchRate=financeClamp(x.fin.researchRate*(.9+strength/850),.005,.3);
- x.fin.grossMargin=financeClamp(x.fin.grossMargin+(strength-80)*.00025,.06,.9);
- x.fin.technologyValueFactor=financeClamp(1+(strength-65)/40,1,8);
- x.fin.ipoProfile={referenceSector:sector,competitiveStrength:strength,competitiveTier:archetype,profile:edge};
- // 真实行业企业的竞争能力只作为产品与执行水平参考；市场份额从极低水平独立积累。
- x.identity.product=product;x.identity.strength=edge;x.identity.risk=risk;
- x.fin.valuation=null;ensureCompanyValuation(x);
- x.posts=createStarterPosts(x);s.stocks.push(x);
- const marketCap=price*shares;
- pushStockNews(x,'新股上市','ipo',x.name+'（'+x.ticker+'）正式加入模拟市场',
-  '新公司在'+sector+'板块完成模拟上市，业务方向为'+product+'。竞争力参考档位：'+archetype+'（内部能力指数 '+strength+'/100）；初始模拟市值约 '+fmt(marketCap)+'，初始行业份额约 '+(x.fin.marketShare*100).toFixed(2)+'%。该公司是独立虚构主体，仅参考现实企业的行业能力画像，不继承对标企业的真实收入、资产、客户、知识产权或市场份额。', '观察');
-}
-
 function triggerViralShock(){
  const x=randomStock();ensureCompanyIdentity(x);
  const scenarios=[
