@@ -3110,13 +3110,13 @@ function bankApplyMacroShock(event){
 }
 
 const globalCrisisCatalog=[
- {id:'credit',title:'全球金融与信贷危机',reference:'2007–2009 年全球金融危机：批发融资冻结、资产负债表收缩与信用紧缩',channel:'银行融资、信用利差、企业再融资与家庭消费',winners:['医疗','水务'],beneficiaries:[],losers:['金融','工业','科技','消费','零售','建筑','汽车'],indexShock:[-.092,-.052],energyShock:0,foodShock:0,inflationShock:-.018,creditShock:1.65,bankShock:17,gdpShock:.23,unemploymentShock:.10,supplyShock:2,healthShock:0,acute:[10,19],recession:[35,72],stabilization:[25,45],recovery:[65,135],inflationDaily:-.012,spreadDaily:.018,bankDaily:.24},
- {id:'pandemic',title:'全球公共卫生紧急状态',reference:'2020 年 COVID-19 冲击：封控、服务消费骤降、供应链中断与政策支持',channel:'劳动力供给、线下需求、医疗系统、跨境旅行与财政支持',winners:['医疗'],beneficiaries:['医疗','电商'],losers:['交通','零售','消费','汽车','工业','能源'],indexShock:[-.112,-.058],energyShock:-.07,foodShock:.04,inflationShock:-.12,creditShock:.72,bankShock:8,gdpShock:.48,unemploymentShock:.28,supplyShock:10,healthShock:24,acute:[12,23],recession:[30,65],stabilization:[25,50],recovery:[75,155],inflationDaily:-.028,spreadDaily:.009,bankDaily:.12},
- {id:'energy',title:'全球能源供应与运输危机',reference:'1970 年代石油供应冲击及现代能源运输中断的供给侧传导',channel:'能源价格、运输保险、制造成本、食品价格与实际购买力',winners:[],beneficiaries:['能源'],losers:['交通','工业','农业','消费','零售','电商','汽车'],indexShock:[-.078,-.032],energyShock:.32,foodShock:.06,inflationShock:.48,creditShock:.42,bankShock:5,gdpShock:.16,unemploymentShock:.04,supplyShock:20,healthShock:0,acute:[9,17],recession:[28,60],stabilization:[25,45],recovery:[65,125],inflationDaily:.034,spreadDaily:.006,bankDaily:.08},
- {id:'sovereign',title:'主权债务与银行体系危机',reference:'欧元区主权债务危机及历次主权—银行风险反馈',channel:'国债风险溢价、银行资产质量、政府融资成本与企业信贷',winners:['医疗','水务'],losers:['金融','建筑','工业','消费','零售','交通'],indexShock:[-.125,-.068],energyShock:0,foodShock:0,inflationShock:-.04,creditShock:2.05,bankShock:21,gdpShock:.31,unemploymentShock:.15,supplyShock:1,healthShock:0,acute:[12,21],recession:[45,85],stabilization:[30,55],recovery:[80,160],inflationDaily:-.014,spreadDaily:.022,bankDaily:.29},
- {id:'housing',title:'房地产与信用周期深度调整',reference:'2007 年美国住房抵押贷款泡沫破裂及信用损失向实体经济扩散',channel:'住房财富、抵押品价值、建筑投资、银行资产质量与消费',winners:['医疗','水务'],beneficiaries:[],losers:['金融','建筑','工业','零售','消费'],indexShock:[-.102,-.05],energyShock:-.04,foodShock:-.02,inflationShock:-.12,creditShock:1.22,bankShock:13,gdpShock:.27,unemploymentShock:.13,supplyShock:0,healthShock:0,acute:[10,18],recession:[38,78],stabilization:[25,48],recovery:[70,145],inflationDaily:-.018,spreadDaily:.014,bankDaily:.20},
- {id:'cyber',title:'全球关键数字基础设施系统性故障',reference:'现实中支付、云服务和关键基础设施网络事故的运营与信任传导机制',channel:'支付清算、云平台可用性、企业停工、运营恢复成本与客户信任',winners:['水务'],beneficiaries:[],losers:['金融','科技','电商','零售','传媒'],indexShock:[-.068,-.024],energyShock:0,foodShock:0,inflationShock:.04,creditShock:.48,bankShock:7,gdpShock:.13,unemploymentShock:.035,supplyShock:6,healthShock:0,acute:[6,13],recession:[16,38],stabilization:[18,32],recovery:[35,80],inflationDaily:.006,spreadDaily:.007,bankDaily:.10},
- {id:'food',title:'全球粮食与极端气候供给危机',reference:'粮食出口限制、极端天气与化肥能源成本冲击的复合机制',channel:'农业单产、食品价格、家庭实际收入、水资源与供应链库存',winners:['水务','能源'],losers:['农业','消费','零售','交通'],indexShock:[-.058,-.022],energyShock:.04,foodShock:.30,inflationShock:.32,creditShock:.22,bankShock:3,gdpShock:.12,unemploymentShock:.025,supplyShock:14,healthShock:0,acute:[9,16],recession:[22,50],stabilization:[22,42],recovery:[55,110],inflationDaily:.026,spreadDaily:.004,bankDaily:.05}
+ {id:'credit',title:'全球金融与信贷危机',reference:'2007–2009 年全球金融危机：批发融资冻结、资产负债表收缩与信用紧缩',channel:'银行融资、信用利差、企业再融资与家庭消费',winners:['医疗','水务'],beneficiaries:[],losers:['金融','工业','科技','消费','零售','建筑','汽车'],indexShock:[-.092,-.052],energyShock:0,foodShock:0,inflationShock:-.018,creditShock:1.65,bankShock:17,gdpShock:1.25,unemploymentShock:.48,supplyShock:2,healthShock:0,acute:[10,19],recession:[35,72],stabilization:[25,45],recovery:[65,135],inflationDaily:-.012,spreadDaily:.018,bankDaily:.24},
+ {id:'pandemic',title:'全球公共卫生紧急状态',reference:'2020 年 COVID-19 冲击：封控、服务消费骤降、供应链中断与政策支持',channel:'劳动力供给、线下需求、医疗系统、跨境旅行与财政支持',winners:['医疗'],beneficiaries:['医疗','电商'],losers:['交通','零售','消费','汽车','工业','能源'],indexShock:[-.112,-.058],energyShock:-.07,foodShock:.04,inflationShock:-.12,creditShock:.72,bankShock:8,gdpShock:1.85,unemploymentShock:1.15,supplyShock:10,healthShock:24,acute:[12,23],recession:[30,65],stabilization:[25,50],recovery:[75,155],inflationDaily:-.028,spreadDaily:.009,bankDaily:.12},
+ {id:'energy',title:'全球能源供应与运输危机',reference:'1970 年代石油供应冲击及现代能源运输中断的供给侧传导',channel:'能源价格、运输保险、制造成本、食品价格与实际购买力',winners:[],beneficiaries:['能源'],losers:['交通','工业','农业','消费','零售','电商','汽车'],indexShock:[-.078,-.032],energyShock:.32,foodShock:.06,inflationShock:.48,creditShock:.42,bankShock:5,gdpShock:.85,unemploymentShock:.30,supplyShock:20,healthShock:0,acute:[9,17],recession:[28,60],stabilization:[25,45],recovery:[65,125],inflationDaily:.034,spreadDaily:.006,bankDaily:.08},
+ {id:'sovereign',title:'主权债务与银行体系危机',reference:'欧元区主权债务危机及历次主权—银行风险反馈',channel:'国债风险溢价、银行资产质量、政府融资成本与企业信贷',winners:['医疗','水务'],losers:['金融','建筑','工业','消费','零售','交通'],indexShock:[-.125,-.068],energyShock:0,foodShock:0,inflationShock:-.04,creditShock:2.05,bankShock:21,gdpShock:1.65,unemploymentShock:.72,supplyShock:1,healthShock:0,acute:[12,21],recession:[45,85],stabilization:[30,55],recovery:[80,160],inflationDaily:-.014,spreadDaily:.022,bankDaily:.29},
+ {id:'housing',title:'房地产与信用周期深度调整',reference:'2007 年美国住房抵押贷款泡沫破裂及信用损失向实体经济扩散',channel:'住房财富、抵押品价值、建筑投资、银行资产质量与消费',winners:['医疗','水务'],beneficiaries:[],losers:['金融','建筑','工业','零售','消费'],indexShock:[-.102,-.05],energyShock:-.04,foodShock:-.02,inflationShock:-.12,creditShock:1.22,bankShock:13,gdpShock:1.50,unemploymentShock:.68,supplyShock:0,healthShock:0,acute:[10,18],recession:[38,78],stabilization:[25,48],recovery:[70,145],inflationDaily:-.018,spreadDaily:.014,bankDaily:.20},
+ {id:'cyber',title:'全球关键数字基础设施系统性故障',reference:'现实中支付、云服务和关键基础设施网络事故的运营与信任传导机制',channel:'支付清算、云平台可用性、企业停工、运营恢复成本与客户信任',winners:['水务'],beneficiaries:[],losers:['金融','科技','电商','零售','传媒'],indexShock:[-.068,-.024],energyShock:0,foodShock:0,inflationShock:.04,creditShock:.48,bankShock:7,gdpShock:.48,unemploymentShock:.18,supplyShock:6,healthShock:0,acute:[6,13],recession:[16,38],stabilization:[18,32],recovery:[35,80],inflationDaily:.006,spreadDaily:.007,bankDaily:.10},
+ {id:'food',title:'全球粮食与极端气候供给危机',reference:'粮食出口限制、极端天气与化肥能源成本冲击的复合机制',channel:'农业单产、食品价格、家庭实际收入、水资源与供应链库存',winners:['水务','能源'],losers:['农业','消费','零售','交通'],indexShock:[-.058,-.022],energyShock:.04,foodShock:.30,inflationShock:.32,creditShock:.22,bankShock:3,gdpShock:.68,unemploymentShock:.22,supplyShock:14,healthShock:0,acute:[9,16],recession:[22,50],stabilization:[22,42],recovery:[55,110],inflationDaily:.026,spreadDaily:.004,bankDaily:.05}
 ];
 function ensureGlobalCrisisSystem(){
  if(!s.globalCrisis||typeof s.globalCrisis!=='object')s.globalCrisis={version:1,active:null,risk:{},lastRiskDay:0,lastTriggerDay:0,cooldownUntilDay:0,history:[]};
@@ -3235,8 +3235,8 @@ function crisisDailySettlement(dayNumber){
  a.lastSettlementDay=dayNumber;a.age++;a.phaseDay++;
  const v=a.severity,p=a.phase;
  if(p==='acute'){
-  m.gdpGrowth-=.010*v;
-  if(a.age>6)m.unemployment+=.0045*v;
+  m.gdpGrowth-=.022*v;
+  if(a.age>6)m.unemployment+=.006*v;
   m.inflation+=e.inflationDaily*v;
   m.crisisCreditPremium=financeClamp(m.crisisCreditPremium+.009*v,0,8);
   m.bankStress+=e.bankDaily*v;
@@ -3245,8 +3245,8 @@ function crisisDailySettlement(dayNumber){
   m.marketConfidence-=.10*v;
   if(a.phaseDay>4)a.policySupport+=.15*v;
  }else if(p==='recession'){
-  m.gdpGrowth-=.0058*v;
-  m.unemployment+=.007*v;
+  m.gdpGrowth-=.013*v;
+  m.unemployment+=.010*v;
   m.inflation+=e.inflationDaily*.42*v;
   m.crisisCreditPremium=financeClamp(m.crisisCreditPremium+.004*v,0,8);
   m.bankStress+=e.bankDaily*.42*v;
@@ -3256,7 +3256,7 @@ function crisisDailySettlement(dayNumber){
   a.policySupport+=.42*v;
   m.fiscalImpulse=financeClamp(m.fiscalImpulse+.003*v,0,4);
  }else if(p==='stabilization'){
-  m.gdpGrowth+=.0035*v+Math.min(.004,m.fiscalImpulse*.0014);
+  m.gdpGrowth+=.0065*v+Math.min(.004,m.fiscalImpulse*.0014);
   m.unemployment+=.001*v;
   m.inflation+=(2-m.inflation)*.004+e.inflationDaily*.05*v;
   m.crisisCreditPremium=Math.max(0,m.crisisCreditPremium-.014*v);
@@ -3267,8 +3267,8 @@ function crisisDailySettlement(dayNumber){
   m.fiscalImpulse=financeClamp(m.fiscalImpulse+.016*v,0,4);
   a.policySupport+=.72*v;
  }else if(p==='recovery'){
-  m.gdpGrowth+=.0055*v+Math.min(.006,m.fiscalImpulse*.0015);
-  m.unemployment-=.0075*v;
+  m.gdpGrowth+=.009*v+Math.min(.006,m.fiscalImpulse*.0015);
+  m.unemployment-=.011*v;
   m.inflation+=(2-m.inflation)*.003;
   m.crisisCreditPremium=Math.max(0,m.crisisCreditPremium-.009*v);
   m.bankStress-=.11*v;
@@ -3394,8 +3394,11 @@ function bankDailySettlement(dayNumber){
  const noise=(Math.random()-.5);
  const priorIndustrial=Number(e.industrialProductionIndex)||100,priorIncome=Number(e.realIncomeIndex)||100;
  e.inflation=financeClamp(e.inflation+(2-e.inflation)*.003+(e.gdpGrowth-2)*.0012+noise*.055,-1.5,18);
- e.gdpGrowth=financeClamp(e.gdpGrowth+(2.1-e.gdpGrowth)*.004-(e.policyRate-2.8)*.00065+(60-(e.marketConfidence||60))*.0003+(Math.random()-.5)*.075+(Number(e.fiscalImpulse)||0)*.002,-8,10);
- const unemploymentTarget=financeClamp(5.35-(e.gdpGrowth-2)*.13,2.2,18);
+ const activeCrisis=s.globalCrisis&&s.globalCrisis.active;
+ const gdpAnchor=activeCrisis?({acute:.45,recession:.25,stabilization:1.0,recovery:1.75}[activeCrisis.phase]||1.0):2.1;
+ e.gdpGrowth=financeClamp(e.gdpGrowth+(gdpAnchor-e.gdpGrowth)*.004-(e.policyRate-2.8)*.00065+(60-(e.marketConfidence||60))*.0003+(Math.random()-.5)*.075+(Number(e.fiscalImpulse)||0)*.002,-8,10);
+ const crisisUnemploymentLift=activeCrisis?({acute:.16,recession:.55,stabilization:.42,recovery:.18}[activeCrisis.phase]||0):0;
+ const unemploymentTarget=financeClamp(5.35-(e.gdpGrowth-2)*.13+crisisUnemploymentLift,2.2,20);
  e.unemployment=financeClamp(e.unemployment+(unemploymentTarget-e.unemployment)*.012+(Math.random()-.5)*.025,1.5,25);
  const spreadTarget=financeClamp(.72+Math.max(0,e.unemployment-5.2)*.24+Math.max(0,-e.gdpGrowth)*.42+e.bankStress*.018+Math.max(0,(Number(e.publicDebtRatio)||98)-100)*.012+(Number(e.crisisCreditPremium)||0),.45,10);
  e.creditSpread=financeClamp(e.creditSpread+(spreadTarget-e.creditSpread)*.20,.45,10);
