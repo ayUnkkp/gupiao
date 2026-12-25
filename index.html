@@ -51,7 +51,7 @@
 @media(max-width:760px){.market-news-list{grid-template-columns:1fr}}
 .community-intro{font-size:12px;color:#7b8794;margin:-2px 0 10px}.community-post{padding:12px 0;border-top:1px solid #f0f2f4}.post-like{border:0;background:transparent;color:#738091;cursor:pointer;padding:3px 7px;border-radius:6px;font:inherit}.post-like:hover{background:#f3f6f8;color:#d15b70}.post-top{display:flex;align-items:center;gap:9px}.post-avatar{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#eef2f6;color:#536273;font-weight:750;flex:none}.post-user{font-weight:700;font-size:13px}.post-role{font-size:11px;color:#89939e;margin-left:5px}.post-tag{font-size:10px;padding:2px 7px;border-radius:999px;background:#f1f3f5;color:#65717d;margin-left:auto}.post-content{margin:8px 0 6px 41px;line-height:1.6;color:#344150;overflow-wrap:anywhere}.post-meta{margin-left:41px;display:flex;gap:12px;color:#98a1aa;font-size:11px}
 @media(max-width:760px){.wrap{padding:14px}.metrics{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}.hero h1{font-size:24px}.spark{width:58px}.price-cell{gap:7px}.detail-overlay{padding:8px}.detail-dialog{max-height:98vh}.detail-head{padding:12px}.detail-body{padding:12px}.detail-quote .big{font-size:25px}}{.wrap{padding:14px}.metrics{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}.hero h1{font-size:24px}}
-</style><body><div class="wrap"><div class="top"><div class="brand">◧ 虚拟证券交易所</div><div class="muted">模拟市场 · USD 美元</div></div><section class="hero"><div class="muted">模拟账户净资产</div><h1 id="equity">$100,000.00</h1><div class="muted">全部行情同步更新 · 本地保存 · 非真实证券交易</div></section><div id="accountStatus" class="account-status"></div><div class="metrics"><div class="card"><div class="muted">可用现金</div><div class="big" id="cash">$100,000</div></div><div class="card"><div class="muted">多空仓位规模</div><div class="big" id="value">$0</div></div><div class="card"><div class="muted">杠杆借款</div><div class="big" id="marginDebt">$0</div></div><div class="card"><div class="muted">总盈亏</div><div class="big" id="pnl">$0</div></div><div class="card"><div class="muted">市场指数</div><div class="big" id="index">1000.00</div></div></div><div class="panel" style="margin:14px 0"><div class="head">全球市场与行业快讯 <span class="small">宏观 / 产业链 / 市场结构 · 自动模拟</span></div><div id="marketNewsList" class="market-news-list"><div class="muted small">市场暂时平静。示例事件：AI 算力需求爆发带动半导体走强；芯片供应过剩则可能令半导体板块大幅回落。</div></div></div><div class="layout"><section class="panel"><div class="head">市场行情 <span class="small" id="clock">正在启动模拟市场…</span></div><div class="pad"><input id="search" placeholder="搜索公司名称或代码"></div><table class="market-table"><thead><tr><th>公司 / 代码</th><th>价格 / 近期走势</th><th>当日涨跌幅</th></tr></thead><tbody id="stocks"></tbody></table></section><section><div class="panel"><div class="head">交易下单</div><div class="pad"><div class="muted" id="selected">请选择一只股票</div><div class="big" id="price">—</div><div class="tabs trade-tabs"><button class="btn active" id="buyTab">买入</button><button class="btn" id="sellTab">卖出</button><button class="btn" id="shortTab">做空</button><button class="btn" id="coverTab">回补</button></div><label>新开多仓杠杆倍数</label><select id="leverage"><option value="1">1× · 不借款</option><option value="2">2× · 自有资金 50%</option><option value="3">3× · 自有资金 33.3%</option><option value="5">5× · 自有资金 20%</option><option value="8">8× · 自有资金 12.5%</option><option value="10">10× · 自有资金 10%（极限）</option></select><div class="small" style="margin-top:-6px">杠杆只影响新开多仓；做空沿用 50% 初始保证金。借款年利率 8%，每个模拟交易日计息。8× / 10× 属于极高风险档位。</div><label>交易数量（整股）</label><input id="qty" type="number" min="1" step="1" value="10"><div class="small" id="estimate">预计金额：—</div><button class="btn primary" style="width:100%;margin-top:12px" id="submit">确认买入</button><div class="small" style="margin-top:10px">手续费：成交额的 0.08%，最低 $1。多头维持保证金 6%，做空维持保证金 25%；低于要求将强制平仓，净资产不大于 0 时账户破产。</div></div></div><details class="event-rates"><summary>模拟事件频率 · 每次行情刷新约 2.2 秒</summary><div class="rate-list"><span>宏观 / 行业事件池</span><span>3,120+ 种组合</span><span>公司经营事件池</span><span>2,210+ 种组合</span><span>宏观事件（每模拟年）</span><span>24 次</span><span>公司日常经营动态（每模拟年）</span><span>180 次</span><span>普通公司消息（每模拟年）</span><span>120 次</span><span>财报与业绩变化（每模拟年）</span><span>30 次</span><span>重大经营 / 监管事件（每模拟年）</span><span>18 次</span><span>公司爆红 / 崩盘（每模拟年）</span><span>6 次</span><span>黑天鹅（每模拟年）</span><span>1 次</span><span>个股跌停（每模拟年）</span><span>4 次</span><span>全市场熔断（每模拟年）</span><span>0.15 次</span><span>牛市阶段启动（每模拟年）</span><span>20%</span><span>熊市阶段启动（每模拟年）</span><span>12%</span><span>单次刷新换算后（牛市 / 熊市）</span><span>0.000341% / 0.000196%</span><span>趋势持续时间</span><span>20～60 模拟交易日</span><span>大盘模拟交易日上涨 / 下跌概率</span><span>53% / 47%</span><span>指数长期价格回报校准（不含股息）</span><span>约 6.3% / 年</span><span>指数年化波动率校准</span><span>约 19.5%</span></div><div class="small" style="margin-top:10px">事件频率按模拟年校准；情景池通过现实市场风险分类组合生成，并非真实新闻预测。大盘基础收益仍以标普500长期历史统计作为模拟参照，并非未来预测。每个模拟交易日按53%概率收涨、47%概率收跌，并按长期价格回报与波动范围抽取日收益；273次刷新组成一个模拟交易日。个股还叠加公司特异性波动、基本面、新闻和牛熊周期，因此涨跌频率与幅度各不相同。玩家不会因盈利或亏损次数被暗中惩罚。240个模拟交易日 = 1个模拟年，约40小时现实运行时间。</div></details></section></div><div class="panel" style="margin-top:16px"><div class="head">每日涨跌幅排行榜 <span class="small">按上一交易日收盘表现排序</span></div><div id="dailyLeaderboard"><div class="muted small pad">首个模拟交易日尚未收盘。收盘后将自动生成全市场涨跌幅排行榜。</div></div></div><div class="panel" style="margin-top:16px"><div class="head">我的持仓 <button class="btn" id="reset">重置账户</button></div><table><thead><tr><th>公司</th><th>数量</th><th>成本价</th><th>市值</th><th>浮动盈亏</th></tr></thead><tbody id="positions"><tr><td colspan="5" class="muted">暂无持仓</td></tr></tbody></table></div><div class="panel" style="margin-top:16px"><div class="head">最近成交</div><div id="trades" class="pad muted">暂无成交记录</div></div><p class="small">本网站为纯本地虚拟股票模拟器。公司名称、证券代码、价格与事件均为虚构，不构成投资建议，也不代表真实市场报价。</p></div>
+</style><body><div class="wrap"><div class="top"><div class="brand">◧ 虚拟证券交易所</div><div class="muted">模拟市场 · USD 美元</div></div><section class="hero"><div class="muted">模拟账户净资产</div><h1 id="equity">$100,000.00</h1><div class="muted">全部行情同步更新 · 本地保存 · 非真实证券交易</div></section><div id="accountStatus" class="account-status"></div><div class="metrics"><div class="card"><div class="muted">可用现金</div><div class="big" id="cash">$100,000</div></div><div class="card"><div class="muted">多空仓位规模</div><div class="big" id="value">$0</div></div><div class="card"><div class="muted">杠杆借款</div><div class="big" id="marginDebt">$0</div></div><div class="card"><div class="muted">总盈亏</div><div class="big" id="pnl">$0</div></div><div class="card"><div class="muted">市场指数</div><div class="big" id="index">1000.00</div></div></div><div class="panel" style="margin:14px 0"><div class="head">全球市场与行业快讯 <span class="small">宏观 / 产业链 / 市场结构 · 自动模拟</span></div><div id="marketNewsList" class="market-news-list"><div class="muted small">市场暂时平静。示例事件：AI 算力需求爆发带动半导体走强；芯片供应过剩则可能令半导体板块大幅回落。</div></div></div><div class="layout"><section class="panel"><div class="head">市场行情 <span class="small" id="clock">正在启动模拟市场…</span></div><div class="pad"><input id="search" placeholder="搜索公司名称或代码"></div><table class="market-table"><thead><tr><th>公司 / 代码</th><th>价格 / 近期走势</th><th>当日涨跌幅</th></tr></thead><tbody id="stocks"></tbody></table></section><section><div class="panel"><div class="head">交易下单</div><div class="pad"><div class="muted" id="selected">请选择一只股票</div><div class="big" id="price">—</div><div class="tabs trade-tabs"><button class="btn active" id="buyTab">买入</button><button class="btn" id="sellTab">卖出</button><button class="btn" id="shortTab">做空</button><button class="btn" id="coverTab">回补</button></div><label>新开多仓杠杆倍数</label><select id="leverage"><option value="1">1× · 不借款</option><option value="2">2× · 自有资金 50%</option><option value="3">3× · 自有资金 33.3%</option><option value="5">5× · 自有资金 20%</option><option value="8">8× · 自有资金 12.5%</option><option value="10">10× · 自有资金 10%（极限）</option></select><div class="small" style="margin-top:-6px">杠杆只影响新开多仓；做空沿用 50% 初始保证金。借款年利率 8%，每个模拟交易日计息。8× / 10× 属于极高风险档位。</div><label>交易数量（整股）</label><input id="qty" type="number" min="1" step="1" value="10"><div class="small" id="estimate">预计金额：—</div><button class="btn primary" style="width:100%;margin-top:12px" id="submit">确认买入</button><div class="small" style="margin-top:10px">手续费：成交额的 0.08%，最低 $1。多头维持保证金 6%，做空维持保证金 25%；低于要求将强制平仓，净资产不大于 0 时账户破产。</div></div></div><details class="event-rates"><summary>模拟事件频率 · 每次行情刷新约 2.2 秒</summary><div class="rate-list"><span>宏观 / 行业事件池</span><span>4,745+ 种组合</span><span>公司经营事件池</span><span>3,380+ 种组合</span><span>宏观事件（每模拟年）</span><span>24 次</span><span>公司日常经营动态（每模拟年）</span><span>180 次</span><span>普通公司消息（每模拟年）</span><span>120 次</span><span>财报与业绩变化（每模拟年）</span><span>30 次</span><span>重大经营 / 监管事件（每模拟年）</span><span>18 次</span><span>公司爆红 / 崩盘（每模拟年）</span><span>6 次</span><span>系统性风险（每模拟年）</span><span>0.55 次</span><span>历史级冲击（每模拟年）</span><span>0.12 次</span><span>偶发性公司事件（每模拟年）</span><span>12 次</span><span>个股跌停（每模拟年）</span><span>4 次</span><span>全市场熔断（每模拟年）</span><span>0.15 次</span><span>牛市阶段启动（每模拟年）</span><span>20%</span><span>熊市阶段启动（每模拟年）</span><span>12%</span><span>单次刷新换算后（牛市 / 熊市）</span><span>0.000341% / 0.000196%</span><span>趋势持续时间</span><span>20～60 模拟交易日</span><span>大盘模拟交易日上涨 / 下跌概率</span><span>53% / 47%</span><span>指数长期价格回报校准（不含股息）</span><span>约 6.3% / 年</span><span>指数年化波动率校准</span><span>约 19.5%</span></div><div class="small" style="margin-top:10px">事件频率按模拟年校准；事件强度分为日常、偶发、重大、主题性机会、政策性冲击和历史级冲击。严重程度决定初始价格冲击及后续延续、部分修复的时间尺度，正负新闻标签不会直接锁定股价方向。情景参考现实中常见的政策、信用、供应链、技术突破和灾害风险，但均为虚构模拟。大盘基础收益仍以标普500长期历史统计作为模拟参照，并非未来预测。每个模拟交易日按53%概率收涨、47%概率收跌，并按长期价格回报与波动范围抽取日收益；273次刷新组成一个模拟交易日。个股还叠加公司特异性波动、基本面、新闻和牛熊周期，因此涨跌频率与幅度各不相同。玩家不会因盈利或亏损次数被暗中惩罚。240个模拟交易日 = 1个模拟年，约40小时现实运行时间。</div></details></section></div><div class="panel" style="margin-top:16px"><div class="head">每日涨跌幅排行榜 <span class="small">按上一交易日收盘表现排序</span></div><div id="dailyLeaderboard"><div class="muted small pad">首个模拟交易日尚未收盘。收盘后将自动生成全市场涨跌幅排行榜。</div></div></div><div class="panel" style="margin-top:16px"><div class="head">我的持仓 <button class="btn" id="reset">重置账户</button></div><table><thead><tr><th>公司</th><th>数量</th><th>成本价</th><th>市值</th><th>浮动盈亏</th></tr></thead><tbody id="positions"><tr><td colspan="5" class="muted">暂无持仓</td></tr></tbody></table></div><div class="panel" style="margin-top:16px"><div class="head">最近成交</div><div id="trades" class="pad muted">暂无成交记录</div></div><p class="small">本网站为纯本地虚拟股票模拟器。公司名称、证券代码、价格与事件均为虚构，不构成投资建议，也不代表真实市场报价。</p></div>
 <div class="detail-overlay" id="detailModal" onclick="if(event.target===this)closeDetail()">
   <section class="detail-dialog">
     <div class="detail-head"><div><div class="muted small">股票详情 · 实时模拟行情</div><b id="detailName">股票名称</b> <span class="muted small" id="detailTicker"></span></div><button class="btn" onclick="closeDetail()">← 返回行情</button></div>
@@ -979,6 +979,47 @@ macroBaseScenarios.forEach((base,bi)=>{
  }));
 });
 function signedPct(v){return (v>=0?'+':'')+(v*100).toFixed(1)+'%'}
+const macroExtendedPrototypes=[
+ {tier:'policy',title:'主要经济体对关键零部件实施新的出口许可制度',detail:'新规要求部分高性能零部件取得额外许可，企业需要重新审查客户所在地、最终用途及交付文件，部分订单可能延迟。',impacts:[['半导体',-.105,-.17],['工业',-.035,-.075],['汽车',-.025,-.065]],index:[-.018,-.007]},
+ {tier:'policy',title:'跨境贸易协定达成，部分工业品关税分阶段下调',detail:'多国公布新的贸易安排，部分工业品和零部件关税将逐步下调，出口企业可能获得成本和订单支持，实际受益取决于原产地规则。',impacts:[['工业',.055,.11],['汽车',.035,.085],['消费',.018,.045]],index:[.006,.018]},
+ {tier:'policy',title:'大型经济体对进口电池与电动车提高关税',detail:'新的关税安排增加跨境整车和电池成本，企业开始调整供应链布局、终端售价和区域生产计划。',impacts:[['汽车',-.085,-.15],['工业',-.025,-.06],['能源',.018,.055]],index:[-.015,-.005]},
+ {tier:'policy',title:'数字平台竞争规则正式落地，限制部分自营与流量安排',detail:'监管机构公布平台竞争规则，要求调整自营排序、数据使用和商家收费安排，平台企业需要更新产品及商业流程。',impacts:[['电商',-.075,-.13],['科技',-.035,-.085],['传媒',-.025,-.065]],index:[-.015,-.004]},
+ {tier:'policy',title:'央行意外加息，融资成本与估值假设同步调整',detail:'货币政策决定超出市场此前预期，贷款和债券融资成本重新定价，投资者下调高杠杆企业和远期现金流资产的估值。',impacts:[['科技',-.075,-.135],['消费',-.035,-.075],['零售',-.03,-.065],['金融',-.008,-.035]],index:[-.025,-.009]},
+ {tier:'policy',title:'财政预算削减公共采购，政府项目重新排期',detail:'新预算压缩部分公共工程和设备采购支出，承包商需要重新安排人员、材料和项目现金流。',impacts:[['工业',-.07,-.13],['能源',-.035,-.08],['金融',-.012,-.04]],index:[-.014,-.004]},
+ {tier:'policy',title:'监管部门提高银行资本与流动性要求',detail:'新的审慎监管规则提高部分金融业务的资本占用和流动性缓冲要求，银行需要重新评估资产扩张、分红及信贷投放。',impacts:[['金融',-.085,-.15],['工业',-.012,-.04],['消费',-.008,-.03]],index:[-.018,-.006]},
+ {tier:'policy',title:'政府推出大规模电网与储能基础设施投资计划',detail:'新政策安排公共资金和长期采购合同用于电网改造、储能建设与能源效率提升，相关项目将分阶段招标。',impacts:[['能源',.095,.17],['工业',.055,.11],['半导体',.025,.065]],index:[.008,.022]},
+ {tier:'policy',title:'药品支付与医保报销目录收紧，部分产品定价承压',detail:'新的支付规则降低部分药品和医疗服务的可报销价格，企业需要重新测算产品组合、渠道折扣和研发回报。',impacts:[['医疗',-.09,-.16],['消费',-.004,-.016]],index:[-.008,-.002]},
+ {tier:'policy',title:'碳排放约束提前实施，高排放生产设施面临改造支出',detail:'监管机构提前实施排放标准，部分生产商需要增加环保设备投入、购买配额或调整产能，低碳设备需求则可能上升。',impacts:[['工业',-.065,-.12],['能源',-.045,-.1],['汽车',-.018,-.05]],index:[-.016,-.005]},
+ {tier:'policy',title:'政府取消部分新能源项目补贴，项目收益模型重估',detail:'财政部门调整补贴范围和申请条件，部分项目需要重新核算内部收益率和融资计划，具备成本优势的企业受到的影响较小。',impacts:[['能源',-.085,-.15],['汽车',-.045,-.095],['工业',-.012,-.035]],index:[-.013,-.004]},
+ {tier:'policy',title:'政府扩大公共卫生采购，医疗设备招标需求增加',detail:'公共卫生预算增加设备更新和药品储备采购，医院及地区医疗机构将分批启动招标，供应商需要满足交付与认证要求。',impacts:[['医疗',.10,.18],['工业',.012,.035]],index:[.004,.012]},
+ {tier:'policy',title:'竞争监管机构批准大型并购交易并附加资产剥离条件',detail:'监管机构批准交易但要求出售部分业务和维持开放接口，交易双方需要调整整合计划，潜在竞争者也可能获得资产和客户机会。',impacts:[['金融',.008,.03],['科技',.025,.075],['传媒',.012,.04]],index:[.002,.009]},
+ {tier:'policy',title:'数据跨境规则收紧，云服务商调整区域基础设施',detail:'新规提高数据本地化、审计和客户授权要求，跨国服务商需要增加区域基础设施投入并重谈部分企业客户合同。',impacts:[['科技',-.055,-.11],['金融',-.018,-.05],['电商',-.012,-.04]],index:[-.012,-.003]},
+ {tier:'policy',title:'关键矿产出口配额收紧，电池与工业供应链重新定价',detail:'主要资源供应国调整出口配额和许可安排，电池材料及精密制造企业需要重新确认长期采购价格和替代来源。',impacts:[['汽车',-.075,-.14],['工业',-.045,-.095],['能源',.035,.09]],index:[-.014,-.004]},
+ {tier:'windfall',title:'新一代AI推理架构大幅降低商业部署成本',detail:'多家大型客户验证新架构后开始提高部署预算，算力需求从训练扩展至企业日常推理，供应链订单预期快速上修。',impacts:[['科技',.12,.21],['半导体',.11,.20],['工业',.035,.085]],index:[.012,.032]},
+ {tier:'windfall',title:'固态电池完成大规模量产验证，汽车厂商启动采购',detail:'供应商公布关键工艺通过量产验证，多家整车企业进入样品导入和采购谈判阶段，商业化节奏仍取决于良率和成本。',impacts:[['汽车',.12,.22],['能源',.10,.19],['工业',.035,.08]],index:[.009,.026]},
+ {tier:'windfall',title:'重大疾病新疗法公布突破性临床结果',detail:'研究机构公布关键临床终点达到预设标准，监管沟通和后续试验计划受到关注，研发企业的商业化预期明显变化。',impacts:[['医疗',.14,.24]],index:[.002,.009]},
+ {tier:'windfall',title:'大型云服务商宣布多年期数据中心扩建计划',detail:'云服务商公布跨区域基础设施扩建预算，服务器、芯片、电力设备和冷却系统供应商开始获得新的询价和项目机会。',impacts:[['科技',.09,.16],['半导体',.08,.15],['工业',.045,.10],['能源',.025,.065]],index:[.008,.022]},
+ {tier:'windfall',title:'主要竞争者退出市场，行业订单向剩余供应商集中',detail:'一家大型竞争者停止部分核心业务并处置资产，客户开始寻找替代供应商，份额重新分配仍取决于承接企业的交付能力。',impacts:[['工业',.07,.14],['汽车',.055,.12],['零售',.045,.10],['科技',.025,.07]],index:[.004,.014]},
+ {tier:'windfall',title:'新型储能系统通过电网级连续运行测试',detail:'独立测试结果显示新储能方案达到商业运行要求，多家公用事业和工业客户启动项目评估，订单转化仍需等待正式招标。',impacts:[['能源',.11,.20],['工业',.045,.10],['半导体',.025,.065]],index:[.006,.018]},
+ {tier:'sporadic',title:'主要客户突然推迟付款并要求重新协商合同',detail:'一家重要客户因内部融资安排变化推迟付款，公司需要评估应收账款、信用额度和后续交付条件。',impacts:[['金融',-.025,-.065],['工业',-.015,-.045],['科技',-.012,-.035]],index:[-.006,.001]},
+ {tier:'sporadic',title:'关键制造基地发生局部事故并暂停部分生产线',detail:'工厂一处设备区域发生事故，企业启动安全检查并暂停相关产线，其他生产单元是否受影响仍需调查。',impacts:[['工业',-.045,-.085],['汽车',-.025,-.055]],index:[-.006,-.001]},
+ {tier:'policy',title:'主权债务重组谈判破裂，银行与企业融资风险上升',detail:'政府债务重组谈判未能达成一致，债券估值、银行资产质量和企业外部融资条件面临重新评估。',impacts:[['金融',-.12,-.20],['工业',-.045,-.10],['消费',-.03,-.075]],index:[-.045,-.018]},
+ {tier:'policy',title:'国际能源运输限制扩大，能源进口成本持续上升',detail:'重要运输与结算安排受限，能源进口商开始寻找替代来源，保险、运费和库存融资成本同步上升。',impacts:[['能源',.12,.22],['工业',-.075,-.14],['消费',-.035,-.085],['零售',-.025,-.065]],index:[-.035,-.012]}
+];
+macroEventScenarios.push(...macroExtendedPrototypes);
+macroExtendedPrototypes.forEach((base,bi)=>{
+ macroRegions.forEach((region,ri)=>macroPhases.forEach((phase,pi)=>{
+  const factor=macroIntensity[(ri*3+pi+bi)%macroIntensity.length];
+  macroEventScenarios.push({
+   title:region+'：'+phase+'——'+base.title,
+   detail:base.detail+' 本次情景位于'+region+'，当前处于'+phase+'；实际影响取决于企业的收入地域、合同期限、供应商集中度和融资结构。',
+   impacts:base.impacts.map(([sector,low,high])=>[sector,low*factor,high*factor]),
+   index:base.index.map(v=>v*factor),
+   tier:base.tier
+  });
+ }));
+});
+
 function companyStatementFor(sector,relief){
  const sets={
  '科技':[['公司称核心云服务运行稳定，已完成容量扩容并与主要客户确认交付计划。','管理层表示研发与基础设施预算暂不调整，客户续约情况符合内部预期。'],['公司承认部分客户正在重新评估采购节奏，将按季度审查云资源与人员成本。','公司正在排查服务延迟问题，受影响客户将收到后续进展通知。']],
@@ -1056,6 +1097,26 @@ const companyRoutineScenarios=[
  {headline:'客户回款周期略有拉长，财务团队加强跟进',cause:'部分企业客户延后付款审批，行业现金流管理趋于谨慎。',inside:'财务部门增加逾期账款提醒，并与销售团队逐笔核对交付凭证。',statement:'公司称目前没有大额坏账确认，正在按流程管理应收账款。',bias:-1}
 ];
 // 公司经营底稿扩展为多场景组合：经营周期 × 业务阶段。
+companyRoutineScenarios.push(
+ {sectors:['科技','电商','金融'],headline:'核心软件版本更新后出现兼容性问题',cause:'部分企业客户在升级后报告旧版接口无法按原配置正常运行。',inside:'产品平台主管已暂停自动升级，工程团队发布临时补丁并逐一联系受影响客户，客户支持中心登记问题清单。',statement:'公司表示，现阶段未发现数据丢失证据，后续修复范围以技术核查结果为准。',bias:-1},
+ {sectors:['科技','半导体'],headline:'公司与高校实验室签署联合研发协议',cause:'公司希望缩短新技术从实验室验证到产品化的周期。',inside:'研发负责人已确认项目分工、知识产权归属及阶段验收节点，首批研究人员已开始进行样品测试。',statement:'公司称协议不包含最低采购承诺，商业化仍取决于后续验证。',bias:1},
+ {sectors:['半导体','汽车','工业'],headline:'关键原材料供应商进入破产重整程序',cause:'一家长期供应关键材料的上游企业向法院申请重整，现有合同履约出现不确定性。',inside:'采购负责人已启动替代供应商审核，生产部门重新核对安全库存，法务团队正在确认预付款和未交付订单的处理方式。',statement:'公司表示目前生产尚未全面中断，但部分新订单交付时间可能调整。',bias:-1},
+ {sectors:['汽车','工业'],headline:'主要生产基地发生短时停电并完成复产检查',cause:'区域电力设施故障导致工厂部分生产线短时停机。',inside:'运营负责人已安排设备复位和在制品检查，质量部门对停机期间的产品批次追加抽检，夜班产能逐步恢复。',statement:'公司称未确认重大设备损坏，具体产量影响仍在统计。',bias:0},
+ {sectors:['金融','电商','科技'],headline:'支付合作方调整结算周期',cause:'第三方支付服务商更新商户结算规则，部分交易资金到账时间发生变化。',inside:'财务负责人已逐项核对结算账户，资金管理团队调整短期现金安排，并与服务商协商过渡期。',statement:'公司表示支付服务仍可使用，结算变化不会改变已完成交易的有效性。',bias:-1},
+ {sectors:['消费','零售','电商'],headline:'重点产品因包装标识问题暂停新批次销售',cause:'质检部门发现部分包装信息与最新标签规范不一致。',inside:'质量负责人已通知渠道暂缓销售相关批次，仓储部门隔离库存，法务和产品团队正在准备更正标签。',statement:'公司称目前未发现产品本身存在质量缺陷，恢复销售时间取决于复核结果。',bias:-1},
+ {sectors:['医疗'],headline:'研发项目获得监管部门开展下一阶段试验的许可',cause:'监管机构完成申报资料审查，同意公司按修订方案推进下一阶段临床研究。',inside:'医学事务负责人已组织研究中心更新方案和受试者招募计划，数据团队同步调整监测流程。',statement:'公司表示许可不代表疗效已获确认，研究结果仍存在不确定性。',bias:1},
+ {sectors:['医疗'],headline:'临床研究中心暂停入组并复核受试者资料',cause:'研究团队发现部分病例记录需要补充核对，决定暂缓新增受试者入组。',inside:'临床运营负责人已通知研究中心保存原始记录，数据管理团队逐项复核并向伦理委员会提交说明。',statement:'公司称目前尚未得出安全性或有效性结论，项目时间表可能相应调整。',bias:-1},
+ {sectors:['金融'],headline:'银行完成一笔中长期债务再融资',cause:'公司与贷款机构完成债务展期及利率条款谈判。',inside:'财务负责人已签署新的融资文件，资金部门按约定偿还到期部分债务，并更新未来数期的现金流计划。',statement:'公司表示本次安排主要用于平滑到期结构，不代表新增业务投资已经启动。',bias:1},
+ {sectors:['金融'],headline:'监管部门要求补充提交风险管理报告',cause:'金融监管机构在例行检查后要求公司补充部分授信和流动性资料。',inside:'风险负责人已召集信贷、资金和合规团队整理数据，部分新授信申请暂时转入人工复核。',statement:'公司表示正在配合监管要求，目前未收到正式处罚决定。',bias:0},
+ {sectors:['能源','工业'],headline:'大型能源设备完成现场验收并进入商业运行',cause:'客户完成对公司交付设备的性能和安全验收。',inside:'项目负责人已签署验收文件，运维团队接管现场服务，财务部门根据合同节点准备开具阶段性结算文件。',statement:'公司称后续收入将按合同和实际运维服务进度确认。',bias:1},
+ {sectors:['能源'],headline:'发电设施因安全检查临时降低运行负荷',cause:'例行检查发现部分设备参数偏离内部运行标准。',inside:'运营负责人已安排检修人员更换部件，并向调度方提交临时运行计划，安全部门负责复核复机条件。',statement:'公司表示目前没有确认重大事故，恢复满负荷运行时间取决于检查结果。',bias:-1},
+ {sectors:['传媒','科技'],headline:'核心内容版权方要求重新协商授权费用',cause:'主要内容供应商在续约前提出调整授权价格和分发范围。',inside:'内容采购负责人已暂停新增授权承诺，法务团队核对现有合同条款，编辑部门准备替代内容排期。',statement:'公司称现有已授权内容仍按合同提供，续约谈判尚未达成最终协议。',bias:-1},
+ {sectors:['传媒','电商','消费'],headline:'广告客户提前续签下一期推广合同',cause:'数家长期广告客户在本期投放结束前确认延续合作。',inside:'商务负责人已确认初步排期，广告运营团队正在根据预算和受众情况重新分配展示资源。',statement:'公司表示最终收入以正式合同及实际投放量为准。',bias:1},
+ {headline:'首席运营官提出离职，董事会启动继任安排',cause:'公司公告现任首席运营官因个人原因提出辞任。',inside:'董事会已成立临时管理小组，现有区域负责人暂时接管日常审批和交付协调，继任人选尚在评估。',statement:'公司表示核心业务继续正常运行，相关任命将另行公告。',bias:-1},
+ {headline:'外部审计机构要求公司补充核对部分收入确认凭证',cause:'年度审计过程中，审计机构对部分项目的验收文件提出补充要求。',inside:'财务负责人已暂停相关项目的最终结账处理，业务部门逐项补齐交付和客户确认资料。',statement:'公司称目前尚未确认需要重述财务报表，最终结论以审计程序完成后的披露为准。',bias:-1},
+ {headline:'公司完成一项专利授权并收到首笔许可费用',cause:'公司与外部合作方签署技术许可合同，授权使用一项已获批专利。',inside:'知识产权负责人完成许可范围登记，财务部门已确认首笔款项到账，技术团队将按合同提供必要支持。',statement:'公司表示后续收入取决于合同约定的里程碑和合作方实际使用情况。',bias:1},
+ {headline:'重要经销商要求延长付款期限',cause:'一家主要渠道合作方提出调整账期以应对自身库存和现金流压力。',inside:'财务负责人已暂停提高该客户信用额度，销售团队重新核对库存、回款记录和后续采购计划。',statement:'公司表示现有供货安排将根据付款保障情况逐步调整。',bias:-1}
+);
 const routineBaseScenarios=companyRoutineScenarios.slice();
 const routineContexts=['季度结算窗口','旺季备货周期','大型客户招标期','供应商年度续约','产品版本切换','跨境物流高峰','监管抽查周期','资本开支审批期'];
 const routineStages=[
@@ -1128,6 +1189,59 @@ function triggerMarketCycle(bullish){
   :'市场进入持续性风险偏好下行阶段。股票先出现同步回落，随后在接下来 20～60 个模拟交易日受到持续卖压影响。高杠杆账户更容易触发维持保证金、强制平仓甚至穿仓。';
  pushEvent('市场周期',bullish?'macro':'black',title,detail+' 初始全市场冲击 '+signedPct(initialMove)+'；本轮持续 '+durationDays+' 个模拟交易日。牛市每模拟年启动概率 20%，熊市 12%。');
 }
+const sporadicCompanyEvents=[
+ {bias:1,headline:'公司获得多年期核心客户供应资格',cause:'客户完成供应商年度评估后，将公司列入下一阶段的核心供应商名单。',inside:'商务负责人已完成资质确认，运营团队正在核对可交付产能，采购部门同步锁定关键物料。',statement:'公司表示，供应商资格不等于最低采购保证，具体订单仍以客户采购单为准。',impact:{duration:28,demandPct:.045,growthDelta:.0018}},
+ {bias:1,headline:'竞争对手工厂停产，客户临时转向公司采购',cause:'同行企业因设备问题暂停部分生产，数家客户向公司询问替代供应安排。',inside:'销售负责人已启动客户需求核查，工厂评估剩余产能并安排样品验证，交付团队优先处理已签署合同。',statement:'公司称不会在未完成质量验证前承诺全部转单数量。',impact:{duration:22,demandPct:.055,growthDelta:.002}},
+ {bias:1,headline:'公司核心产品取得重要行业认证',cause:'独立认证机构完成审核并向公司发出正式认证文件。',inside:'研发和质量团队已完成技术资料归档，销售部门开始向此前等待认证的客户更新产品状态。',statement:'公司表示认证有望扩大可参与项目范围，但订单转化仍需时间。',impact:{duration:26,demandPct:.04,growthDelta:.0015}},
+ {bias:1,headline:'公司成功收回一笔长期逾期应收账款',cause:'一家此前延迟付款的企业客户完成欠款结算。',inside:'财务负责人确认款项到账，法务部门关闭相关追偿程序，销售团队重新评估该客户后续信用额度。',statement:'公司表示本次回款改善现金流，但不会立即放宽信用政策。',impact:{duration:18,collectionDelta:.025}},
+ {bias:-1,headline:'核心供应商突然进入破产程序',cause:'公司收到供应商停止履约通知，该供应商此前承担部分关键零部件供货。',inside:'采购负责人已启动替代供应商审查，工厂重新核对库存并调整部分产品排产，财务团队核实预付款风险。',statement:'公司表示目前仍可维持部分生产，但交付计划存在调整可能。',impact:{duration:32,demandPct:-.055,cogsRateDelta:.025,oneOffExpenseRate:.001}},
+ {bias:-1,headline:'主要客户宣布破产保护，未结算款项面临风险',cause:'一家重要客户向法院申请破产保护，涉及公司部分应收账款和未完成订单。',inside:'财务负责人已冻结该客户新增信用额度，法务团队登记债权，销售部门暂停新增赊销并重新分配产能。',statement:'公司称目前尚未确认最终可回收金额，相关风险将在后续财务报告中评估。',impact:{duration:35,collectionDelta:-.08,demandPct:-.04,oneOffExpenseRate:.002}},
+ {bias:-1,headline:'公司收到重大产品诉讼通知',cause:'数名客户就产品使用问题提起诉讼，案件进入初步程序。',inside:'法务负责人已委托外部律师审查诉状和合同记录，质量部门同步保全相关批次资料。',statement:'公司表示将依法应诉，目前无法判断诉讼结果及潜在赔偿金额。',impact:{duration:28,sgaPct:.06,oneOffExpenseRate:.002}},
+ {bias:-1,headline:'财务负责人辞任，审计委员会启动专项复核',cause:'公司公告财务负责人因个人原因辞任，审计委员会同时要求复核部分财务流程。',inside:'董事会已指定临时负责人接管报告审批，审计团队正在核对收入确认、采购付款和关联方披露资料。',statement:'公司表示目前没有确认财务造假，复核结果将按规定披露。',impact:{duration:30,sgaPct:.06,oneOffExpenseRate:.0015}},
+ {bias:-1,headline:'产品安全检查发现缺陷，监管机构要求暂停销售',cause:'监管检查发现一批产品存在需要进一步验证的安全隐患。',inside:'质量负责人已通知渠道停止销售相关批次，仓储部门隔离库存，售后团队启动客户通知和退换货登记。',statement:'公司表示正在配合监管调查，尚未确定最终召回范围。',impact:{duration:34,demandPct:-.065,sgaPct:.08,oneOffExpenseRate:.003}},
+ {bias:-1,headline:'工厂发生严重设备故障，交付计划受到影响',cause:'核心生产设备出现非计划停机，维修团队未能在原定维护窗口内完成修复。',inside:'运营负责人已调配备用产线，采购部门加急确认替代零件，销售团队逐一通知可能延迟的客户。',statement:'公司称正在评估停产期间的产量损失和额外维修费用。',impact:{duration:26,demandPct:-.045,cogsRateDelta:.018,oneOffExpenseRate:.002}},
+ {bias:0,headline:'董事会批准分拆非核心业务进行独立评估',cause:'董事会要求管理层研究非核心业务独立运营或出售的可行性。',inside:'战略部门已聘请顾问整理资产、员工和客户合同清单，财务团队开始评估不同交易结构。',statement:'公司表示目前没有作出出售决定，也没有确定交易时间表。',impact:{duration:22,sgaPct:.025,oneOffExpenseRate:.0006}},
+ {bias:0,headline:'公司收到潜在收购方的非约束性报价',cause:'一家外部投资者提交初步报价，建议对公司部分业务开展尽职调查。',inside:'董事会已要求独立顾问评估报价条件，管理层暂时没有授权签署正式交易文件。',statement:'公司表示相关接触仍处于初步阶段，不能保证最终达成交易。',impact:{duration:18,sgaPct:.012}},
+ {bias:0,headline:'公司调整年度资本开支优先级',cause:'管理层重新审视现有项目进度、融资成本和设备利用率。',inside:'财务负责人要求各部门重新提交投资回报测算，部分非紧急设备采购延后审批。',statement:'公司表示核心维护和已签约项目不受影响。',impact:{duration:20,capexPct:-.12,sgaPct:-.01}},
+ {bias:1,headline:'公司赢得关键专利侵权诉讼',cause:'法院就一项核心技术专利争议作出有利于公司的阶段性裁决。',inside:'法务负责人已与外部律师确认裁决范围，知识产权团队开始评估许可谈判和后续执行安排。',statement:'公司表示裁决尚可能进入后续程序，暂不将潜在许可收入计入业绩指引。',impact:{duration:22,sgaPct:.015}},
+ {bias:-1,headline:'公司核心软件遭遇数据泄露事件',cause:'公司发现部分客户数据可能被未经授权访问，事件正在调查。',inside:'信息安全负责人已隔离相关系统、启动取证并通知受影响客户，法务团队同步评估监管报告义务。',statement:'公司称目前尚未完成影响范围核实，将根据调查结果更新信息。',impact:{duration:30,demandPct:-.055,sgaPct:.07,oneOffExpenseRate:.0025}},
+ {bias:0,headline:'公司与员工代表就新薪酬协议展开谈判',cause:'员工代表提出调整部分岗位薪酬和排班制度的要求。',inside:'人力资源负责人已安排谈判小组核算成本，业务部门准备不同排班方案，现有生产暂未中断。',statement:'公司表示谈判仍在进行，尚未形成新的薪酬承诺。',impact:{duration:20,payrollPct:.018,sgaPct:.012}},
+ {bias:1,headline:'主要经销商提前完成季度回款',cause:'区域经销商在促销周期结束后提前结清部分应付款项。',inside:'财务负责人确认资金到账，销售团队据此恢复部分正常信用额度，并更新下一轮补货计划。',statement:'公司称提前回款改善短期资金安排，但后续授信仍按客户信用记录管理。',impact:{duration:18,collectionDelta:.04,demandPct:.015}},
+ {bias:-1,headline:'主要客户对交付质量提出索赔要求',cause:'客户验收后发现部分设备未达到合同约定的性能指标。',inside:'质量负责人已派驻工程师现场复测，法务团队核查合同违约条款，财务部门暂缓确认相关尾款。',statement:'公司表示正在与客户协商整改方案，索赔金额尚未确定。',impact:{duration:25,demandPct:-.035,sgaPct:.05,oneOffExpenseRate:.0015}}
+];
+function triggerSporadicCompanyEvent(){
+ const x=randomStock();ensureCompanyIdentity(x);
+ const e=sporadicCompanyEvents[Math.floor(Math.random()*sporadicCompanyEvents.length)];
+ const sentiment=e.bias>0?'正向消息':e.bias<0?'负面消息':'中性消息';
+ applyNewsMarketReaction(x,sentiment,.045,.065,8,16,'sporadic');
+ registerOperatingEvent(x,{label:e.headline,category:'sporadic',duration:e.impact.duration,demandPct:e.impact.demandPct,cogsRateDelta:e.impact.cogsRateDelta,sgaPct:e.impact.sgaPct,payrollPct:e.impact.payrollPct,collectionDelta:e.impact.collectionDelta,capexPct:e.impact.capexPct,growthDelta:e.impact.growthDelta,oneOffExpenseRate:e.impact.oneOffExpenseRate});
+ pushStockNews(x,'偶发性公司事件','sporadic',x.name+'：'+e.headline,buildCompanyNewsNarrative(x,e),sentiment);
+}
+const historicalMarketScenarios=[
+ {mode:'crash',title:'全球信贷市场出现连锁流动性危机',detail:'多个重要金融机构同时收紧融资安排，短期资金市场流动性下降，企业再融资和银行间交易受到冲击。',winners:['能源'],losers:['金融','工业','科技','消费','零售'],market:[-.16,-.11]},
+ {mode:'crash',title:'全球公共卫生紧急事件升级，跨境活动大范围受限',detail:'多国启动公共卫生应急措施，国际旅行、线下消费和部分工厂运营受到限制，医疗采购及线上服务需求上升。',winners:['医疗','电商'],losers:['工业','消费','零售','汽车'],market:[-.16,-.105]},
+ {mode:'crash',title:'重大地缘冲突导致能源运输与保险市场中断',detail:'主要能源运输路线面临长期不确定性，保险费率和原油运输成本急升，企业重新评估供应安全与库存策略。',winners:['能源'],losers:['工业','消费','零售','汽车'],market:[-.15,-.10]},
+ {mode:'crash',title:'主权债务危机扩散至多家大型银行',detail:'政府融资和银行资产质量同时受到质疑，市场担忧存款流动、信贷供应及跨境支付体系的稳定性。',winners:[],losers:['金融','工业','科技','消费'],market:[-.19,-.13]},
+ {mode:'crash',title:'全球关键支付与云基础设施发生系统性网络攻击',detail:'跨区域支付清算、身份验证和云服务出现长时间故障，企业启动业务连续性预案，监管机构要求全面调查。',winners:['科技'],losers:['金融','电商','传媒','零售'],market:[-.14,-.095]},
+ {mode:'boom',title:'通用人工智能技术实现跨行业规模化商业应用',detail:'一项关键技术突破显著降低企业部署成本，多个行业开始启动正式采购计划，市场重新评估软件、芯片和自动化设备需求。',winners:['科技','半导体','工业'],losers:['传媒'],market:[.045,.075]},
+ {mode:'boom',title:'新一代储能与电池技术通过大规模商业化验证',detail:'独立测试和首批商业项目表明新技术具备规模化运行条件，电网运营商和整车企业开始评估长期采购。',winners:['能源','汽车','半导体'],losers:[],market:[.035,.065]},
+ {mode:'boom',title:'突破性疗法取得重大临床成果并进入申报阶段',detail:'一项新疗法在关键临床研究中达到预设终点，企业开始与监管机构沟通上市申请和生产能力要求。',winners:['医疗'],losers:[],market:[.02,.045]}
+];
+function triggerHistoricalMarketEvent(){
+ const e=historicalMarketScenarios[Math.floor(Math.random()*historicalMarketScenarios.length)],isBoom=e.mode==='boom';
+ const marketMove=e.market[0]+Math.random()*(e.market[1]-e.market[0]);
+ s.index=Math.max(250,s.index*(1+marketMove));queueEventPricePath(s,'marketPriceShocks',marketMove,'historical');
+ s.stocks.forEach(x=>{
+  x.prev=x.price;
+  const winner=e.winners.includes(x.sector),loser=e.losers.includes(x.sector);
+  let move;
+  if(isBoom)move=winner?.12+Math.random()*.10:.018+Math.random()*.055;
+  else if(winner)move=.07+Math.random()*.08;
+  else move=marketMove*(.72+Math.random()*.48)*(loser?1.12:1);
+  x.price=Math.max(.5,x.price*(1+move));queueEventPricePath(x,'eventPriceShocks',move,'historical');
+ });
+ pushEvent('历史级冲击',isBoom?'macro':'black',e.title,e.detail+' 该事件被设定为低频、跨市场的结构性冲击，后续价格路径将经历持续调整与部分修复。');
+}
 function eventChancePerSimYear(expectedEvents){
  return 1-Math.exp(-Math.max(0,expectedEvents)/(240*273));
 }
@@ -1138,7 +1252,7 @@ function rollMarketEvent(){
   if(cycleDraw<bullProbability){triggerMarketCycle(true);return}
   if(cycleDraw<bullProbability+bearProbability){triggerMarketCycle(false);return}
  }
- const rates=[['ipo',12],['viral',6],['macro',24],['circuit',.15],['limit',4],['black',1],['major',18],['earnings',30],['routine',180],['ordinary',120]];
+ const rates=[['ipo',12],['viral',6],['macro',24],['circuit',.15],['limit',4],['historical',.12],['black',.55],['sporadic',12],['major',18],['earnings',30],['routine',180],['ordinary',120]];
  let draw=Math.random();
  for(const [kind,annualCount] of rates){
   const p=eventChancePerSimYear(annualCount);
@@ -1146,6 +1260,8 @@ function rollMarketEvent(){
   if(kind==='ipo'){listNewCompany();return}
   if(kind==='viral'){triggerViralShock();return}
   if(kind==='macro'){triggerMacroEvent();return}
+  if(kind==='historical'){triggerHistoricalMarketEvent();return}
+  if(kind==='sporadic'){triggerSporadicCompanyEvent();return}
   if(kind==='circuit'){
    const drop=.07+Math.random()*.02;s.index*=1-drop;
    s.stocks.forEach(x=>{x.prev=x.price;x.price=Math.max(.5,x.price*(1-drop*(.72+Math.random()*.45)))});
@@ -1157,11 +1273,11 @@ function rollMarketEvent(){
    pushEvent('个股临时停牌','extreme',x.name+'：交易临时暂停','该公司股票因异常交易情况被暂停交易。交易所正在核查相关情况，复牌安排将另行通知。');return;
   }
   if(kind==='black'){
-   const drop=.025+Math.random()*.035;s.index*=1-drop;
-   s.stocks.forEach(x=>{x.prev=x.price;x.price=Math.max(.5,x.price*(1-drop*(.65+Math.random()*.55)))});
-   const events=['国际信用市场出现突发风险','大型金融机构面临流动性压力','重要国际航运通道发生中断','重大地缘局势出现升级','极端天气影响多个主要生产区域','跨境支付与融资渠道出现异常'];
+   const drop=.05+Math.random()*.04;s.index*=1-drop;queueEventPricePath(s,'marketPriceShocks',-drop,'policy');
+   s.stocks.forEach(x=>{x.prev=x.price;const actual=-drop*(.62+Math.random()*.58);x.price=Math.max(.5,x.price*(1+actual));queueEventPricePath(x,'eventPriceShocks',actual,'policy')});
+   const events=['国际融资环境突然收紧','全球航运保险费用急升','大型银行下调部分企业授信额度','关键原材料供应出现持续中断','跨境网络服务发生大范围故障','主要经济体政策不确定性快速上升'];
    const title=events[Math.floor(Math.random()*events.length)];
-   pushEvent('重大市场事件','black',title,'相关情况仍在发展，金融机构与企业正在评估潜在影响。现阶段尚无完整信息可供判断，投资者应留意主管机构及相关企业后续发布的正式公告。');return;
+   pushEvent('系统性风险事件','black',title,'市场风险偏好明显下降，企业和金融机构开始重新评估融资、供应链及现金流安排。后续影响将随政策回应和实际经营数据逐步显现。');return;
   }
   if(kind==='major'){
    const x=randomStock();ensureCompanyIdentity(x);
@@ -1235,7 +1351,7 @@ function tick(){
     const regime=s.marketRegime&&s.marketRegime.remainingTicks>0?s.marketRegime:null;
     const regimeDrift=regime?regime.driftPerTick:0;
     // 每个模拟交易日依照历史方向概率和收益分布抽样，再将日收益拆分至盘中。
-    s.index*=Math.exp(marketLogMove+regimeDrift*.8);
+    s.index*=Math.exp(marketLogMove+regimeDrift*.8+consumeEventPricePath(s,'marketPriceShocks'));
     s.stocks.forEach(x=>{
       x.prev=x.price;
       if((x.haltTicks||0)>0){x.haltTicks--;return}
@@ -1246,7 +1362,8 @@ function tick(){
       if((x.momentumTicks||0)>0)x.momentumTicks--;
       // 基本面估值提供有限、缓慢的方向性机会，而不是把价格强行拉回目标价。
       const fairTarget=Number(x.fin&&x.fin.valuation&&x.fin.valuation.targetPrice),fundamentalDrift=Number.isFinite(fairTarget)&&fairTarget>0?financeClamp(Math.log(fairTarget/x.price)*.000006,-.000025,.000025):0;
-      x.price=Math.max(.5,x.price*Math.exp(marketLogMove*.7+individualMove+followThrough+fundamentalDrift+regimeDrift));
+      const eventDrift=consumeEventPricePath(x,'eventPriceShocks');
+      x.price=Math.max(.5,x.price*Math.exp(marketLogMove*.7+individualMove+followThrough+fundamentalDrift+regimeDrift+eventDrift));
     });
     if(regime){
       regime.remainingTicks--;
