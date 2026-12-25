@@ -1154,6 +1154,15 @@ function sparkline(x){
   const positive=x.price>=(x.dayOpen||x.price);
   return '<svg class="spark" viewBox="0 0 90 30" aria-label="当日固定时间轴价格走势"><line x1="1" y1="27" x2="87" y2="27" stroke="#edf0f3"/><polyline points="'+pts+'" fill="none" stroke="'+(positive?'#d83252':'#079b69')+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 }
+function intradayVolumeSvg(volumes,prices){
+ const a=Array.isArray(volumes)&&volumes.length?volumes:[0],p=Array.isArray(prices)?prices:[],w=720,h=112,padL=58,padR=18,padT=8,padB=22;
+ const max=Math.max(1,...a.map(v=>Math.max(0,Number(v)||0))),step=(w-padL-padR)/a.length,bw=Math.max(1,step*.68);
+ const grid='<line x1="'+padL+'" y1="'+(h-padB)+'" x2="'+(w-padR)+'" y2="'+(h-padB)+'" stroke="currentColor" opacity=".2"/>';
+ const bars=a.map((v,i)=>{const n=Math.max(0,Number(v)||0),barH=n/max*(h-padT-padB),up=i===0||Number(p[i]||0)>=Number(p[i-1]||p[i]||0),color=up?'#d85b68':'#159568';return '<rect x="'+(padL+i*step+(step-bw)/2).toFixed(2)+'" y="'+(h-padB-barH).toFixed(2)+'" width="'+bw.toFixed(2)+'" height="'+Math.max(n>0?1:0,barH).toFixed(2)+'" fill="'+color+'" opacity=".82"/>';}).join('');
+ const total=a.reduce((sum,v)=>sum+Math.max(0,Number(v)||0),0);
+ const compactTotal=total>=1e6?(total/1e6).toFixed(2)+'M':total>=1e3?(total/1e3).toFixed(1)+'K':Math.round(total).toLocaleString('en-US');
+ return '<div class="small muted" style="margin:8px 0 3px">成交量 VOL：'+compactTotal+' 股 · 每柱代表一次模拟报价区间</div><svg class="chart-svg" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="盘中成交量柱状图">'+grid+bars+'</svg>';
+}
 function lineChartSvg(values,dayOpen,range,vwapValues){
   const a=values.length?values:[dayOpen],w=720,h=250,padL=58,padR=18,padT=18,padB=34;
   let low,high,labels;
@@ -1291,7 +1300,7 @@ function updateDetail(){
     const volumes=Array.isArray(x.dayVolumeHistory)?x.dayVolumeHistory.slice(-chartValues.length):[];
     const vwap=Array.isArray(x.dayVwapHistory)?x.dayVwapHistory.slice(-chartValues.length):[];
     $('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange,vwap);
-    volumePanel.style.display='block';volumePanel.innerHTML=intradayVolumeSvg(volumes);
+    volumePanel.style.display='block';volumePanel.innerHTML=intradayVolumeSvg(volumes,chartValues);
    }else{volumePanel.style.display='none';volumePanel.innerHTML='';}
   }
   $('candleChart').innerHTML=candleChartSvg(x.candles);renderCommunity(x);renderStockNews(x);
@@ -3663,6 +3672,21 @@ function tick(){
     rollMarketEvent();
     s.marketResumePending=false;
   }
+  // Record one intraday price/volume observation per simulation tick.
+  s.stocks.forEach(x=>{
+    ensureDayFlowHistory(x);
+    const close=Number(x.price)||Number(x.dayOpen)||.01;
+    const cumulativeVolume=Math.max(0,Number(x.volumeToday)||0);
+    const tickVolume=Math.max(0,cumulativeVolume-(Number(x.lastChartVolumeTotal)||0));
+    x.lastChartVolumeTotal=cumulativeVolume;
+    const priorVolume=x.dayVolumeHistory.reduce((sum,v)=>sum+Math.max(0,Number(v)||0),0);
+    const priorVWAP=Number(x.dayVwapHistory[x.dayVwapHistory.length-1])||Number(x.dayOpen)||close;
+    const nextVWAP=tickVolume>0?(priorVWAP*priorVolume+close*tickVolume)/Math.max(1,priorVolume+tickVolume):priorVWAP;
+    x.dayHistory.push(close);x.dayVolumeHistory.push(tickVolume);x.dayVwapHistory.push(nextVWAP);
+    if(x.dayHistory.length>274)x.dayHistory.shift();
+    if(x.dayVolumeHistory.length>274)x.dayVolumeHistory.shift();
+    if(x.dayVwapHistory.length>274)x.dayVwapHistory.shift();
+  });
   enforceDailyMarketControls();
   processPendingOrders();
   s.dayTicks=(s.dayTicks||0)+1;
@@ -3698,16 +3722,7 @@ function tick(){
   s.stocks.forEach(x=>{
     const open=x.history[x.history.length-1]||x.prev,close=x.price,wick=close*.002*(.35+Math.random());
     x.history.push(close);if(x.history.length>120)x.history.shift();
-    if(!Array.isArray(x.dayHistory))x.dayHistory=[x.dayOpen||close];x.dayHistory.push(close);if(x.dayHistory.length>274)x.dayHistory.shift();
     ensureDayFlowHistory(x);
-    const cumulativeVolume=Math.max(0,Number(x.volumeToday)||0),tickVolume=Math.max(0,cumulativeVolume-(Number(x.lastChartVolumeTotal)||0));
-    x.lastChartVolumeTotal=cumulativeVolume;
-    const previousVWAP=Number(x.dayVwapHistory[x.dayVwapHistory.length-1])||Number(x.dayOpen)||close;
-    const previousVolume=x.dayVolumeHistory.reduce((sum,v)=>sum+Math.max(0,Number(v)||0),0);
-    const nextVWAP=(previousVWAP*previousVolume+close*tickVolume)/Math.max(1,previousVolume+tickVolume);
-    x.dayVolumeHistory.push(tickVolume);x.dayVwapHistory.push(nextVWAP);
-    if(x.dayVolumeHistory.length>274)x.dayVolumeHistory.shift();
-    if(x.dayVwapHistory.length>274)x.dayVwapHistory.shift();
     if(!(Number(s.marketHaltTicks)>0)&&!isCompanyPriceFrozen(x)&&!(Number(x.haltTicks)>0)&&!x.luldResumePending){
       if(!Array.isArray(x.intradayHistory))x.intradayHistory=[];
       x.intradayHistory.push(close);
