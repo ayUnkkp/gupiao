@@ -1180,7 +1180,9 @@ function renderDetailStats(x,change){
   ['总市值',compactMoney(marketCap),fmt(marketCap)],['流通市值',compactMoney(floatMarketCap),fmt(floatMarketCap)],['模拟市盈率',pe],
   ['总股本',compact(shares)],['流通股',compact(floatShares)],['估算日均成交量',compact(adv)+' 股'],
   ['模拟上日成交量',compact(lastVolume)+' 股'],['上日换手率',turnover.toFixed(2)+'%'],['量比',volumeRatio],
-  ['机构多头持仓比例',((Number(x.institutionalLongShares)||0)/Math.max(1,floatShares)*100).toFixed(2)+'%'],['空头持仓比例',((Number(x.shortInterestShares)||0)/Math.max(1,floatShares)*100).toFixed(2)+'%'],['空头回补天数',adv>0?((Number(x.shortInterestShares)||0)/adv).toFixed(2)+' 天':'—'],['融券年化费率',Number(x.shortBorrowRate||0).toFixed(2)+'%'],
+  ['股民持股比例',((Number(x.retailLongShares)||0)/Math.max(1,floatShares)*100).toFixed(2)+'%'],['机构持股比例',((Number(x.institutionalLongShares)||0)/Math.max(1,floatShares)*100).toFixed(2)+'%'],['空头持仓比例',((Number(x.shortInterestShares)||0)/Math.max(1,floatShares)*100).toFixed(2)+'%'],
+  ['上日股民净买入',compact(Number(x.lastRetailNetFlow)||0)+' 股'],['上日机构净买入',compact(Number(x.lastInstitutionalNetFlow)||0)+' 股'],['上日空头开仓 / 回补',compact(Number(x.lastShortOpened)||0)+' / '+compact(Number(x.lastShortCovered)||0)+' 股'],
+  ['空头回补天数',adv>0?((Number(x.shortInterestShares)||0)/adv).toFixed(2)+' 天':'—'],['融券年化费率',Number(x.shortBorrowRate||0).toFixed(2)+'%'],
   ['52周最高',fmt(yearHigh)],['52周最低',fmt(yearLow)],['Beta / 年化波动',Number(x.marketBeta||1).toFixed(2)+' / '+volatility]
  ];
  const stats=$('detailStats');
@@ -1726,6 +1728,7 @@ function applyCorporateSplit(x,ratio,direction,dayNumber){
  const oldShares=Number(x.sharesOutstanding)||Number(x.fin.sharesOutstanding)||1;
  x.sharesOutstanding=oldShares*shareMultiplier;x.fin.sharesOutstanding=x.sharesOutstanding;
  if(Number.isFinite(Number(x.freeFloatShares)))x.freeFloatShares*=shareMultiplier;
+ ['institutionalLongShares','retailLongShares','shortInterestShares','retailNetFlowToday','institutionalNetFlowToday','shortOpenedToday','shortCoveredToday','lastRetailNetFlow','lastInstitutionalNetFlow','lastShortOpened','lastShortCovered'].forEach(k=>{if(Number.isFinite(Number(x[k])))x[k]*=shareMultiplier;});
  if(Number.isFinite(Number(x.avgDailyVolume)))x.avgDailyVolume*=shareMultiplier;
  if(Number.isFinite(Number(x.volumeToday)))x.volumeToday*=shareMultiplier;
  if(Number.isFinite(Number(x.lastDailyVolume)))x.lastDailyVolume*=shareMultiplier;
@@ -3373,11 +3376,17 @@ function ensureMarketParticipants(x){
   const initialPct=financeClamp(.025+Number(x.annualVolatility||.25)*.10,.025,.16);
   x.shortInterestShares=floatShares*initialPct;
  }
+ if(!Number.isFinite(Number(x.institutionalLongShares))||x.institutionalLongShares<0)x.institutionalLongShares=floatShares*financeClamp(.22+Math.random()*.22,.15,.55);
+ if(!Number.isFinite(Number(x.retailLongShares))||x.retailLongShares<0)x.retailLongShares=floatShares*financeClamp(.20+Math.random()*.18,.12,.48);
+ const maxTrackedLong=floatShares*.94,tracked=(Number(x.institutionalLongShares)||0)+(Number(x.retailLongShares)||0);
+ if(tracked>maxTrackedLong&&tracked>0){
+  const scale=maxTrackedLong/tracked;
+  x.institutionalLongShares*=scale;x.retailLongShares*=scale;
+ }
  x.shortInterestShares=financeClamp(Number(x.shortInterestShares)||0,0,floatShares*.45);
- if(!Number.isFinite(Number(x.institutionalLongShares))||x.institutionalLongShares<0)x.institutionalLongShares=floatShares*financeClamp(.22+Math.random()*.22,.15,.65);
  if(!Number.isFinite(Number(x.marketFlowPressure)))x.marketFlowPressure=0;
  if(!Number.isFinite(Number(x.shortBorrowRate)))x.shortBorrowRate=financeClamp(.35+Number(x.annualVolatility||.25)*2.2+(1-Number(x.freeFloatPct||.6))*1.2,.15,18);
- if(!Number.isFinite(Number(x.marketParticipantVolume)))x.marketParticipantVolume=0;
+ ['marketParticipantVolume','retailNetFlowToday','institutionalNetFlowToday','shortOpenedToday','shortCoveredToday'].forEach(k=>{if(!Number.isFinite(Number(x[k])))x[k]=0});
 }
 function simulateMarketParticipants(x){
  ensureMarketParticipants(x);
@@ -3385,31 +3394,62 @@ function simulateMarketParticipants(x){
  const floatShares=Math.max(1,Number(x.freeFloatShares)||1);
  const tickVolume=Math.max(1,adv/273*(.45+Math.random()*1.10));
  const dayMove=(Number(x.price)||1)/Math.max(.01,Number(x.dayOpen)||Number(x.price)||1)-1;
- const shortPct=x.shortInterestShares/floatShares;
+ const targetPrice=Number(x.fin&&x.fin.valuation&&x.fin.valuation.targetPrice)||Number(x.price)||1;
+ const valuationSignal=financeClamp(Math.log(targetPrice/Math.max(.01,Number(x.price)||.01)),-1.2,1.2);
+ const qualitySignal=financeClamp((investorCompanyQuality(x)-50)/50,-1,1);
  const volatility=financeClamp(Number(x.annualVolatility)||.25,.10,.85);
- const squeezeRisk=shortPct>.07&&dayMove>.018?financeClamp((shortPct-.07)*5+dayMove*2,.05,.75):0;
- const shortOpenBias=financeClamp(.025+(1-shortPct)*.035+Math.max(0,-dayMove)*.08,.005,.12);
- const coverBias=financeClamp(.018+Math.max(0,dayMove)*.10+squeezeRisk*.16,.005,.30);
- const shortOpen=tickVolume*shortOpenBias*(.35+Math.random());
- const voluntaryCover=tickVolume*coverBias*(.35+Math.random());
- const forcedCover=tickVolume*squeezeRisk*(.12+Math.random()*.35);
- const netShortChange=shortOpen-voluntaryCover-forcedCover;
- x.shortInterestShares=financeClamp(x.shortInterestShares+netShortChange,0,floatShares*.45);
- const institutionalBuy=tickVolume*financeClamp(.20+(Number(x.marketFlowPressure)||0)*.08+Math.random()*.18,.04,.48);
- const institutionalSell=tickVolume*financeClamp(.20-(Number(x.marketFlowPressure)||0)*.08+Math.random()*.18,.04,.48);
- x.institutionalLongShares=financeClamp((Number(x.institutionalLongShares)||0)+institutionalBuy-institutionalSell,0,floatShares*.75);
- const netDemand=institutionalBuy-institutionalSell+voluntaryCover+forcedCover-shortOpen;
+ const shortPct=x.shortInterestShares/floatShares;
+
+ // Retail traders: a mix of momentum chasers and bargain-focused holders.
+ const retailSignal=financeClamp(dayMove*2.4+(Number(x.marketFlowPressure)||0)*.30+valuationSignal*.16,-1,1);
+ const retailBuyRate=financeClamp(.22+Math.max(0,retailSignal)*.16+Math.random()*.12,.06,.52);
+ const retailSellRate=financeClamp(.22+Math.max(0,-retailSignal)*.16+Math.random()*.12,.06,.52);
+ const retailBuy=tickVolume*retailBuyRate;
+ const retailSell=tickVolume*retailSellRate;
+ const retailNet=retailBuy-retailSell;
+
+ // Institutions: slower flows driven mainly by valuation, company quality and risk appetite.
+ const institutionalSignal=financeClamp(valuationSignal*.52+qualitySignal*.30+(Number(x.marketFlowPressure)||0)*.12+(Math.random()-.5)*.24,-1,1);
+ const institutionalBuyRate=financeClamp(.20+Math.max(0,institutionalSignal)*.18+Math.random()*.08,.05,.50);
+ const institutionalSellRate=financeClamp(.20+Math.max(0,-institutionalSignal)*.18+Math.random()*.08,.05,.50);
+ const institutionalBuy=tickVolume*institutionalBuyRate;
+ const institutionalSell=tickVolume*institutionalSellRate;
+ const institutionalNet=institutionalBuy-institutionalSell;
+
+ // Hedge funds / short sellers: open more readily on weakness or rich valuations;
+ // cover on upward moves, falling short pressure or an expensive borrow.
+ const squeezeRisk=shortPct>.07&&dayMove>.012?financeClamp((shortPct-.07)*5+dayMove*2,.03,.75):0;
+ const shortOpenRate=financeClamp(.012+Math.max(0,-dayMove)*.055+Math.max(0,-valuationSignal)*.025+(Math.random()*.025),.005,.12);
+ const coverRate=financeClamp(.012+Math.max(0,dayMove)*.065+squeezeRisk*.15+Math.max(0,Number(x.shortBorrowRate)-4)*.002,.005,.28);
+ const shortOpen=Math.min(Math.max(0,floatShares*.45-x.shortInterestShares),tickVolume*shortOpenRate);
+ const voluntaryCover=Math.min(x.shortInterestShares+shortOpen,tickVolume*coverRate*(.5+Math.random()));
+ const forcedCover=Math.min(Math.max(0,x.shortInterestShares+shortOpen-voluntaryCover),tickVolume*squeezeRisk*(.10+Math.random()*.32));
+ x.shortInterestShares=financeClamp(x.shortInterestShares+shortOpen-voluntaryCover-forcedCover,0,floatShares*.45);
+
+ // Track approximate ownership by investor class without touching the player's own portfolio.
+ x.institutionalLongShares=Math.max(0,(Number(x.institutionalLongShares)||0)+institutionalNet);
+ x.retailLongShares=Math.max(0,(Number(x.retailLongShares)||0)+retailNet);
+ const longTotal=x.institutionalLongShares+x.retailLongShares,maxLong=floatShares*.94;
+ if(longTotal>maxLong&&longTotal>0){
+  const factor=maxLong/longTotal;
+  x.institutionalLongShares*=factor;x.retailLongShares*=factor;
+ }
+ const netDemand=institutionalNet+retailNet+voluntaryCover+forcedCover-shortOpen;
  const normalized=netDemand/Math.max(adv/273,1);
  x.marketFlowPressure=financeClamp((Number(x.marketFlowPressure)||0)*.94+normalized*.06,-1,1);
- const participantVolume=tickVolume+shortOpen+voluntaryCover+forcedCover+institutionalBuy+institutionalSell;
+ const participantVolume=tickVolume+retailBuy+retailSell+institutionalBuy+institutionalSell+shortOpen+voluntaryCover+forcedCover;
  x.marketParticipantVolume+=participantVolume;
+ x.retailNetFlowToday+=retailNet;
+ x.institutionalNetFlowToday+=institutionalNet;
+ x.shortOpenedToday+=shortOpen;
+ x.shortCoveredToday+=voluntaryCover+forcedCover;
  const dailyVolatility=volatility/Math.sqrt(252);
- const flowDrift=financeClamp(normalized*dailyVolatility*.000035,-.00012,.00012);
+ const flowDrift=financeClamp(normalized*dailyVolatility*.000035,-.00015,.00015);
  if(forcedCover>tickVolume*.08&&squeezeRisk>.12&&Number(x.lastSqueezeDay)!==Number(s.day)){
   x.lastSqueezeDay=Number(s.day)||1;
   if(Math.random()<.035)pushStockNews(x,'市场交易','market','空头回补压力上升','模拟市场中部分空头仓位开始回补，买入需求短时增加。该信号不保证股价上涨，后续仍取决于市场供需与公司基本面。','偏多消息',true);
  }
- return {flowDrift,volume:participantVolume,shortPct:x.shortInterestShares/floatShares,squeezeRisk};
+ return {flowDrift,volume:participantVolume,retailNet,institutionalNet,shortPct:x.shortInterestShares/floatShares,squeezeRisk};
 }
 function tick(){
   rollCommunityPost();
@@ -3478,6 +3518,11 @@ function tick(){
       const activityFactor=financeClamp(.82+Math.random()*.36+Math.min(.95,dailyMove*7),.65,2.2);
       const modeledMarketVolume=Math.round(structuralADV*activityFactor);
       x.lastPlayerVolume=playerVolume;
+      x.lastRetailNetFlow=Number(x.retailNetFlowToday)||0;
+      x.lastInstitutionalNetFlow=Number(x.institutionalNetFlowToday)||0;
+      x.lastShortOpened=Number(x.shortOpenedToday)||0;
+      x.lastShortCovered=Number(x.shortCoveredToday)||0;
+      x.retailNetFlowToday=0;x.institutionalNetFlowToday=0;x.shortOpenedToday=0;x.shortCoveredToday=0;
       x.lastDailyVolume=Math.max(0,modeledMarketVolume+playerVolume);
       x.avgDailyVolume=Math.max(1000,(Number(x.avgDailyVolume)||structuralADV)*.85+x.lastDailyVolume*.15);
       x.volumeToday=0;x.dayOpen=x.price;x.dayHistory=[x.price];x.extremeDailyCapDay=0});
