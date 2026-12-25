@@ -2434,14 +2434,54 @@ const communityUsers=[
  ['阿凯','个人投资者'],['林女士','长期投资者'],['周先生','行业观察者'],['小陈','新手投资者'],['Milo','自由职业者'],['老许','退休职员'],['Nina','产品经理'],['David','财务从业者'],['小周','学生'],['陈叔','个体经营者'],['Leo','软件工程师'],['王女士','普通股民'],['K先生','独立研究者'],['橙子','上班族'],['Rita','设计师'],['赵先生','企业管理者'],['阿哲','短线交易者'],['Emma','数据分析师']
 ];
 function pickCommunityUser(){return communityUsers[Math.floor(Math.random()*communityUsers.length)]}
+const seededCompanyForumProfiles={
+ APPL:{product:'iPhone、Mac、iPad及服务生态',edge:'硬件生态黏性、品牌溢价与服务收入',risk:'换机周期放缓、供应链集中和高端市场竞争',customer:'全球消费者与企业采购客户',benchmark:'微软与三星'},
+ MSFTX:{product:'Azure云服务、Office与企业软件',edge:'企业客户关系、软件订阅和云平台规模',risk:'云基础设施资本开支、AI投入回报和监管审查',customer:'大型企业、开发者与公共机构',benchmark:'亚马逊AWS与谷歌云'},
+ NVIDA:{product:'数据中心GPU、加速计算平台与软件生态',edge:'CUDA生态、先进芯片架构和开发者黏性',risk:'先进制程供给、客户自研芯片和出口限制',customer:'云服务商、AI实验室与服务器厂商',benchmark:'AMD与定制AI芯片厂商'},
+ AMZON:{product:'电商平台、AWS云计算与广告服务',edge:'物流网络、云平台规模和第三方卖家生态',risk:'履约成本、反垄断监管和云业务竞争',customer:'消费者、商家与企业云客户',benchmark:'微软与沃尔玛'},
+ GOOGLX:{product:'搜索广告、YouTube、Android与Google Cloud',edge:'搜索分发、广告数据和全球用户入口',risk:'生成式AI改变搜索流量、隐私监管和广告周期',customer:'广告主、消费者与云企业客户',benchmark:'微软与Meta'},
+ TESLAQ:{product:'电动汽车、储能系统与驾驶辅助软件',edge:'电驱平台、充电网络和整车软件整合',risk:'价格战、交付波动、召回和产能利用率',customer:'个人车主、车队与能源项目客户',benchmark:'比亚迪与传统汽车集团'},
+ METAQ:{product:'社交平台广告、短视频与虚拟现实设备',edge:'社交网络效应、广告定向和用户规模',risk:'隐私监管、内容治理和AI基础设施投入',customer:'广告主、创作者与全球用户',benchmark:'谷歌与TikTok'},
+ NFLYX:{product:'流媒体订阅、原创影视和内容授权',edge:'全球订阅分发、内容推荐和制作能力',risk:'内容制作成本、用户流失和版权竞争',customer:'订阅用户与广告客户',benchmark:'迪士尼与其他流媒体平台'},
+ KOCA:{product:'碳酸饮料、瓶装水和即饮饮品',edge:'品牌认知、全球装瓶网络和渠道覆盖',risk:'糖税监管、原料成本和消费者健康偏好',customer:'零售商、餐饮渠道与消费者',benchmark:'百事公司'},
+ MCDX:{product:'汉堡快餐、加盟门店和数字化点餐',edge:'加盟体系、供应链规模和标准化运营',risk:'食品成本、劳动力成本和同店客流变化',customer:'加盟商与餐饮消费者',benchmark:'汉堡王与百胜餐饮'},
+ STBX:{product:'咖啡饮品、门店零售和会员应用',edge:'门店体验、会员体系和品牌溢价',risk:'门店人工租金、客流疲软和咖啡豆成本',customer:'城市消费者与会员用户',benchmark:'麦当劳咖啡业务与精品咖啡连锁'},
+ WALMX:{product:'综合零售、食品杂货和电商配送',edge:'采购规模、低价供应链和门店仓配网络',risk:'零售利润率薄、库存积压和人工成本',customer:'家庭消费者与企业采购客户',benchmark:'Target与亚马逊'},
+ JPMX:{product:'商业银行、信用卡、投行和财富管理',edge:'存款基础、综合金融服务和风险管理能力',risk:'信贷损失、利率变化和监管资本要求',customer:'个人储户、企业与机构客户',benchmark:'美国银行与高盛'},
+ GSX:{product:'投资银行、证券交易、资产管理和财富管理',edge:'机构客户网络、资本市场执行和交易能力',risk:'投行业务周期、市场风险和融资成本',customer:'企业发行人、基金与高净值客户',benchmark:'摩根大通与摩根士丹利'},
+ BACX:{product:'零售存款、住房贷款、信用卡和企业银行',edge:'客户存款网络、支付关系和分支渠道',risk:'存款成本、商业地产敞口和信用损失',customer:'家庭、企业和中小商户',benchmark:'摩根大通与富国银行'},
+ VISAX:{product:'银行卡支付网络、跨境结算和支付技术',edge:'双边网络效应、全球受理规模和风控系统',risk:'支付费率监管、实时支付替代和网络安全',customer:'发卡银行、收单机构与商户',benchmark:'万事达卡与银联'},
+ BOEIX:{product:'民航客机、航空维修和航空服务',edge:'飞机认证能力、全球机队服务和长期订单',risk:'质量事故、交付延期和供应商管理',customer:'航空公司与飞机租赁商',benchmark:'空客'},
+ AIRBX:{product:'民航客机、直升机和航空防务系统',edge:'机型平台、航空认证和全球售后网络',risk:'供应链瓶颈、交付节奏和项目成本超支',customer:'航空公司、政府与租赁公司',benchmark:'波音'},
+ PFIZX:{product:'处方药、疫苗和创新药研发',edge:'临床研发体系、全球注册和商业化网络',risk:'专利到期、临床失败和药品定价压力',customer:'医院、医保支付方与患者',benchmark:'默沙东与礼来'},
+ LLYX:{product:'糖尿病、肥胖症及创新生物制药',edge:'临床管线、药物疗效和规模化生产能力',risk:'临床结果、产能扩张和医保定价谈判',customer:'医院、医生与医保支付方',benchmark:'诺和诺德与辉瑞'},
+ XOMX:{product:'上游油气、炼化和化工产品',edge:'资源储量、综合炼化体系和项目执行',risk:'油价波动、碳政策和大型项目资本开支',customer:'炼厂、工业客户与能源贸易商',benchmark:'雪佛龙与壳牌'},
+ CVXX:{product:'原油天然气勘探、炼化和燃料销售',edge:'上游资产组合、运营效率和股东回报纪律',risk:'油气价格、储量替代和能源转型',customer:'炼厂、批发商与终端消费者',benchmark:'埃克森美孚与壳牌'},
+ DISX:{product:'影视制作、主题乐园、体育和流媒体',edge:'知识产权库、全球发行和线下娱乐体验',risk:'内容成本、乐园客流和流媒体盈利能力',customer:'家庭游客、订阅用户与广告商',benchmark:'网飞与环球影业'},
+ NIKEX:{product:'运动鞋服、运动装备和品牌授权',edge:'品牌营销、产品设计和全球零售渠道',risk:'库存折扣、品牌热度和供应链成本',customer:'运动消费者、零售商与运动员',benchmark:'阿迪达斯与安德玛'},
+ BLHC:{product:'企业云算力租赁与数据中心服务',edge:'机房资源、算力调度和企业客户交付',risk:'服务器折旧、电力成本和客户集中度',customer:'AI团队、软件企业与中小云客户',benchmark:'大型云服务商'},
+ QCHP:{product:'量子芯片、低温控制系统和量子计算研发',edge:'量子器件设计、误差控制和研发人才',risk:'商业化周期长、研发失败和融资消耗',customer:'科研机构、实验室与高端计算企业',benchmark:'量子计算初创企业'},
+ YHLOG:{product:'跨境物流、仓储和供应链运输',edge:'仓配节点、运输调度和客户履约网络',risk:'燃油价格、运力空置和应收账款周期',customer:'跨境卖家、制造商与贸易企业',benchmark:'综合物流与快递公司'},
+ XHEN:{product:'新能源电池、储能系统和能源管理',edge:'电池集成、项目交付和系统安全管理',risk:'原材料价格、项目回款和电池衰减',customer:'电网、工商业园区与储能运营商',benchmark:'储能系统集成商'},
+ QHBIO:{product:'生物制剂、体外诊断和临床检测服务',edge:'研发管线、检测准确性和医院渠道',risk:'临床审批、研发失败和医保支付',customer:'医院、检验中心与医药流通商',benchmark:'创新药与诊断企业'},
+ ORNG:{product:'综合电商、商家服务和即时配送',edge:'商家网络、订单转化和履约系统',risk:'获客补贴、退货率和物流成本',customer:'平台商家与线上消费者',benchmark:'亚马逊与区域电商平台'},
+ BCRD:{product:'个人存贷款、中小企业授信和支付结算',edge:'本地客户关系、存款来源和风控模型',risk:'不良贷款、利率倒挂和流动性管理',customer:'家庭储户与中小企业',benchmark:'区域商业银行'},
+ AURA:{product:'电动汽车、智能驾驶组件和电池管理',edge:'整车集成、软件功能和供应链协同',risk:'新车型认证、价格竞争和售后召回',customer:'个人车主与车队客户',benchmark:'传统车企与新能源车企'},
+ SLRT:{product:'社区零售、家居用品和折扣百货',edge:'本地门店网络、选品和库存周转',risk:'租金人工、滞销库存和客流变化',customer:'家庭消费者与社区采购客户',benchmark:'沃尔玛与折扣零售商'},
+ ECHO:{product:'数字广告、流媒体节目和版权内容',edge:'内容制作、用户触达和广告销售',risk:'版权成本、广告预算和用户流失',customer:'广告主、内容用户与版权合作方',benchmark:'数字媒体平台'},
+ WHEAT:{product:'包装食品、谷物加工和健康零食',edge:'原料采购、品牌渠道和规模化生产',risk:'粮食价格、食品安全和促销折扣',customer:'超市、经销商与家庭消费者',benchmark:'大型食品制造商'},
+ DBAT:{product:'电网级储能、电池模组和能源调峰',edge:'储能安全、系统集成和项目运维',risk:'电芯成本、项目回款和电池寿命',customer:'电网公司、数据中心与工业园区',benchmark:'储能设备厂商'},
+ SAIL:{product:'企业协作软件、云端工作流和数据服务',edge:'软件订阅、系统集成和客户迁移成本',risk:'客户流失、云成本和大型软件商竞争',customer:'企业IT部门与开发团队',benchmark:'微软与企业SaaS厂商'},
+ PRMA:{product:'精密零部件、自动化设备和工业检测',edge:'加工精度、客户认证和交付稳定性',risk:'原材料涨价、设备折旧和订单周期',customer:'汽车、电子和工业设备制造商',benchmark:'精密制造与自动化企业'}
+};
 function companyForumProfile(x){
  ensureCompanyIdentity(x);
- const m=x.ipoMeta||{},i=x.identity||{};
- const product=String(m.product||i.product||x.sector+'业务').trim();
- const edge=String(m.edge||i.strength||'客户关系与运营能力').trim();
- const risk=String(m.risk||i.risk||'经营成本与行业竞争').trim();
- const customer=String(i.customer||'核心客户').trim();
- const benchmark=String(m.benchmark||'同行企业').trim();
+ const m=x.ipoMeta||{},i=x.identity||{},seeded=seededCompanyForumProfiles[String(x.ticker||'').toUpperCase()]||{};
+ const product=String(m.product||seeded.product||i.product||x.sector+'业务').trim();
+ const edge=String(m.edge||seeded.edge||i.strength||'客户关系与运营能力').trim();
+ const risk=String(m.risk||seeded.risk||i.risk||'经营成本与行业竞争').trim();
+ const customer=String(seeded.customer||i.customer||'核心客户').trim();
+ const benchmark=String(m.benchmark||seeded.benchmark||'同行企业').trim();
  const sector=String(x.sector||'综合').trim();
  const sectorAngles={
   '半导体':['晶圆良率和先进封装进度','客户库存与订单能见度','制程迭代带来的折旧压力','大客户认证和供应链替代'],
