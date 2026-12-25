@@ -1658,26 +1658,30 @@ function initStockChart(x){
 function sparkline(x){
   const phase=marketSessionInfo().phase;
   const extended=['premarket','afterhours','midnight','overnight','weekend'].includes(phase);
-  const tape=phase==='premarket'?x.premarketTape:x.afterhoursTape;
-  const tapeValues=Array.isArray(tape)?tape.map(v=>Number(v&&v.price)).filter(v=>Number.isFinite(v)&&v>0):[];
-  let a=Array.isArray(x.dayHistory)&&x.dayHistory.length?x.dayHistory:[x.price];
-  if(extended&&tapeValues.length){
+  // Only tradable extended sessions have a live tape; closed sessions retain the last regular-session path.
+  const tape=phase==='premarket'?x.premarketTape:phase==='afterhours'?x.afterhoursTape:null;
+  const tapeValues=Array.isArray(tape)?tape.map(v=>Number(v&&v.price)).filter(v=>Number.isFinite(v)&&v>0).slice(-36):[];
+  let a=Array.isArray(x.dayHistory)?x.dayHistory.map(Number).filter(v=>Number.isFinite(v)&&v>0).slice(-36):[];
+  if(!a.length)a=[Number(x.price)||.01];
+  if((phase==='premarket'||phase==='afterhours')&&tapeValues.length){
    const anchor=Math.max(.01,Number(x.lastRegularClose)||Number(x.dayOpen)||Number(x.price)||.01);
-   a=[anchor].concat(tapeValues.slice(-36));
+   a=[anchor].concat(tapeValues);
   }
+  const current=Number(x.price);
+  if(Number.isFinite(current)&&current>0&&Math.abs(current-a[a.length-1])>1e-9)a.push(current);
   const mn=Math.min(...a),mx=Math.max(...a),raw=mx-mn;
-  const pad=Math.max(raw*.16,(x.price||1)*.0015);
+  const pad=Math.max(raw*.16,(Math.max(...a)||1)*.0015);
   const low=mn-pad,high=mx+pad,span=high-low||1;
   const pts=a.map((v,i)=>{
-    const px=1+Math.min(1,i/Math.max(1,a.length-1))*86;
-    const py=26-((v-low)/span)*22;
-    return px.toFixed(1)+','+py.toFixed(1);
+   const px=1+Math.min(1,i/Math.max(1,a.length-1))*86;
+   const py=26-((v-low)/span)*22;
+   return px.toFixed(1)+','+py.toFixed(1);
   }).join(' ');
   const reference=extended?(Number(x.lastRegularClose)||Number(x.dayOpen)||x.price):(Number(x.dayOpen)||x.price);
-  const positive=x.price>=reference;
+  const positive=current>=reference;
   return '<svg class="spark" viewBox="0 0 90 30" aria-label="当前交易时段价格走势"><line x1="1" y1="27" x2="87" y2="27" stroke="#edf0f3"/><polyline points="'+pts+'" fill="none" stroke="'+(positive?'#d83252':'#079b69')+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-}
-function intradayVolumeSvg(volumes,prices){
+ }
+ function intradayVolumeSvg(volumes,prices){
  const raw=Array.isArray(volumes)&&volumes.length?volumes:[0],p=Array.isArray(prices)?prices:[];
  const w=780,h=148,padL=48,padR=8,padT=10,padB=24,grouped=[];
  for(let i=0;i<raw.length;i+=2){
