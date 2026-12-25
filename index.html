@@ -201,26 +201,19 @@ html{scroll-behavior:auto}
 .kline-note{font-size:11px;color:#89939e;line-height:1.55;margin-top:8px}
 @media(max-width:600px){.kline-card{padding:11px}.kline-period-tabs .btn,.kline-range-tabs .btn{padding:7px 10px}.kline-ma-legend{gap:9px;font-size:10px}}
 
-.market-chart-shell{padding:10px 12px 12px;margin:12px 0}
-.market-chart-toolbar{display:flex;align-items:center;gap:4px;overflow-x:auto;white-space:nowrap;scrollbar-width:none;padding:2px 0 10px;border-bottom:1px solid #edf0f3}
-.market-chart-toolbar::-webkit-scrollbar{display:none}
-.market-chart-toolbar .btn{flex:0 0 auto;padding:8px 11px;border:0;border-radius:7px;background:transparent;color:#6d7883;font-size:13px;font-weight:600}
-.market-chart-toolbar .btn.active{background:#eaf3ff;color:#2169a7;box-shadow:inset 0 -2px 0 #e29a48}
-.market-chart-caption{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 2px 4px;min-height:22px}
-.market-chart-caption b{font-size:14px;color:#29333d}
-.market-chart-caption .small{font-size:11px;text-align:right}
-#klinePanel{padding-top:2px}
-#klinePanel .kline-ma-legend{margin:6px 2px 8px}
-#klinePanel #candleChart,#klinePanel #klineVolumeChart{margin:0 -3px}
-#klinePanel .kline-volume-title{margin:8px 2px 2px}
+
+.kline-period-tabs,.kline-range-tabs{display:flex;gap:7px;overflow-x:auto;white-space:nowrap;scrollbar-width:none;margin:8px 0}
+.kline-period-tabs::-webkit-scrollbar,.kline-range-tabs::-webkit-scrollbar{display:none}
+.kline-period-tabs .btn,.kline-range-tabs .btn{flex:0 0 auto;padding:7px 13px;font-size:12px;color:#66717d;background:#fff}
+.kline-period-tabs .btn.active,.kline-range-tabs .btn.active{color:#2169a7;background:#eaf3ff;border-color:#aacbeb;font-weight:750;box-shadow:inset 0 -2px 0 #e29a48}
+.kline-card .kline-ma-legend{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:8px 0 4px;font-size:11px;font-variant-numeric:tabular-nums}
+.kline-card .kline-ma-item{white-space:nowrap;font-weight:650}
+.kline-card .kline-svg{display:block;width:100%;height:auto;overflow:visible}
+.kline-card .kline-volume-title{display:flex;justify-content:space-between;align-items:center;margin:8px 0 2px;color:#677380;font-size:12px}
+.kline-card .kline-volume-title b{color:#46515e}
+.kline-card .kline-volume-title span{font-variant-numeric:tabular-nums}
 .kline-axis{font:12px system-ui,sans-serif;fill:#78838e}
-@media(max-width:600px){
- .market-chart-shell{padding:8px 8px 10px}
- .market-chart-toolbar{gap:1px}
- .market-chart-toolbar .btn{padding:8px 9px;font-size:12px}
- .market-chart-caption b{font-size:13px}
- .market-chart-caption .small{font-size:10px}
-}
+@media(max-width:600px){.kline-card{padding:11px}.kline-period-tabs .btn,.kline-range-tabs .btn{padding:7px 10px}.kline-card .kline-ma-legend{gap:9px;font-size:10px}}
 </style><body><div class="wrap"><div class="top"><div class="brand">◧ 虚拟证券交易所</div><div class="muted">模拟市场 · USD 美元</div></div>
 <nav class="section-nav" id="mainNavigation" aria-label="页面切换">
  <button type="button" class="active" data-page="overview" aria-pressed="true">总览</button>
@@ -312,34 +305,43 @@ html{scroll-behavior:auto}
         <div class="detail-market-strip"><span id="detailIndexLine">市场指数 —</span><span id="detailDividendLine">分红记录 —</span></div>
         <div class="detail-data-note">行情为本地模拟数据；52 周区间的初始化历史可能包含系统生成的参考曲线。</div>
       </section>
-      <div class="chart-card detail-main-chart market-chart-shell">
-        <div class="market-chart-toolbar" role="group" aria-label="行情图表周期">
-          <button type="button" class="btn" data-market-view="intraday" onclick="setMarketChartView('intraday')">1D</button>
-          <button type="button" class="btn" data-market-view="5d" onclick="setMarketChartView('5d')">5日</button>
-          <button type="button" class="btn" data-market-view="day" onclick="setMarketChartView('day')">日K</button>
-          <button type="button" class="btn active" data-market-view="week" onclick="setMarketChartView('week')">周K</button>
-          <button type="button" class="btn" data-market-view="month" onclick="setMarketChartView('month')">月K</button>
-          <button type="button" class="btn" data-market-view="quarter" onclick="setMarketChartView('quarter')">季K</button>
-          <button type="button" class="btn" data-market-view="year" onclick="setMarketChartView('year')">年K</button>
+      <div class="chart-card detail-main-chart">
+        <div class="chart-title"><span id="lineChartTitle">价格走势 · 当天</span><span class="small muted" id="lineChartHint"></span></div>
+        <div class="chart-range-tabs" role="group" aria-label="股价走势图周期">
+          <button class="btn active" data-range="day" onclick="setChartRange('day')">当天</button>
+          <button class="btn" data-range="3d" onclick="setChartRange('3d')">3天</button>
+          <button class="btn" data-range="week" onclick="setChartRange('week')">一周</button>
+          <button class="btn" data-range="month" onclick="setChartRange('month')">一个月</button>
+          <button class="btn" data-range="year" onclick="setChartRange('year')">一年</button>
+          <button class="btn" data-range="all" onclick="setChartRange('all')">历史</button>
         </div>
-        <div id="lineChartPanel">
-          <div class="market-chart-caption"><b id="lineChartTitle">价格走势 · 盘中</b><span id="lineChartHint" class="small muted"></span></div>
-          <div id="lineChart"></div>
-          <div id="intradayVolumeChart"></div>
-          <div class="chart-legend" id="lineChartLegend"></div>
-        </div>
-        <div id="klinePanel" style="display:none">
-          <div class="market-chart-caption"><b>K线走势</b><span class="small muted" id="klineHint">周K · 最多 60 根</span></div>
-          <div id="klineMaLegend" class="kline-ma-legend"></div>
-          <div id="candleChart"></div>
-          <div class="kline-volume-title"><b>成交量 VOL</b><span id="klineVolumeTotal">—</span></div>
-          <div id="klineVolumeChart"></div>
-          <div class="chart-legend" id="klineLegend">红色空心：收涨 · 绿色实心：收跌 · 均线按所选周期计算。</div>
-        </div>
+        <div id="lineChart"></div>
+        <div id="intradayVolumeChart"></div>
+        <div class="chart-legend" id="lineChartLegend"></div>
       </div>
       <div class="chart-card">
         <div class="chart-title"><span>公司经营与财务</span><span class="small muted">自动结算 · 季度财报</span></div>
         <div id="companyFinancePanel"><div class="muted small">正在读取企业财务账本…</div></div>
+      </div>
+      <div class="chart-card kline-card">
+        <div class="chart-title"><span>K 线图</span><span class="small muted" id="klineHint">周K · 60 根</span></div>
+        <div class="kline-period-tabs" role="group" aria-label="K线周期">
+          <button type="button" class="btn" data-kline-period="day" onclick="setKlinePeriod('day')">日K</button>
+          <button type="button" class="btn active" data-kline-period="week" onclick="setKlinePeriod('week')">周K</button>
+          <button type="button" class="btn" data-kline-period="month" onclick="setKlinePeriod('month')">月K</button>
+          <button type="button" class="btn" data-kline-period="quarter" onclick="setKlinePeriod('quarter')">季K</button>
+          <button type="button" class="btn" data-kline-period="year" onclick="setKlinePeriod('year')">年K</button>
+        </div>
+        <div class="kline-range-tabs" role="group" aria-label="K线数量">
+          <button type="button" class="btn" data-kline-limit="30" onclick="setKlineLimit(30)">30根</button>
+          <button type="button" class="btn active" data-kline-limit="60" onclick="setKlineLimit(60)">60根</button>
+          <button type="button" class="btn" data-kline-limit="120" onclick="setKlineLimit(120)">120根</button>
+        </div>
+        <div id="klineMaLegend" class="kline-ma-legend"></div>
+        <div id="candleChart"></div>
+        <div class="kline-volume-title"><b>成交量 VOL</b><span id="klineVolumeTotal">—</span></div>
+        <div id="klineVolumeChart"></div>
+        <div class="chart-legend" id="klineLegend">红色空心：收涨 · 绿色实心：收跌 · 均线按所选周期计算。</div>
       </div>
       <div class="chart-card stock-news-card">
         <div class="chart-title"><span>公司与行业新闻</span><span class="small muted" id="stockNewsScope">公司公告 · 所属板块动态</span></div>
@@ -421,7 +423,7 @@ s.dividendIncomeTotal=Number(s.dividendIncomeTotal)||0;
 const knownTickers=new Set(s.stocks.map(x=>x.ticker));
 seed.forEach(v=>{if(!knownTickers.has(v[1])){const id=s.stocks.reduce((m,x)=>Math.max(m,Number(x.id)||0),-1)+1;s.stocks.push({id,name:v[0],ticker:v[1],sector:v[2],price:v[3],prev:v[3],dayOpen:v[3],history:[v[3]],dayHistory:[v[3]],news:[],posts:[]});knownTickers.add(v[1]);}});
 s.stocks.forEach(x=>{ensureCompanyCorporate(x);ensureCompanyFinance(x);ensureCompanyMarketProfile(x);ensureCompanyValuation(x);initStockChart(x);if(!Number.isFinite(x.dayOpen))x.dayOpen=x.price;if(!Array.isArray(x.dayHistory))x.dayHistory=[Number(x.dayOpen)||Number(x.price)||.01];ensureLongHistory(x);ensureIntradaySessions(x);ensureDayFlowHistory(x);if(Array.isArray(x.longHistory)&&x.longHistory.length>1500)x.longHistory=x.longHistory.slice(-1500);if(Array.isArray(x.dailyHistory)&&x.dailyHistory.length>1500)x.dailyHistory=x.dailyHistory.slice(-1500);if(!Array.isArray(x.news))x.news=[];x.news=x.news.filter(n=>!['macro','extreme','black'].includes(n.kind));if(!Array.isArray(x.posts)||!x.posts.length)x.posts=createStarterPosts(x);else migrateBlandStarterPosts(x);});
-let chosen=0,side='buy',detailOpen=false,chartRange='day',klinePeriod='week',klineLimit=60,marketChartView='week';let orderDraft=Object.assign({type:'market',limitPrice:'',stopPrice:'',trailValue:2,trailUnit:'percent'},s.orderDraft||{}),activeOrderExecutionType=null;s.shortHold=s.shortHold||{};s.marginHold=s.marginHold||{};s.hold=s.hold||{};s.trades=s.trades||[];s.marginInterestAccrued=Number(s.marginInterestAccrued)||0;s.bankrupt=!!s.bankrupt;s.marketRegime=s.marketRegime||null;if(!Array.isArray(s.marketNews))s.marketNews=[];if(!Array.isArray(s.sectorNews))s.sectorNews=[];if(!Array.isArray(s.pendingOrders))s.pendingOrders=[];if(!Array.isArray(s.orderHistory))s.orderHistory=[];s.nextOrderId=Math.max(1,Number(s.nextOrderId)||1);const $=id=>document.getElementById(id),fmt=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),fee=n=>Math.max(1,n*.0008);
+let chosen=0,side='buy',detailOpen=false,chartRange='day',klinePeriod='week',klineLimit=60;let orderDraft=Object.assign({type:'market',limitPrice:'',stopPrice:'',trailValue:2,trailUnit:'percent'},s.orderDraft||{}),activeOrderExecutionType=null;s.shortHold=s.shortHold||{};s.marginHold=s.marginHold||{};s.hold=s.hold||{};s.trades=s.trades||[];s.marginInterestAccrued=Number(s.marginInterestAccrued)||0;s.bankrupt=!!s.bankrupt;s.marketRegime=s.marketRegime||null;if(!Array.isArray(s.marketNews))s.marketNews=[];if(!Array.isArray(s.sectorNews))s.sectorNews=[];if(!Array.isArray(s.pendingOrders))s.pendingOrders=[];if(!Array.isArray(s.orderHistory))s.orderHistory=[];s.nextOrderId=Math.max(1,Number(s.nextOrderId)||1);const $=id=>document.getElementById(id),fmt=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),fee=n=>Math.max(1,n*.0008);
 function save(){
  const persist=()=>localStorage.setItem('marketSim',JSON.stringify(s));
  try{persist();return}
@@ -1449,16 +1451,10 @@ function renderKlineChart(x){
  $('klineMaLegend').innerHTML=maSpecs.map(v=>{const values=klineMa(view.bars,v.n),last=values[values.length-1];return '<span class="kline-ma-item" style="color:'+v.c+'">'+v.label+' '+(last===null||last===undefined?'—':fmt(last))+'</span>'}).join('');
  $('klineHint').textContent=(klinePeriod==='day'?'日K':klinePeriod==='week'?'周K':klinePeriod==='month'?'月K':klinePeriod==='quarter'?'季K':'年K')+' · '+view.bars.length+' 根';
  $('klineLegend').textContent=view.ipo?'仅显示上市后OHLC；上市前留白。'+(view.unknownVolume?'旧日成交量未保存，新积累的数据会显示VOL。':''):'红色空心=收涨 · 绿色实心=收跌 · 均线按所选周期计算。'+(view.reference?'早期参考OHLC/VOL为系统估算，后续为逐笔模拟数据。':'');
- document.querySelectorAll('[data-market-view]').forEach(el=>el.classList.toggle('active',el.dataset.marketView===marketChartView));
+ document.querySelectorAll('[data-kline-period]').forEach(el=>el.classList.toggle('active',el.dataset.klinePeriod===klinePeriod));
+ document.querySelectorAll('[data-kline-limit]').forEach(el=>el.classList.toggle('active',Number(el.dataset.klineLimit)===klineLimit));
 }
-function setKlinePeriod(period){if(!['day','week','month','quarter','year'].includes(period))return;klinePeriod=period;marketChartView=period;const x=s.stocks[chosen];if(x)updateDetail()}
-function setMarketChartView(view){
- if(view==='intraday'){marketChartView='intraday';chartRange='day'}
- else if(view==='5d'){marketChartView='5d';chartRange='5d'}
- else if(['day','week','month','quarter','year'].includes(view)){marketChartView=view;klinePeriod=view}
- else return;
- updateDetail();
-}
+function setKlinePeriod(period){if(!['day','week','month','quarter','year'].includes(period))return;klinePeriod=period;const x=s.stocks[chosen];if(x)renderKlineChart(x)}
 function setKlineLimit(limit){klineLimit=[30,60,120].includes(Number(limit))?Number(limit):60;const x=s.stocks[chosen];if(x)renderKlineChart(x)}
 
 function ensureLongHistory(x){
@@ -1553,10 +1549,6 @@ function updateDetail(){
  else $('lineChartLegend').textContent=isIndependentIPO(x)?'目前只有 '+Math.max(0,chartValues.length-1)+' 个已完成交易日的真实收盘记录；月线按30个交易日、年线按252个交易日定位。两种周期可能使用同一批上市后价格点，但上市前区域明确留白，不伪造价格。':'每个点代表一个模拟交易日；原始种子公司的早期参考曲线为系统生成数据，之后持续记录实际模拟行情。';
  document.querySelectorAll('.chart-range-tabs [data-range]').forEach(el=>el.classList.toggle('active',el.dataset.range===chartRange));
  updateDetailTrade();
- const lineMode=marketChartView==='intraday'||marketChartView==='5d';
- $('lineChartPanel').style.display=lineMode?'block':'none';
- $('klinePanel').style.display=lineMode?'none':'block';
- document.querySelectorAll('[data-market-view]').forEach(el=>el.classList.toggle('active',el.dataset.marketView===marketChartView));
  const ipoCapacity=chartRange==='month'?30:chartRange==='year'?252:chartValues.length;$('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange,undefined,sessionSeries,isIndependentIPO(x)?ipoCapacity:chartValues.length,isIndependentIPO(x));
  const volume=$('intradayVolumeChart');
  if(volume){if(chartRange==='day'){const vols=Array.isArray(x.dayVolumeHistory)?x.dayVolumeHistory.slice(-chartValues.length):[],vwap=Array.isArray(x.dayVwapHistory)?x.dayVwapHistory.slice(-chartValues.length):[];$('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange,vwap,null,chartValues.length,isIndependentIPO(x));volume.style.display='block';volume.innerHTML=intradayVolumeSvg(vols,chartValues)}else{volume.style.display='none';volume.innerHTML=''}}
