@@ -314,10 +314,10 @@ html{scroll-behavior:auto}
       </section>
       <div class="chart-card detail-main-chart market-chart-shell">
         <div class="market-chart-toolbar" role="group" aria-label="行情图表周期">
-          <button type="button" class="btn active" data-market-view="intraday" onclick="setMarketChartView('intraday')">1D</button>
+          <button type="button" class="btn" data-market-view="intraday" onclick="setMarketChartView('intraday')">1D</button>
           <button type="button" class="btn" data-market-view="5d" onclick="setMarketChartView('5d')">5日</button>
           <button type="button" class="btn" data-market-view="day" onclick="setMarketChartView('day')">日K</button>
-          <button type="button" class="btn" data-market-view="week" onclick="setMarketChartView('week')">周K</button>
+          <button type="button" class="btn active" data-market-view="week" onclick="setMarketChartView('week')">周K</button>
           <button type="button" class="btn" data-market-view="month" onclick="setMarketChartView('month')">月K</button>
           <button type="button" class="btn" data-market-view="quarter" onclick="setMarketChartView('quarter')">季K</button>
           <button type="button" class="btn" data-market-view="year" onclick="setMarketChartView('year')">年K</button>
@@ -421,7 +421,7 @@ s.dividendIncomeTotal=Number(s.dividendIncomeTotal)||0;
 const knownTickers=new Set(s.stocks.map(x=>x.ticker));
 seed.forEach(v=>{if(!knownTickers.has(v[1])){const id=s.stocks.reduce((m,x)=>Math.max(m,Number(x.id)||0),-1)+1;s.stocks.push({id,name:v[0],ticker:v[1],sector:v[2],price:v[3],prev:v[3],dayOpen:v[3],history:[v[3]],dayHistory:[v[3]],news:[],posts:[]});knownTickers.add(v[1]);}});
 s.stocks.forEach(x=>{ensureCompanyCorporate(x);ensureCompanyFinance(x);ensureCompanyMarketProfile(x);ensureCompanyValuation(x);initStockChart(x);if(!Number.isFinite(x.dayOpen))x.dayOpen=x.price;if(!Array.isArray(x.dayHistory))x.dayHistory=[Number(x.dayOpen)||Number(x.price)||.01];ensureLongHistory(x);ensureIntradaySessions(x);ensureDayFlowHistory(x);if(Array.isArray(x.longHistory)&&x.longHistory.length>1500)x.longHistory=x.longHistory.slice(-1500);if(Array.isArray(x.dailyHistory)&&x.dailyHistory.length>1500)x.dailyHistory=x.dailyHistory.slice(-1500);if(!Array.isArray(x.news))x.news=[];x.news=x.news.filter(n=>!['macro','extreme','black'].includes(n.kind));if(!Array.isArray(x.posts)||!x.posts.length)x.posts=createStarterPosts(x);else migrateBlandStarterPosts(x);});
-let chosen=0,side='buy',detailOpen=false,chartRange='day',klinePeriod='week',klineLimit=60,marketChartView='intraday';let orderDraft=Object.assign({type:'market',limitPrice:'',stopPrice:'',trailValue:2,trailUnit:'percent'},s.orderDraft||{}),activeOrderExecutionType=null;s.shortHold=s.shortHold||{};s.marginHold=s.marginHold||{};s.hold=s.hold||{};s.trades=s.trades||[];s.marginInterestAccrued=Number(s.marginInterestAccrued)||0;s.bankrupt=!!s.bankrupt;s.marketRegime=s.marketRegime||null;if(!Array.isArray(s.marketNews))s.marketNews=[];if(!Array.isArray(s.sectorNews))s.sectorNews=[];if(!Array.isArray(s.pendingOrders))s.pendingOrders=[];if(!Array.isArray(s.orderHistory))s.orderHistory=[];s.nextOrderId=Math.max(1,Number(s.nextOrderId)||1);const $=id=>document.getElementById(id),fmt=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),fee=n=>Math.max(1,n*.0008);
+let chosen=0,side='buy',detailOpen=false,chartRange='day',klinePeriod='week',klineLimit=60,marketChartView='week';let orderDraft=Object.assign({type:'market',limitPrice:'',stopPrice:'',trailValue:2,trailUnit:'percent'},s.orderDraft||{}),activeOrderExecutionType=null;s.shortHold=s.shortHold||{};s.marginHold=s.marginHold||{};s.hold=s.hold||{};s.trades=s.trades||[];s.marginInterestAccrued=Number(s.marginInterestAccrued)||0;s.bankrupt=!!s.bankrupt;s.marketRegime=s.marketRegime||null;if(!Array.isArray(s.marketNews))s.marketNews=[];if(!Array.isArray(s.sectorNews))s.sectorNews=[];if(!Array.isArray(s.pendingOrders))s.pendingOrders=[];if(!Array.isArray(s.orderHistory))s.orderHistory=[];s.nextOrderId=Math.max(1,Number(s.nextOrderId)||1);const $=id=>document.getElementById(id),fmt=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),fee=n=>Math.max(1,n*.0008);
 function save(){
  const persist=()=>localStorage.setItem('marketSim',JSON.stringify(s));
  try{persist();return}
@@ -1441,7 +1441,10 @@ function renderKlineChart(x){
  const view=prepareKlineView(x);
  $('candleChart').innerHTML=candleChartSvg(view);
  $('klineVolumeChart').innerHTML=klineVolumeSvg(view);
- $('klineVolumeTotal').textContent=view.reference?'参考历史成交量为模型估算':view.partialVolume?'部分旧交易日成交量未保存':view.unknownVolume?'旧交易日成交量未保存':'';
+ const knownVolume=view.bars.reduce((sum,b)=>sum+(b.volumeKnown?Math.max(0,Number(b.volume)||0):0),0);
+ const compactVolume=knownVolume>=1e9?(knownVolume/1e9).toFixed(2)+'B':knownVolume>=1e6?(knownVolume/1e6).toFixed(2)+'M':knownVolume>=1e3?(knownVolume/1e3).toFixed(1)+'K':Math.round(knownVolume).toLocaleString('en-US');
+ const volumeQuality=view.reference?' · 含模型估算':(view.partialVolume||view.unknownVolume?' · 部分历史未记录':'');
+ $('klineVolumeTotal').textContent=knownVolume>0?'VOL '+compactVolume+' 股'+volumeQuality:(view.unknownVolume?'历史成交量未完整保存':'等待成交量积累');
  const maSpecs=[{n:5,c:'#e6a23c',label:'MA5'},{n:10,c:'#3389d6',label:'MA10'},{n:20,c:'#d56aa5',label:'MA20'},{n:60,c:'#42a8b8',label:'MA60'}];
  $('klineMaLegend').innerHTML=maSpecs.map(v=>{const values=klineMa(view.bars,v.n),last=values[values.length-1];return '<span class="kline-ma-item" style="color:'+v.c+'">'+v.label+' '+(last===null||last===undefined?'—':fmt(last))+'</span>'}).join('');
  $('klineHint').textContent=(klinePeriod==='day'?'日K':klinePeriod==='week'?'周K':klinePeriod==='month'?'月K':klinePeriod==='quarter'?'季K':'年K')+' · '+view.bars.length+' 根';
