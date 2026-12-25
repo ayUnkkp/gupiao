@@ -1410,7 +1410,7 @@ function settleCompanyFinanceDay(x,dayNumber){
   q.revenueGrowth=previous&&previous.revenue>0?q.revenue/previous.revenue-1:null;
   calculateEarningsSurprise(x,q,consensus);
   f.quarterHistory.unshift(q);if(f.quarterHistory.length>12)f.quarterHistory.length=12;
-  f.lastQuarter=q;f.period=emptyFinancePeriod();f.nextQuarterAt+=60;x.earningsConsensus=null;ensureEarningsConsensus(x);
+  f.lastQuarter=q;f.period=emptyFinancePeriod();f.nextQuarterAt+=60;x.earningsConsensus=null;
   const profitText=q.netIncome>=0?'实现净利润 '+fmt(q.netIncome):'录得净亏损 '+fmt(Math.abs(q.netIncome));
   const growthText=q.revenueGrowth===null?'这是公司建立财务账本后的首份模拟季度报告。':'营业收入较上一模拟季度'+(q.revenueGrowth>=0?'增长 ':'下降 ')+Math.abs(q.revenueGrowth*100).toFixed(1)+'%。';
   const surpriseText='市场预期收入 '+fmt(q.expectedRevenue)+'，实际收入'+(q.revenueSurprisePct>=0?'高于':'低于')+'预期 '+Math.abs(q.revenueSurprisePct*100).toFixed(1)+'%；预期 EPS '+fmt(q.expectedEPS)+'，实际 EPS '+fmt(q.eps)+'，'+q.surpriseLabel+'。';
@@ -1421,6 +1421,7 @@ function settleCompanyFinanceDay(x,dayNumber){
   processQuarterlyDividend(x,q,dayNumber);
   processCompanyCapitalAction(x,q,dayNumber);
   processCompanyMerger(x,q,dayNumber);
+  x.earningsConsensus=null;ensureEarningsConsensus(x);
  }
  if(f.daysSettled>=f.nextYearAt){
   f.yearsPublished=(f.yearsPublished||0)+1;
@@ -1504,6 +1505,10 @@ function renderCompanyFinance(x){
  const activeLabels=activeOps.labels.slice(0,3);
  const currency=fmt,periodLabel='本季度累计 · '+p.days+' 个模拟经营日';
  const last=q?'<div class="small muted" style="margin-top:8px">最近财报：第 '+q.quarter+' 期 · '+q.closedDay+' 日 · EPS '+currency(q.eps)+'</div>':'<div class="small muted" style="margin-top:8px">季度报告将在经营账本累计满 '+f.nextQuarterAt+' 个模拟日后发布。</div>';
+ const surprise=q&&Number.isFinite(Number(q.surpriseScore))
+  ?'<div class="finance-metric" style="margin-top:8px"><span>市场预期 vs 实际</span><b class="'+(Number(q.surpriseScore)>=.025?'green':Number(q.surpriseScore)<=-.025?'red':'muted')+'">'+(q.surpriseLabel||'符合预期')+' · 营收 '+(Number(q.revenueSurprisePct)>=0?'+':'')+(Number(q.revenueSurprisePct||0)*100).toFixed(1)+'% · EPS '+(Number(q.epsSurprisePct)>=0?'+':'')+(Number(q.epsSurprisePct||0)*100).toFixed(1)+'%</b></div>'
+  :'';
+
  const profitPerYear=p.days>0?p.netIncome/p.days*240:(q&&q.days>0?q.netIncome/q.days*240:0);
  el.innerHTML='<div class="finance-grid">'+
   '<div class="finance-metric"><span>本季度营业收入</span><b>'+currency(p.revenue)+'</b></div>'+
@@ -1512,7 +1517,7 @@ function renderCompanyFinance(x){
   '<div class="finance-metric"><span>有息债务</span><b>'+currency(b.debt)+'</b></div>'+
   '<div class="finance-metric"><span>净资产</span><b>'+currency(b.equity)+'</b></div>'+
   '<div class="finance-metric"><span>员工人数</span><b>'+f.employees.toLocaleString('en-US')+'</b></div>'+
- '</div><div class="small muted" style="margin-top:8px">'+periodLabel+' · 估算市盈率 '+(profitPerYear>0?(x.price*f.sharesOutstanding/profitPerYear).toFixed(1)+'x':'亏损 / 待积累')+' · 经营压力 '+(f.distressDays>0?'需关注':'正常')+'</div>'+last+
+ '</div><div class="small muted" style="margin-top:8px">'+periodLabel+' · 估算市盈率 '+(profitPerYear>0?(x.price*f.sharesOutstanding/profitPerYear).toFixed(1)+'x':'亏损 / 待积累')+' · 经营压力 '+(f.distressDays>0?'需关注':'正常')+'</div>'+last+surprise+
  '<div class="small muted" style="margin-top:6px">资产负债核对误差：'+currency(f.lastBalanceCheck||0)+' · 本地模拟财务数据</div>'+
  '<div class="finance-grid" style="margin-top:10px">'+
   '<div class="finance-metric"><span>基本面参考价</span><b>'+currency((f.valuation&&f.valuation.targetPrice)||x.price)+'</b></div>'+
@@ -2074,9 +2079,19 @@ function refreshSyntheticOrderBook(x,force){
  return x.orderBook;
 }
 function renderOrderBook(x){
- const book=refreshSyntheticOrderBook(x,false);
  const bids=$('orderBookBids'),asks=$('orderBookAsks');
- if(!book||!bids||!asks)return;
+ if(!bids||!asks)return;
+ if(isCompanyPriceFrozen(x)){
+  bids.innerHTML='<div class="small muted">盘口已关闭</div>';
+  asks.innerHTML='<div class="small muted">该证券不再独立交易</div>';
+  $('orderBookSpread').textContent='—';
+  $('orderBookImbalance').textContent='停止撮合';
+  $('orderBookDepth').textContent='公司已被收购或暂停交易';
+  $('orderBookSession').textContent=companyCorporateLabel(x)||'交易暂停';
+  return;
+ }
+ const book=refreshSyntheticOrderBook(x,false);
+ if(!book)return;
  const max=Math.max(1,...book.bids.map(v=>v.size),...book.asks.map(v=>v.size));
  const row=(level,side)=>'<div class="orderbook-row '+side+'"><span>'+fmt(level.price)+'</span><span>'+Math.round(level.size).toLocaleString('en-US')+'</span><i style="width:'+Math.max(4,level.size/max*100).toFixed(1)+'%"></i></div>';
  bids.innerHTML=book.bids.map(v=>row(v,'bid')).join('');
@@ -3131,7 +3146,6 @@ function processCompanyCorporateActions(dayNumber){
  s.stocks.forEach(x=>{
   const c=ensureCompanyCorporate(x),f=x.fin,b=f&&f.balance;
   if(c.status==='liquidated'||c.status==='acquired')return;
-  if(c.status==='acquired')return;
   if(c.status==='restructuring'){if(dayNumber>=c.resolutionDay)resolveCompanyRestructuring(x,dayNumber);return}
   if(f&&Number(f.distressDays)>=20&&b&&(b.equity<0||(b.cash<0&&Number(b.debt)>=Number(f.annualRevenue)*Number(f.maxDebtRevenue||0)*.90))){startCompanyBankruptcyProtection(x,dayNumber);return}
   ensureCompanyMarketProfile(x);
