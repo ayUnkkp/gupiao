@@ -729,7 +729,7 @@ function companyEventActor(x,words){
 function classifyNewsSentiment(value){
  const t=String(value||'');
  if(/负面|偏负面|利空|亏损|恶化|下调/.test(t))return '负面消息';
- if(/正面|偏正面|利好|盈利|改善|增长/.test(t))return '正向消息';
+ if(/正向|正面|偏正面|利好|盈利|改善|增长/.test(t))return '正向消息';
  return '中性消息';
 }
 function applyNewsMarketReaction(x,sentiment,minMove,maxMove,minTicks,maxTicks){
