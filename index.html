@@ -609,7 +609,7 @@ function render(){
  else status.style.display='none';
  $('submit').disabled=!!s.bankrupt;$('detailSubmit').disabled=!!s.bankrupt;
  renderMarketNews();renderDailyLeaderboard();
- $('clock').textContent='模拟第 '+s.day+' 日 · 10 分钟 / 日 · 行情每 2.2 秒更新'+((s.marketHaltTicks||0)>0?' · 全市场熔断暂停 '+s.marketHaltTicks+' 次刷新':'')+(s.bankrupt?' · 账户破产 / 交易冻结':'');
+ const regimeLabel=s.marketRegime&&s.marketRegime.remainingTicks>0?(s.marketRegime.type==='bull'?' · 牛市趋势 '+Math.ceil(s.marketRegime.remainingTicks/273)+' 日':' · 熊市趋势 '+Math.ceil(s.marketRegime.remainingTicks/273)+' 日'):'';$('clock').textContent='模拟第 '+s.day+' 日 · 10 分钟 / 日 · 行情每 2.2 秒更新'+regimeLabel+((s.marketHaltTicks||0)>0?' · 全市场熔断暂停 '+s.marketHaltTicks+' 次刷新':'')+(s.bankrupt?' · 账户破产 / 交易冻结':'');
  $('stocks').innerHTML=s.stocks.filter(x=>(x.name+x.ticker+x.sector).toLowerCase().includes($('search').value.toLowerCase())).map(x=>{let c=(x.price/(x.dayOpen||x.price)-1)*100,trend=c>=0?'up':'down';return '<tr onclick="pick('+x.id+')"><td><b class="market-stock-name">'+x.name+'</b><div class="market-stock-meta">'+x.ticker+' · '+x.sector+'</div></td><td><div class="market-price-cell">'+sparkline(x)+'<b class="market-price '+trend+'">'+fmt(x.price)+'</b></div></td><td class="market-change"><span class="change-pill '+trend+'">'+(c>=0?'+':'')+c.toFixed(2)+'%</span></td></tr>'}).join('');
  let rows=[];
  s.stocks.forEach(x=>{
