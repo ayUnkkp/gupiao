@@ -1091,7 +1091,29 @@ function renderCompanyFinance(x){
  '<div class="small muted" style="margin-top:8px">当前经营影响：'+(activeLabels.length?activeLabels.join('、'):'暂无持续中的经营冲击')+'；一次性经营费用待结算 '+currency(f.pendingOneOffExpenses||0)+'</div>'+renderTechnologyProjectSummary(x)+renderEraBreakthroughSummary(x)+renderEraDisruptionSummary(x);
 }
 
+function isIndependentIPO(x){
+ return !!(x&&x.ipoMeta&&x.ipoMeta.independent===true);
+}
+function ensureIPOHistory(x){
+ if(!isIndependentIPO(x))return false;
+ if(!x.ipoMeta.historyModelVersion){
+  const completed=Array.isArray(x.dailyHistory)?x.dailyHistory.slice(-1500):[];
+  const intraday=Array.isArray(x.dayHistory)&&x.dayHistory.length?x.dayHistory.slice(-120):[Number(x.price)||.01];
+  x.longHistory=completed.slice();
+  x.longHistorySeeded=false;
+  x.longHistoryDailyV2=true;
+  x.history=intraday.length?intraday:[Number(x.price)||.01];
+  x.candles=[];
+  x.ipoMeta.historyModelVersion=1;
+ }
+ if(!Array.isArray(x.dailyHistory))x.dailyHistory=[];
+ if(!Array.isArray(x.longHistory))x.longHistory=x.dailyHistory.slice();
+ if(!Array.isArray(x.history)||!x.history.length)x.history=[Number(x.price)||.01];
+ if(!Array.isArray(x.candles))x.candles=[];
+ return true;
+}
 function initStockChart(x){
+  if(ensureIPOHistory(x))return;
   if(!Array.isArray(x.history)||x.history.length<12){
     x.history=Array.from({length:60},(_,i)=>x.price*(1+Math.sin((i+x.id*7)*.43)*.014+Math.sin((i+x.id)*.17)*.009));
     x.history[x.history.length-1]=x.price;
@@ -1126,6 +1148,7 @@ function lineChartSvg(values,dayOpen,range){
   return '<svg class="chart-svg" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="固定画布价格折线图">'+grid+ticks+'<path d="'+path+'" fill="none" stroke="#2689df" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="'+x(range==='day'?Math.min(1,last/273):last/Math.max(1,a.length-1))+'" cy="'+y(a[last])+'" r="4" fill="#2689df"/></svg>';
 }
 function candleChartSvg(candles){
+  if(!Array.isArray(candles)||!candles.length)return '<div class="muted small" style="padding:18px 4px">上市后的 K 线数据正在积累；完成首次行情更新后显示。</div>';
   const a=candles.slice(-48),w=720,h=230,pad=18,lo=Math.min(...a.map(c=>c.low)),hi=Math.max(...a.map(c=>c.high)),span=hi-lo||1;
   const y=v=>h-pad-(v-lo)/span*(h-pad*2),step=(w-pad*2)/a.length,bw=Math.max(4,step*.56);
   let grid=[0,1,2,3].map(i=>{let gy=pad+i*(h-pad*2)/3;let val=hi-i*span/3;return '<line x1="'+pad+'" y1="'+gy+'" x2="'+(w-pad)+'" y2="'+gy+'" stroke="#edf0f3"/><text x="2" y="'+(gy-4)+'" class="chart-axis">'+fmt(val)+'</text>';}).join('');
@@ -1133,6 +1156,7 @@ function candleChartSvg(candles){
   return '<svg class="chart-svg" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="K线图">'+grid+bars+'</svg>';
 }
 function ensureLongHistory(x){
+ if(ensureIPOHistory(x))return;
  if(Array.isArray(x.longHistory)&&x.longHistoryDailyV2&&x.longHistory.length>=365)return;
  if(Array.isArray(x.longHistory)&&x.longHistory.length>=365*6&&!x.longHistoryDailyV2){
   x.longHistory=x.longHistory.filter((v,i)=>i%6===0);
@@ -1161,7 +1185,9 @@ function renderDetailStats(x,change){
  const marketCap=Math.max(0,(Number(x.price)||0)*shares);
  const floatMarketCap=Math.max(0,(Number(x.price)||0)*floatShares);
  const dayPrices=(Array.isArray(x.dayHistory)?x.dayHistory:[]).concat([Number(x.price)||0]).map(Number).filter(v=>Number.isFinite(v)&&v>0);
- const longPrices=(Array.isArray(x.longHistory)?x.longHistory:[]).slice(-251).concat([Number(x.price)||0]).map(Number).filter(v=>Number.isFinite(v)&&v>0);
+ const isIPO=isIndependentIPO(x);
+ const priceHistory=isIPO?(Array.isArray(x.dailyHistory)?x.dailyHistory:[]):(Array.isArray(x.longHistory)?x.longHistory:[]);
+ const longPrices=priceHistory.slice(-251).concat([Number(x.price)||0]).map(Number).filter(v=>Number.isFinite(v)&&v>0);
  const todayHigh=dayPrices.length?Math.max(...dayPrices):x.price;
  const todayLow=dayPrices.length?Math.min(...dayPrices):x.price;
  const yearHigh=longPrices.length?Math.max(...longPrices):x.price;
@@ -1183,7 +1209,7 @@ function renderDetailStats(x,change){
   ['股民持股比例',((Number(x.retailLongShares)||0)/Math.max(1,floatShares)*100).toFixed(2)+'%'],['机构持股比例',((Number(x.institutionalLongShares)||0)/Math.max(1,floatShares)*100).toFixed(2)+'%'],['空头持仓比例',((Number(x.shortInterestShares)||0)/Math.max(1,floatShares)*100).toFixed(2)+'%'],
   ['上日股民净买入',compact(Number(x.lastRetailNetFlow)||0)+' 股'],['上日机构净买入',compact(Number(x.lastInstitutionalNetFlow)||0)+' 股'],['上日空头开仓 / 回补',compact(Number(x.lastShortOpened)||0)+' / '+compact(Number(x.lastShortCovered)||0)+' 股'],
   ['空头回补天数',adv>0?((Number(x.shortInterestShares)||0)/adv).toFixed(2)+' 天':'—'],['融券年化费率',Number(x.shortBorrowRate||0).toFixed(2)+'%'],
-  ['52周最高',fmt(yearHigh)],['52周最低',fmt(yearLow)],['Beta / 年化波动',Number(x.marketBeta||1).toFixed(2)+' / '+volatility]
+  [isIPO?'上市以来最高':'52周最高',fmt(yearHigh)],[isIPO?'上市以来最低':'52周最低',fmt(yearLow)],['Beta / 年化波动',Number(x.marketBeta||1).toFixed(2)+' / '+volatility]
  ];
  const stats=$('detailStats');
  if(stats)stats.innerHTML=metrics.map(m=>'<div class="detail-stat"><span class="detail-stat-label">'+m[0]+'</span><b class="detail-stat-value"'+(m[2]?' title="'+m[2]+'"':'')+'>'+m[1]+'</b></div>').join('');
@@ -1204,9 +1230,18 @@ function updateDetail(){
   const ranges={day:{title:'当天',hint:'0–10 分钟 · 每 2.2 秒更新 · 固定坐标'},'3d':{title:'最近 3 天',hint:'每个点代表一个模拟交易日'},week:{title:'最近一周',hint:'每个点代表一个模拟交易日'},month:{title:'最近一个月',hint:'每个点代表一个模拟交易日'},year:{title:'最近一年',hint:'最多 365 个模拟交易日'},all:{title:'全部历史',hint:'从本地模拟账户开始记录至今'}};
   let chartValues,chartBase=x.dayOpen||x.price;
   if(chartRange==='day')chartValues=x.dayHistory||[x.price];
-  else{const all=(x.longHistory||[]).concat([x.price]);const limits={'3d':3,week:7,month:30,year:365,all:all.length};chartValues=all.slice(-Math.max(1,limits[chartRange]||all.length));chartBase=chartValues[0]||x.price;}
+  else{
+   const storedHistory=isIndependentIPO(x)?(x.dailyHistory||[]):(x.longHistory||[]);
+   const all=storedHistory.concat([x.price]);
+   const limits={'3d':3,week:7,month:30,year:252,all:all.length};
+   chartValues=all.slice(-Math.max(1,limits[chartRange]||all.length));
+   chartBase=chartValues[0]||x.price;
+  }
   $('lineChartTitle').textContent='价格走势 · '+ranges[chartRange].title;$('lineChartHint').textContent=ranges[chartRange].hint;
-  $('lineChartLegend').textContent=chartRange==='day'?'横轴固定 10 分钟；纵轴根据当日真实高低点自动调整，不人为扩大涨跌幅':'每个点代表一个模拟交易日；启动时生成的首年曲线为明确标记的虚拟历史，之后持续记录实际模拟行情。';
+  const ipoHistoryCount=(x.dailyHistory||[]).length+(chartRange==='day'?0:1);
+  $('lineChartLegend').textContent=chartRange==='day'
+   ?'横轴固定 10 分钟；纵轴根据当日真实高低点自动调整，不人为扩大涨跌幅'
+   :(isIndependentIPO(x)?'仅显示上市后已完成的 '+Math.max(1,ipoHistoryCount)+' 个模拟交易日价格记录；上市前没有公开市场成交历史。':'每个点代表一个模拟交易日；原始种子公司的早期参考曲线为系统生成数据，之后持续记录实际模拟行情。');
   document.querySelectorAll('.chart-range-tabs [data-range]').forEach(el=>el.classList.toggle('active',el.dataset.range===chartRange));
   updateDetailTrade();$('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange);$('candleChart').innerHTML=candleChartSvg(x.candles);renderCommunity(x);renderStockNews(x);
 }
@@ -2628,7 +2663,7 @@ function listNewCompany(){
  const shares=Math.max(1000000,Math.floor(marketCap/price));
  const ticker=makeTicker(preferredTicker);
  const x={id,name,ticker,sector,price,prev:price,dayOpen:price,history:[price],dayHistory:[price],longHistory:[],dailyHistory:[],candles:[],news:[],posts:[],momentumTicks:0,momentumDirection:0,sharesOutstanding:shares,
-  ipoMeta:{market:'US',country:'United States',exchange:Math.random()<.58?'NASDAQ':'NYSE',benchmark,product,edge,risk,competitiveStrength:strength,competitiveTier:archetype,listedDay:s.day||1,independent:true}};
+  ipoMeta:{market:'US',country:'United States',exchange:Math.random()<.58?'NASDAQ':'NYSE',benchmark,product,edge,risk,competitiveStrength:strength,competitiveTier:archetype,listedDay:s.day||1,independent:true,historyModelVersion:1}};
  initStockChart(x);ensureLongHistory(x);ensureCompanyIdentity(x);ensureCompanyFinance(x);ensureCompanyCorporate(x);
  x.fin.lastSettledDay=s.day;
  x.fin.marketShare=.001+Math.random()*.0045;
