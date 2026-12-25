@@ -878,6 +878,50 @@ function settleBusinessDay(dayNumber){
  decayEraNeedState(dayNumber);
  s.financeAudit={lastDay:dayNumber,companies:settled,balanceErrors:errors};
 }
+function generateDailyCompanyNews(dayNumber){
+ const day=Math.max(1,Number(dayNumber)||Number(s.day)||1);
+ const dailyTopics=[
+  {headline:'订单与交付安排更新',detail:'销售与客户运营团队对订单排期、交付窗口及客户服务需求进行了常规复核。'},
+  {headline:'产品与服务迭代进展',detail:'产品团队梳理版本更新、功能优化和服务稳定性问题，并安排下一轮内部验收。'},
+  {headline:'供应链与采购计划复核',detail:'采购团队更新供应商交期、采购批次和安全库存记录，并持续评估备选来源。'},
+  {headline:'质量与售后工作简报',detail:'质量与售后部门复盘客户反馈、返修及抽检记录，对重复出现的问题安排跟进。'},
+  {headline:'员工培训与岗位安排更新',detail:'人力资源团队整理岗位培训、技能补充和排班安排，按业务需要协调内部资源。'},
+  {headline:'日常预算与成本控制复核',detail:'财务部门核对日常费用、付款节奏和预算执行记录，并将结果纳入内部管理报表。'},
+  {headline:'信息系统维护与数据安全检查',detail:'技术团队开展系统维护、权限复核和数据备份检查，以维持关键业务系统稳定运行。'},
+  {headline:'渠道反馈与市场需求整理',detail:'市场团队整理渠道反馈、客户需求和产品推广计划，并评估不同地区的执行节奏。'},
+  {headline:'项目进度与资源排期更新',detail:'运营团队复核项目节点、设备使用和资源排期，尽量减少任务之间的交付冲突。'},
+  {headline:'合规与内部控制例行检查',detail:'法务与合规团队更新合同审阅、内部授权和监管事项清单，继续按既定流程处理。'},
+  {headline:'客户续约与服务请求跟进',detail:'客户团队梳理续约提醒、服务请求和重点客户跟进计划，优先处理尚未完成的事项。'},
+  {headline:'管理层日常经营复盘',detail:'管理层召开例行业务复盘，检查重点项目进度、跨部门协作和近期执行事项。'}
+ ];
+ const restructuringTopics=[
+  {headline:'重整程序与债权人沟通进展',detail:'公司及相关管理方继续整理债权资料、沟通安排和重整程序所需文件。'},
+  {headline:'持续经营业务与现金支出复核',detail:'管理团队优先核对必要运营支出、关键合同和维持核心业务所需的资金安排。'},
+  {headline:'资产清单与合同资料核验',detail:'相关团队继续核实资产权属、未结合同及应收应付款资料，供后续程序参考。'},
+  {headline:'重整方案资料整理',detail:'公司正在汇总经营数据、债务结构和可行方案，尚未形成新的最终安排。'},
+  {headline:'核心客户与供应商沟通',detail:'管理团队继续联系核心客户和供应商，核对必要服务、交付及合同履行情况。'},
+  {headline:'员工与必要运营安排更新',detail:'公司优先处理必要岗位、员工沟通和维持基本运营所需的安排。'}
+ ];
+ s.stocks.forEach(x=>{
+  ensureCompanyCorporate(x);
+  const status=x.corporate.status;
+  if(status==='liquidated'||Number(x.dailyBulletinDay)===day)return;
+  ensureCompanyIdentity(x);
+  const id=Math.abs(Number(x.id)||1);
+  const topics=status==='restructuring'?restructuringTopics:dailyTopics;
+  const first=(id*7+day*3)%topics.length;
+  const second=(first+1+(id+day*5)%(topics.length-1))%topics.length;
+  [first,second].forEach(topicIndex=>{
+   const topic=topics[topicIndex],identity=x.identity;
+   const actor=companyEventActor(x,topic.headline);
+   const title=x.name+'：'+topic.headline;
+   const detail=x.name+'披露，'+topic.detail+' 本次工作由'+actor.role+actor.name+'牵头，围绕'+identity.product+'相关业务持续跟进；管理团队同时关注'+identity.strength+'以及'+identity.risk+'。'+(status==='restructuring'?'相关工作属于重整及持续经营程序的信息更新，不代表重整方案已经获批或交易恢复。':'该事项属于日常经营信息，不代表公司发布新的收入、利润或订单指引，也不构成重大事项公告。');
+   pushStockNews(x,status==='restructuring'?'重整进展':'日常动态','daily',title,detail,'中性消息',true);
+  });
+  x.dailyBulletinDay=day;
+ });
+}
+
 function renderTechnologyProjectSummary(x){
  const p=x.techProject;if(!p)return '';
  const labels={research:'工程样品研发',verification:'第三方技术验证',pilot:'客户试点',orders:'商业订单签署',scale:'量产爬坡',commercial:'商业化收入兑现',completed:'商业化完成',failed:'项目受挫'};
@@ -973,7 +1017,7 @@ function renderStockNews(x){
  const sector=(Array.isArray(s.sectorNews)?s.sectorNews:[]).filter(n=>n.sector===x.sector).map(n=>({...n,feedScope:'sector'}));
  const items=[...own,...sector].sort((a,b)=>(Number(b.ts)||0)-(Number(a.ts)||0)).slice(0,24);
  const scope=$('stockNewsScope');if(scope)scope.textContent=x.sector+'板块 · 本公司公告';
- el.innerHTML=items.map(n=>'<div class="news"><span class="event-tag '+(n.kind||'')+'">'+(n.feedScope==='sector'?'行业消息':(n.level||'公司公告'))+'</span>'+(n.sentiment?'<span class="event-tag">'+n.sentiment+'</span>':'')+'<b>'+n.title+'</b><div class="small">'+n.detail+'</div><div class="small muted">'+(n.time||'')+'</div></div>').join('')||'<div class="muted small" style="padding:8px 0">这家公司及所属板块暂时没有新公告。</div>';
+ el.innerHTML=items.map(n=>'<div class="news"><span class="event-tag '+(n.kind||'')+'">'+(n.feedScope==='sector'?'行业消息':(n.level||'公司公告'))+'</span>'+(n.sentiment?'<span class="event-tag">'+n.sentiment+'</span>':'')+'<b>'+n.title+'</b><div class="small">'+n.detail+'</div><div class="small muted">'+(n.simDay?'模拟第 '+n.simDay+' 日 · ':'')+(n.time||'')+'</div></div>').join('')||'<div class="muted small" style="padding:8px 0">这家公司及所属板块暂时没有新公告。</div>';
 }
 function updateDetail(){
   renderCompanyFinance(s.stocks[chosen]);
@@ -2161,11 +2205,11 @@ function companySpecificStatement(x,headline,baseDetail,bias){
 function uniqueCompanyHeadline(x,topic){
  const forms=[x.name+'：'+topic,x.name+'发布业务进展说明：'+topic,x.name+'就'+topic+'作出回应',x.name+'最新经营动态：'+topic,x.name+'披露相关事项进展'];
  return forms[Math.floor(Math.random()*forms.length)];
-}function pushStockNews(x,level,kind,title,detail,sentiment){
-  const item={level,kind,title,detail,sentiment:classifyNewsSentiment(sentiment),time:new Date().toLocaleTimeString(),ts:Date.now(),scope:'company',companyId:x.id,sector:x.sector};
+}function pushStockNews(x,level,kind,title,detail,sentiment,localOnly){
+  const item={level,kind,title,detail,sentiment:classifyNewsSentiment(sentiment),time:new Date().toLocaleTimeString(),ts:Date.now(),simDay:Number(s.day)||1,scope:'company',companyId:x.id,sector:x.sector};
   if(!Array.isArray(x.news))x.news=[];
   x.news.unshift(item);x.news=x.news.slice(0,40);
-  s.news.unshift(item);s.news=s.news.slice(0,80);
+  if(!localOnly){s.news.unshift(item);s.news=s.news.slice(0,80)}
 }
 
 const communityUsers=[
@@ -3195,6 +3239,7 @@ function tick(){
     const closedDay=s.day;
     captureDailyLeaderboard(closedDay);
     settleBusinessDay(closedDay);
+    generateDailyCompanyNews(closedDay);
     chargeMarginInterest();
     s.day+=1;
     s.stocks.forEach(x=>{if(!Array.isArray(x.dailyHistory))x.dailyHistory=[];x.dailyHistory.push(x.price);if(x.dailyHistory.length>1500)x.dailyHistory.shift();if(!Array.isArray(x.longHistory))x.longHistory=[];x.longHistory.push(x.price);if(x.longHistory.length>1500)x.longHistory.shift();x.lastDailyVolume=Number(x.volumeToday)||0;
