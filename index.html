@@ -1036,44 +1036,47 @@ function rollMarketEvent(){
    const drop=.07+Math.random()*.02;s.index*=1-drop;
    s.stocks.forEach(x=>{x.prev=x.price;x.price=Math.max(.5,x.price*(1-drop*(.72+Math.random()*.45)))});
    s.marketHaltTicks=8;
-   pushEvent('全市场熔断','extreme','市场触发模拟熔断机制','突发系统性风险导致市场指数下跌 '+(drop*100).toFixed(1)+'%，全市场暂停交易 8 次行情刷新。');return;
+   pushEvent('交易临时暂停','extreme','交易所启动临时停市安排','市场出现异常波动，交易所依据模拟规则暂停全市场交易。暂停期间将继续进行风险监测，恢复交易时间以系统公告为准。');return;
   }
   if(kind==='limit'){
    const x=randomStock();x.prev=x.price;x.price=Math.max(.5,x.price*.90);x.haltTicks=6;
-   pushEvent('个股跌停','extreme',x.name+' 触发模拟跌停','极端抛售令股价单次下跌约 10%，该股票临时停牌 6 次行情刷新。');return;
+   pushEvent('个股临时停牌','extreme',x.name+'：交易临时暂停','该公司股票因异常交易情况被暂停交易。交易所正在核查相关情况，复牌安排将另行通知。');return;
   }
   if(kind==='black'){
    const drop=.025+Math.random()*.035;s.index*=1-drop;
    s.stocks.forEach(x=>{x.prev=x.price;x.price=Math.max(.5,x.price*(1-drop*(.65+Math.random()*.55)))});
-   const events=['全球信用风险突然升温','大型金融机构流动性危机扩散','关键国际航运通道意外中断','重大地缘风险令市场避险情绪急升','极端天气扰乱多个主要生产基地','跨境支付与融资渠道出现系统性压力'];
-   pushEvent('黑天鹅','black','黑天鹅事件：'+events[Math.floor(Math.random()*events.length)],'风险冲击扩散至多个行业，市场指数下跌 '+(drop*100).toFixed(1)+'%，多数股票同步承压。');return;
+   const events=['国际信用市场出现突发风险','大型金融机构面临流动性压力','重要国际航运通道发生中断','重大地缘局势出现升级','极端天气影响多个主要生产区域','跨境支付与融资渠道出现异常'];
+   const title=events[Math.floor(Math.random()*events.length)];
+   pushEvent('重大市场事件','black',title,'相关情况仍在发展，金融机构与企业正在评估潜在影响。现阶段尚无完整信息可供判断，投资者应留意主管机构及相关企业后续发布的正式公告。');return;
   }
   if(kind==='major'){
    const x=randomStock(),positive=Math.random()<.20,move=(positive?1:-1)*(.03+Math.random()*.04);
    applyEventPriceMove(x,move,10,18);
-   const up=['获得国家级大型项目合同','关键技术取得重大突破','重要诉讼获得有利裁决','完成关键资产出售并改善现金状况'];
-   const down=['遭遇重大网络安全事故','核心工厂因事故停产','监管部门启动重大调查','关键供应商突然中断供货','主要客户取消长期采购合同','产品召回扩大并产生额外成本'];
+   const up=['获得大型项目合同','关键技术完成阶段性验证','重要诉讼取得有利进展','完成非核心资产处置'];
+   const down=['发生网络安全事件','核心工厂临时停产检查','监管部门启动调查','主要供应商中断供货','重要客户调整采购安排','产品召回范围扩大'];
    const list=positive?up:down,headline=list[Math.floor(Math.random()*list.length)];
    registerOperatingEvent(x,{label:headline,category:'major',duration:28,demandPct:positive?.055:-.075,cogsRateDelta:positive?-.003:.018,sgaPct:positive?.015:.075,growthDelta:positive?.0025:-.004,oneOffExpenseRate:positive?.0002:.0025});
-   pushStockNews(x,'重大事件','major',x.name+'：'+headline,'消息公布后，市场反应为'+(move>=0?'上涨 ':'下跌 ')+Math.abs(move*100).toFixed(1)+'%。市场可能提前定价，实际影响还取决于后续执行。',positive?'偏正面':'偏负面');return;
+   const detail=companySpecificStatement(x,headline,x.name+'发布公告称，'+headline+'。公司已安排相关部门核查具体情况，并将根据事项进展履行信息披露义务。',positive?1:-1);
+   pushStockNews(x,'重大事项','major',x.name+'：'+headline,detail,positive?'偏正面':'偏负面');return;
   }
   if(kind==='earnings'){
    const x=randomStock(),positive=Math.random()<.45,move=(positive?1:-1)*(.02+Math.random()*.03);
    applyEventPriceMove(x,move,8,14);
-   const up=['季度营收与利润超出预期','毛利率改善，上调全年指引','核心业务订单增长明显','经营现金流改善且库存周转加快'];
-   const down=['季度利润低于市场预期','下调全年营收与利润指引','核心业务增长明显放缓','成本上升挤压利润率','应收账款增长快于收入'];
+   const up=['季度营业收入及净利润高于上年同期','毛利率改善，公司更新全年经营展望','核心业务订单保持增长','经营现金流有所改善'];
+   const down=['季度净利润低于上年同期','公司下调全年经营展望','核心业务收入增速放缓','成本上升对利润率形成压力','应收账款增幅高于营业收入'];
    const list=positive?up:down,headline=list[Math.floor(Math.random()*list.length)];
    registerOperatingEvent(x,{label:headline,category:'earnings',duration:36,demandPct:positive?.035:-.045,cogsRateDelta:positive?-.008:.012,growthDelta:positive?.003:-.004});
-   pushStockNews(x,'财报 / 业绩','earnings',x.name+'：'+headline,'财报公布后，市场反应为'+(move>=0?'上涨 ':'下跌 ')+Math.abs(move*100).toFixed(1)+'%。市场可能已经提前定价，也可能关注现金流、利润率或指引。',positive?'偏正面':'偏谨慎');return;
+   const detail=x.name+'公布最新季度经营信息：'+headline+'。公司表示，相关数据仍需结合业务结构、现金流及后续经营情况综合判断。详细财务数据以正式财报为准。';
+   pushStockNews(x,'季度业绩','earnings',x.name+'：'+headline,detail,positive?'偏正面':'偏谨慎');return;
   }
   if(kind==='routine'){triggerCompanyRoutineEvent();return}
   if(kind==='ordinary'){
    const x=randomStock(),positive=Math.random()<.50,move=(positive?1:-1)*(.004+Math.random()*.008);
    applyEventPriceMove(x,move,3,7);
-   const up=['新产品预售表现稳健','获得中型客户订单','渠道库存持续改善','分析师维持积极评级','客户续约率高于预期','新区域渠道开始贡献收入'];
-   const down=['关键产品需求略有放缓','供应链成本小幅上升','渠道销售略低于预期','分析师下调短期目标价','客户付款周期延长','营销获客成本高于预期'];
+   const up=['新产品预售进入正常推进阶段','公司与新客户开展业务洽谈','渠道库存管理有所改善','公司获得分析机构关注','部分客户完成续约','新区域业务开始试运行'];
+   const down=['部分产品需求出现波动','供应链采购成本有所上升','渠道销售进度低于内部预期','研究机构调整公司盈利预测','部分客户付款周期延长','市场推广费用有所增加'];
    const list=positive?up:down,headline=list[Math.floor(Math.random()*list.length)];
-   pushStockNews(x,'普通消息','',x.name+'：'+headline,'消息出现后，市场反应为'+(move>=0?'上涨 ':'下跌 ')+Math.abs(move*100).toFixed(2)+'%。消息方向不代表股价未来方向。',positive?'偏正面':'偏谨慎');return;
+   pushStockNews(x,'公司动态','',x.name+'：'+headline,x.name+'近期披露相关业务进展。公司表示，相关工作仍在推进，具体情况及后续安排以公司正式公告为准。',positive?'偏正面':'偏谨慎');return;
   }
  }
 }
