@@ -1737,7 +1737,7 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
  const ticks=labels.map(([t,v])=>'<text x="'+x(v)+'" y="'+(h-20)+'" text-anchor="middle" class="chart-axis detail-chart-axis">'+t+'</text>').join('');
  const xAxisTitle='<text x="'+((padL+w-padR)/2)+'" y="'+(h-3)+'" text-anchor="middle" class="chart-axis detail-chart-axis" font-weight="600">'+(range==='day'?'模拟交易时间':'模拟交易日')+'</text>';
  const path=points.map((p,i)=>((i&&(!multi||p.session===points[i-1].session))?'L':'M')+x(p.x).toFixed(1)+' '+y(p.value).toFixed(1)).join(' ');
- const maWindow=multi?12:(range==='month'?5:range==='year'?20:range==='all'?50:5);
+ const maWindow=multi?12:(range==='3d'?3:range==='5d'?3:range==='week'?5:range==='month'?5:range==='year'?20:range==='all'?50:5);
  const ma=a.map((v,i)=>{
   let start=0;
   if(multi){start=i;while(start>0&&points[start-1].session===points[i].session)start--}
