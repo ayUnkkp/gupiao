@@ -1205,7 +1205,8 @@ const eventSeverityProfiles={
  major:{days:[8,18],follow:.14,retrace:.24},
  windfall:{days:[12,30],follow:.19,retrace:.27},
  policy:{days:[20,48],follow:.22,retrace:.33},
- historical:{days:[40,85],follow:.25,retrace:.38}
+ historical:{days:[40,85],follow:.25,retrace:.38},
+ speculative:{days:[2,8],follow:.08,retrace:.62}
 };
 function queueEventPricePath(target,field,initialMove,tier){
  if(!target||!Number.isFinite(initialMove)||initialMove===0)return;
@@ -1247,7 +1248,7 @@ function classifyMacroSeverity(e){
  return 'routine';
 }
 function eventSeverityLabel(tier){
- return ({routine:'日常事件',sporadic:'偶发事件',major:'重大事件',windfall:'主题性机会',policy:'政策性冲击',historical:'历史级冲击'})[tier]||'市场动态';
+ return ({routine:'日常事件',sporadic:'偶发事件',major:'重大事件',windfall:'主题性机会',policy:'政策性冲击',historical:'历史级冲击',speculative:'投机性极端行情'})[tier]||'市场动态';
 }
 function ensureCompanyCorporate(x){
  if(!x.corporate||typeof x.corporate!=='object')x.corporate={};
@@ -2453,10 +2454,46 @@ routineBaseScenarios.forEach(base=>{
   });
  }));
 });
-function applyEventPriceMove(x,move,minTicks,maxTicks){
- x.prev=x.price;x.price=Math.max(.01,x.price*(1+move));
- x.momentumDirection=Math.sign(move);x.momentumTicks=minTicks+Math.floor(Math.random()*(maxTicks-minTicks+1));
- return move;
+function isEligibleExtremeMicrocap(x){
+ const shares=Number(x&&x.sharesOutstanding)||Number(x&&x.fin&&x.fin.sharesOutstanding)||0;
+ const price=Number(x&&x.price)||0,marketCap=shares*price;
+ return price>0&&price<=2.5&&shares>0&&shares<=25000000&&marketCap<=100000000;
+}
+function applyEventPriceMove(x,move,minTicks,maxTicks,allowMicrocapExtreme){
+ if(!x||!Number.isFinite(Number(move)))return 0;
+ const microcapExtreme=allowMicrocapExtreme===true&&isEligibleExtremeMicrocap(x);
+ const accepted=Math.max(-.999,Math.min(microcapExtreme?30:7.5,Number(move)));
+ x.prev=x.price;x.price=Math.max(.01,x.price*(1+accepted));
+ if(microcapExtreme&&accepted>7.5)x.extremeDailyCapDay=Number(s.day)||1;
+ x.momentumDirection=Math.sign(accepted);x.momentumTicks=minTicks+Math.floor(Math.random()*(maxTicks-minTicks+1));
+ return accepted;
+}
+function enforceDailyMarketControls(){
+ const day=Math.max(1,Number(s.day)||1),dayTick=Math.max(0,Number(s.dayTicks)||0);
+ if(!(Number(s.indexDayOpen)>0))s.indexDayOpen=Math.max(1,Number(s.index)||1);
+ const indexOpen=Number(s.indexDayOpen)||1;
+ s.index=Math.max(indexOpen*.8,Math.min(indexOpen*1.2,Number(s.index)||indexOpen));
+ const indexDecline=Math.max(0,1-s.index/indexOpen);
+ let level=Math.max(0,Number(s.marketCircuitLevel)||0);
+ if(indexDecline>=.20&&level<3){
+  s.marketCircuitLevel=3;s.marketHaltTicks=Math.max(Number(s.marketHaltTicks)||0,Math.max(1,273-dayTick));
+  pushEvent('市场熔断','black','美国市场触发三级熔断','宽基指数较上一交易日收盘下跌达到 20%。按照美国市场的市场级熔断框架，交易暂停至本模拟交易日结束；下一交易日重新开市。');
+ }else if(dayTick<233&&indexDecline>=.13&&level<2){
+  s.marketCircuitLevel=2;s.marketHaltTicks=Math.max(Number(s.marketHaltTicks)||0,11);
+  pushEvent('市场熔断','black','美国市场触发二级熔断','宽基指数较上一交易日收盘下跌达到 13%。市场暂停交易一段时间，恢复后重新进行价格发现。');
+ }else if(dayTick<233&&indexDecline>=.07&&level<1){
+  s.marketCircuitLevel=1;s.marketHaltTicks=Math.max(Number(s.marketHaltTicks)||0,11);
+  pushEvent('市场熔断','black','美国市场触发一级熔断','宽基指数较上一交易日收盘下跌达到 7%。市场暂停交易一段时间，以缓解集中抛售和流动性压力。');
+ }
+ s.stocks.forEach(x=>{
+  if(isCompanyPriceFrozen(x))return;
+  const reference=Number(x.dayOpen)>0?Number(x.dayOpen):(Number(x.price)>0?Number(x.price):.01);
+  if(!(Number(x.dayOpen)>0))x.dayOpen=reference;
+  const exceptional=Number(x.extremeDailyCapDay)===day;
+  const maxPrice=reference*(exceptional?31:8.5);
+  const minPrice=Math.max(.01,reference*.001);
+  x.price=Math.max(minPrice,Math.min(maxPrice,Number(x.price)||reference));
+ });
 }
 const eventSectorConnections={
  '科技':['半导体','工业','金融','传媒','电商'],
@@ -2601,6 +2638,45 @@ const sporadicCompanyEvents=[
  {bias:1,headline:'主要经销商提前完成季度回款',cause:'区域经销商在促销周期结束后提前结清部分应付款项。',inside:'财务负责人确认资金到账，销售团队据此恢复部分正常信用额度，并更新下一轮补货计划。',statement:'公司称提前回款改善短期资金安排，但后续授信仍按客户信用记录管理。',impact:{duration:18,collectionDelta:.04,demandPct:.015}},
  {bias:-1,headline:'主要客户对交付质量提出索赔要求',cause:'客户验收后发现部分设备未达到合同约定的性能指标。',inside:'质量负责人已派驻工程师现场复测，法务团队核查合同违约条款，财务部门暂缓确认相关尾款。',statement:'公司表示正在与客户协商整改方案，索赔金额尚未确定。',impact:{duration:25,demandPct:-.035,sgaPct:.05,oneOffExpenseRate:.0015}}
 ];
+const historicalSingleStockEvents=[
+ {key:'clinicalSuccess',bias:1,sectors:['医疗'],range:[.75,2.5],headline:'关键临床试验达到主要终点',cause:'一项关键临床试验达到预设主要终点，安全性和有效性数据优于市场预期，监管申报路径因此更清晰。',reference:'现实中的生物医药临床试验二元结果与重大研发里程碑',impact:{duration:42,demandPct:.10,growthDelta:.006}},
+ {key:'takeover',bias:1,sectors:null,range:[.35,.85],headline:'公司收到具有实质条件的收购要约',cause:'潜在收购方提出较最近交易价格明显溢价的现金或换股方案，董事会确认已聘请顾问评估交易条件，但交易仍需尽调、股东及监管批准。',reference:'现实中的并购控制权溢价与交易完成风险',impact:{duration:30}},
+ {key:'patentVictory',bias:1,sectors:['科技','半导体','工业'],range:[.45,1.5],headline:'核心专利诉讼取得关键胜诉',cause:'法院就影响公司核心产品的专利争议作出有利裁决，公司获得继续销售或开展许可谈判的空间；上诉和执行仍可能改变最终结果。',reference:'现实中的关键知识产权诉讼、禁售风险与许可收入重估',impact:{duration:36,demandPct:.055,growthDelta:.003}},
+ {key:'ipoFrenzy',bias:1,filter:'ipo',sectors:null,range:[1,7.3],headline:'新股上市首日流通股稀缺，引发极端抢购',cause:'新股初始流通股数量有限，市场需求远超可交易供给，投资者以远高于发行价的价格争夺有限筹码。价格可能剧烈波动，首日高点不代表企业基本面同步增长。',reference:'1998 年 TheGlobe.com、1999 年 VA Linux 以及 2025 年 Newsmax 等极端 IPO 首日表现',impact:{duration:12}},
+ {key:'shortSqueeze',bias:1,filter:'microcap',range:[1.5,30],headline:'低流通股公司遭遇极端空头挤压',cause:'可流通股份有限、空头回补需求集中，叠加社交媒体传播和追涨买盘，买卖盘失衡造成价格短时间内急升。若基本面没有同步改善，行情可能快速反转。',reference:'1996 年 Comparator Systems 极端交易案例及其他低流通股挤压行情',impact:{duration:18}},
+ {key:'clinicalFailure',bias:-1,sectors:['医疗'],range:[-.95,-.72],headline:'关键临床试验未达到主要终点',cause:'关键临床试验未达到预设主要终点，或出现无法接受的安全性问题，核心候选药物的商业化概率大幅下降；若公司高度依赖单一项目，股权价值可能接近归零。',reference:'现实中的临床试验失败及单一产品型生物科技公司估值崩塌',impact:{duration:60,demandPct:-.16,growthDelta:-.012,oneOffExpenseRate:.008}},
+ {key:'accountingFraud',bias:-1,sectors:null,range:[-.90,-.60],headline:'审计发现重大会计错报，监管部门启动调查',cause:'审计或监管核查发现收入确认、关联交易或现金余额披露存在重大疑点，管理层可信度和财务报表可靠性受到冲击，融资和客户合同可能同步受影响。',reference:'现实中的上市公司财务造假、审计意见保留和监管停牌事件',impact:{duration:55,demandPct:-.10,sgaPct:.12,oneOffExpenseRate:.01}},
+ {key:'debtDefault',bias:-1,sectors:null,range:[-.85,-.48],headline:'公司触发债务契约，紧急再融资谈判失败',cause:'经营现金流不足以覆盖近期到期债务，贷款人拒绝豁免财务契约或延长期限，公司面临交叉违约、债务重组乃至破产保护风险。',reference:'现实中的高杠杆企业债务违约与困境重组',impact:{duration:55,demandPct:-.11,sgaPct:.08,oneOffExpenseRate:.012}},
+ {key:'recall',bias:-1,sectors:null,range:[-.70,-.34],headline:'核心产品出现安全缺陷，召回范围扩大',cause:'监管抽检或事故调查确认产品存在严重安全风险，公司必须暂停销售、通知客户并承担维修、召回、赔偿及诉讼成本。',reference:'现实中的汽车、消费品和医疗器械大规模召回',impact:{duration:42,demandPct:-.09,cogsRateDelta:.025,sgaPct:.10,oneOffExpenseRate:.009}},
+ {key:'customerFailure',bias:-1,sectors:null,range:[-.75,-.42],headline:'最大客户申请破产保护，关键订单与应收账款受冲击',cause:'收入占比较高的核心客户进入破产保护程序，未结算货款回收率下降，未交付订单取消，供应商需要重新安排产能与现金流。',reference:'现实中的客户破产引发供应商连锁损失',impact:{duration:48,demandPct:-.13,collectionDelta:-.10,oneOffExpenseRate:.008}}
+];
+function historicalTailEventEligible(x,e){
+ if(!x||isCompanyPriceFrozen(x))return false;
+ if(e.sectors&&e.sectors.indexOf(x.sector)<0)return false;
+ if(e.filter==='microcap')return isEligibleExtremeMicrocap(x);
+ if(e.filter==='ipo'){
+  const listed=Number(x.ipoMeta&&x.ipoMeta.listedDay);
+  return !!x.ipoMeta&&listed>0&&(Number(s.day)||1)-listed<=1;
+ }
+ return true;
+}
+function triggerHistoricalSingleStockEvent(){
+ const available=historicalSingleStockEvents.filter(e=>s.stocks.some(x=>historicalTailEventEligible(x,e)));
+ if(!available.length)return;
+ const e=available[Math.floor(Math.random()*available.length)],pool=s.stocks.filter(x=>historicalTailEventEligible(x,e));
+ if(!pool.length)return;
+ const x=pool[Math.floor(Math.random()*pool.length)],move=e.range[0]+Math.random()*(e.range[1]-e.range[0]);
+ const actual=applyEventPriceMove(x,move,18,42,e.key==='shortSqueeze');
+ const tier=e.key==='shortSqueeze'?'speculative':'historical';
+ queueEventPricePath(x,'eventPriceShocks',actual,tier);
+ if(e.impact)registerOperatingEvent(x,{label:e.headline,category:'historical',duration:e.impact.duration,demandPct:e.impact.demandPct,cogsRateDelta:e.impact.cogsRateDelta,sgaPct:e.impact.sgaPct,growthDelta:e.impact.growthDelta,collectionDelta:e.impact.collectionDelta,oneOffExpenseRate:e.impact.oneOffExpenseRate});
+ if(e.key==='shortSqueeze'||e.key==='ipoFrenzy')x.haltTicks=8;
+ const sentiment=e.bias>0?'正向消息':'负面消息';
+ const detail=buildCompanyNewsNarrative(x,{headline:e.headline,cause:e.cause,inside:'董事会和相关业务负责人已启动核查，并根据事件性质联系监管机构、交易对手或主要客户。',statement:'公司表示，事件仍在发展中，最终商业影响取决于监管决定、合同执行、融资安排及后续披露。',followUp:'投资者应区分短期交易供需冲击与企业长期现金流、资产和竞争力变化。'})+' 历史机制参照：'+e.reference+'。本次为模拟事件，不代表该公司发生真实公告。';
+ pushStockNews(x,'历史级公司事件','extreme',x.name+'：'+e.headline,detail,sentiment);
+ pushEvent('历史级个股事件','extreme',x.name+'：'+e.headline,'单日模拟价格冲击约 '+(actual*100).toFixed(1)+'%。'+e.cause+' 历史机制参照：'+e.reference+'。'+(e.key==='shortSqueeze'?'由于流通股稀缺与报价失衡，证券暂时进入波动暂停；此类行情尤其容易出现快速反转。':''));
+ applyCompanyEventNetwork(x,{headline:e.headline,bias:e.bias},actual,'major');
+}
 function triggerSporadicCompanyEvent(){
  const x=randomStock();ensureCompanyIdentity(x);
  const e=sporadicCompanyEvents[Math.floor(Math.random()*sporadicCompanyEvents.length)];
@@ -2631,15 +2707,22 @@ function triggerHistoricalMarketEvent(){
  s.index=Math.max(250,s.index*(1+marketMove));queueEventPricePath(s,'marketPriceShocks',marketMove,'historical');
  s.stocks.forEach(x=>{
   if(isCompanyPriceFrozen(x))return;
-  x.prev=x.price;
   const winner=e.winners.includes(x.sector),loser=e.losers.includes(x.sector);
   let move;
-  if(isBoom)move=winner?.12+Math.random()*.10:.018+Math.random()*.055;
-  else if(winner)move=.07+Math.random()*.08;
-  else move=marketMove*(.72+Math.random()*.48)*(loser?1.12:1);
-  x.price=Math.max(.01,x.price*(1+move));queueEventPricePath(x,'eventPriceShocks',move,'historical');
+  if(isBoom){
+   if(winner)move=.12+Math.random()*.18;
+   else if(loser)move=-(.025+Math.random()*.085);
+   else move=marketMove*(.15+Math.random()*.45);
+  }else{
+   if(winner)move=.02+Math.random()*.075;
+   else if(loser)move=marketMove*(1.0+Math.random()*.38);
+   else move=marketMove*(.32+Math.random()*.58);
+  }
+  const actual=applyEventPriceMove(x,move,10,28);
+  queueEventPricePath(x,'eventPriceShocks',actual,'historical');
  });
- pushEvent('历史级冲击',isBoom?'macro':'black',e.title,e.detail+' 该事件被设定为低频、跨市场的结构性冲击，后续价格路径将经历持续调整与部分修复。');
+ const reference=e.reference?' 历史机制参照：'+e.reference+'。':'';
+ pushEvent('历史级冲击',isBoom?'macro':'black',e.title,e.detail+reference+' 受益行业、受损行业和其他行业采用不同冲击幅度；后续价格还会受到订单、成本、融资和竞争格局变化影响。');
 }
 function eventChancePerSimYear(expectedEvents){
  return 1-Math.exp(-Math.max(0,expectedEvents)/(240*273));
@@ -2684,7 +2767,7 @@ function rollMarketEvent(){
   if(cycleDraw<bullProbability){triggerMarketCycle(true);return}
   if(cycleDraw<bullProbability+bearProbability){triggerMarketCycle(false);return}
  }
- const rates=[['innovation',2],['ipo',12],['viral',6],['macro',36],['sector',360],['circuit',.15],['limit',4],['historical',.12],['black',.55],['sporadic',36],['major',36],['earnings',120],['routine',720],['ordinary',600]];
+ const rates=[['innovation',2],['ipo',12],['viral',6],['macro',36],['sector',360],['limit',4],['historical',.12],['black',.18],['tail',.10],['sporadic',36],['major',36],['earnings',120],['routine',720],['ordinary',600]];
  let draw=Math.random();
  for(const [kind,annualCount] of rates){
   const p=eventChancePerSimYear(annualCount);
@@ -2695,6 +2778,7 @@ function rollMarketEvent(){
   if(kind==='macro'){triggerMacroEvent();return}
   if(kind==='sector'){triggerSectorNewsEvent();return}
   if(kind==='historical'){triggerHistoricalMarketEvent();return}
+  if(kind==='tail'){triggerHistoricalSingleStockEvent();return}
   if(kind==='sporadic'){triggerSporadicCompanyEvent();return}
   if(kind==='circuit'){
    const drop=.07+Math.random()*.02;s.index*=1-drop;
@@ -2703,16 +2787,33 @@ function rollMarketEvent(){
    pushEvent('交易临时暂停','extreme','交易所启动临时停市安排','市场出现异常波动，交易所依据模拟规则暂停全市场交易。暂停期间将继续进行风险监测，恢复交易时间以系统公告为准。');return;
   }
   if(kind==='limit'){
-   const x=randomStock();x.prev=x.price;x.price=Math.max(.01,x.price*.90);x.haltTicks=6;
-   pushEvent('个股临时停牌','extreme',x.name+'：交易临时暂停','该公司股票因异常交易情况被暂停交易。交易所正在核查相关情况，复牌安排将另行通知。');return;
+   const x=randomStock(),drop=.07+Math.random()*.06,actual=applyEventPriceMove(x,-drop,5,12);
+   x.haltTicks=8;
+   pushStockNews(x,'交易暂停','halt',x.name+'：流动性骤降触发动态价格带暂停','盘中出现集中卖单，买卖报价短时间内明显失衡，价格触及模拟美国市场的个股动态价格保护区间。交易所暂停该证券交易，等待报价恢复和重新撮合。本次暂停本身不代表公司被调查或经营事实发生变化。','负面消息');
+   pushEvent('个股波动暂停','extreme',x.name+'触发个股动态价格保护','订单簿流动性短时枯竭，股价快速偏离近期参考价格，交易暂停后将重新进行价格发现。单次冲击约 '+(actual*100).toFixed(1)+'%。');return;
   }
   if(kind==='black'){
-   const drop=.05+Math.random()*.04;s.index*=1-drop;queueEventPricePath(s,'marketPriceShocks',-drop,'policy');
-   s.stocks.forEach(x=>{if(isCompanyPriceFrozen(x))return;x.prev=x.price;const actual=-drop*(.62+Math.random()*.58);x.price=Math.max(.01,x.price*(1+actual));queueEventPricePath(x,'eventPriceShocks',actual,'policy')});
-   const events=['国际融资环境突然收紧','全球航运保险费用急升','大型银行下调部分企业授信额度','关键原材料供应出现持续中断','跨境网络服务发生大范围故障','主要经济体政策不确定性快速上升'];
-   const title=events[Math.floor(Math.random()*events.length)];
-   registerEraNeedFromContext(title+'供应链融资能源安全物流中断',.36,180);
-   pushEvent('系统性风险事件','black',title,'市场风险偏好明显下降，企业和金融机构开始重新评估融资、供应链及现金流安排。后续影响将随政策回应和实际经营数据逐步显现。');return;
+   const scenarios=[
+    {title:'大型金融机构融资渠道冻结，银行间信用市场急剧收缩',reference:'2008 年全球金融危机中的批发融资冻结与去杠杆',detail:'复杂信贷资产损失扩大，交易对手开始囤积现金，银行和企业难以续借短期融资。',winners:['能源'],losers:['金融','工业','科技','消费','零售','建筑'],index:[-.145,-.085]},
+    {title:'公共卫生紧急状态升级，跨境出行和线下营业受到限制',reference:'2020 年疫情冲击及全球封控对需求的传导',detail:'旅行、线下消费与部分工厂运营受限，医疗用品和线上服务需求上升，现金流脆弱的企业面临融资压力。',winners:['医疗','电商','科技'],losers:['交通','零售','消费','工业','汽车'],index:[-.13,-.075]},
+    {title:'能源运输通道中断，原油、天然气与航运保险成本急升',reference:'1970 年代石油供应冲击及后续航运风险事件',detail:'关键产区或海运节点受阻，燃料和保险成本快速上涨。能源生产商可能受益，但运输、制造、零售和农业企业承受成本挤压。',winners:['能源'],losers:['交通','工业','农业','消费','零售','电商'],index:[-.12,-.065]},
+    {title:'区域银行出现存款快速流出，资产被迫折价出售',reference:'2023 年美国区域银行流动性压力',detail:'存款集中流出与债券资产未实现损失叠加，银行需要出售资产、寻求紧急融资并收紧企业授信。',winners:['能源','医疗'],losers:['金融','科技','建筑','工业','消费'],index:[-.105,-.055]},
+    {title:'支付清算与云基础设施遭遇大范围网络攻击',reference:'现实中多次大型勒索软件和关键基础设施网络事故的传导机制',detail:'支付服务、身份验证及企业云系统出现中断，商户结算和企业运营受影响，金融、科技和电商公司面临恢复成本与客户流失风险。',winners:['能源'],losers:['金融','科技','电商','零售','传媒'],index:[-.11,-.055]},
+    {title:'主要经济体扩大贸易限制与金融制裁，关键供应链重新配置',reference:'现实中的关税升级、出口管制与跨境制裁冲击',detail:'芯片、设备和关键原材料的跨境许可收紧，企业需要寻找替代供应商并调整生产布局，出口依赖行业遭遇订单不确定性。',winners:['能源','农业'],losers:['半导体','科技','汽车','工业','交通'],index:[-.12,-.06]}
+   ];
+   const e=scenarios[Math.floor(Math.random()*scenarios.length)],drop=e.index[0]+Math.random()*(e.index[1]-e.index[0]);
+   s.index*=1+drop;queueEventPricePath(s,'marketPriceShocks',drop,'historical');
+   s.stocks.forEach(x=>{
+    if(isCompanyPriceFrozen(x))return;
+    const winner=e.winners.includes(x.sector),loser=e.losers.includes(x.sector);
+    const move=winner?.035+Math.random()*.095:loser?drop*(1.0+Math.random()*.48):drop*(.28+Math.random()*.55);
+    const actual=applyEventPriceMove(x,move,12,30);
+    queueEventPricePath(x,'eventPriceShocks',actual,'historical');
+    macroOperatingImpact(x,e.title,actual);
+   });
+   bankApplyMacroShock(e);
+   registerEraNeedFromContext(e.title+' '+e.detail,.48,220);
+   pushEvent('系统性风险事件','black',e.title,e.detail+' 历史机制参照：'+e.reference+'。不同产业的价格方向取决于供需、融资依赖和替代能力；这不是全市场所有公司同幅度涨跌。市场冲击约 '+(drop*100).toFixed(1)+'%。');return;
   }
   if(kind==='major'){
    const x=randomStock();ensureCompanyIdentity(x);
@@ -2779,6 +2880,7 @@ function rollMarketEvent(){
 }
 function tick(){
   rollCommunityPost();
+  if(!(Number(s.indexDayOpen)>0))s.indexDayOpen=Math.max(1,Number(s.index)||1);
   if((s.marketHaltTicks||0)>0){
     s.marketHaltTicks--;
     s.stocks.forEach(x=>{x.prev=x.price});
@@ -2789,6 +2891,7 @@ function tick(){
     const regime=s.marketRegime&&s.marketRegime.remainingTicks>0?s.marketRegime:null;
     const regimeDrift=regime?regime.driftPerTick:0;
     // 每个模拟交易日依照历史方向概率和收益分布抽样，再将日收益拆分至盘中。
+    if(!(Number(s.indexDayOpen)>0))s.indexDayOpen=Math.max(1,Number(s.index)||1);
     s.index*=Math.exp(marketLogMove+regimeDrift*.8+consumeEventPricePath(s,'marketPriceShocks')+bankMacroMarketDriftPerTick());
     s.stocks.forEach(x=>{
       x.prev=x.price;
@@ -2813,6 +2916,7 @@ function tick(){
     }
     rollMarketEvent();
   }
+  enforceDailyMarketControls();
   processPendingOrders();
   s.dayTicks=(s.dayTicks||0)+1;
   if(s.dayTicks>=273){
@@ -2822,7 +2926,8 @@ function tick(){
     settleBusinessDay(closedDay);
     chargeMarginInterest();
     s.day+=1;
-    s.stocks.forEach(x=>{if(!Array.isArray(x.dailyHistory))x.dailyHistory=[];x.dailyHistory.push(x.price);if(x.dailyHistory.length>10000)x.dailyHistory.shift();if(!Array.isArray(x.longHistory))x.longHistory=[];x.longHistory.push(x.price);if(x.longHistory.length>10000)x.longHistory.shift();x.dayOpen=x.price;x.dayHistory=[x.price]});
+    s.stocks.forEach(x=>{if(!Array.isArray(x.dailyHistory))x.dailyHistory=[];x.dailyHistory.push(x.price);if(x.dailyHistory.length>10000)x.dailyHistory.shift();if(!Array.isArray(x.longHistory))x.longHistory=[];x.longHistory.push(x.price);if(x.longHistory.length>10000)x.longHistory.shift();x.dayOpen=x.price;x.dayHistory=[x.price];x.extremeDailyCapDay=0});
+    s.indexDayOpen=s.index;s.marketCircuitLevel=0;
     pushEvent('交易日','', '模拟市场进入第 '+s.day+' 个交易日','上一交易日已结束，企业经营账本完成一次日结，工资、采购、现金流及财务指标均已累计。');
   }
   s.stocks.forEach(x=>{
