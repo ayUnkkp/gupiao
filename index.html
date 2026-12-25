@@ -188,6 +188,16 @@ html{scroll-behavior:auto}
  .detail-dialog .detail-main-chart{padding:15px 11px 17px}
  .detail-dialog .detail-main-chart .detail-price-svg{width:100%}
 }
+/* Give the main price chart a genuinely larger mobile viewing area. */
+.detail-dialog .detail-main-chart{padding:18px 14px 20px!important}
+.detail-dialog .detail-main-chart #lineChart{width:100%!important;margin:0!important}
+.detail-dialog .detail-main-chart .detail-price-svg{display:block;width:100%!important;height:auto!important;max-width:none;min-height:0}
+.detail-dialog .detail-main-chart .detail-chart-axis{font-size:16px}
+@media(max-width:600px){
+ .detail-dialog .detail-main-chart{padding:18px 8px 20px!important}
+ .detail-dialog .detail-main-chart .detail-price-svg{width:100%!important}
+ .detail-dialog .detail-main-chart .detail-chart-axis{font-size:15px}
+}
 /* Larger, right-weighted mobile market charts */
 .detail-dialog #lineChart,.detail-dialog #intradayVolumeChart{width:calc(100% + 8px);margin-left:-4px;margin-right:-4px}
 .detail-dialog #lineChart{min-height:0}
@@ -1749,7 +1759,7 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
   points.push({value,x:range==='day'?Math.min(1,i/273):offset+(1-offset)*i/Math.max(1,arr.length-1)});
  });
  if(!points.length)points=[{value:Number(dayOpen)||1,x:0}];
- const a=points.map(p=>p.value),w=780,h=430,padL=52,padR=10,padT=22,padB=56;
+ const a=points.map(p=>p.value),w=780,h=620,padL=62,padR=12,padT=28,padB=68;
 
  if(range==='day'){const mn=Math.min(...a),mx=Math.max(...a),raw=mx-mn,pad=Math.max(raw*.16,dayOpen*.0015);low=Math.min(mn-pad,dayOpen-dayOpen*.0008);high=Math.max(mx+pad,dayOpen+dayOpen*.0008);labels=[['09:30',0],['10:30',.25],['12:00',.5],['14:00',.75],['16:00',1]]}
  else{const mn=Math.min(...a),mx=Math.max(...a),span=mx-mn||Math.max(1,mx*.02);low=mn-span*.12;high=mx+span*.12;labels=ipoOffset>0?(range==='month'?[['30个交易日前',0],['上市日',ipoOffset],['当前',1]]:range==='year'?[['252个交易日前',0],['上市日',ipoOffset],['当前',1]]:[['周期起点',0],['上市日',ipoOffset],['当前',1]]):range==='3d'?[['3日前',0],['2日前',.333],['昨日',.667],['当前',1]]:range==='5d'?[['5日前',0],['4日前',.25],['3日前',.5],['2日前',.75],['当前',1]]:range==='week'?[['7日前',0],['5日前',.286],['3日前',.571],['昨日',.857],['当前',1]]:range==='month'?[['约30日前',0],['3周前',.25],['2周前',.5],['1周前',.75],['当前',1]]:range==='year'?[['约1年前',0],['9个月前',.25],['6个月前',.5],['3个月前',.75],['当前',1]]:[['历史起点',0],['较早',.25],['中段',.5],['近期',.75],['当前',1]]}
