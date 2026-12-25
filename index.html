@@ -1038,8 +1038,8 @@ function tick(){
   }else{
     const regime=s.marketRegime&&s.marketRegime.remainingTicks>0?s.marketRegime:null;
     const regimeDrift=regime?regime.driftPerTick:0;
-    // 常态市场噪声保持五五开；仅保留约 8% 的模拟年化市场风险溢价。
-    const marketDriftPerTick=.0000012;
+    // 常态市场噪声保持五五开；仅保留约 10% 的模拟年化市场风险溢价。
+    const marketDriftPerTick=.0000015;
     const marketMove=(Math.random()-.5)*.0024+marketDriftPerTick;
     s.index*=1+marketMove+regimeDrift*.8;
     s.stocks.forEach(x=>{
