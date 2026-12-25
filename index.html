@@ -696,30 +696,82 @@ const companyVoices=[
  {name:'客户型',open:['客户运营团队观察到','根据渠道和客户反馈','销售团队汇总近期订单后表示'],close:['公司会优先保障现有客户的交付体验。','相关客户沟通仍在进行，尚未形成最终结论。','后续将根据真实订单而非意向数据安排产能。']}
 ];
 function ensureCompanyIdentity(x){
- if(x.identity&&x.identity.product&&x.identity.voice)return;
- const o=companyIdentityOptions[x.sector]||companyIdentityOptions['工业'],voice=companyVoices[(Math.abs(Number(x.id)||0)+Math.floor(Math.random()*companyVoices.length))%companyVoices.length];
+ const o=companyIdentityOptions[x.sector]||companyIdentityOptions['工业'];
+ const voice=companyVoices[(Math.abs(Number(x.id)||0)+Math.floor(Math.random()*companyVoices.length))%companyVoices.length];
  const choose=a=>a[Math.floor(Math.random()*a.length)];
- x.identity={product:choose(o.products),customer:choose(o.customers),strength:choose(o.strengths),risk:choose(o.risks),voice:voice.name,voiceIndex:companyVoices.indexOf(voice),origin:choose(['华东运营中心','北方制造基地','南部研发中心','西部物流枢纽','海外业务团队','总部战略办公室'])};
+ if(!x.identity||!x.identity.product||!x.identity.voice){
+  x.identity={product:choose(o.products),customer:choose(o.customers),strength:choose(o.strengths),risk:choose(o.risks),voice:voice.name,voiceIndex:companyVoices.indexOf(voice),origin:choose(['华东运营中心','北方制造基地','南部研发中心','西部物流枢纽','海外业务团队','总部战略办公室'])};
+ }
+ if(!x.identity.staff){
+  const surnames=['陈','林','周','王','赵','刘','孙','许','沈','顾','陆','宋','郑','吴','梁','郭'];
+  const given=['启明','文博','佳宁','建华','思远','嘉诚','雨桐','明哲','一帆','晓峰','若琳','致远','子涵','承宇','可欣','俊杰'];
+  const seed=Math.abs(Number(x.id)||1),make=(offset)=>surnames[(seed+offset*7)%surnames.length]+given[(seed*3+offset*5)%given.length];
+  x.identity.staff={ceo:make(1),finance:make(2),operations:make(3),research:make(4),procurement:make(5),sales:make(6),quality:make(7),hr:make(8),legal:make(9)};
+ }
 }
-s.stocks.forEach(ensureCompanyIdentity);
+
 function companyVoice(x){ensureCompanyIdentity(x);return companyVoices[x.identity.voiceIndex]||companyVoices[0]}
-function companySpecificStatement(x,headline,baseDetail,bias){
+function companyEventActor(x,words){
  ensureCompanyIdentity(x);
- const choose=a=>a[Math.floor(Math.random()*a.length)];
- const detail=String(baseDetail||'').replace(/市场反应[^。]*[。]?/g,'').replace(/股价[^。]*[。]?/g,'').replace(/板块[^。]*[。]?/g,'').replace(/影响幅度[^。]*[。]?/g,'');
- const leads=[x.name+'在最新经营更新中表示，','根据'+x.name+'披露的最新情况，',x.name+'管理层就近期业务进展作出说明：','公司在投资者沟通中提到，'];
- const middle=['目前工作仍按既定流程推进，尚未对外调整全年经营目标。','相关事项仍处于核实阶段，公司暂未提供可供确认的量化数据。','管理层正在结合客户反馈、交付安排及内部预算评估后续措施。','公司将以已签署合同和实际执行情况为依据，不对尚未落实的计划作出承诺。'];
- const ending=['公司表示，后续如有达到披露标准的进展，将通过正式渠道发布。','相关团队将继续跟进，并在信息得到确认后更新投资者。','公司提醒，现阶段市场流传的部分说法尚未得到核实。','目前公司未就潜在财务影响作出进一步预测。'];
- return choose([choose(leads)+detail+' '+choose(middle)+' '+choose(ending),'【公司公告摘要】'+x.name+'：'+headline+'。'+detail+' '+choose(ending),x.name+'表示，相关业务仍按既定流程推进。'+detail+' '+choose(middle)+' '+choose(ending)]);
-}function uniqueCompanyHeadline(x,topic){
+ const t=String(words||''),s=x.identity.staff;
+ if(/临床|研发|技术|测试|产品|算法|芯片|设计|版本|认证/.test(t))return {role:'研发负责人',name:s.research};
+ if(/采购|供应商|交货|库存|物流|运输|原材料|零件/.test(t))return {role:'采购负责人',name:s.procurement};
+ if(/财务|回款|费用|现金|债务|审计|利润|财报|付款/.test(t))return {role:'财务负责人',name:s.finance};
+ if(/招聘|裁员|人力|培训|薪酬|员工|岗位|排班/.test(t))return {role:'人力资源负责人',name:s.hr};
+ if(/质量|召回|投诉|售后|检修|停产|设备|产线|安全事故/.test(t))return {role:'运营与质量负责人',name:s.quality};
+ if(/客户|订单|销售|营销|渠道|合同|续约|交付/.test(t))return {role:'商务负责人',name:s.sales};
+ if(/监管|诉讼|合规|调查|董事会|任命|信息安全|数据泄露/.test(t))return {role:'法务与合规负责人',name:s.legal};
+ return {role:'首席执行官',name:s.ceo};
+}
+function classifyNewsSentiment(value){
+ const t=String(value||'');
+ if(/负面|偏负面|利空|亏损|恶化|下调/.test(t))return '负面消息';
+ if(/正面|偏正面|利好|盈利|改善|增长/.test(t))return '正向消息';
+ return '中性消息';
+}
+function applyNewsMarketReaction(x,sentiment,minMove,maxMove,minTicks,maxTicks){
+ const label=classifyNewsSentiment(sentiment);
+ let upProbability=label==='正向消息'?.56:label==='负面消息'?.44:.50;
+ if(s.marketRegime&&s.marketRegime.type==='bull')upProbability+=.07;
+ if(s.marketRegime&&s.marketRegime.type==='bear')upProbability-=.07;
+ if(s.marketDayDirection==='up')upProbability+=.025;
+ if(s.marketDayDirection==='down')upProbability-=.025;
+ upProbability=Math.max(.25,Math.min(.75,upProbability));
+ const magnitude=minMove+Math.random()*(maxMove-minMove);
+ const move=(Math.random()<upProbability?1:-1)*magnitude;
+ applyEventPriceMove(x,move,minTicks||3,maxTicks||9);
+ return move;
+}
+function buildCompanyNewsNarrative(x,event){
+ ensureCompanyIdentity(x);
+ const words=[event.headline,event.cause,event.inside,event.action,event.statement].filter(Boolean).join(' ');
+ const actor=companyEventActor(x,words);
+ const background=event.cause||event.background||'公司近期对相关业务安排进行了复核。';
+ const action=event.inside||event.action||'相关部门已完成第一轮核查，并向管理层提交处理意见。';
+ const response=event.statement||event.response||'公司表示，将根据执行进展及时更新相关信息。';
+ const follow=event.followUp||'后续安排将以实际执行情况及公司正式披露为准。';
+ return x.name+'披露，'+background+' 本次事项由'+actor.role+actor.name+'牵头处理。'+action+' '+response+' '+follow;
+}
+function buildCompanyMacroResponse(x,title,detail){
+ const actor=companyEventActor(x,title+' '+detail);
+ return x.name+'表示，外部环境变化后，'+actor.role+actor.name+'已组织相关团队复核现有合同、客户需求和执行计划。'+detail+' 公司称目前仍在核实具体影响，尚未对外调整全年经营目标；如后续出现需要披露的重大变化，将按规定发布公告。';
+}
+
+function companySpecificStatement(x,headline,baseDetail,bias){
+ const actor=companyEventActor(x,headline+' '+baseDetail);
+ const clean=String(baseDetail||'').replace(/市场反应[^。]*[。]?/g,'').replace(/股价[^。]*[。]?/g,'').replace(/板块[^。]*[。]?/g,'').replace(/影响幅度[^。]*[。]?/g,'');
+ return x.name+'就'+headline+'发布说明。公司'+actor.role+actor.name+'已牵头相关部门核对业务记录和执行安排。'+clean+' 公司表示，后续将根据核实结果及实际进展履行信息披露义务。';
+}
+function uniqueCompanyHeadline(x,topic){
  const forms=[x.name+'：'+topic,x.name+'发布业务进展说明：'+topic,x.name+'就'+topic+'作出回应',x.name+'最新经营动态：'+topic,x.name+'披露相关事项进展'];
  return forms[Math.floor(Math.random()*forms.length)];
 }function pushStockNews(x,level,kind,title,detail,sentiment){
-  const item={level,kind,title,detail,sentiment,time:new Date().toLocaleTimeString()};
+  const item={level,kind,title,detail,sentiment:classifyNewsSentiment(sentiment),time:new Date().toLocaleTimeString()};
   x.news.unshift(item);x.news=x.news.slice(0,30);
   s.news.unshift(item);s.news=s.news.slice(0,40);
   s.marketNews.unshift({...item,title:x.name+' · '+title});s.marketNews=s.marketNews.slice(0,24);
 }
+
 const communityUsers=[
  ['阿凯','个人投资者'],['林女士','长期投资者'],['周先生','行业观察者'],['小陈','新手投资者'],['Milo','自由职业者'],['老许','退休职员'],['Nina','产品经理'],['David','财务从业者'],['小周','学生'],['陈叔','个体经营者'],['Leo','软件工程师'],['王女士','普通股民'],['K先生','独立研究者'],['橙子','上班族'],['Rita','设计师'],['赵先生','企业管理者'],['阿哲','短线交易者'],['Emma','数据分析师']
 ];
@@ -784,22 +836,24 @@ function listNewCompany(){
  pushStockNews(x,'新股上市','ipo',x.name+'（'+x.ticker+'）正式加入模拟市场','新公司完成模拟上市，所属行业为'+sector+'，发行参考价 $'+price.toFixed(2)+'。上市初期成交与估值仍可能出现较大波动。','观察');
 }
 function triggerViralShock(){
- const x=randomStock(),positive=Math.random()<.5;ensureCompanyIdentity(x);
- const scenarios=positive?[
-  ['产品关注度上升，客户咨询明显增加','近期用户实测和行业讨论带动产品曝光，销售团队收到更多试用与报价咨询。','公司表示，新增意向仍需经过商务确认，现阶段不会将咨询量计入已确认订单。'],
-  ['技术成果受到关注，客户要求进一步验证','公司近期展示的技术方案引发业内讨论，部分客户提出测试与验证需求。','公司称相关成果仍处于客户验证阶段，商业化进度取决于后续测试和合同安排。'],
-  ['合作客户公开介绍项目进展','合作方在公开活动中介绍了双方正在推进的项目，引发市场关注。','公司确认存在相关合作，但未披露合同金额及后续采购安排。']
- ]:[
-  ['产品质量反馈增加，公司启动专项核查','近期客户反馈集中涉及产品体验和使用稳定性，售后部门已将问题提交专项小组。','公司表示已开展批次核查，并将根据调查结果决定是否采取进一步措施。'],
-  ['未经证实的内部资料在网络流传','网络出现涉及公司经营安排的文件截图，文件来源和完整性尚未得到确认。','公司表示正在核实相关材料，不建议投资者依据未经证实的信息作出判断。'],
-  ['部分客户报告服务异常，公司启动排查','部分客户反映服务体验异常，技术团队已检查系统记录并启动应急流程。','公司表示正在逐一核实受影响情况，后续将以正式公告说明调查结果。']
+ const x=randomStock();ensureCompanyIdentity(x);
+ const scenarios=[
+  {bias:1,headline:'大型客户启动新产品试用采购',cause:'公司收到一家长期合作客户的新一轮试用采购需求。',inside:'商务负责人已确认试用批次和交付窗口，研发团队将安排现场技术支持；采购部门同步锁定首批零部件。',statement:'公司称试用采购尚不等同于长期订单，后续规模取决于客户验收结果。',followUp:'首批产品预计在下一交付周期送达客户。',impact:{duration:30,demandPct:.08,growthDelta:.003,sgaPct:.025}},
+  {bias:1,headline:'新产品通过第三方性能认证',cause:'公司委托的独立检测机构完成了新产品关键性能测试。',inside:'质量负责人已收到检测报告，产品团队正在补齐量产文件，并安排首批客户验证。',statement:'公司表示，认证有助于推进商业谈判，但尚未形成新的收入承诺。',followUp:'量产时间仍取决于客户验收和供应链准备。',impact:{duration:28,demandPct:.035,growthDelta:.002,sgaPct:.018}},
+  {bias:1,headline:'海外经销商扩大首批采购计划',cause:'一家现有海外经销商在完成前期销售评估后提出增加采购数量。',inside:'销售团队正在核对区域库存和付款条件，物流部门已预留运输资源。',statement:'公司称新增数量仍需完成合同签署，现阶段不会提前确认全部收入。',followUp:'公司将在合同正式生效后更新交付安排。',impact:{duration:26,demandPct:.06,growthDelta:.0025}},
+  {bias:-1,headline:'主要客户暂停接收部分批次产品',cause:'一家重要客户在验收过程中发现部分产品指标需要进一步核对。',inside:'质量团队已封存相关批次记录，工厂暂停相关批次出库，销售部门正在与客户确认复检标准。',statement:'公司表示，其他批次交付暂未收到暂停通知，最终处理方案仍需等待复检结果。',followUp:'相关费用和交付影响将在核查结束后评估。',impact:{duration:30,demandPct:-.08,cogsRateDelta:.018,sgaPct:.06,oneOffExpenseRate:.002}},
+  {bias:-1,headline:'核心服务发生中断，客户启动应急切换',cause:'部分企业客户在使用公司服务时报告连接异常。',inside:'技术运营负责人已启用备用系统，客户支持团队逐一联系受影响账户，并保留故障日志供后续审查。',statement:'公司确认部分服务受到影响，正在核实故障原因和恢复范围。',followUp:'公司将公布事故复盘及补救安排。',impact:{duration:24,demandPct:-.07,sgaPct:.10,oneOffExpenseRate:.003}},
+  {bias:-1,headline:'监管机构要求补充提交产品合规材料',cause:'监管部门在例行审查中要求公司补充部分产品的测试和销售记录。',inside:'法务与质量部门已整理申请文件，相关产品的新批次审批暂缓，现有已获批产品继续按规定销售。',statement:'公司表示将配合审查，目前尚未收到处罚决定。',followUp:'审查结论可能影响后续产品排期。',impact:{duration:32,demandPct:-.035,sgaPct:.045,oneOffExpenseRate:.0015}},
+  {bias:0,headline:'董事会批准调整区域管理架构',cause:'公司在年度组织评估后决定合并部分区域管理职能。',inside:'董事会已批准新架构，区域负责人将在过渡期内移交客户档案、预算和人员安排。',statement:'公司称调整不涉及改变已签署客户合同，短期内将重点保证业务连续性。',followUp:'新架构将在本模拟季度内分阶段执行。',impact:{duration:20,sgaPct:.015,oneOffExpenseRate:.0008}},
+  {bias:0,headline:'公司与供应商签署多年期框架协议',cause:'公司希望提高关键原材料和零部件采购的可预测性。',inside:'采购部门完成比价和质量审查后，与两家现有供应商签署框架协议，具体采购量仍按月确认。',statement:'公司表示协议明确了交付标准和价格调整机制，但不构成最低采购承诺。',followUp:'首批采购将按现有生产计划执行。',impact:{duration:24,cogsRateDelta:-.003,sgaPct:.006}}
  ];
- const e=scenarios[Math.floor(Math.random()*scenarios.length)],move=positive?.18+Math.random()*.32:-(.20+Math.random()*.32);
- x.prev=x.price;x.price=Math.max(.5,x.price*(1+move));x.momentumDirection=positive?1:-1;x.momentumTicks=18+Math.floor(Math.random()*24);
- const detail=companySpecificStatement(x,e[0],e[1]+' '+e[2]+' 相关团队已安排后续跟进。',positive?1:-1);
- registerOperatingEvent(x,{label:e[0],category:'viral',duration:30,demandPct:positive?.095:-.13,cogsRateDelta:positive?-.004:.02,sgaPct:positive?.025:.12,growthDelta:positive?.004:-.007,oneOffExpenseRate:positive?.0003:.004});
- pushStockNews(x,'公司重大动态','viral',x.name+'：'+e[0],detail,positive?'偏正面':'偏负面');
+ const e=scenarios[Math.floor(Math.random()*scenarios.length)],sentiment=e.bias>0?'正向消息':e.bias<0?'负面消息':'中性消息';
+ applyNewsMarketReaction(x,sentiment,.12,.34,18,42);
+ const detail=buildCompanyNewsNarrative(x,e);
+ registerOperatingEvent(x,{label:e.headline,category:'viral',duration:e.impact.duration,demandPct:e.impact.demandPct,cogsRateDelta:e.impact.cogsRateDelta,sgaPct:e.impact.sgaPct,growthDelta:e.impact.growthDelta,oneOffExpenseRate:e.impact.oneOffExpenseRate});
+ pushStockNews(x,'公司重大动态','viral',x.name+'：'+e.headline,detail,sentiment);
 }
+
 const macroEventScenarios=[
   {title:'AI 算力需求突然爆发，芯片与科技产业链集体走强',detail:'大型模型训练、云端推理与数据中心扩建需求同时超出预期，GPU、存储和服务器订单快速增长，资金开始重新评估算力产业链的盈利空间。',impacts:[['半导体',.075,.14],['科技',.025,.055],['工业',.006,.02]],index:[.008,.016]},
   {title:'主要市场收紧先进芯片出口，半导体板块遭遇重估',detail:'跨境供应限制扩大，部分先进芯片企业面临订单延迟、客户转单和库存不确定性，科技板块风险偏好同步下降。',impacts:[['半导体',-.105,-.17],['科技',-.035,-.07],['工业',-.008,-.02]],index:[-.014,-.006]},
@@ -973,13 +1027,13 @@ function applyEventPriceMove(x,move,minTicks,maxTicks){
 function triggerCompanyRoutineEvent(){
  const x=randomStock();ensureCompanyIdentity(x);
  const choices=companyRoutineScenarios.filter(e=>!e.sectors||e.sectors.includes(x.sector)),e=choices[Math.floor(Math.random()*choices.length)]||companyRoutineScenarios[0];
- const direction=e.bias===0?(Math.random()<.52?1:-1):e.bias,magnitude=e.bias===0?.003+Math.random()*.004:.004+Math.random()*.008,move=direction*magnitude;
- applyEventPriceMove(x,move,3,8);
- const base='公司近期就'+e.headline+'开展内部工作。'+e.cause+' '+e.inside+' '+e.statement+' 公司表示，相关事项仍按内部流程推进，后续如有重大进展将另行披露。';
- const detail=companySpecificStatement(x,e.headline,base,e.bias);
+ const sentiment=e.bias>0?'正向消息':e.bias<0?'负面消息':'中性消息';
+ applyNewsMarketReaction(x,sentiment,.003,.012,3,8);
+ const detail=buildCompanyNewsNarrative(x,e);
  registerOperatingEvent(x,e);
- pushStockNews(x,'公司经营动态','routine',uniqueCompanyHeadline(x,e.headline),detail,move>=0?'偏正面':'偏谨慎');
+ pushStockNews(x,'公司经营动态','routine',uniqueCompanyHeadline(x,e.headline),detail,sentiment);
 }
+
 // 按长期宽基股指历史特征生成每个模拟交易日的共同市场路径。
 // 校准参照：约53%的交易日收涨、长期价格CAGR约6.3%、年化波动率约19.5%。
 // 每日方向/幅度抽样一次，再拆为273个盘中步长；盘中桥接噪声收盘时归零。
