@@ -732,7 +732,57 @@ function classifyNewsSentiment(value){
  if(/正向|正面|偏正面|利好|盈利|改善|增长/.test(t))return '正向消息';
  return '中性消息';
 }
-function applyNewsMarketReaction(x,sentiment,minMove,maxMove,minTicks,maxTicks){
+const eventSeverityProfiles={
+ routine:{days:[1,3],follow:.04,retrace:.10},
+ sporadic:{days:[4,9],follow:.10,retrace:.18},
+ major:{days:[8,18],follow:.14,retrace:.24},
+ windfall:{days:[12,30],follow:.19,retrace:.27},
+ policy:{days:[20,48],follow:.22,retrace:.33},
+ historical:{days:[40,85],follow:.25,retrace:.38}
+};
+function queueEventPricePath(target,field,initialMove,tier){
+ if(!target||!Number.isFinite(initialMove)||initialMove===0)return;
+ const p=eventSeverityProfiles[tier]||eventSeverityProfiles.routine;
+ const days=p.days[0]+Math.floor(Math.random()*(p.days[1]-p.days[0]+1));
+ const allTicks=days*273,followTicks=Math.max(273,Math.round(allTicks*.58)),recoveryTicks=Math.max(273,allTicks-followTicks);
+ const initialLog=Math.log(Math.max(.05,1+initialMove));
+ if(!Array.isArray(target[field]))target[field]=[];
+ target[field].push({followLeft:followTicks,followTotal:followTicks,followLog:initialLog*p.follow,recoveryLeft:recoveryTicks,recoveryTotal:recoveryTicks,recoveryLog:-initialLog*p.retrace,tier});
+ if(target[field].length>8)target[field].shift();
+}
+function consumeEventPricePath(target,field){
+ if(!target||!Array.isArray(target[field])||!target[field].length)return 0;
+ let drift=0;const active=[];
+ target[field].forEach(shock=>{
+  if(shock.followLeft>0){
+   const n=shock.followTotal;
+   drift+=shock.followLog*shock.followLeft/(n*(n+1)/2);
+   shock.followLeft--;
+  }else if(shock.recoveryLeft>0){
+   const n=shock.recoveryTotal;
+   drift+=shock.recoveryLog*shock.recoveryLeft/(n*(n+1)/2);
+   shock.recoveryLeft--;
+  }
+  if(shock.followLeft>0||shock.recoveryLeft>0)active.push(shock);
+ });
+ target[field]=active;
+ return drift;
+}
+function classifyMacroSeverity(e){
+ if(e&&e.tier&&eventSeverityProfiles[e.tier])return e.tier;
+ const impacts=(e&&e.impacts)||[],maxUp=Math.max(0,...impacts.map(v=>Number(v[2])||0)),maxDown=Math.min(0,...impacts.map(v=>Number(v[1])||0));
+ const maxAbs=Math.max(maxUp,Math.abs(maxDown));
+ const title=String(e&&e.title||'');
+ if(/关税|出口许可|制裁|政策|监管|央行|利率|税负|主权债务|贸易协定|碳排放|补贴|反垄断|医保|数据跨境/.test(title)&&maxAbs>=.065)return 'policy';
+ if(maxUp>=.11&&Math.abs(maxDown)<.075)return 'windfall';
+ if(maxAbs>=.09)return 'major';
+ if(maxAbs>=.045)return 'sporadic';
+ return 'routine';
+}
+function eventSeverityLabel(tier){
+ return ({routine:'日常事件',sporadic:'偶发事件',major:'重大事件',windfall:'主题性机会',policy:'政策性冲击',historical:'历史级冲击'})[tier]||'市场动态';
+}
+function applyNewsMarketReaction(x,sentiment,minMove,maxMove,minTicks,maxTicks,tier){
  const label=classifyNewsSentiment(sentiment);
  let upProbability=label==='正向消息'?.56:label==='负面消息'?.44:.50;
  if(s.marketRegime&&s.marketRegime.type==='bull')upProbability+=.07;
@@ -743,6 +793,7 @@ function applyNewsMarketReaction(x,sentiment,minMove,maxMove,minTicks,maxTicks){
  const magnitude=minMove+Math.random()*(maxMove-minMove);
  const move=(Math.random()<upProbability?1:-1)*magnitude;
  applyEventPriceMove(x,move,minTicks||3,maxTicks||9);
+ queueEventPricePath(x,'eventPriceShocks',move,tier||'routine');
  return move;
 }
 function buildCompanyNewsNarrative(x,event){
@@ -851,7 +902,7 @@ function triggerViralShock(){
   {bias:0,headline:'公司与供应商签署多年期框架协议',cause:'公司希望提高关键原材料和零部件采购的可预测性。',inside:'采购部门完成比价和质量审查后，与两家现有供应商签署框架协议，具体采购量仍按月确认。',statement:'公司表示协议明确了交付标准和价格调整机制，但不构成最低采购承诺。',followUp:'首批采购将按现有生产计划执行。',impact:{duration:24,cogsRateDelta:-.003,sgaPct:.006}}
  ];
  const e=scenarios[Math.floor(Math.random()*scenarios.length)],sentiment=e.bias>0?'正向消息':e.bias<0?'负面消息':'中性消息';
- applyNewsMarketReaction(x,sentiment,.12,.34,18,42);
+ applyNewsMarketReaction(x,sentiment,.12,.34,18,42,'windfall');
  const detail=buildCompanyNewsNarrative(x,e);
  registerOperatingEvent(x,{label:e.headline,category:'viral',duration:e.impact.duration,demandPct:e.impact.demandPct,cogsRateDelta:e.impact.cogsRateDelta,sgaPct:e.impact.sgaPct,growthDelta:e.impact.growthDelta,oneOffExpenseRate:e.impact.oneOffExpenseRate});
  pushStockNews(x,'公司重大动态','viral',x.name+'：'+e.headline,detail,sentiment);
@@ -946,19 +997,24 @@ function companyStatementFor(sector,relief){
  return list[Math.floor(Math.random()*list.length)];
 }
 function triggerMacroEvent(){
- const e=macroEventScenarios[Math.floor(Math.random()*macroEventScenarios.length)],releases=[];
+ const e=macroEventScenarios[Math.floor(Math.random()*macroEventScenarios.length)],releases=[],tier=classifyMacroSeverity(e);
  e.impacts.forEach(([sector,low,high])=>{
   const base=low+Math.random()*(high-low),affected=s.stocks.filter(x=>x.sector===sector);
-  affected.forEach(x=>{x.prev=x.price;const actual=base*(.82+Math.random()*.36);x.price=Math.max(.5,x.price*(1+actual));macroOperatingImpact(x,e.title,actual)});
+  affected.forEach(x=>{
+   x.prev=x.price;const actual=base*(.82+Math.random()*.36);x.price=Math.max(.5,x.price*(1+actual));
+   queueEventPricePath(x,'eventPriceShocks',actual,tier);
+   macroOperatingImpact(x,e.title,actual);
+  });
   if(affected.length){
    const company=affected[Math.floor(Math.random()*affected.length)];ensureCompanyIdentity(company);
    const sentiment=Math.random()<.30?'正向消息':Math.random()<.42?'负面消息':'中性消息';
-   applyNewsMarketReaction(company,sentiment,.008,.025,8,16);
+   applyNewsMarketReaction(company,sentiment,.008,.025,8,16,'routine');
    releases.push({company,statement:buildCompanyMacroResponse(company,e.title,e.detail),sentiment});
   }
  });
- const indexMove=e.index[0]+Math.random()*(e.index[1]-e.index[0]);s.index=Math.max(300,s.index*(1+indexMove));
- pushEvent('宏观与经济动态','macro',e.title,e.detail+' 目前各市场参与者仍在评估事件后续发展，相关信息以主管机构及企业正式披露为准。');
+ const indexMove=e.index[0]+Math.random()*(e.index[1]-e.index[0]);
+ s.index=Math.max(300,s.index*(1+indexMove));queueEventPricePath(s,'marketPriceShocks',indexMove,tier);
+ pushEvent(eventSeverityLabel(tier),'macro',e.title,e.detail+' 市场参与者仍在评估政策执行、企业订单、成本和融资条件的后续变化；相关进展以主管机构及企业正式披露为准。');
  releases.forEach(({company,statement,sentiment})=>{
   pushStockNews(company,'公司回应','statement',uniqueCompanyHeadline(company,'回应近期外部环境变化'),statement,sentiment);
  });
@@ -1132,7 +1188,7 @@ function rollMarketEvent(){
    };
    const list=bias>0?pools.positive:bias<0?pools.negative:pools.neutral;
    const e=list[Math.floor(Math.random()*list.length)],sentiment=bias>0?'正向消息':bias<0?'负面消息':'中性消息';
-   applyNewsMarketReaction(x,sentiment,.025,.07,10,18);
+   applyNewsMarketReaction(x,sentiment,.05,.09,10,18,'major');
    registerOperatingEvent(x,{label:e.headline,category:'major',duration:28,demandPct:e.impact.demandPct,cogsRateDelta:e.impact.cogsRateDelta,sgaPct:e.impact.sgaPct,growthDelta:e.impact.growthDelta,capexPct:e.impact.capexPct,oneOffExpenseRate:e.impact.oneOffExpenseRate});
    pushStockNews(x,'重大事项','major',x.name+'：'+e.headline,buildCompanyNewsNarrative(x,e),sentiment);return;
   }
@@ -1146,7 +1202,7 @@ function rollMarketEvent(){
    const headline=bias>0?'季度业绩显示盈利与经营现金流同步改善':bias<0?'季度业绩显示盈利承压或现金流转弱':'季度业绩表现分化，部分指标出现不同方向变化';
    const deltaText=growth===null?'目前尚无可比的上一季度数据。':'营业收入较上一模拟季度'+(growth>=0?'增加 ':'减少 ')+fmt(Math.abs(revenue-(Number(previous.revenue)||0)))+'。';
    const detail=x.name+'公布第 '+Math.max(1,Number(x.fin.quartersPublished)||1)+' 期模拟经营数据：营业收入 '+fmt(revenue)+'，净利润 '+fmt(profit)+'，经营活动现金流 '+fmt(cashFlow)+'。'+deltaText+' 财务负责人'+x.identity.staff.finance+'表示，投资者还应结合利润率、应收账款和资本开支判断经营质量。上述数字来自本地模拟经营账本，并非真实公司财报。';
-   applyNewsMarketReaction(x,sentiment,.018,.052,8,14);
+   applyNewsMarketReaction(x,sentiment,.02,.055,8,14,'major');
    pushStockNews(x,'季度业绩','earnings',x.name+'：'+headline,detail,sentiment);return;
   }
   if(kind==='routine'){triggerCompanyRoutineEvent();return}
