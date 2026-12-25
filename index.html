@@ -1565,18 +1565,31 @@ function ensureDayFlowHistory(x){
  if(x.dayVolumeHistory.length>274)x.dayVolumeHistory=x.dayVolumeHistory.slice(-274);
  if(x.dayVwapHistory.length>274)x.dayVwapHistory=x.dayVwapHistory.slice(-274);
 }
+function seededUnitNoise(seed){
+ let z=(Number(seed)||1)>>>0;
+ z=Math.imul(z^(z>>>16),0x7feb352d);
+ z=Math.imul(z^(z>>>15),0x846ca68b);
+ z=(z^(z>>>16))>>>0;
+ return z/4294967295*2-1;
+}
 function buildSimulatedHistoricalIntraday(open,close,stockId,day){
  const count=48,from=Math.max(.01,Number(open)||Number(close)||.01),to=Math.max(.01,Number(close)||from);
- const sigma=financeClamp(Number(stockId)||1,1,999999)*.013+Math.abs(Number(day)||0)*.007;
  const dailyVol=financeClamp(Number((s.stocks||[]).find(v=>Number(v.id)===Number(stockId))?.annualVolatility)||.28,.10,.85)/Math.sqrt(252);
  const wave=Math.min(.018,Math.max(.002,dailyVol*.72));
- const logMove=Math.log(to/from),prices=[];
- for(let i=0;i<count;i++){
-  const t=i/(count-1),bridge=Math.sin(Math.PI*t);
-  const noise=bridge*wave*(Math.sin((i+1)*(.61+sigma%1.7)+sigma)+.38*Math.sin((i+3)*(.29+sigma%1.1)+day*.17));
-  prices.push(from*Math.exp(logMove*t+noise));
+ const logMove=Math.log(to/from),increments=[];
+ let cumulative=0;
+ for(let i=1;i<count-1;i++){
+  cumulative+=seededUnitNoise((Number(stockId)||1)*73856093+(Number(day)||1)*19349663+i*83492791);
+  increments.push(cumulative);
  }
- prices[0]=from;prices[count-1]=to;
+ const terminal=increments.length?increments[increments.length-1]:0;
+ const maxDeviation=Math.max(.000001,...increments.map((v,i)=>Math.abs(v-terminal*(i+1)/(count-1))));
+ const prices=[from];
+ for(let i=1;i<count-1;i++){
+  const t=i/(count-1),bridge=increments[i-1]-terminal*t;
+  prices.push(from*Math.exp(logMove*t+(bridge/maxDeviation)*wave));
+ }
+ prices.push(to);
  return prices;
 }
 function ensureIntradaySessions(x){
@@ -1648,8 +1661,11 @@ function ensureIntradayHistory(x){
 function initStockChart(x){
   if(ensureIPOHistory(x))return;
   if(!Array.isArray(x.history)||x.history.length<12){
-    x.history=Array.from({length:60},(_,i)=>x.price*(1+Math.sin((i+x.id*7)*.43)*.014+Math.sin((i+x.id)*.17)*.009));
-    x.history[x.history.length-1]=x.price;
+    const count=60,noise=[];let cumulative=0;
+    for(let i=0;i<count-1;i++){cumulative+=seededUnitNoise((Number(x.id)||1)*73856093+i*19349663);noise.push(cumulative);}
+    const terminal=cumulative,bridge=noise.map((v,i)=>v-terminal*(i+1)/(count-1)),scale=Math.max(.000001,...bridge.map(Math.abs)),start=Math.max(.01,Number(x.price)||.01);
+    x.history=Array.from({length:count},(_,i)=>i===count-1?start:start*Math.exp((bridge[i]||0)/scale*.025));
+    x.history[x.history.length-1]=start;
   }
   if(!Array.isArray(x.candles)||!x.candles.length){
     x.candles=x.history.map((close,i)=>{const open=i?x.history[i-1]:close*(1-.001);const wick=close*.002*(.35+((i*7+x.id*3)%9)/10);return {open,high:Math.max(open,close)+wick,low:Math.min(open,close)-wick,close};});
