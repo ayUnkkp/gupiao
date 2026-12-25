@@ -3057,11 +3057,11 @@ function bankMacroSectorDriftPerTick(sector){
 function bankUpdateCycle(){
  const e=s.economy;
  const contractionSignals=[
-  Number(e.gdpGrowth)<0,
+  Number(e.gdpGrowth)<.8,
   Number(e.industrialProductionMomentum)<-.00001,
   Number(e.realIncomeMomentum)<-.000005,
-  Number(e.unemployment)>6.5,
-  Number(e.creditSpread)>2.0&&Number(e.marketConfidence)<55
+  Number(e.unemployment)>6.0,
+  Number(e.creditSpread)>2.0&&Number(e.marketConfidence)<58
  ].filter(Boolean).length;
  const recoverySignals=[
   Number(e.gdpGrowth)>.25,
@@ -3115,7 +3115,7 @@ const globalCrisisCatalog=[
  {id:'energy',title:'全球能源供应与运输危机',reference:'1970 年代石油供应冲击及现代能源运输中断的供给侧传导',channel:'能源价格、运输保险、制造成本、食品价格与实际购买力',winners:[],beneficiaries:['能源'],losers:['交通','工业','农业','消费','零售','电商','汽车'],indexShock:[-.078,-.032],energyShock:.32,foodShock:.06,inflationShock:.48,creditShock:.42,bankShock:5,gdpShock:.85,unemploymentShock:.30,supplyShock:20,healthShock:0,acute:[9,17],recession:[28,60],stabilization:[25,45],recovery:[65,125],inflationDaily:.034,spreadDaily:.006,bankDaily:.08},
  {id:'sovereign',title:'主权债务与银行体系危机',reference:'欧元区主权债务危机及历次主权—银行风险反馈',channel:'国债风险溢价、银行资产质量、政府融资成本与企业信贷',winners:['医疗','水务'],losers:['金融','建筑','工业','消费','零售','交通'],indexShock:[-.125,-.068],energyShock:0,foodShock:0,inflationShock:-.04,creditShock:2.05,bankShock:21,gdpShock:1.65,unemploymentShock:.72,supplyShock:1,healthShock:0,acute:[12,21],recession:[45,85],stabilization:[30,55],recovery:[80,160],inflationDaily:-.014,spreadDaily:.022,bankDaily:.29},
  {id:'housing',title:'房地产与信用周期深度调整',reference:'2007 年美国住房抵押贷款泡沫破裂及信用损失向实体经济扩散',channel:'住房财富、抵押品价值、建筑投资、银行资产质量与消费',winners:['医疗','水务'],beneficiaries:[],losers:['金融','建筑','工业','零售','消费'],indexShock:[-.102,-.05],energyShock:-.04,foodShock:-.02,inflationShock:-.12,creditShock:1.22,bankShock:13,gdpShock:1.50,unemploymentShock:.68,supplyShock:0,healthShock:0,acute:[10,18],recession:[38,78],stabilization:[25,48],recovery:[70,145],inflationDaily:-.018,spreadDaily:.014,bankDaily:.20},
- {id:'cyber',title:'全球关键数字基础设施系统性故障',reference:'现实中支付、云服务和关键基础设施网络事故的运营与信任传导机制',channel:'支付清算、云平台可用性、企业停工、运营恢复成本与客户信任',winners:['水务'],beneficiaries:[],losers:['金融','科技','电商','零售','传媒'],indexShock:[-.068,-.024],energyShock:0,foodShock:0,inflationShock:.04,creditShock:.48,bankShock:7,gdpShock:.48,unemploymentShock:.18,supplyShock:6,healthShock:0,acute:[6,13],recession:[16,38],stabilization:[18,32],recovery:[35,80],inflationDaily:.006,spreadDaily:.007,bankDaily:.10},
+ {id:'cyber',title:'全球关键数字基础设施系统性故障',reference:'现实中支付、云服务和关键基础设施网络事故的运营与信任传导机制',channel:'支付清算、云平台可用性、企业停工、运营恢复成本与客户信任',winners:[],beneficiaries:[],losers:['金融','科技','电商','零售','传媒','水务','交通'],indexShock:[-.068,-.024],energyShock:0,foodShock:0,inflationShock:.04,creditShock:.48,bankShock:7,gdpShock:.48,unemploymentShock:.18,supplyShock:6,healthShock:0,acute:[6,13],recession:[16,38],stabilization:[18,32],recovery:[35,80],inflationDaily:.006,spreadDaily:.007,bankDaily:.10},
  {id:'food',title:'全球粮食与极端气候供给危机',reference:'粮食出口限制、极端天气与化肥能源成本冲击的复合机制',channel:'农业单产、食品价格、家庭实际收入、水资源与供应链库存',winners:['水务','能源'],losers:['农业','消费','零售','交通'],indexShock:[-.058,-.022],energyShock:.04,foodShock:.30,inflationShock:.32,creditShock:.22,bankShock:3,gdpShock:.68,unemploymentShock:.22,supplyShock:14,healthShock:0,acute:[9,16],recession:[22,50],stabilization:[22,42],recovery:[55,110],inflationDaily:.026,spreadDaily:.004,bankDaily:.05}
 ];
 function ensureGlobalCrisisSystem(){
