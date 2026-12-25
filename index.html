@@ -2146,7 +2146,7 @@ const ipoCompanyCatalog=[
 function makeTicker(preferred){
  const chars='ABCDEFGHJKLMNPQRSTUVWXYZ';let t='';
  if(preferred&&!s.stocks.some(x=>x.ticker===preferred))return preferred;
- do{t='';for(let i=0;i<4;i++)t+=chars[Math.floor(Math.random()*chars.length)}while(s.stocks.some(x=>x.ticker===t));
+ do{t='';for(let i=0;i<4;i++)t+=chars[Math.floor(Math.random()*chars.length)]}while(s.stocks.some(x=>x.ticker===t));
  return t;
 }
 function ipoStrengthTier(score){
