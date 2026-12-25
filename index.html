@@ -171,6 +171,21 @@ html{scroll-behavior:auto}
  .detail-stat-value{font-size:12px}
  .detail-dialog .chart-card{padding:12px}
 }
+
+/* Larger, right-weighted mobile market charts */
+.detail-dialog #lineChart,.detail-dialog #intradayVolumeChart{width:calc(100% + 8px);margin-left:-4px;margin-right:-4px}
+.detail-dialog #lineChart{min-height:0}
+.detail-dialog .detail-price-svg{width:100%;height:auto;max-width:none}
+.detail-dialog .detail-volume-svg{width:100%;height:auto;max-width:none}
+.detail-dialog .detail-chart-axis{font:13px system-ui,sans-serif;fill:#78838e}
+.detail-dialog .detail-volume-caption{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;margin:9px 0 2px;color:#7b8794;font-size:12px}
+.detail-dialog .detail-volume-caption b{color:#394653;font-size:14px;font-variant-numeric:tabular-nums}
+.detail-dialog .detail-volume-caption span{margin-left:auto;color:#98a1aa;font-size:10px}
+@media(max-width:600px){
+ .detail-dialog .detail-main-chart{padding-left:9px;padding-right:9px}
+ .detail-dialog .detail-chart-axis{font-size:13px}
+ .detail-dialog .detail-volume-caption{font-size:12px}
+}
 </style><body><div class="wrap"><div class="top"><div class="brand">◧ 虚拟证券交易所</div><div class="muted">模拟市场 · USD 美元</div></div>
 <nav class="section-nav" id="mainNavigation" aria-label="页面切换">
  <button type="button" class="active" data-page="overview" aria-pressed="true">总览</button>
@@ -1155,33 +1170,58 @@ function sparkline(x){
   return '<svg class="spark" viewBox="0 0 90 30" aria-label="当日固定时间轴价格走势"><line x1="1" y1="27" x2="87" y2="27" stroke="#edf0f3"/><polyline points="'+pts+'" fill="none" stroke="'+(positive?'#d83252':'#079b69')+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 }
 function intradayVolumeSvg(volumes,prices){
- const a=Array.isArray(volumes)&&volumes.length?volumes:[0],p=Array.isArray(prices)?prices:[],w=720,h=112,padL=58,padR=18,padT=8,padB=22;
- const max=Math.max(1,...a.map(v=>Math.max(0,Number(v)||0))),step=(w-padL-padR)/a.length,bw=Math.max(1,step*.68);
- const grid='<line x1="'+padL+'" y1="'+(h-padB)+'" x2="'+(w-padR)+'" y2="'+(h-padB)+'" stroke="currentColor" opacity=".2"/>';
- const bars=a.map((v,i)=>{const n=Math.max(0,Number(v)||0),barH=n/max*(h-padT-padB),up=i===0||Number(p[i]||0)>=Number(p[i-1]||p[i]||0),color=up?'#d85b68':'#159568';return '<rect x="'+(padL+i*step+(step-bw)/2).toFixed(2)+'" y="'+(h-padB-barH).toFixed(2)+'" width="'+bw.toFixed(2)+'" height="'+Math.max(n>0?1:0,barH).toFixed(2)+'" fill="'+color+'" opacity=".82"/>';}).join('');
- const total=a.reduce((sum,v)=>sum+Math.max(0,Number(v)||0),0);
+ const raw=Array.isArray(volumes)&&volumes.length?volumes:[0],p=Array.isArray(prices)?prices:[];
+ const w=780,h=148,padL=48,padR=8,padT=10,padB=24,grouped=[];
+ for(let i=0;i<raw.length;i+=2){
+  const first=i,last=Math.min(raw.length-1,i+1);
+  const total=Math.max(0,Number(raw[first])||0)+(last>first?Math.max(0,Number(raw[last])||0):0);
+  const p0=Number(p[first])||0,p1=Number(p[last])||p0;
+  grouped.push({volume:total,up:p1>=p0});
+ }
+ const max=Math.max(1,...grouped.map(v=>v.volume)),step=(w-padL-padR)/grouped.length,bw=Math.max(1.6,step*.82);
+ const grid='<line x1="'+padL+'" y1="'+(h-padB)+'" x2="'+(w-padR)+'" y2="'+(h-padB)+'" stroke="#dfe4e9" stroke-width="1.2"/>';
+ const bars=grouped.map((item,i)=>{
+  const barH=item.volume>0?Math.max(2,item.volume/max*(h-padT-padB)):0,color=item.up?'#d85b68':'#159568';
+  return '<rect x="'+(padL+i*step+(step-bw)/2).toFixed(2)+'" y="'+(h-padB-barH).toFixed(2)+'" width="'+bw.toFixed(2)+'" height="'+barH.toFixed(2)+'" fill="'+color+'" opacity=".88" rx=".7"/>';
+ }).join('');
+ const total=raw.reduce((sum,v)=>sum+Math.max(0,Number(v)||0),0);
  const compactTotal=total>=1e6?(total/1e6).toFixed(2)+'M':total>=1e3?(total/1e3).toFixed(1)+'K':Math.round(total).toLocaleString('en-US');
- return '<div class="small muted" style="margin:8px 0 3px">成交量 VOL：'+compactTotal+' 股 · 每柱代表一次模拟报价区间</div><svg class="chart-svg" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="盘中成交量柱状图">'+grid+bars+'</svg>';
+ return '<div class="detail-volume-caption">成交量 VOL：<b>'+compactTotal+' 股</b><span>每柱合并 2 次报价</span></div><svg class="chart-svg detail-volume-svg" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="盘中成交量柱状图">'+grid+bars+'</svg>';
 }
 function lineChartSvg(values,dayOpen,range,vwapValues){
-  const a=values.length?values:[dayOpen],w=720,h=250,padL=58,padR=18,padT=18,padB=34;
-  let low,high,labels;
-  if(range==='day'){const mn=Math.min(...a),mx=Math.max(...a),raw=mx-mn,pad=Math.max(raw*.16,dayOpen*.0015);low=Math.min(mn-pad,dayOpen-dayOpen*.0008);high=Math.max(mx+pad,dayOpen+dayOpen*.0008);labels=[['09:30',0],['10:30',.25],['12:00',.5],['14:00',.75],['16:00',1]];}
-  else{const mn=Math.min(...a),mx=Math.max(...a),span=mx-mn||Math.max(1,mx*.02);low=mn-span*.12;high=mx+span*.12;labels=range==='3d'?[['较早',0],['前一日',.33],['昨日',.67],['当前',1]]:range==='week'?[['较早',0],['5日前',.28],['3日前',.57],['昨日',.85],['当前',1]]:range==='month'?[['约30日前',0],['3周前',.25],['2周前',.5],['1周前',.75],['当前',1]]:range==='year'?[['约1年前',0],['9个月前',.25],['6个月前',.5],['3个月前',.75],['当前',1]]:[['历史起点',0],['较早',.25],['中段',.5],['近期',.75],['当前',1]];}
-  const span=high-low||1,x=t=>padL+t*(w-padL-padR),y=v=>h-padB-Math.max(0,Math.min(1,(v-low)/span))*(h-padT-padB);
-  // Intraday chart uses the full 273-tick session as a fixed X-axis; do not stretch partial-day data to the right edge.
-  const xAt=i=>x(range==='day'?Math.min(1,Math.max(0,i)/273):i/Math.max(1,a.length-1));
-  let grid=[0,1,2,3,4].map(i=>{let gy=padT+i*(h-padT-padB)/4,val=high-i*span/4;return '<line x1="'+padL+'" y1="'+gy+'" x2="'+(w-padR)+'" y2="'+gy+'" stroke="#edf0f3"/><text x="3" y="'+(gy+4)+'" class="chart-axis">'+fmt(val)+'</text>';}).join('');
-  let ticks=labels.map(([t,v])=>'<text x="'+x(v)+'" y="'+(h-8)+'" text-anchor="middle" class="chart-axis">'+t+'</text>').join('');
-  const path=a.map((v,i)=>(i?'L':'M')+xAt(i).toFixed(1)+' '+y(v).toFixed(1)).join(' ');
-  const maWindow=Math.min(18,Math.max(4,Math.round(a.length/65)));
-  const ma=a.map((v,i)=>{const from=Math.max(0,i-maWindow+1);let total=0;for(let k=from;k<=i;k++)total+=a[k];return total/(i-from+1)});
-  const maPath=ma.map((v,i)=>(i?'L':'M')+xAt(i).toFixed(1)+' '+y(v).toFixed(1)).join(' ');
-  const vwap=range==='day'&&Array.isArray(vwapValues)&&vwapValues.length?vwapValues.slice(-a.length):[];
-  const orangePath=vwap.length===a.length?vwap.map((v,i)=>(i?'L':'M')+xAt(i).toFixed(1)+' '+y(Number(v)||a[i]).toFixed(1)).join(' '):maPath;
-  const last=a.length-1,previousClose=Number(dayOpen)||a[0],refY=y(previousClose);
-  const refLine=range==='day'?'<line x1="'+padL+'" y1="'+refY.toFixed(1)+'" x2="'+(w-padR)+'" y2="'+refY.toFixed(1)+'" stroke="#9aa3ad" stroke-width="1.5" stroke-dasharray="7 6" opacity=".9"/>':'';
-  return '<svg class="chart-svg" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="模拟股票连续价格走势">'+grid+refLine+ticks+'<path d="'+orangePath+'" fill="none" stroke="#e28a43" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" opacity=".92"/><path d="'+path+'" fill="none" stroke="#2689df" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="'+xAt(last)+'" cy="'+y(a[last])+'" r="3.5" fill="#2689df"/></svg>';
+ const a=values.length?values:[dayOpen],w=780,h=320,padL=48,padR=8,padT=18,padB=40;
+ let low,high,labels;
+ if(range==='day'){
+  const mn=Math.min(...a),mx=Math.max(...a),raw=mx-mn,pad=Math.max(raw*.16,dayOpen*.0015);
+  low=Math.min(mn-pad,dayOpen-dayOpen*.0008);high=Math.max(mx+pad,dayOpen+dayOpen*.0008);
+  labels=[['09:30',0],['10:30',.25],['12:00',.5],['14:00',.75],['16:00',1]];
+ }else{
+  const mn=Math.min(...a),mx=Math.max(...a),span=mx-mn||Math.max(1,mx*.02);
+  low=mn-span*.12;high=mx+span*.12;
+  labels=range==='3d'?[['较早',0],['前一日',.33],['昨日',.67],['当前',1]]:
+   range==='week'?[['较早',0],['5日前',.28],['3日前',.57],['昨日',.85],['当前',1]]:
+   range==='month'?[['约30日前',0],['3周前',.25],['2周前',.5],['1周前',.75],['当前',1]]:
+   range==='year'?[['约1年前',0],['9个月前',.25],['6个月前',.5],['3个月前',.75],['当前',1]]:
+   [['历史起点',0],['较早',.25],['中段',.5],['近期',.75],['当前',1]];
+ }
+ const span=high-low||1,x=t=>padL+t*(w-padL-padR),y=v=>h-padB-Math.max(0,Math.min(1,(v-low)/span))*(h-padT-padB);
+ // The day view remains anchored to all 273 session ticks; the curve stops at elapsed simulated time.
+ const xAt=i=>x(range==='day'?Math.min(1,Math.max(0,i)/273):i/Math.max(1,a.length-1));
+ const grid=[0,1,2,3,4].map(i=>{
+  const gy=padT+i*(h-padT-padB)/4,val=high-i*span/4;
+  return '<line x1="'+padL+'" y1="'+gy+'" x2="'+(w-padR)+'" y2="'+gy+'" stroke="#e8edf1" stroke-width="1.1"/><text x="2" y="'+(gy+4)+'" class="chart-axis detail-chart-axis">'+fmt(val)+'</text>';
+ }).join('');
+ const ticks=labels.map(([t,v])=>'<text x="'+x(v)+'" y="'+(h-9)+'" text-anchor="middle" class="chart-axis detail-chart-axis">'+t+'</text>').join('');
+ const path=a.map((v,i)=>(i?'L':'M')+xAt(i).toFixed(1)+' '+y(v).toFixed(1)).join(' ');
+ const maWindow=Math.min(18,Math.max(4,Math.round(a.length/65)));
+ const ma=a.map((v,i)=>{const from=Math.max(0,i-maWindow+1);let total=0;for(let k=from;k<=i;k++)total+=a[k];return total/(i-from+1)});
+ const maPath=ma.map((v,i)=>(i?'L':'M')+xAt(i).toFixed(1)+' '+y(v).toFixed(1)).join(' ');
+ const vwap=range==='day'&&Array.isArray(vwapValues)&&vwapValues.length?vwapValues.slice(-a.length):[];
+ const orangePath=vwap.length===a.length?vwap.map((v,i)=>(i?'L':'M')+xAt(i).toFixed(1)+' '+y(Number(v)||a[i]).toFixed(1)).join(' '):maPath;
+ const last=a.length-1,previousClose=Number(dayOpen)||a[0],refY=y(previousClose);
+ const refLine=range==='day'?'<line x1="'+padL+'" y1="'+refY.toFixed(1)+'" x2="'+(w-padR)+'" y2="'+refY.toFixed(1)+'" stroke="#9aa3ad" stroke-width="1.7" stroke-dasharray="8 7" opacity=".9"/>':'';
+ const area=path+' L'+xAt(last).toFixed(1)+' '+(h-padB)+' L'+xAt(0).toFixed(1)+' '+(h-padB)+' Z';
+ return '<svg class="chart-svg detail-price-svg" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="模拟股票连续价格走势">'+grid+refLine+ticks+'<path d="'+area+'" fill="#2689df" opacity=".055"/><path d="'+orangePath+'" fill="none" stroke="#e28a43" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" opacity=".96"/><path d="'+path+'" fill="none" stroke="#2689df" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="'+xAt(last)+'" cy="'+y(a[last])+'" r="4.4" fill="#2689df"/></svg>';
 }
 function candleChartSvg(candles){
   if(!Array.isArray(candles)||!candles.length)return '<div class="muted small" style="padding:18px 4px">上市后的 K 线数据正在积累；完成首次行情更新后显示。</div>';
