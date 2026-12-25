@@ -1164,15 +1164,7 @@ function rollMarketEvent(){
    applyNewsMarketReaction(x,sentiment,.004,.014,3,8);
    pushStockNews(x,'公司动态','ordinary',x.name+'：'+e.headline,buildCompanyNewsNarrative(x,e),sentiment);return;
   }
-  if(kind==='routine'){triggerCompanyRoutineEvent();return}
-  if(kind==='ordinary'){
-   const x=randomStock(),positive=Math.random()<.50,move=(positive?1:-1)*(.004+Math.random()*.008);
-   applyEventPriceMove(x,move,3,7);
-   const up=['新产品预售进入正常推进阶段','公司与新客户开展业务洽谈','渠道库存管理有所改善','公司获得分析机构关注','部分客户完成续约','新区域业务开始试运行'];
-   const down=['部分产品需求出现波动','供应链采购成本有所上升','渠道销售进度低于内部预期','研究机构调整公司盈利预测','部分客户付款周期延长','市场推广费用有所增加'];
-   const list=positive?up:down,headline=list[Math.floor(Math.random()*list.length)];
-   pushStockNews(x,'公司动态','',x.name+'：'+headline,x.name+'近期披露相关业务进展。公司表示，相关工作仍在推进，具体情况及后续安排以公司正式公告为准。',positive?'偏正面':'偏谨慎');return;
-  }
+  
  }
 }
 function tick(){
