@@ -2005,37 +2005,32 @@ function updateDetail(){
  const ranges={day:{title:'盘中',hint:'盘中逐次报价 · 固定完整交易时段'},'5d':{title:'最近 5 日',hint:'最近 5 个交易日的分时走势'},'3d':{title:'最近 3 天',hint:'按交易日分段'},week:{title:'最近一周',hint:'按交易日分段'},month:{title:'最近一个月',hint:'每日收盘价 · 最多 30 个交易日'},year:{title:'最近一年',hint:'每日收盘价 · 最多 252 个交易日'},all:{title:'全部历史',hint:'从可用历史记录开始展示'}};
  let chartValues,chartBase=x.dayOpen||x.price,sessionSeries=null;
  const valid=a=>(Array.isArray(a)?a:[]).map(Number).filter(v=>Number.isFinite(v)&&v>0);
- if(chartRange==='day'){chartValues=valid(x.dayHistory);if(!chartValues.length)chartValues=[Number(x.price)||chartBase]}
- else if(chartRange==='3d'||chartRange==='5d'||chartRange==='week'){
-  const all=ensureIntradaySessions(x),limit=chartRange==='3d'?3:chartRange==='5d'?5:7;
-  sessionSeries=all.slice(-limit).map(v=>({day:v.day,values:valid(v.prices),complete:!!v.complete,closeOnly:!!v.closeOnly,current:!!v.current,simulatedHistory:!!v.simulatedHistory})).filter(v=>v.values.length);
-  if(!sessionSeries.length)sessionSeries=[{day:s.day,values:[Number(x.price)||chartBase],current:true}];
-  chartValues=sessionSeries.flatMap(v=>v.values);chartBase=chartValues[0]||x.price;
+ if(chartRange==='day'){
+  chartValues=valid(x.dayHistory);
+  if(!chartValues.length)chartValues=[Number(x.price)||chartBase];
  }else{
   const ipo=isIndependentIPO(x);
+  // One canonical daily-close series backs every range outside the intraday view.
+  // Therefore the latest 7 observations in month/year are exactly the week observations.
   const history=ipo?valid(x.dailyHistory):valid(x.longHistory);
   const all=history.concat([Number(x.price)||chartBase]);
-  const limits={month:30,year:252};
+  const limits={'3d':3,'5d':5,week:7,month:30,year:252};
   const capacity=limits[chartRange]||all.length;
-  // IPOs retain only their actual listing-age prices; established issuers use a true trailing window.
   chartValues=all.slice(-capacity);
   chartBase=chartValues[0]||x.price;
  }
  $('lineChartTitle').textContent='价格走势 · '+ranges[chartRange].title;
  $('lineChartHint').textContent=sessionSeries?'已记录 '+sessionSeries.length+' / '+(chartRange==='3d'?3:chartRange==='5d'?5:7)+' 个交易日 · '+sessionSeries.filter(v=>v.closeOnly).length+' 天仅收盘价':(isIndependentIPO(x)&&(chartRange==='month'||chartRange==='year')?'上市后实际记录 '+Math.max(0,chartValues.length-1)+' 个完整交易日 · 上市前留白':ranges[chartRange].hint);
  const ipoHistoryCount=(x.dailyHistory||[]).length+(chartRange==='day'?0:1);
- if(chartRange==='day')$('lineChartLegend').textContent='蓝线为盘中价格，橙线为成交量加权均价 VWAP，灰色虚线为前收盘价；下方显示逐次区间成交量。';
- else if(sessionSeries){
-  const old=sessionSeries.filter(v=>v.closeOnly).length,simulated=sessionSeries.filter(v=>v.simulatedHistory).length;
-  $('lineChartLegend').textContent=(isIndependentIPO(x)?'只显示上市后数据。':'')+(simulated?'其中 '+simulated+' 天为开局前系统模拟历史；':'')+(old?'过去 '+old+' 个交易日只有收盘价，显示为独立圆点。':'蓝线为逐次模拟报价，橙线为每个交易日内独立计算的12次报价均线。')+' 当前交易日使用真实模拟报价；虚线分隔交易日。';
- }else{
-  const maWindow=chartRange==='month'?5:chartRange==='year'?20:50;
-  const base=isIndependentIPO(x)?'仅显示上市后的真实记录；上市前区域留白，不补造价格。':'每个点代表一个模拟交易日；最早参考数据为开局种子，之后为持续记录的模拟行情。';
-  $('lineChartLegend').textContent=base+' 蓝线为所选周期的价格序列，橙线为同一序列的 '+maWindow+' 日简单移动平均（SMA'+maWindow+'）；均线只有累计足够样本后才开始绘制。';
+ if(chartRange==='day')$('lineChartLegend').textContent='蓝线为盘中逐次价格，橙线为成交量加权均价 VWAP，灰色虚线为前收盘价；下方显示逐次区间成交量。';
+ else{
+  const maWindow=chartRange==='3d'?3:chartRange==='5d'?3:chartRange==='week'?5:chartRange==='month'?5:chartRange==='year'?20:50;
+  const base=isIndependentIPO(x)?'仅显示上市后的实际记录；上市前区域留白，不补造价格。':'每个点代表一个模拟交易日的收盘价；所有非盘中周期共享同一条每日价格历史。';
+  $('lineChartLegend').textContent=base+' 蓝线为所选周期内的每日收盘价，橙线为同一序列的 '+maWindow+' 日简单移动平均（SMA'+maWindow+'）。一周图最后7个价格点与月线最右侧7个价格点完全相同。';
  }
  document.querySelectorAll('.chart-range-tabs [data-range]').forEach(el=>el.classList.toggle('active',el.dataset.range===chartRange));
  updateDetailTrade();
- const ipoCapacity=chartRange==='month'?30:chartRange==='year'?252:chartValues.length;$('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange,undefined,sessionSeries,isIndependentIPO(x)?ipoCapacity:chartValues.length,isIndependentIPO(x));
+ const ipoCapacity=({'3d':3,'5d':5,week:7,month:30,year:252})[chartRange]||chartValues.length;$('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange,undefined,sessionSeries,isIndependentIPO(x)?ipoCapacity:chartValues.length,isIndependentIPO(x));
  const volume=$('intradayVolumeChart');
  if(volume){if(chartRange==='day'){const vols=Array.isArray(x.dayVolumeHistory)?x.dayVolumeHistory.slice(-chartValues.length):[],vwap=Array.isArray(x.dayVwapHistory)?x.dayVwapHistory.slice(-chartValues.length):[];$('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange,vwap,null,chartValues.length,isIndependentIPO(x));volume.style.display='block';volume.innerHTML=intradayVolumeSvg(vols,chartValues)}else{volume.style.display='none';volume.innerHTML=''}}
  renderKlineChart(x);renderCommunity(x);renderStockNews(x);
