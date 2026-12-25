@@ -829,7 +829,7 @@ function updateDetailTrade(){
 function detailTrade(){
  $('qty').value=$('detailQty').value;
  $('leverage').value=$('detailLeverage').value;
- trade();updateDetailTrade();
+ submitOrder();updateDetailTrade();
 }
 function closeDetail(){detailOpen=false;$('detailModal').style.display='none';}
 function changeTab(v){
@@ -839,7 +839,7 @@ function changeTab(v){
  $('submit').style.background=v==='short'?'#a9532d':v==='cover'?'#315fa8':'#17202b';
  $('leverage').disabled=v!=='buy';$('detailLeverage').disabled=v!=='buy';
  $('detailLeverage').value=$('leverage').value;
- estimate();if(detailOpen)updateDetailTrade();
+ estimate();updateOrderTypeUi();if(detailOpen)updateDetailTrade();
 }
 function estimate(){
  const q=Math.max(0,Math.floor(+$('qty').value||0)),x=s.stocks[chosen],p=x.price,n=q*p,f=q?fee(n):0,sh=s.shortHold[chosen]||{q:0},lev=Math.max(1,Number($('leverage').value)||1);
@@ -850,6 +850,146 @@ function estimate(){
  if(side==='cover')msg+=' · 预计回补支出 '+fmt(n+f)+' · 可回补 '+sh.q+' 股';
  $('estimate').textContent=msg;
 }
+const orderTypeInfo={
+ market:{name:'市价单',description:'按当前可成交市场价格尽快执行。实际成交价可能因行情更新而略有差异。'},
+ limit:{name:'限价单',description:'买入在市场价达到或低于限价时成交；卖出在市场价达到或高于限价时成交。未达到条件会继续挂单。'},
+ stopLimit:{name:'止损限价单',description:'触发价被触及时，激活限价单；若市场跳空越过限价，订单可能继续等待而不成交。'},
+ stopMarket:{name:'止损市价单',description:'触发价被触及时，按当时市场价执行；快速行情下成交价可能偏离触发价。'},
+ trailingStopLimit:{name:'跟踪止损限价单',description:'仅用于卖出多头或回补空头。触发线跟随有利价格移动，触发后生成带小幅价格缓冲的限价单。'},
+ trailingStopMarket:{name:'跟踪止损市价单',description:'仅用于卖出多头或回补空头。触发线跟随有利价格移动，触发后按市场价执行。'}
+};
+function orderTypeLabel(type){return (orderTypeInfo[type]||orderTypeInfo.market).name}
+function isBuyOrder(orderSide){return orderSide==='buy'||orderSide==='cover'}
+function isTrailingOrder(type){return type==='trailingStopLimit'||type==='trailingStopMarket'}
+function orderLimitMatches(order,price){const limit=Number(order.limitPrice)||0;return isBuyOrder(order.side)?price<=limit:price>=limit}
+function orderTriggerMatches(order,price){const trigger=Number(order.stopPrice)||0;return isBuyOrder(order.side)?price>=trigger:price<=trigger}
+function orderLimitFillPrice(order,price){const limit=Number(order.limitPrice)||price;return isBuyOrder(order.side)?Math.min(price,limit):Math.max(price,limit)}
+function orderMarketFillPrice(order,price){const slip=.00025+Math.min(.0015,Math.max(1,Number(order.qty)||1)*.000002);return isBuyOrder(order.side)?price*(1+slip):price*(1-slip)}
+function updateOrderTypeUi(){
+ const trailAllowed=side==='sell'||side==='cover';
+ if(isTrailingOrder(orderDraft.type)&&!trailAllowed){orderDraft.type='market';s.orderDraft=orderDraft;}
+ const type=orderDraft.type||'market',info=orderTypeInfo[type]||orderTypeInfo.market;
+ ['main','detail'].forEach(prefix=>{
+  const name=$(prefix+'OrderTypeName');if(name)name.textContent=info.name;
+  const lg=$(prefix+'LimitGroup'),sg=$(prefix+'StopGroup'),tg=$(prefix+'TrailGroup');
+  if(lg)lg.style.display=type==='limit'||type==='stopLimit'?'block':'none';
+  if(sg)sg.style.display=type==='stopLimit'||type==='stopMarket'?'block':'none';
+  if(tg)tg.style.display=isTrailingOrder(type)?'block':'none';
+  const desc=$(prefix+'OrderDescription');if(desc)desc.textContent=info.description;
+  const lim=$(prefix+'LimitPrice');if(lim)lim.value=orderDraft.limitPrice||'';
+  const stop=$(prefix+'StopPrice');if(stop)stop.value=orderDraft.stopPrice||'';
+  const trail=$(prefix+'TrailValue');if(trail)trail.value=orderDraft.trailValue||2;
+  const unit=$(prefix+'TrailUnit');if(unit)unit.value=orderDraft.trailUnit||'percent';
+ });
+ document.querySelectorAll('[data-order-type]').forEach(btn=>{const t=btn.getAttribute('data-order-type');btn.classList.toggle('selected',t===type);btn.disabled=isTrailingOrder(t)&&!trailAllowed});
+ const note=$('orderSheetNote');if(note)note.textContent=trailAllowed?'跟踪止损以当前价格作为初始参考点，仅用于平掉已有仓位。条件单在达到触发条件前不会成交。':'跟踪止损仅适用于卖出已有多头仓位或回补已有空头仓位；当前操作方向暂不可用。';
+}
+function openOrderTypeSheet(){updateOrderTypeUi();$('orderTypeSheet').classList.add('open')}
+function closeOrderTypeSheet(){$('orderTypeSheet').classList.remove('open')}
+function chooseOrderType(type){
+ if(!orderTypeInfo[type])return;
+ if(isTrailingOrder(type)&&side!=='sell'&&side!=='cover'){alert('跟踪止损只适用于卖出已有多头仓位或回补已有空头仓位。');return}
+ const price=Number(s.stocks[chosen]&&s.stocks[chosen].price)||1,buy=isBuyOrder(side);
+ if((type==='limit'||type==='stopLimit')&&!Number(orderDraft.limitPrice))orderDraft.limitPrice=(price*(buy?1.005:.995)).toFixed(2);
+ if((type==='stopLimit'||type==='stopMarket')&&!Number(orderDraft.stopPrice))orderDraft.stopPrice=(price*(buy?1.01:.99)).toFixed(2);
+ if(isTrailingOrder(type)&&!(Number(orderDraft.trailValue)>0)){orderDraft.trailValue=2;orderDraft.trailUnit='percent'}
+ orderDraft.type=type;s.orderDraft=orderDraft;save();updateOrderTypeUi();closeOrderTypeSheet();
+}
+function syncOrderDraftFromControls(prefix){
+ const limit=$(prefix+'LimitPrice'),stop=$(prefix+'StopPrice'),trail=$(prefix+'TrailValue'),unit=$(prefix+'TrailUnit');
+ if(limit)orderDraft.limitPrice=limit.value;if(stop)orderDraft.stopPrice=stop.value;
+ if(trail)orderDraft.trailValue=trail.value;if(unit)orderDraft.trailUnit=unit.value;
+ s.orderDraft=orderDraft;save();
+ const other=prefix==='main'?'detail':'main';
+ [['LimitPrice','limitPrice'],['StopPrice','stopPrice'],['TrailValue','trailValue'],['TrailUnit','trailUnit']].forEach(([suffix,key])=>{const el=$(other+suffix);if(el)el.value=orderDraft[key]===undefined?'':orderDraft[key]});
+}
+function bindOrderTypeControls(){
+ ['main','detail'].forEach(prefix=>{
+  ['LimitPrice','StopPrice','TrailValue','TrailUnit'].forEach(suffix=>{
+   const el=$(prefix+suffix);if(el){el.addEventListener('change',()=>syncOrderDraftFromControls(prefix));if(suffix!=='TrailUnit')el.addEventListener('input',()=>syncOrderDraftFromControls(prefix))}
+  });
+ });
+ updateOrderTypeUi();
+}
+function orderConditionText(order){
+ const x=s.stocks.find(z=>z.id===order.stockId),current=x?fmt(x.price):'—';
+ if(order.type==='limit')return '限价 '+fmt(Number(order.limitPrice)||0)+' · 当前 '+current;
+ if(order.type==='stopLimit')return '触发 '+fmt(Number(order.stopPrice)||0)+' · 限价 '+fmt(Number(order.limitPrice)||0)+(order.triggered?' · 已触发，等待限价成交':'');
+ if(order.type==='stopMarket')return '触发价 '+fmt(Number(order.stopPrice)||0)+(order.triggered?' · 已触发':'');
+ if(isTrailingOrder(order.type))return '跟踪幅度 '+(order.trailUnit==='amount'?fmt(Number(order.trailValue)||0):(Number(order.trailValue)||0)+'%')+(order.triggered?' · 已触发，等待成交':'');
+ return '市价';
+}
+function renderPendingOrders(){
+ const el=$('pendingOrders');if(!el)return;
+ const count=$('pendingOrderCount');if(count)count.textContent=(s.pendingOrders||[]).length+' 笔';
+ const items=s.pendingOrders||[];
+ el.innerHTML=items.length?'<div class="pending-order-list">'+items.slice(0,30).map(o=>{
+  const x=s.stocks.find(z=>z.id===o.stockId),sideName={buy:'买入',sell:'卖出',short:'做空',cover:'回补'}[o.side]||o.side;
+  return '<div class="pending-order"><div class="pending-order-head"><b>'+(x?x.name+' · '+x.ticker:'未知证券')+' · '+sideName+'</b><button class="btn pending-order-cancel" onclick="cancelPendingOrder('+o.id+')">撤单</button></div><div class="pending-order-meta">'+orderTypeLabel(o.type)+' · '+o.qty+' 股<br>'+orderConditionText(o)+'<br>提交于第 '+o.createdDay+' 模拟日</div></div>';
+ }).join('')+'</div>':'<div class="muted small">暂无待成交订单。限价单与条件单会在达到设定条件后自动执行。</div>';
+}
+function cancelPendingOrder(id){
+ const order=s.pendingOrders.find(o=>Number(o.id)===Number(id));if(!order)return;
+ s.pendingOrders=s.pendingOrders.filter(o=>Number(o.id)!==Number(id));
+ s.orderHistory.unshift({...order,status:'已撤销',closedAt:new Date().toLocaleTimeString()});s.orderHistory=s.orderHistory.slice(0,30);
+ save();renderPendingOrders();
+}
+function validateOrderDraft(){
+ const type=orderDraft.type||'market';
+ if((type==='limit'||type==='stopLimit')&&!(Number(orderDraft.limitPrice)>0))return '请输入有效的限价。';
+ if((type==='stopLimit'||type==='stopMarket')&&!(Number(orderDraft.stopPrice)>0))return '请输入有效的触发价。';
+ if(isTrailingOrder(type)&&!(Number(orderDraft.trailValue)>0))return '请输入大于 0 的跟踪幅度。';
+ if(isTrailingOrder(type)&&side!=='sell'&&side!=='cover')return '跟踪止损只适用于卖出已有多头仓位或回补已有空头仓位。';
+ const q=Math.floor(+$('qty').value||0),x=s.stocks[chosen];
+ if(!q)return '请输入有效整股数量。';
+ if(side==='sell'&&q>(s.hold[x.id]?.q||0))return '卖出数量超过当前持仓。';
+ if(side==='cover'&&q>(s.shortHold[x.id]?.q||0))return '回补数量超过当前空头持仓。';
+ return '';
+}
+function submitOrder(){
+ syncOrderDraftFromControls(detailOpen?'detail':'main');
+ const type=orderDraft.type||'market',validation=validateOrderDraft(),x=s.stocks[chosen];
+ if(validation)return alert(validation);
+ if(type==='market'){activeOrderExecutionType='market';const ok=trade(x.price,false);activeOrderExecutionType=null;return ok}
+ const order={id:s.nextOrderId++,stockId:x.id,side,type,qty:Math.floor(+$('qty').value),leverage:Math.max(1,Number($('leverage').value)||1),limitPrice:Number(orderDraft.limitPrice)||0,stopPrice:Number(orderDraft.stopPrice)||0,trailValue:Number(orderDraft.trailValue)||2,trailUnit:orderDraft.trailUnit||'percent',triggered:false,createdDay:s.day||1,createdTick:s.dayTicks||0,highWater:x.price,lowWater:x.price,createdAt:new Date().toLocaleTimeString()};
+ if(type==='limit'&&orderLimitMatches(order,x.price)){activeOrderExecutionType='limit';const ok=trade(orderLimitFillPrice(order,x.price),false);activeOrderExecutionType=null;return ok}
+ s.pendingOrders.unshift(order);s.pendingOrders=s.pendingOrders.slice(0,100);save();render();alert('订单已提交，达到条件后将自动执行。可在「我的账户 → 待成交订单」查看或撤销。');return true;
+}
+function processPendingOrders(){
+ if((s.marketHaltTicks||0)>0||s.bankrupt||!s.pendingOrders.length)return;
+ for(let i=s.pendingOrders.length-1;i>=0;i--){
+  const order=s.pendingOrders[i],x=s.stocks.find(z=>z.id===order.stockId);
+  if(!x){s.pendingOrders.splice(i,1);continue}
+  if(isCompanyPriceFrozen(x)||(x.haltTicks||0)>0)continue;
+  const price=Number(x.price)||0;if(!(price>0))continue;
+  let fillPrice=null;
+  if(order.type==='limit'){if(orderLimitMatches(order,price))fillPrice=orderLimitFillPrice(order,price)}
+  else if(order.type==='stopLimit'||order.type==='stopMarket'){
+   if(!order.triggered&&orderTriggerMatches(order,price)){order.triggered=true;order.triggeredDay=s.day;order.triggeredAt=new Date().toLocaleTimeString()}
+   if(order.triggered){if(order.type==='stopMarket')fillPrice=orderMarketFillPrice(order,price);else if(orderLimitMatches(order,price))fillPrice=orderLimitFillPrice(order,price)}
+  }else if(isTrailingOrder(order.type)){
+   if(order.side==='sell'){
+    order.highWater=Math.max(Number(order.highWater)||price,price);
+    const stop=order.trailUnit==='amount'?order.highWater-Number(order.trailValue):order.highWater*(1-Number(order.trailValue)/100);
+    if(!order.triggered&&price<=stop){order.triggered=true;order.triggerPrice=stop;order.triggeredAt=new Date().toLocaleTimeString();if(order.type==='trailingStopLimit')order.limitPrice=stop*.9985}
+   }else if(order.side==='cover'){
+    order.lowWater=Math.min(Number(order.lowWater)||price,price);
+    const stop=order.trailUnit==='amount'?order.lowWater+Number(order.trailValue):order.lowWater*(1+Number(order.trailValue)/100);
+    if(!order.triggered&&price>=stop){order.triggered=true;order.triggerPrice=stop;order.triggeredAt=new Date().toLocaleTimeString();if(order.type==='trailingStopLimit')order.limitPrice=stop*1.0015}
+   }
+   if(order.triggered){if(order.type==='trailingStopMarket')fillPrice=orderMarketFillPrice(order,price);else if(orderLimitMatches(order,price))fillPrice=orderLimitFillPrice(order,price)}
+  }
+  if(!(fillPrice>0))continue;
+  s.pendingOrders.splice(i,1);
+  const oldChosen=chosen,oldSide=side,oldQty=$('qty').value,oldLeverage=$('leverage').value;
+  chosen=x.id;side=order.side;$('qty').value=order.qty;$('leverage').value=order.leverage||1;activeOrderExecutionType=order.type;
+  const filled=trade(fillPrice,true);activeOrderExecutionType=null;
+  chosen=oldChosen;side=oldSide;$('qty').value=oldQty;$('leverage').value=oldLeverage;
+  if(!filled){s.orderHistory.unshift({...order,status:'执行失败',closedAt:new Date().toLocaleTimeString(),reason:'触发时账户资金或持仓条件不再满足'});s.orderHistory=s.orderHistory.slice(0,30)}
+  save();break;
+ }
+}
+
 function renderMarketNews(){
  const el=$('marketNewsList');if(!el)return;
  // 旧存档迁移：仅保留历史宏观/系统性市场公告，不再把单家公司消息混进顶部。
@@ -920,7 +1060,7 @@ function render(){
  $('trades').innerHTML=s.trades.slice(0,12).map(t=>'<div class="news">'+t.side+' '+t.name+' · '+t.q+' 股 · '+fmt(t.total)+' <span class="small">'+t.time+'</span></div>').join('')||'暂无成交记录';
  $('selected').textContent=s.stocks[chosen].name+' · '+s.stocks[chosen].ticker+(companyCorporateLabel(s.stocks[chosen])?' · '+companyCorporateLabel(s.stocks[chosen]):'');
  $('price').textContent=fmt(s.stocks[chosen].price);
- estimate();
+ estimate();renderPendingOrders();
  if(detailOpen){$('detailModal').style.display='flex';updateDetail()}else{$('detailModal').style.display='none'}
 }
 function positionAction(id,action){
@@ -2481,6 +2621,7 @@ function tick(){
     }
     rollMarketEvent();
   }
+  processPendingOrders();
   s.dayTicks=(s.dayTicks||0)+1;
   if(s.dayTicks>=273){
     s.dayTicks=0;
@@ -2785,6 +2926,7 @@ $('bankTerm').onchange=bankRender;
 $('bankLoanTerm').onchange=bankRender;
 $('bankLoanRateType').onchange=bankRender;
 ensureInvestorSystem();
+bindOrderTypeControls();
 
 function switchMainPage(name){
  const allowed=['overview','market','bank','investor','leaderboard','account'];
@@ -2809,4 +2951,4 @@ document.querySelectorAll('#mainNavigation [data-page]').forEach(button=>{
 });
 switchMainPage('overview');
 
-$('leverage').onchange=()=>{estimate();investorRenderResearch(s.stocks[chosen])};$('detailLeverage').onchange=updateDetailTrade;$('detailQty').oninput=updateDetailTrade;$('buyTab').onclick=()=>changeTab('buy');$('sellTab').onclick=()=>changeTab('sell');$('shortTab').onclick=()=>changeTab('short');$('coverTab').onclick=()=>changeTab('cover');$('qty').oninput=()=>{estimate();investorRenderResearch(s.stocks[chosen])};$('submit').onclick=trade;$('search').oninput=render;$('reset').onclick=()=>{if(confirm('确定清空账户并恢复初始 100,000 美元？')){localStorage.removeItem('marketSim');location.reload()}};render();bankRender();const __originalTick=tick;tick=function(){__originalTick();bankRender()};setInterval(tick,2200);</script></body></html>
+$('leverage').onchange=()=>{estimate();investorRenderResearch(s.stocks[chosen])};$('detailLeverage').onchange=updateDetailTrade;$('detailQty').oninput=updateDetailTrade;$('buyTab').onclick=()=>changeTab('buy');$('sellTab').onclick=()=>changeTab('sell');$('shortTab').onclick=()=>changeTab('short');$('coverTab').onclick=()=>changeTab('cover');$('qty').oninput=()=>{estimate();investorRenderResearch(s.stocks[chosen])};$('submit').onclick=submitOrder;$('search').oninput=render;$('reset').onclick=()=>{if(confirm('确定清空账户并恢复初始 100,000 美元？')){localStorage.removeItem('marketSim');location.reload()}};render();bankRender();const __originalTick=tick;tick=function(){__originalTick();bankRender()};setInterval(tick,2200);</script></body></html>
