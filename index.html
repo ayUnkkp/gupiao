@@ -447,6 +447,7 @@ if(!Number.isFinite(Number(s.sessionTicks)))s.sessionTicks=0;
 if(!Number.isFinite(Number(s.weekdayIndex)))s.weekdayIndex=(Math.max(1,Number(s.day)||1)-1)%5;
 if(!Number.isFinite(Number(s.calendarDay)))s.calendarDay=Math.floor((Math.max(1,Number(s.day)||1)-1)/5)*7+((Math.max(1,Number(s.day)||1)-1)%5);
 if(!Number.isFinite(Number(s.weekendDay)))s.weekendDay=0;
+if(!Number.isFinite(Number(s.overnightSegment)))s.overnightSegment=0;
 if(!Number.isFinite(Number(s.pendingOvernightIndexLogReturn)))s.pendingOvernightIndexLogReturn=0;
 s.marketSessionVersion=1;
 s.dividendIncomeTotal=Number(s.dividendIncomeTotal)||0;
@@ -2066,7 +2067,7 @@ function marketSessionInfo(){
  if(phase==='premarket')return {phase,label:weekday+' · 盘前 04:00–09:25',continuous:false,auction:false,trading:true,extended:true,weekday};
  if(phase==='afterhours')return {phase,label:weekday+' · 盘后 16:00–20:00',continuous:false,auction:false,trading:true,extended:true,weekday};
  if(phase==='midnight')return {phase,label:'午夜结算 · 00:00–00:30',continuous:false,auction:false,trading:false,extended:false,weekday};
- if(phase==='overnight')return {phase,label:'隔夜休市 · 20:00–04:00',continuous:false,auction:false,trading:false,extended:false,weekday};
+ if(phase==='overnight')return {phase,label:(Number(s.overnightSegment)===0?'隔夜休市 · 20:00–00:00':'隔夜休市 · 00:30–04:00'),continuous:false,auction:false,trading:false,extended:false,weekday};
  if(phase==='weekend'){
   const name=Number(s.weekendDay)===0?'周六':'周日';
   return {phase,label:name+' · 周末休市（新闻与风险积累）',continuous:false,auction:false,trading:false,extended:false,weekday:name};
@@ -4429,7 +4430,7 @@ function simulateMarketParticipants(x){
  }
  return {flowDrift,volume:tickVolume,retailNet,institutionalNet,shortPct:x.shortInterestShares/floatShares,squeezeRisk,normalizedFlow:Math.abs(normalized)};
 }
-const EXTENDED_SESSION_TICKS={premarket:24,afterhours:18,midnight:4,overnight:24,weekend:18};
+const EXTENDED_SESSION_TICKS={premarket:24,afterhours:18,midnight:4,overnight:12,weekend:18};
 function setMarketSession(phase){s.sessionPhase=phase;s.sessionTicks=0;}
 function applyPendingOvernightMoves(){
  const indexLog=financeClamp(Number(s.pendingOvernightIndexLogReturn)||0,-4.6,4.0);
@@ -4450,6 +4451,7 @@ function beginNextPremarket(afterWeekend){
  if(afterWeekend){s.weekdayIndex=0;s.calendarDay=(Number(s.calendarDay)||0)+3;}
  else{s.weekdayIndex=(Math.max(0,Number(s.weekdayIndex)||0)+1)%5;s.calendarDay=(Number(s.calendarDay)||0)+1;}
  s.day=(Number(s.day)||1)+1;
+ s.stocks.forEach(x=>{x.premarketTape=[];});
  setMarketSession('premarket');applyPendingOvernightMoves();
  s.marketCircuitLevel=0;s.marketHaltTicks=0;s.marketResumePending=false;s.marketDayPath=null;
  pushEvent('盘前交易','', '模拟市场进入第 '+s.day+' 个交易日盘前阶段',
@@ -4490,7 +4492,7 @@ function finishRegularSession(){
   x.lastShortOpened=Number(x.shortOpenedToday)||0;x.lastShortCovered=Number(x.shortCoveredToday)||0;
   x.lastDailyVolume=Math.max(0,Math.round(playerVolume));
   x.avgDailyVolume=Math.max(1000,(Number(x.avgDailyVolume)||structuralADV)*.85+x.lastDailyVolume*.15);
-  x.lastRegularClose=Math.max(.01,Number(x.price)||.01);x.extendedHoursVolume=0;x.extremeDailyCapDay=0;
+  x.lastRegularClose=Math.max(.01,Number(x.price)||.01);x.afterhoursTape=[];x.extendedHoursVolume=0;x.extremeDailyCapDay=0;
  });
  updateSectorCapitalRotation(closedDay);
  s.marketDayPath=null;s.indexDayOpen=Math.max(1,Number(s.index)||1);
@@ -4553,16 +4555,9 @@ function tickTradableExtendedSession(phase){
  if(s.sessionTicks>=duration){
   if(phase==='premarket')beginRegularSession();
   else if(phase==='afterhours'){
-   setMarketSession('midnight');
-   pushEvent('午夜结算','macro','市场进入午夜结算窗口',
-    '交易活动暂停。系统汇总当天收盘后的政策、公司公告、海外市场变化和风险指标；未完成的价格影响将保留至下一次盘前价格发现。');
-  }else if(phase==='midnight')setMarketSession('overnight');
-  else if(phase==='overnight'){
-   if(Number(s.weekdayIndex)===4){
-    s.weekendDay=0;setMarketSession('weekend');
-    pushEvent('周末休市','', '周五收盘后进入周末',
-     '周六和周日不进行股票撮合。全球新闻、政策变化和公司公告仍会累积，并在周一盘前反映。');
-   }else beginNextPremarket(false);
+   s.overnightSegment=0;setMarketSession('overnight');
+   pushEvent('隔夜休市','', '盘后交易结束，进入隔夜时段',
+    '盘后撮合已结束。海外市场、期货指示、宏观数据和公司公告仍会影响隔夜估值，但此时不进行股票成交。');
   }else if(phase==='weekend'){
    if(Number(s.weekendDay)===0){
     s.weekendDay=1;setMarketSession('weekend');
@@ -4590,8 +4585,13 @@ function tickClosedMarketSession(phase){
  s.sessionTicks=(Number(s.sessionTicks)||0)+1;
  const duration=EXTENDED_SESSION_TICKS[phase];
  if(s.sessionTicks>=duration){
-  if(phase==='midnight')setMarketSession('overnight');
-  else if(phase==='overnight'){
+  if(phase==='midnight'){
+   s.overnightSegment=1;setMarketSession('overnight');
+  }else if(phase==='overnight'&&Number(s.overnightSegment)!==1){
+   s.overnightSegment=1;setMarketSession('midnight');
+   pushEvent('午夜结算','macro','市场进入午夜结算窗口',
+    '午夜窗口集中处理海外市场收盘信息、经济数据、公司公告及风险指标。结算期间不撮合股票，价格影响将在午夜后隔夜阶段继续累积。');
+  }else if(phase==='overnight'){
    if(Number(s.weekdayIndex)===4){
     s.weekendDay=0;setMarketSession('weekend');
     pushEvent('周末休市','', '周五收盘后进入周末',
