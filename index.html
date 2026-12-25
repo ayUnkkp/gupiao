@@ -114,6 +114,7 @@ html{scroll-behavior:auto}
  <div class="head">宏观经济与银行系统 <span class="small" id="bankCycleLabel">经济周期监测 · 本地模拟</span></div>
  <div class="pad">
   <div class="bank-metrics" id="macroStats"></div>
+  <div id="crisisDashboard" aria-live="polite" style="margin:0 0 12px"></div>
   <div class="bank-columns">
    <div class="bank-box">
     <h3>个人银行账户</h3>
@@ -691,6 +692,7 @@ function settleCompanyFinanceDay(x,dayNumber){
 }
 function settleBusinessDay(dayNumber){
  bankDailySettlement(dayNumber);
+ crisisDailySettlement(dayNumber);
  let settled=0,errors=0;
  s.stocks.forEach(x=>{if(ensureCompanyCorporate(x).status==='liquidated'){settled++;return}if(settleCompanyFinanceDay(x,dayNumber)){settled++}else if(x.fin&&x.fin.lastBalanceCheck!==undefined&&Math.abs(x.fin.lastBalanceCheck)>=.01){errors++}refreshCompanyValuation(x,dayNumber)});
  processCompanyCorporateActions(dayNumber);
@@ -2790,30 +2792,13 @@ function rollMarketEvent(){
    const x=randomStock(),drop=.07+Math.random()*.06,actual=applyEventPriceMove(x,-drop,5,12);
    x.haltTicks=8;
    pushStockNews(x,'交易暂停','halt',x.name+'：流动性骤降触发动态价格带暂停','盘中出现集中卖单，买卖报价短时间内明显失衡，价格触及模拟个股异常波动暂停条件。交易所暂停该证券交易，等待报价恢复和重新撮合。本次暂停本身不代表公司被调查或经营事实发生变化。','负面消息');
-   pushEvent('个股波动暂停','extreme',x.name+'触发个股异常波动暂停','订单簿流动性短时枯竭，股价快速偏离近期参考价格，交易暂停后将重新进行价格发现。单次冲击约 '+(actual*100).toFixed(1)+'%。');return;
+   pushEvent('个股波动暂停','extrem  if(kind==='black'){
+   ensureGlobalCrisisSystem();
+   const started=startGlobalCrisis();
+   if(!started&&s.globalCrisis.active)pushEvent('系统性风险监测','macro','危机传导仍在持续','当前系统性危机尚未完成复苏阶段，新的全球危机不会在同一时期叠加启动；风险监测继续进行。');
+   return;
   }
-  if(kind==='black'){
-   const scenarios=[
-    {title:'大型金融机构融资渠道冻结，银行间信用市场急剧收缩',reference:'2008 年全球金融危机中的批发融资冻结与去杠杆',detail:'复杂信贷资产损失扩大，交易对手开始囤积现金，银行和企业难以续借短期融资。',winners:['能源'],losers:['金融','工业','科技','消费','零售','建筑'],index:[-.145,-.085]},
-    {title:'公共卫生紧急状态升级，跨境出行和线下营业受到限制',reference:'2020 年疫情冲击及全球封控对需求的传导',detail:'旅行、线下消费与部分工厂运营受限，医疗用品和线上服务需求上升，现金流脆弱的企业面临融资压力。',winners:['医疗','电商','科技'],losers:['交通','零售','消费','工业','汽车'],index:[-.13,-.075]},
-    {title:'能源运输通道中断，原油、天然气与航运保险成本急升',reference:'1970 年代石油供应冲击及后续航运风险事件',detail:'关键产区或海运节点受阻，燃料和保险成本快速上涨。能源生产商可能受益，但运输、制造、零售和农业企业承受成本挤压。',winners:['能源'],losers:['交通','工业','农业','消费','零售','电商'],index:[-.12,-.065]},
-    {title:'区域银行出现存款快速流出，资产被迫折价出售',reference:'2023 年美国区域银行流动性压力',detail:'存款集中流出与债券资产未实现损失叠加，银行需要出售资产、寻求紧急融资并收紧企业授信。',winners:['能源','医疗'],losers:['金融','科技','建筑','工业','消费'],index:[-.105,-.055]},
-    {title:'支付清算与云基础设施遭遇大范围网络攻击',reference:'现实中多次大型勒索软件和关键基础设施网络事故的传导机制',detail:'支付服务、身份验证及企业云系统出现中断，商户结算和企业运营受影响，金融、科技和电商公司面临恢复成本与客户流失风险。',winners:['能源'],losers:['金融','科技','电商','零售','传媒'],index:[-.11,-.055]},
-    {title:'主要经济体扩大贸易限制与金融制裁，关键供应链重新配置',reference:'现实中的关税升级、出口管制与跨境制裁冲击',detail:'芯片、设备和关键原材料的跨境许可收紧，企业需要寻找替代供应商并调整生产布局，出口依赖行业遭遇订单不确定性。',winners:['能源','农业'],losers:['半导体','科技','汽车','工业','交通'],index:[-.12,-.06]}
-   ];
-   const e=scenarios[Math.floor(Math.random()*scenarios.length)],drop=e.index[0]+Math.random()*(e.index[1]-e.index[0]);
-   s.index*=1+drop;queueEventPricePath(s,'marketPriceShocks',drop,'historical');
-   s.stocks.forEach(x=>{
-    if(isCompanyPriceFrozen(x))return;
-    const winner=e.winners.includes(x.sector),loser=e.losers.includes(x.sector);
-    const move=winner?.035+Math.random()*.095:loser?drop*(1.0+Math.random()*.48):drop*(.28+Math.random()*.55);
-    const actual=applyEventPriceMove(x,move,12,30);
-    queueEventPricePath(x,'eventPriceShocks',actual,'historical');
-    macroOperatingImpact(x,e.title,actual);
-   });
-   bankApplyMacroShock(e);
-   registerEraNeedFromContext(e.title+' '+e.detail,.48,220);
-   pushEvent('系统性风险事件','black',e.title,e.detail+' 历史机制参照：'+e.reference+'。不同产业的价格方向取决于供需、融资依赖和替代能力；这不是全市场所有公司同幅度涨跌。市场冲击约 '+(drop*100).toFixed(1)+'%。');return;
+ 历史机制参照：'+e.reference+'。不同产业的价格方向取决于供需、融资依赖和替代能力；这不是全市场所有公司同幅度涨跌。市场冲击约 '+(drop*100).toFixed(1)+'%。');return;
   }
   if(kind==='major'){
    const x=randomStock();ensureCompanyIdentity(x);
@@ -2892,7 +2877,7 @@ function tick(){
     const regimeDrift=regime?regime.driftPerTick:0;
     // 每个模拟交易日依照历史方向概率和收益分布抽样，再将日收益拆分至盘中。
     if(!(Number(s.indexDayOpen)>0))s.indexDayOpen=Math.max(1,Number(s.index)||1);
-    s.index*=Math.exp(marketLogMove+regimeDrift*.8+consumeEventPricePath(s,'marketPriceShocks')+bankMacroMarketDriftPerTick());
+    s.index*=Math.exp(marketLogMove+regimeDrift*.8+consumeEventPricePath(s,'marketPriceShocks')+bankMacroMarketDriftPerTick()+crisisMarketDriftPerTick());
     s.stocks.forEach(x=>{
       x.prev=x.price;
       if(isCompanyPriceFrozen(x))return;
@@ -2905,7 +2890,7 @@ function tick(){
       // 基本面估值提供有限、缓慢的方向性机会，而不是把价格强行拉回目标价。
       const fairTarget=Number(x.fin&&x.fin.valuation&&x.fin.valuation.targetPrice),fundamentalGap=Number.isFinite(fairTarget)&&fairTarget>0?financeClamp(Math.log(fairTarget/x.price)*.0000075,-.00003,.00003):0;const qualityDrift=(investorCompanyQuality(x)-50)/50*.0000009,fundamentalDrift=fundamentalGap+qualityDrift;
       const eventDrift=consumeEventPricePath(x,'eventPriceShocks');
-      x.price=Math.max(.01,x.price*Math.exp(marketLogMove*.7+individualMove+followThrough+fundamentalDrift+regimeDrift+eventDrift+bankMacroSectorDriftPerTick(x.sector)));
+      x.price=Math.max(.01,x.price*Math.exp(marketLogMove*.7+individualMove+followThrough+fundamentalDrift+regimeDrift+eventDrift+bankMacroSectorDriftPerTick(x.sector)+crisisSectorDriftPerTick(x.sector)));
     });
     if(regime){
       regime.remainingTicks--;
@@ -2942,7 +2927,7 @@ function tick(){
 }
 
 function ensureBankSystem(){
- const defaults={policyRate:4.25,targetInflation:2,inflation:2.4,gdpGrowth:2.1,unemployment:5.2,creditSpread:.9,bankStress:7,productivityIndex:100,educationIndex:100,healthIndex:100,infrastructureIndex:100,livingStandardIndex:100,socialDevelopment:100,cycle:'moderate',lastPolicyChangeDay:0,lastSocialUpdateDay:0,lastEconomicDay:0};
+ const defaults={policyRate:4.25,targetInflation:2,inflation:2.4,gdpGrowth:2.1,unemployment:5.2,creditSpread:.9,bankStress:7,productivityIndex:100,educationIndex:100,healthIndex:100,infrastructureIndex:100,livingStandardIndex:100,socialDevelopment:100,marketConfidence:65,publicDebtRatio:98,supplyChainPressure:12,healthSystemPressure:5,cycle:'moderate',lastPolicyChangeDay:0,lastSocialUpdateDay:0,lastEconomicDay:0};
  s.economy=Object.assign(defaults,s.economy||{});
  s.economy.policyRate=financeClamp(Number(s.economy.policyRate)||4.25,.05,15);
  s.bank=Object.assign({demand:0,timeDeposits:[],loans:[],ledger:[],nextId:1,insuranceLimit:250000,distressDays:0,lastSettledDay:0,interestIncomePending:0,interestExpensePending:0,resolutionCount:0},s.bank||{});
@@ -2952,6 +2937,7 @@ function ensureBankSystem(){
  s.bank.demand=Math.max(0,Number(s.bank.demand)||0);
  s.bank.timeDeposits.forEach(d=>{d.principal=Math.max(0,Number(d.principal)||0);d.rate=Number(d.rate)||0;d.accruedInterest=Math.max(0,Number(d.accruedInterest)||0);});
  s.bank.loans.forEach(l=>{l.principal=Math.max(0,Number(l.principal)||0);l.interestAccrued=Math.max(0,Number(l.interestAccrued)||0);});
+ ensureGlobalCrisisSystem();
 }
 function bankTotalAssets(){
  if(!s.bank)return 0;
@@ -3036,6 +3022,204 @@ function bankApplyMacroShock(event){
   e.gdpGrowth=financeClamp(e.gdpGrowth-.12-Math.random()*.2,-8,10);
  }
 }
+
+const globalCrisisCatalog=[
+ {id:'credit',title:'全球金融与信贷危机',reference:'2007–2009 年全球金融危机：批发融资冻结、资产负债表收缩与信用紧缩',channel:'银行融资、信用利差、企业再融资与家庭消费',winners:['能源','医疗','水务'],losers:['金融','工业','科技','消费','零售','建筑','汽车'],indexShock:[-.092,-.052],inflationShock:-.018,creditShock:1.65,bankShock:17,gdpShock:.23,unemploymentShock:.10,supplyShock:2,healthShock:0,acute:[10,19],recession:[35,72],stabilization:[25,45],recovery:[65,135],inflationDaily:-.012,spreadDaily:.018,bankDaily:.24},
+ {id:'pandemic',title:'全球公共卫生紧急状态',reference:'2020 年 COVID-19 冲击：封控、服务消费骤降、供应链中断与政策支持',channel:'劳动力供给、线下需求、医疗系统、跨境旅行与财政支持',winners:['医疗','电商'],losers:['交通','零售','消费','汽车','工业','能源'],indexShock:[-.112,-.058],inflationShock:-.12,creditShock:.72,bankShock:8,gdpShock:.48,unemploymentShock:.28,supplyShock:10,healthShock:24,acute:[12,23],recession:[30,65],stabilization:[25,50],recovery:[75,155],inflationDaily:-.028,spreadDaily:.009,bankDaily:.12},
+ {id:'energy',title:'全球能源供应与运输危机',reference:'1970 年代石油供应冲击及现代能源运输中断的供给侧传导',channel:'能源价格、运输保险、制造成本、食品价格与实际购买力',winners:['能源'],losers:['交通','工业','农业','消费','零售','电商','汽车'],indexShock:[-.078,-.032],inflationShock:.48,creditShock:.42,bankShock:5,gdpShock:.16,unemploymentShock:.04,supplyShock:20,healthShock:0,acute:[9,17],recession:[28,60],stabilization:[25,45],recovery:[65,125],inflationDaily:.034,spreadDaily:.006,bankDaily:.08},
+ {id:'sovereign',title:'主权债务与银行体系危机',reference:'欧元区主权债务危机及历次主权—银行风险反馈',channel:'国债风险溢价、银行资产质量、政府融资成本与企业信贷',winners:['医疗','水务'],losers:['金融','建筑','工业','消费','零售','交通'],indexShock:[-.125,-.068],inflationShock:-.04,creditShock:2.05,bankShock:21,gdpShock:.31,unemploymentShock:.15,supplyShock:1,healthShock:0,acute:[12,21],recession:[45,85],stabilization:[30,55],recovery:[80,160],inflationDaily:-.014,spreadDaily:.022,bankDaily:.29},
+ {id:'housing',title:'房地产与信用周期深度调整',reference:'2007 年美国住房抵押贷款泡沫破裂及信用损失向实体经济扩散',channel:'住房财富、抵押品价值、建筑投资、银行资产质量与消费',winners:['医疗','水务','能源'],losers:['金融','建筑','工业','零售','消费'],indexShock:[-.102,-.05],inflationShock:-.12,creditShock:1.22,bankShock:13,gdpShock:.27,unemploymentShock:.13,supplyShock:0,healthShock:0,acute:[10,18],recession:[38,78],stabilization:[25,48],recovery:[70,145],inflationDaily:-.018,spreadDaily:.014,bankDaily:.20},
+ {id:'cyber',title:'全球关键数字基础设施系统性故障',reference:'现实中支付、云服务和关键基础设施网络事故的运营与信任传导机制',channel:'支付清算、云平台可用性、企业停工、运营恢复成本与客户信任',winners:['能源','水务'],losers:['金融','科技','电商','零售','传媒'],indexShock:[-.068,-.024],inflationShock:.04,creditShock:.48,bankShock:7,gdpShock:.13,unemploymentShock:.035,supplyShock:6,healthShock:0,acute:[6,13],recession:[16,38],stabilization:[18,32],recovery:[35,80],inflationDaily:.006,spreadDaily:.007,bankDaily:.10},
+ {id:'food',title:'全球粮食与极端气候供给危机',reference:'粮食出口限制、极端天气与化肥能源成本冲击的复合机制',channel:'农业单产、食品价格、家庭实际收入、水资源与供应链库存',winners:['水务','能源'],losers:['农业','消费','零售','交通'],indexShock:[-.058,-.022],inflationShock:.32,creditShock:.22,bankShock:3,gdpShock:.12,unemploymentShock:.025,supplyShock:14,healthShock:0,acute:[9,16],recession:[22,50],stabilization:[22,42],recovery:[55,110],inflationDaily:.026,spreadDaily:.004,bankDaily:.05}
+];
+function ensureGlobalCrisisSystem(){
+ if(!s.globalCrisis||typeof s.globalCrisis!=='object')s.globalCrisis={version:1,active:null,risk:{},lastRiskDay:0,lastTriggerDay:0,cooldownUntilDay:0,history:[]};
+ const g=s.globalCrisis;
+ g.version=1;
+ g.risk=Object.assign({credit:18,housing:17,sovereign:16,energy:15,pandemic:5,cyber:8,food:10},g.risk||{});
+ if(!Array.isArray(g.history))g.history=[];
+ g.history=g.history.slice(0,12);
+ if(!Number.isFinite(g.cooldownUntilDay))g.cooldownUntilDay=0;
+}
+function crisisClampRisk(v){return financeClamp(Number(v)||0,0,100)}
+function crisisRiskUpdate(dayNumber){
+ ensureGlobalCrisisSystem();
+ const g=s.globalCrisis,e=s.economy;
+ if(dayNumber<=Number(g.lastRiskDay||0))return;
+ const supply=Number(e.supplyChainPressure)||12,health=Number(e.healthSystemPressure)||5,confidence=Number(e.marketConfidence)||65,debt=Number(e.publicDebtRatio)||98;
+ const signals={
+  credit:18+e.bankStress*.52+Math.max(0,e.creditSpread-1)*8+Math.max(0,-e.gdpGrowth)*3.6+Math.max(0,e.unemployment-6)*1.8,
+  housing:14+Math.max(0,e.policyRate-3)*3.5+Math.max(0,e.unemployment-5)*2.5+Math.max(0,2-e.gdpGrowth)*2.5,
+  sovereign:12+Math.max(0,debt-95)*.72+Math.max(0,e.creditSpread-1)*5+Math.max(0,-e.gdpGrowth)*3.2,
+  energy:13+Math.max(0,e.inflation-2)*3+Math.max(0,supply-12)*.85,
+  pandemic:4+health*.82,
+  cyber:7+Math.max(0,75-confidence)*.28+e.bankStress*.12,
+  food:8+Math.max(0,e.inflation-2)*2.1+Math.max(0,supply-12)*.72
+ };
+ Object.keys(signals).forEach(k=>g.risk[k]=crisisClampRisk((Number(g.risk[k])||signals[k])*.92+financeClamp(signals[k],3,96)*.08));
+ g.lastRiskDay=dayNumber;
+}
+function crisisRiskLabel(v){return v>=65?'高':v>=38?'中':'低'}
+function crisisChooseScenario(){
+ const g=s.globalCrisis;
+ let pool=globalCrisisCatalog.map(x=>({scenario:x,weight:(x.id==='credit'?1.15:x.id==='energy'?1.05:x.id==='housing'?.88:x.id==='pandemic'?.72:x.id==='sovereign'?.7:x.id==='cyber'?.65:.68)*(.45+(Number(g.risk[x.id])||10)/38)}));
+ const total=pool.reduce((a,x)=>a+x.weight,0);let pick=Math.random()*total;
+ for(const x of pool){pick-=x.weight;if(pick<=0)return x.scenario}
+ return pool[0].scenario;
+}
+function crisisPhaseLabel(p){return ({acute:'急性冲击',recession:'衰退传导',stabilization:'稳定与政策响应',recovery:'复苏与修复'})[p]||'观察期'}
+function startGlobalCrisis(scenarioId){
+ ensureGlobalCrisisSystem();
+ const g=s.globalCrisis,day=Math.max(1,Number(s.day)||1);
+ if(g.active||day<Number(g.cooldownUntilDay||0))return false;
+ const e=globalCrisisCatalog.find(x=>x.id===scenarioId)||crisisChooseScenario();
+ const severity=.58+Math.random()*.37;
+ const randRange=a=>Math.floor(a[0]+Math.random()*(a[1]-a[0]+1));
+ const duration={acute:randRange(e.acute),recession:randRange(e.recession),stabilization:randRange(e.stabilization),recovery:randRange(e.recovery)};
+ const drop=(e.indexShock[0]+Math.random()*(e.indexShock[1]-e.indexShock[0]))*(.78+severity*.38);
+ const active={id:e.id,title:e.title,reference:e.reference,channel:e.channel,severity,phase:'acute',phaseDay:0,age:0,startDay:day,duration,policySupport:0,marketShock:drop};
+ g.active=active;g.lastTriggerDay=day;
+ e && (g.risk[e.id]=Math.max(8,(Number(g.risk[e.id])||20)*.48));
+ e && (s.index=Math.max(300,s.index*(1+drop)));
+ const macro=s.economy;
+ macro.gdpGrowth=financeClamp(macro.gdpGrowth-e.gdpShock*severity,-8,10);
+ macro.unemployment=financeClamp(macro.unemployment+e.unemploymentShock*severity,1.5,25);
+ macro.inflation=financeClamp(macro.inflation+e.inflationShock*severity,-1.5,18);
+ macro.creditSpread=financeClamp(macro.creditSpread+e.creditShock*severity,.4,10);
+ macro.bankStress=financeClamp(macro.bankStress+e.bankShock*severity,0,100);
+ macro.supplyChainPressure=financeClamp((Number(macro.supplyChainPressure)||12)+e.supplyShock*severity,0,100);
+ macro.healthSystemPressure=financeClamp((Number(macro.healthSystemPressure)||5)+e.healthShock*severity,0,100);
+ macro.marketConfidence=financeClamp((Number(macro.marketConfidence)||65)-13*severity,0,100);
+ s.stocks.forEach(x=>{
+  if(isCompanyPriceFrozen(x))return;
+  const winner=e.winners.includes(x.sector),loser=e.losers.includes(x.sector);
+  const f=x.fin||{},bal=f.balance||{},revenue=Math.max(1,Number(f.annualRevenue)||1);
+  const leverage=financeClamp((Number(bal.debt)||0)/revenue,0,2);
+  const cashDays=Number(f.cashDays)||Number(f.cash)||30;
+  const fragility=financeClamp(.82+leverage*.18+(cashDays<20?.16:cashDays<35?.07:0),.72,1.32);
+  let move=winner?( .018+Math.random()*.038)*severity:loser?drop*(.72+Math.random()*.72)*fragility:drop*(.22+Math.random()*.28);
+  if(e.id==='energy'&&x.sector==='农业')move*=1.12;
+  if(e.id==='pandemic'&&x.sector==='医疗')move*=.65;
+  applyEventPriceMove(x,move,10,26);
+  const demand=loser?-.025*severity:winner?.012*severity:-.004*severity;
+  const inputCost=(e.id==='energy'&&['工业','交通','农业','消费','零售','电商','汽车'].includes(x.sector))?.024*severity:
+   (e.id==='food'&&['消费','零售','农业'].includes(x.sector))?.014*severity:
+   (e.id==='pandemic'&&['工业','交通','零售'].includes(x.sector))?.008*severity:0;
+  const collection=e.id==='credit'||e.id==='sovereign'||e.id==='housing'?-.026*severity:0;
+  const operatingDuration=Math.min(120,duration.acute+duration.recession);
+  registerOperatingEvent(x,{label:e.title,category:'systemic_crisis',duration:operatingDuration,demandPct:demand,cogsRateDelta:inputCost,collectionDelta:collection,sgaPct:e.id==='cyber'&&loser?.035*severity:0,capexPct:e.id==='cyber'&&loser?.08*severity:0});
+ });
+ const detail=e.title+'开始影响美国上市市场。首轮冲击约 '+(drop*100).toFixed(1)+'%；本次模拟严重程度 '+Math.round(severity*100)+'/100。传导渠道：'+e.channel+'。历史机制参照：'+e.reference+'。危机将分阶段演化，市场、企业经营、就业、通胀与银行信贷不会在一次新闻后立即恢复。';
+ pushEvent('全球系统性危机','black',e.title,detail);
+ return true;
+}
+function crisisMarketDriftPerTick(){
+ const a=s.globalCrisis&&s.globalCrisis.active;if(!a)return 0;
+ const v=a.severity,p=a.phase;
+ const daily=p==='acute'?-(.00055+.00045*v):p==='recession'?-(.00018+.00024*v):p==='stabilization'?-.000015:p==='recovery'?.00010+.00009*v:0;
+ return daily/273;
+}
+function crisisSectorDriftPerTick(sector){
+ const a=s.globalCrisis&&s.globalCrisis.active;if(!a)return 0;
+ const e=globalCrisisCatalog.find(x=>x.id===a.id);if(!e)return 0;
+ const winner=e.winners.includes(sector),loser=e.losers.includes(sector),v=a.severity,p=a.phase;
+ const stage=p==='acute'?1:p==='recession'?.65:p==='stabilization'?.12:p==='recovery'?.28:0;
+ const daily=(winner?.00022:loser?-.00024: -.000035)*v*stage;
+ return daily/273;
+}
+function crisisDailySettlement(dayNumber){
+ ensureGlobalCrisisSystem();
+ crisisRiskUpdate(dayNumber);
+ const g=s.globalCrisis,a=g.active,e=a&&globalCrisisCatalog.find(x=>x.id===a.id),m=s.economy;
+ if(!a||!e)return;
+ if(a.lastSettlementDay===dayNumber)return;
+ a.lastSettlementDay=dayNumber;a.age++;a.phaseDay++;
+ const v=a.severity,p=a.phase;
+ if(p==='acute'){
+  m.gdpGrowth-=.014*v;
+  if(a.age>7)m.unemployment+=.006*v;
+  m.inflation+=e.inflationDaily*v;
+  m.creditSpread+=e.spreadDaily*v;
+  m.bankStress+=e.bankDaily*v;
+  m.supplyChainPressure=Math.max(0,(m.supplyChainPressure||0)+e.supplyShock*.018*v);
+  m.healthSystemPressure=Math.max(0,(m.healthSystemPressure||0)+e.healthShock*.028*v);
+  if(a.phaseDay>4)a.policySupport+=.35*v;
+ }else if(p==='recession'){
+  m.gdpGrowth-=.0075*v;
+  m.unemployment+=.010*v;
+  m.inflation+=e.inflationDaily*.42*v;
+  m.creditSpread+=e.spreadDaily*.48*v;
+  m.bankStress+=e.bankDaily*.42*v;
+  m.supplyChainPressure=Math.max(0,(m.supplyChainPressure||0)+e.supplyShock*.008*v);
+  m.healthSystemPressure=Math.max(0,(m.healthSystemPressure||0)+e.healthShock*.01*v);
+  a.policySupport+=.85*v;
+ }else if(p==='stabilization'){
+  m.gdpGrowth+=.0045*v;
+  m.unemployment+=.002*v;
+  m.inflation+=(2-m.inflation)*.006+e.inflationDaily*.08*v;
+  m.creditSpread-=.018*v;
+  m.bankStress-=.24*v;
+  m.supplyChainPressure=Math.max(0,(m.supplyChainPressure||0)-.16*v);
+  m.healthSystemPressure=Math.max(0,(m.healthSystemPressure||0)-.34*v);
+  a.policySupport+=.72*v;
+ }else if(p==='recovery'){
+  m.gdpGrowth+=.008*v;
+  m.unemployment-=.012*v;
+  m.inflation+=(2-m.inflation)*.004;
+  m.creditSpread-=.009*v;
+  m.bankStress-=.14*v;
+  m.supplyChainPressure=Math.max(0,(m.supplyChainPressure||0)-.10*v);
+  m.healthSystemPressure=Math.max(0,(m.healthSystemPressure||0)-.20*v);
+  a.policySupport+=.24*v;
+ }
+ m.gdpGrowth=financeClamp(m.gdpGrowth,-8,10);
+ m.unemployment=financeClamp(m.unemployment,1.5,25);
+ m.inflation=financeClamp(m.inflation,-1.5,18);
+ m.creditSpread=financeClamp(m.creditSpread,.4,10);
+ m.bankStress=financeClamp(m.bankStress,0,100);
+ m.supplyChainPressure=financeClamp(m.supplyChainPressure,0,100);
+ m.healthSystemPressure=financeClamp(m.healthSystemPressure,0,100);
+ m.marketConfidence=financeClamp((Number(m.marketConfidence)||50)+(p==='recovery'?.22:p==='stabilization'?.10:p==='acute'?-.08:-.035),0,100);
+ const fiscalAdd=(p==='stabilization'?.008:p==='recovery'?.004:p==='recession'?.002:0)*v;
+ m.publicDebtRatio=financeClamp((Number(m.publicDebtRatio)||98)+fiscalAdd,20,220);
+ a.policySupport=financeClamp(a.policySupport,0,100);
+ if(a.age>12&&m.gdpGrowth<1.2&&m.inflation<(a.id==='energy'?3.8:4.6)&&m.policyRate>.1&&dayNumber-(Number(m.lastPolicyChangeDay)||0)>=15){
+  const cut=Math.min(.15,m.policyRate-.05);
+  m.policyRate=financeClamp(m.policyRate-cut,.05,15);
+  m.lastPolicyChangeDay=dayNumber;
+  bankShowEvent('央行危机应对','经济增长和就业承压，央行通过降息降低融资成本；若通胀仍高，政策宽松幅度会受到限制。当前政策利率 '+m.policyRate.toFixed(2)+'%。');
+ }
+ const phaseLength=Number(a.duration[p])||1;
+ if(a.phaseDay>=phaseLength){
+  if(p==='acute')a.phase='recession';
+  else if(p==='recession')a.phase='stabilization';
+  else if(p==='stabilization')a.phase='recovery';
+  else{
+   g.history.unshift({id:a.id,title:a.title,startDay:a.startDay,endDay:dayNumber,severity:a.severity,days:a.age,marketShock:a.marketShock});
+   g.history=g.history.slice(0,12);g.active=null;g.cooldownUntilDay=dayNumber+120;
+   g.risk[a.id]=Math.max(8,(Number(g.risk[a.id])||20)*.55);
+   bankShowEvent('全球危机进入复苏尾声',a.title+'已走完急性冲击、衰退传导、稳定和复苏阶段。部分企业资产负债表、就业和政府债务仍可能需要更长时间修复。');
+   return;
+  }
+  a.phaseDay=0;
+  bankShowEvent('全球危机阶段变化',a.title+'进入“'+crisisPhaseLabel(a.phase)+'”阶段。当前模拟已持续 '+a.age+' 日；政策支持进度 '+Math.round(a.policySupport)+'/100。');
+ }
+}
+function renderCrisisDashboard(){
+ const el=$('crisisDashboard');if(!el)return;
+ ensureGlobalCrisisSystem();
+ const g=s.globalCrisis,a=g.active;
+ const entries=[['金融与信贷',g.risk.credit],['房地产',g.risk.housing],['主权债务',g.risk.sovereign],['能源供应',g.risk.energy],['公共卫生',g.risk.pandemic],['网络基础设施',g.risk.cyber],['粮食与气候',g.risk.food]];
+ const chips=entries.map(([k,v])=>'<span style="display:inline-block;padding:5px 8px;margin:3px;border:1px solid #e8ecf0;border-radius:7px;font-size:11px;color:#526170">'+k+'风险 '+Math.round(v)+'/100 · '+crisisRiskLabel(v)+'</span>').join('');
+ if(a){
+  const total=a.duration.acute+a.duration.recession+a.duration.stabilization+a.duration.recovery;
+  el.innerHTML='<div style="border:1px solid #efd6d8;border-radius:10px;padding:12px 14px;background:#fffafb"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>全球系统性危机 · '+a.title+'</b><span style="font-size:11px;color:#a33">正在进行</span></div><div style="font-size:12px;color:#596675;margin-top:6px">阶段：'+crisisPhaseLabel(a.phase)+' · 已持续 '+a.age+' 日 / 预计阶段总长 '+total+' 日 · 严重程度 '+Math.round(a.severity*100)+'/100</div><div style="height:7px;background:#f0e8e9;border-radius:99px;overflow:hidden;margin:9px 0"><div style="height:100%;width:'+financeClamp(a.age/total*100,0,100)+'%;background:#c85e67"></div></div><div style="font-size:11px;color:#687584">政策支持进度 '+Math.round(a.policySupport)+'/100 · 传导：'+a.channel+'。阶段长度是模拟时间，不是现实日历预测。</div></div><div style="margin-top:9px"><b style="font-size:12px">风险积累监测</b><div style="margin-top:4px">'+chips+'</div></div>';
+ }else{
+  const top=entries.slice().sort((x,y)=>y[1]-x[1]).slice(0,2);
+  el.innerHTML='<div style="border:1px solid #e5eaf0;border-radius:10px;padding:12px 14px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>全球风险监测</b><span style="font-size:11px;color:#637283">当前没有活跃的系统性危机</span></div><div style="font-size:12px;color:#687584;margin-top:5px">风险会随信贷、利率、通胀、就业、供应链与金融稳定状况累积；达到触发条件后，才可能演化为系统性危机。当前相对突出的风险：'+top.map(x=>x[0]+' '+Math.round(x[1])+'/100').join('、')+'。</div><div style="margin-top:5px">'+chips+'</div></div>';
+ }
+}
+
 function bankSocialProgress(dayNumber){
  const e=s.economy;
  if(dayNumber-(Number(e.lastSocialUpdateDay)||0)<30)return;
@@ -3187,6 +3371,7 @@ function bankRepayLoan(){
 function bankRender(){
  if(!$('macroStats')||!s.bank)return;
  const e=s.economy,b=s.bank,r=bankRates(),cycle={expansion:'扩张',slowdown:'放缓',recession:'衰退',recovery:'复苏',moderate:'温和增长'}[e.cycle]||'温和增长';
+ renderCrisisDashboard();
  const stats=[
   ['央行政策利率',e.policyRate.toFixed(2)+'%'],
   ['通货膨胀',e.inflation.toFixed(2)+'%'],
