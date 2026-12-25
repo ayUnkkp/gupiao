@@ -1159,8 +1159,9 @@ function renderDetailStats(x,change){
  const shares=Math.max(1,Number(x.sharesOutstanding)||1);
  const floatShares=Math.max(0,Number(x.freeFloatShares)||shares*(Number(x.freeFloatPct)||.6));
  const marketCap=Math.max(0,(Number(x.price)||0)*shares);
+ const floatMarketCap=Math.max(0,(Number(x.price)||0)*floatShares);
  const dayPrices=(Array.isArray(x.dayHistory)?x.dayHistory:[]).concat([Number(x.price)||0]).map(Number).filter(v=>Number.isFinite(v)&&v>0);
- const longPrices=(Array.isArray(x.longHistory)?x.longHistory:[]).slice(-365).concat([Number(x.price)||0]).map(Number).filter(v=>Number.isFinite(v)&&v>0);
+ const longPrices=(Array.isArray(x.longHistory)?x.longHistory:[]).slice(-251).concat([Number(x.price)||0]).map(Number).filter(v=>Number.isFinite(v)&&v>0);
  const todayHigh=dayPrices.length?Math.max(...dayPrices):x.price;
  const todayLow=dayPrices.length?Math.min(...dayPrices):x.price;
  const yearHigh=longPrices.length?Math.max(...longPrices):x.price;
@@ -1168,14 +1169,20 @@ function renderDetailStats(x,change){
  const f=x.fin||{},annualIncome=Number(f.valuation&&f.valuation.annualizedNetIncome)||0;
  const pe=annualIncome>0?(marketCap/annualIncome).toFixed(2)+'x':'亏损 / 待积累';
  const compact=v=>Number(v||0).toLocaleString('en-US',{notation:'compact',maximumFractionDigits:2});
+ const compactMoney=v=>'$'+compact(v);
+ const adv=Math.max(0,Number(x.avgDailyVolume)||0),lastVolume=Math.max(0,Number(x.lastDailyVolume)||0);
+ const turnover=floatShares>0?lastVolume/floatShares*100:0;
+ const volumeRatio=adv>0&&lastVolume>0?(lastVolume/adv).toFixed(2)+'x':'—';
+ const volatility=(Math.sqrt(Math.pow(Number(x.marketBeta||1)*.195,2)+Math.pow(Number(x.annualVolatility||.25),2))*100).toFixed(1)+'%';
  const metrics=[
   ['今日最高',fmt(todayHigh)],['今日最低',fmt(todayLow)],['今日开盘',fmt(x.dayOpen||x.price)],
-  ['市值',fmt(marketCap)],['模拟市盈率',pe],['总股本',compact(shares)],
-  ['流通股',compact(floatShares)],['Beta',Number(x.marketBeta||1).toFixed(2)],['年化波动',(Math.sqrt(Math.pow(Number(x.marketBeta||1)*.195,2)+Math.pow(Number(x.annualVolatility||.25),2))*100).toFixed(1)+'%'],
-  ['52周最高',fmt(yearHigh)],['52周最低',fmt(yearLow)],['估算日均成交',compact(x.avgDailyVolume)+' 股']
+  ['总市值',compactMoney(marketCap),fmt(marketCap)],['流通市值',compactMoney(floatMarketCap),fmt(floatMarketCap)],['模拟市盈率',pe],
+  ['总股本',compact(shares)],['流通股',compact(floatShares)],['估算日均成交量',compact(adv)+' 股'],
+  ['模拟上日成交量',compact(lastVolume)+' 股'],['上日换手率',turnover.toFixed(2)+'%'],['量比',volumeRatio],
+  ['52周最高',fmt(yearHigh)],['52周最低',fmt(yearLow)],['Beta / 年化波动',Number(x.marketBeta||1).toFixed(2)+' / '+volatility]
  ];
  const stats=$('detailStats');
- if(stats)stats.innerHTML=metrics.map(m=>'<div class="detail-stat"><span class="detail-stat-label">'+m[0]+'</span><b class="detail-stat-value">'+m[1]+'</b></div>').join('');
+ if(stats)stats.innerHTML=metrics.map(m=>'<div class="detail-stat"><span class="detail-stat-label">'+m[0]+'</span><b class="detail-stat-value"'+(m[2]?' title="'+m[2]+'"':'')+'>'+m[1]+'</b></div>').join('');
  const status=$('detailStatus');
  if(status)status.textContent=companyCorporateLabel(x)||'正常交易';
  const indexLine=$('detailIndexLine');
@@ -1273,7 +1280,13 @@ function marketExecutionPrice(x,side,q,referencePrice){
  const volatility=Math.max(.10,Number(x.annualVolatility)||.25);
  const otc=x.corporate&&x.corporate.status==='otc';
  const baseSpreadBps=financeClamp(2.5+(1-floatPct)*16+volatility*9+(cap<250000000?8:0)+(otc?60:0),2,145);
- const impactBps=financeClamp(18*Math.sqrt(Math.max(0,Number(q)||0)/adv),0,250);
+ const dailyVolatilityBps=volatility/Math.sqrt(252)*10000;
+ const impactCoefficient=financeClamp(dailyVolatilityBps*.42,12,70);
+ const sizeFactor=cap<250000000?1.20:cap<1000000000?1.10:cap>100000000000?0.88:1;
+ const floatFactor=financeClamp(Math.pow(.60/floatPct,.22),.88,1.35);
+ const venueFactor=otc?1.50:1;
+ const participation=Math.max(0,Number(q)||0)/adv;
+ const impactBps=financeClamp(impactCoefficient*Math.sqrt(participation)*sizeFactor*floatFactor*venueFactor,0,500);
  const oneWayCost=(baseSpreadBps/2+impactBps)/10000;
  const buy=side==='buy'||side==='cover';
  return price*(buy?1+oneWayCost:1-oneWayCost);
@@ -3407,8 +3420,18 @@ function tick(){
     generateDailyCompanyNews(closedDay);
     chargeMarginInterest();
     s.day+=1;
-    s.stocks.forEach(x=>{if(!Array.isArray(x.dailyHistory))x.dailyHistory=[];x.dailyHistory.push(x.price);if(x.dailyHistory.length>1500)x.dailyHistory.shift();if(!Array.isArray(x.longHistory))x.longHistory=[];x.longHistory.push(x.price);if(x.longHistory.length>1500)x.longHistory.shift();x.lastDailyVolume=Number(x.volumeToday)||0;
-      x.avgDailyVolume=Math.max(1000,(Number(x.avgDailyVolume)||1000)*.85+x.lastDailyVolume*.15);
+    s.stocks.forEach(x=>{if(!Array.isArray(x.dailyHistory))x.dailyHistory=[];x.dailyHistory.push(x.price);if(x.dailyHistory.length>1500)x.dailyHistory.shift();if(!Array.isArray(x.longHistory))x.longHistory=[];x.longHistory.push(x.price);if(x.longHistory.length>1500)x.longHistory.shift();const playerVolume=Math.max(0,Number(x.volumeToday)||0);
+      const riskProfile=companyRiskProfiles[x.sector]||companyRiskProfiles['工业'];
+      const shares=Math.max(1,Number(x.sharesOutstanding)||1);
+      const floatShares=Math.max(1,Number(x.freeFloatShares)||shares*(Number(x.freeFloatPct)||.6));
+      const otcFactor=x.corporate&&x.corporate.status==='otc'?.25:1;
+      const structuralADV=Math.max(1000,floatShares*(Number(riskProfile.turnover)||.01)*otcFactor);
+      const dailyMove=Math.abs((Number(x.price)||1)/Math.max(.01,Number(x.dayOpen)||Number(x.price)||1)-1);
+      const activityFactor=financeClamp(.82+Math.random()*.36+Math.min(.95,dailyMove*7),.65,2.2);
+      const modeledMarketVolume=Math.round(structuralADV*activityFactor);
+      x.lastPlayerVolume=playerVolume;
+      x.lastDailyVolume=Math.max(0,modeledMarketVolume+playerVolume);
+      x.avgDailyVolume=Math.max(1000,(Number(x.avgDailyVolume)||structuralADV)*.85+x.lastDailyVolume*.15);
       x.volumeToday=0;x.dayOpen=x.price;x.dayHistory=[x.price];x.extremeDailyCapDay=0});
     s.indexDayOpen=s.index;s.marketCircuitLevel=0;
     pushEvent('交易日','', '模拟市场进入第 '+s.day+' 个交易日','上一交易日已结束，企业经营账本完成一次日结，工资、采购、现金流及财务指标均已累计。');
