@@ -83,6 +83,13 @@ const financeSectorProfiles={
  '电商':{pe:24,grossMargin:.42,payroll:.08,rd:.06,sga:.16,depreciation:.025,tax:.24,growth:.10,capex:.045,debtRatio:.10,interestRate:.075,cashDays:55,receivableDays:18,payableDays:32,inventoryDays:24,collection:.90,supplierPay:.82,salary:72000,maxLeverage:.55},
  '传媒':{pe:20,grossMargin:.50,payroll:.11,rd:.08,sga:.18,depreciation:.035,tax:.24,growth:.045,capex:.035,debtRatio:.12,interestRate:.078,cashDays:50,receivableDays:32,payableDays:34,inventoryDays:8,collection:.80,supplierPay:.8,salary:69000,maxLeverage:.55}
 };
+ 
+Object.assign(financeSectorProfiles,{
+ '农业':{pe:16,grossMargin:.31,payroll:.085,rd:.045,sga:.085,depreciation:.065,tax:.24,growth:.045,capex:.095,debtRatio:.23,interestRate:.084,cashDays:48,receivableDays:35,payableDays:45,inventoryDays:65,collection:.74,supplierPay:.7,salary:56000,maxLeverage:.85},
+ '水务':{pe:18,grossMargin:.39,payroll:.10,rd:.05,sga:.12,depreciation:.075,tax:.24,growth:.045,capex:.12,debtRatio:.28,interestRate:.082,cashDays:55,receivableDays:50,payableDays:45,inventoryDays:20,collection:.82,supplierPay:.8,salary:65000,maxLeverage:.95},
+ '建筑':{pe:15,grossMargin:.255,payroll:.09,rd:.025,sga:.075,depreciation:.055,tax:.24,growth:.04,capex:.08,debtRatio:.26,interestRate:.085,cashDays:36,receivableDays:65,payableDays:55,inventoryDays:42,collection:.68,supplierPay:.7,salary:62000,maxLeverage:1.0},
+ '交通':{pe:17,grossMargin:.30,payroll:.14,rd:.03,sga:.11,depreciation:.095,tax:.24,growth:.05,capex:.115,debtRatio:.30,interestRate:.085,cashDays:40,receivableDays:38,payableDays:46,inventoryDays:14,collection:.82,supplierPay:.76,salary:63000,maxLeverage:1.0}
+});
 
 let s=JSON.parse(localStorage.marketSim||'null')||{cash:100000,stocks:seed.map((x,i)=>({id:i,name:x[0],ticker:x[1],sector:x[2],price:x[3],prev:x[3],history:[x[3]]})),hold:{},trades:[],news:[],index:1000,day:1};
 const knownTickers=new Set(s.stocks.map(x=>x.ticker));
@@ -428,6 +435,8 @@ function settleBusinessDay(dayNumber){
  s.stocks.forEach(x=>{if(ensureCompanyCorporate(x).status==='liquidated'){settled++;return}if(settleCompanyFinanceDay(x,dayNumber)){settled++}else if(x.fin&&x.fin.lastBalanceCheck!==undefined&&Math.abs(x.fin.lastBalanceCheck)>=.01){errors++}refreshCompanyValuation(x,dayNumber)});
  processCompanyCorporateActions(dayNumber);
  processTechnologyInnovationDay(dayNumber);
+ processEraBreakthroughDay(dayNumber);
+ decayEraNeedState(dayNumber);
  s.financeAudit={lastDay:dayNumber,companies:settled,balanceErrors:errors};
 }
 function renderTechnologyProjectSummary(x){
@@ -460,7 +469,7 @@ function renderCompanyFinance(x){
   '<div class="finance-metric"><span>基本面参考价</span><b>'+currency((f.valuation&&f.valuation.targetPrice)||x.price)+'</b></div>'+
   '<div class="finance-metric"><span>市价相对估值</span><b class="'+(((x.price/Math.max(.01,(f.valuation&&f.valuation.targetPrice)||x.price)-1)*100)>2?'red':(((x.price/Math.max(.01,(f.valuation&&f.valuation.targetPrice)||x.price)-1)*100)<-2?'green':'muted'))+'">'+(((x.price/Math.max(.01,(f.valuation&&f.valuation.targetPrice)||x.price)-1)*100)>=0?'溢价 ':'折价 ')+Math.abs((x.price/Math.max(.01,(f.valuation&&f.valuation.targetPrice)||x.price)-1)*100).toFixed(1)+'%</b></div>'+
  '</div><div class="small muted" style="margin-top:6px">估值根据模拟收入、利润率、增长、现金与债务计算；每个模拟日更新，市场价格逐步向参考价靠拢。该数值仅用于模拟器，不代表真实证券估值。</div>'+
- '<div class="small muted" style="margin-top:8px">当前经营影响：'+(activeLabels.length?activeLabels.join('、'):'暂无持续中的经营冲击')+'；一次性经营费用待结算 '+currency(f.pendingOneOffExpenses||0)+'</div>'+renderTechnologyProjectSummary(x);
+ '<div class="small muted" style="margin-top:8px">当前经营影响：'+(activeLabels.length?activeLabels.join('、'):'暂无持续中的经营冲击')+'；一次性经营费用待结算 '+currency(f.pendingOneOffExpenses||0)+'</div>'+renderTechnologyProjectSummary(x)+renderEraBreakthroughSummary(x);
 }
 
 function initStockChart(x){
@@ -709,6 +718,13 @@ const companyIdentityOptions={
  '电商':{products:['品牌旗舰店平台','跨境交易服务','即时配送网络','商家广告工具','智能仓储系统','数字支付入口'],customers:['平台商家','跨境卖家','品牌客户','个人消费者'],strengths:['订单转化率','活跃买家','履约时效','商家续约率'],risks:['获客成本','退货率','平台补贴','配送费用']},
  '传媒':{products:['流媒体内容库','线上娱乐节目','数字广告服务','版权发行网络','互动社区产品','短视频制作业务'],customers:['广告代理商','内容订阅用户','版权合作方','品牌营销部门'],strengths:['订阅续费','广告填充率','爆款内容储备','版权回收'],risks:['版权成本','广告预算','内容延期','用户流失']}
 };
+ 
+Object.assign(companyIdentityOptions,{
+ '农业':{products:['耐旱种子','精准灌溉系统','土壤改良方案','农业机械','生物肥料','农产品加工'],customers:['大型农场','农业合作社','种植企业','粮食加工集团'],strengths:['单位面积产量','水肥利用率','种子复购率','农机利用率'],risks:['天气与病虫害','农产品价格','土地与水权','季节性现金流']},
+ '水务':{products:['工业水循环系统','海水淡化设备','膜过滤材料','城市供水管网','污水处理方案','漏损监测服务'],customers:['城市水务集团','工业园区','农业灌区','公共基础设施部门'],strengths:['处理成本','水回收率','设备运行率','长期特许经营合同'],risks:['能源成本','水价监管','工程回款周期','设备维护与膜寿命']},
+ '建筑':{products:['模块化住宅系统','低碳水泥材料','建筑节能改造','预制构件','智能施工装备','城市更新工程'],customers:['房地产开发商','公共住房机构','工程总承包商','城市建设部门'],strengths:['单位造价','施工周期','项目交付率','建筑能耗表现'],risks:['利率与融资','土地成本','工程延期','原材料价格']},
+ '交通':{products:['电气化铁路设备','多式联运平台','智能信号系统','城市公共交通','低排放物流车队','港口自动化设备'],customers:['铁路运营商','港口集团','城市交通部门','大型物流企业'],strengths:['准点率','单位运输成本','运力利用率','长期运营合同'],risks:['基础设施投资','燃料与电力成本','监管审批','项目建设周期']}
+});
 const companyVoices=[
  {name:'谨慎型',open:['公司在审慎评估后认为','管理层目前更关注','经内部复核，公司判断'],close:['我们不会仅凭短期变化调整全年计划。','后续进展将以正式披露为准。','目前尚不足以改变既定经营安排。']},
  {name:'直接型',open:['公司确认','管理层明确表示','根据运营部门最新数据'],close:['相关团队已开始执行调整。','预计下一次经营更新会披露更多细节。','公司将对结果负责并持续跟进。']},
@@ -1093,7 +1109,192 @@ function applyTechnologyCompetitiveSpillover(leader,program,dayNumber){
   if(peer.fin.operatingEffects)peer.fin.operatingEffects.push({label:'同业技术替代压力',category:'competition',startDay:dayNumber,endDay:dayNumber+45,demandPct:-.012-Math.random()*.018,sgaPct:.012});
  }
 }
+
 function processTechnologyInnovationDay(dayNumber){s.stocks.forEach(x=>advanceTechnologyProject(x,dayNumber));}
+
+// 时代需求不是固定的科技风口：供应紧张、公共危机与基础设施压力会改变创新机会权重。
+const eraNeedCatalog=[
+ {id:'power',label:'电力与能源',terms:['电力','电网','停电','电价','算力','电池','储能','能源','供电','燃料','热浪']},
+ {id:'water',label:'水资源与卫生',terms:['干旱','缺水','水资源','水务','饮水','灌溉','洪水','供水','污水','水处理','淡化']},
+ {id:'food',label:'粮食与营养',terms:['粮食','农产品','食品','农业','农作物','饲料','肥料','食品安全','减产','歉收']},
+ {id:'health',label:'公共健康',terms:['疾病','疫情','公共卫生','医疗','医院','药物','临床','感染','抗生素','慢病','老龄']},
+ {id:'housing',label:'住房与城市建设',terms:['住房','房价','租金','建筑','建材','城市化','基础设施','房屋','建造','公共住房']},
+ {id:'mobility',label:'交通与物流',terms:['交通','拥堵','运输','物流','航运','通道','供应链','铁路','配送','港口']},
+ {id:'labor',label:'劳动力与生产率',terms:['劳动力','工资','缺工','用工','自动化','老龄化','生产效率','招聘','人手']},
+ {id:'materials',label:'关键材料与资源',terms:['关键矿产','铜','锂','稀土','原材料','材料短缺','供应中断','进口限制','矿产','矿石']},
+ {id:'environment',label:'环境与气候',terms:['污染','减排','碳排','排放','热浪','气候','极端天气','环保','碳中和']},
+ {id:'finance',label:'金融可得性与负担',terms:['融资','信贷','通胀','贫困','支付','汇率','金融机构','流动性','高利率','债务危机']},
+ {id:'education',label:'教育与知识获取',terms:['教育','培训','技能','语言','知识获取','学校','教育资源','人才']},
+ {id:'energySecurity',label:'能源安全',terms:['能源供应','能源安全','能源危机','燃料供应','能源运输','石油供应','天然气供应']}
+];
+const eraBreakthroughProfiles=[
+ {id:'utility-digital-twin',sector:'科技',name:'公共基础设施智能调度平台',needs:['power','water','labor'],problem:'电网、供水和公共设施存在损耗，传统系统难以根据需求实时协调。',breakthrough:'公司展示了可同时优化电力负荷、管网压力和设备维护的基础设施数字孪生系统。',verification:'第三方运营机构对节能率、漏损识别和故障预警准确率进行独立回测，部分指标得到验证。',pilot:'一个城市或工业园区启动有限区域试点，节省的资源量尚未覆盖全部部署成本。',scale:'平台完成跨区域部署认证，但数据接口、网络安全和旧设备改造仍限制扩张速度。',commercial:'多个公用事业客户签署多年服务合同，持续收入开始形成，续费率与实际节省金额将决定长期价值。',benefitSectors:['能源','水务','工业'],growthBoost:.035,demandBoost:.075,marginBoost:.008,capexBoost:.008,rdCostRate:.004,riskFactor:1.02,timeline:1.0},
+ {id:'sic-power-device',sector:'半导体',name:'高效率碳化硅功率器件',needs:['power','materials','energySecurity'],problem:'电网、充电设施和工业电气化需要更高效率、更耐高温的功率转换设备。',breakthrough:'公司完成新一代碳化硅功率器件样品，内部测试显示开关损耗和高温稳定性有所改善。',verification:'独立实验室完成效率、热循环和可靠性测试，长期寿命与批次一致性仍需跟踪。',pilot:'充电设备、电力电子或工业客户开始进行小批量验证，尚未形成大规模采购。',scale:'客户完成工艺认证，公司启动量产爬坡，晶圆成本和良率成为关键约束。',commercial:'产品开始进入电网、充电与工业设备供应链，客户复购和单位成本下降决定盈利空间。',benefitSectors:['能源','汽车','工业','交通'],growthBoost:.04,demandBoost:.09,marginBoost:.012,capexBoost:.025,rdCostRate:.007,riskFactor:1.08,timeline:1.12},
+ {id:'industrial-water-loop',sector:'工业',name:'工业园区闭环水循环系统',needs:['water','environment','power'],problem:'缺水地区的工厂依赖持续取水和排放，水价、许可和环境压力不断上升。',breakthrough:'公司完成模块化水回收系统原型，可将部分工业废水处理后重新用于冷却和清洗。',verification:'第三方检测水质、能耗和连续运行稳定性，处理成本与维护周期仍需核算。',pilot:'两家工厂开展连续运行试点，实际节水量和停机维护成本进入评估。',scale:'系统通过行业验收并进入批量交付，设备制造能力、膜寿命和工程交付成为扩张瓶颈。',commercial:'园区客户开始签署设备与长期运维合同，水资源成本下降形成明确商业价值。',benefitSectors:['水务','能源','农业'],growthBoost:.032,demandBoost:.085,marginBoost:.01,capexBoost:.018,rdCostRate:.005,riskFactor:1.0,timeline:1.1},
+ {id:'low-carbon-cement',sector:'工业',name:'低碳水泥与替代胶凝材料',needs:['housing','materials','environment'],problem:'住房和基础设施建设需要大量耐久材料，但传统水泥生产能耗和排放较高。',breakthrough:'公司开发出可部分替代传统熟料的新型胶凝材料配方，实验室样品达到初步强度指标。',verification:'独立机构验证强度、耐久性、施工适配和全生命周期排放，长期工程表现仍需观察。',pilot:'工程承包商在非关键结构或限定项目中进行现场试用，审批和施工标准是主要门槛。',scale:'公司建设中试生产线并获得首批工程认证，原料稳定性和单位成本影响量产速度。',commercial:'材料进入多个商业工程项目，订单持续性取决于标准采纳、价格和实际耐久表现。',benefitSectors:['建筑','交通','工业'],growthBoost:.03,demandBoost:.08,marginBoost:.008,capexBoost:.03,rdCostRate:.006,riskFactor:1.12,timeline:1.25},
+ {id:'affordable-ev-fleet',sector:'汽车',name:'低成本耐用型电动商用车平台',needs:['mobility','power','environment'],problem:'城市配送和公共交通需要降低燃料成本与排放，但车队更看重购置成本、耐久性和维护便利。',breakthrough:'公司推出面向高利用率车队的电动平台原型，重点改善电池寿命、维修便利和全生命周期成本。',verification:'第三方车队测试车辆续航、载荷、安全和电池衰减，极端气候表现仍需积累数据。',pilot:'物流或公共交通运营商开展小规模车队试运行，订单取决于总拥有成本与充电条件。',scale:'供应链和售后网点开始扩张，电池采购、质量一致性和产能利用率成为核心挑战。',commercial:'多地车队进入正式采购，规模优势逐渐改善成本，但价格竞争仍可能压缩利润。',benefitSectors:['交通','能源','工业'],growthBoost:.04,demandBoost:.10,marginBoost:.005,capexBoost:.03,rdCostRate:.006,riskFactor:1.16,timeline:1.18},
+ {id:'long-duration-storage',sector:'能源',name:'长时储能与电网灵活性系统',needs:['power','energySecurity','environment'],problem:'风光发电占比提高后，电网需要跨时段储能和更灵活的调度能力。',breakthrough:'公司完成可持续多小时放电的新型储能系统原型，展示了降低关键材料依赖或系统成本的潜力。',verification:'独立项目测试往返效率、循环寿命、安全性和单位储能成本，长期衰减仍需验证。',pilot:'电网或大型工业用户部署示范项目，项目收益受电价机制和并网规则影响。',scale:'多个项目进入建设阶段，供应链、消防安全、融资和并网时间决定交付速度。',commercial:'系统开始通过容量服务、调峰和长期储能合同获得收入，现金回收周期仍需观察。',benefitSectors:['工业','交通','半导体','水务'],growthBoost:.038,demandBoost:.095,marginBoost:.008,capexBoost:.035,rdCostRate:.008,riskFactor:1.18,timeline:1.28},
+ {id:'geothermal-drilling',sector:'能源',name:'低成本深层地热钻探技术',needs:['power','energySecurity','environment'],problem:'部分地区需要稳定的低排放电力和热源，但传统地热受地质条件和钻井成本限制。',breakthrough:'公司展示新一代钻探与井下测量工艺，有望降低深层地热项目的勘探成本。',verification:'独立工程团队核验钻井速度、设备耐久和地层适应性，长期运行数据仍有限。',pilot:'在一个适宜地质区域开展示范井项目，资源质量和许可决定项目可复制性。',scale:'公司完成连续井场施工与设备标准化，前期资本开支和项目融资仍然较高。',commercial:'首批项目签订长期供热或供电合同，盈利取决于井场成功率和设备利用率。',benefitSectors:['工业','建筑','水务'],growthBoost:.035,demandBoost:.08,marginBoost:.008,capexBoost:.04,rdCostRate:.009,riskFactor:1.22,timeline:1.38},
+ {id:'rapid-infection-diagnostics',sector:'医疗',name:'快速耐药感染诊断平台',needs:['health'],problem:'医院需要更快识别感染病原与耐药特征，以减少无效用药和等待时间。',breakthrough:'公司完成快速诊断平台原型，初步显示可以缩短部分病原识别时间。',verification:'独立临床实验室复核灵敏度、特异性和不同样本表现，结果仍需更大样本支持。',pilot:'多家医院开展前瞻性临床试点，医生工作流程和医保支付仍是采用障碍。',scale:'产品通过必要注册与质量体系审核，生产稳定性和医院渠道建设进入关键阶段。',commercial:'医院开始按检测量采购，真实临床收益、报销政策和持续使用率决定市场规模。',benefitSectors:['科技','金融'],growthBoost:.04,demandBoost:.09,marginBoost:.008,capexBoost:.01,rdCostRate:.012,riskFactor:1.18,timeline:1.32},
+ {id:'low-cost-medicine-platform',sector:'医疗',name:'低成本关键药物连续制造平台',needs:['health','materials'],problem:'关键药物供应链集中且传统批次生产周期长，部分地区容易出现短缺和价格波动。',breakthrough:'公司开发连续制造工艺，初步显示可减少部分生产步骤和批次等待时间。',verification:'质量机构验证纯度、一致性和稳定性，工艺变更仍需严格监管评估。',pilot:'合作药厂开展验证批次生产，商业订单取决于监管认可和采购合同。',scale:'生产线完成工艺转移和质量审核，原料供应与设备维护仍需长期验证。',commercial:'平台获得持续生产订单，成本优势开始兑现，但价格监管和集中客户风险仍存在。',benefitSectors:['金融','消费'],growthBoost:.035,demandBoost:.085,marginBoost:.01,capexBoost:.025,rdCostRate:.011,riskFactor:1.2,timeline:1.3},
+ {id:'inclusive-payment-rails',sector:'金融',name:'低成本跨境支付与小微企业结算网络',needs:['finance','mobility'],problem:'跨境小额结算费用高、到账慢，小微企业难以获得透明且可负担的金融服务。',breakthrough:'公司上线新型结算网络原型，可在受监管合作机构间缩短部分跨境支付流程。',verification:'独立审计核对结算安全、反洗钱控制、故障恢复和交易成本，跨境许可仍需逐地取得。',pilot:'贸易商和汇款服务商开展有限地区试点，活跃交易量和合规成本决定可行性。',scale:'网络扩展到更多合作机构，流动性管理、监管资本和欺诈控制成为关键。',commercial:'商业交易量形成稳定收入，低费率能否覆盖合规与基础设施成本仍需验证。',benefitSectors:['电商','交通','农业'],growthBoost:.032,demandBoost:.075,marginBoost:.006,capexBoost:.006,rdCostRate:.004,riskFactor:1.12,timeline:1.05},
+ {id:'affordable-nutrition',sector:'消费',name:'低成本高营养食品与替代蛋白工艺',needs:['food','water','environment'],problem:'食品价格、蛋白质供应和农业用水压力同时上升，消费者需要可负担且稳定的营养来源。',breakthrough:'公司开发新型食品配方或发酵工艺，在小规模试制中改善营养密度和原料利用率。',verification:'独立机构评估食品安全、营养成分、过敏原和货架稳定性，消费者接受度仍未知。',pilot:'区域渠道开展真实销售测试，复购率、售价和规模化原料成本成为关键。',scale:'生产工艺开始扩大，原料供应、食品法规和消费者口味影响扩产速度。',commercial:'产品形成稳定复购和零售覆盖，只有单位经济性持续改善才会带来利润增长。',benefitSectors:['农业','零售','水务'],growthBoost:.03,demandBoost:.08,marginBoost:.006,capexBoost:.012,rdCostRate:.004,riskFactor:1.05,timeline:1.08},
+ {id:'food-cold-chain',sector:'零售',name:'低成本分布式冷链与食品损耗控制',needs:['food','mobility','power'],problem:'产地到消费者之间的冷链缺口造成食品损耗，偏远地区尤其难以获得稳定低价供应。',breakthrough:'公司完成可组合的小型冷库和智能温控节点方案，初步降低单站部署成本。',verification:'第三方核验温控稳定性、能耗、食品损耗率和设备维护需求。',pilot:'农产品合作社与区域零售商试用网络，实际损耗下降和周转效率仍需确认。',scale:'冷链节点扩展至多个产区和消费中心，电力可靠性和维护网络成为瓶颈。',commercial:'运营网络通过仓储、配送和服务合同形成收入，客户密度决定盈利能力。',benefitSectors:['农业','交通','消费','水务'],growthBoost:.03,demandBoost:.085,marginBoost:.008,capexBoost:.02,rdCostRate:.004,riskFactor:1.08,timeline:1.14},
+ {id:'logistics-coordination',sector:'电商',name:'跨区域低成本智能物流协同网络',needs:['mobility','labor','environment'],problem:'配送路线分散、空载率高和仓储错配推高终端价格与运输排放。',breakthrough:'公司完成多承运商路线协同系统，可在试验网络中降低空驶和重复配送。',verification:'独立审计对照燃料消耗、准时率、退货处理和系统故障率。',pilot:'数个城市和物流伙伴开展真实订单试点，网络密度不足时节约效果有限。',scale:'平台扩展到更多仓网与承运商，数据互通和服务质量标准成为主要挑战。',commercial:'多地商家开始签署长期物流服务合同，订单密度和履约成本决定利润空间。',benefitSectors:['交通','零售','工业'],growthBoost:.04,demandBoost:.09,marginBoost:.008,capexBoost:.01,rdCostRate:.005,riskFactor:1.03,timeline:1.08},
+ {id:'adaptive-public-learning',sector:'传媒',name:'低成本个性化教育与实时语言辅助平台',needs:['education','labor'],problem:'教育资源分布不均、成人再培训成本高，语言障碍限制部分劳动者获取知识和服务。',breakthrough:'公司推出自适应学习与实时语言辅助原型，可根据学习者掌握情况调整课程。',verification:'独立教育机构评估学习效果、错误率、隐私保护和不同年龄段适用性。',pilot:'学校、职业培训机构和企业开展小规模付费试点，完成率与学习成果尚待追踪。',scale:'平台扩大课程和语言覆盖，内容质量、教师协作与合规成本成为瓶颈。',commercial:'机构订阅和培训合同开始贡献收入，续费率与可量化学习成果决定产品价值。',benefitSectors:['科技','金融'],growthBoost:.035,demandBoost:.08,marginBoost:.006,capexBoost:.005,rdCostRate:.005,riskFactor:1.0,timeline:1.0},
+ {id:'drought-resilient-agri',sector:'农业',name:'耐旱作物与精准灌溉组合方案',needs:['food','water','environment'],problem:'水资源紧张和极端天气使部分农业产区单产波动扩大，传统灌溉方式难以提高水分利用率。',breakthrough:'公司完成耐旱种子与土壤传感灌溉组合方案的初步田间试验，部分地块在较低用水下维持产量。',verification:'跨地区独立田间试验复核产量、耗水、土壤条件和多年稳定性，单季数据尚不足以证明普适性。',pilot:'农场与合作社开展多季试种，种植者采用意愿取决于种子成本和实际收益。',scale:'公司扩大种子繁育、农机服务与区域技术支持，季节性资金和天气仍可能造成波动。',commercial:'多个农业区形成复购与服务收入，种植面积、农户收益和供应链稳定性决定规模。',benefitSectors:['水务','消费','零售','工业'],growthBoost:.035,demandBoost:.09,marginBoost:.006,capexBoost:.02,rdCostRate:.006,riskFactor:1.18,timeline:1.45},
+ {id:'soil-restoration-inputs',sector:'农业',name:'土壤修复与低投入生物肥料',needs:['food','environment','materials'],problem:'土壤退化和化肥成本压力影响长期产量，农户需要兼顾土地健康与短期现金回报。',breakthrough:'公司开发新型生物投入品，初步显示可改善部分土壤指标并降低特定地块的化肥需求。',verification:'独立农艺试验验证跨土壤类型效果、作物安全性和连续使用后的实际收益。',pilot:'合作农场开展整季对照试验，效果受气候、土壤和作物品种影响。',scale:'生产与渠道覆盖逐步扩大，生物制剂保质期和农户技术支持成为主要难点。',commercial:'复购和稳定农艺收益开始形成商业模式，区域适用性决定扩张边界。',benefitSectors:['消费','水务'],growthBoost:.03,demandBoost:.075,marginBoost:.01,capexBoost:.012,rdCostRate:.005,riskFactor:1.1,timeline:1.35},
+ {id:'low-energy-water-reuse',sector:'水务',name:'低能耗海水淡化与污水再生膜系统',needs:['water','power','environment'],problem:'缺水城市与工业区需要稳定水源，但淡化和深度处理的能源、膜更换及浓盐水处置成本较高。',breakthrough:'公司完成新型过滤膜和能量回收模块原型，初步降低单位产水能耗。',verification:'第三方核验水质、能耗、膜寿命和浓盐水处理方案，长期污染与堵塞风险仍需观察。',pilot:'市政或工业客户开展连续示范运行，实际吨水成本和维护周期进入评估。',scale:'公司通过工程验收并扩大设备供应，项目融资、许可和施工周期仍较长。',commercial:'多个客户开始采购并签署维护合同，商业价值取决于全生命周期成本和回款能力。',benefitSectors:['农业','工业','能源','建筑'],growthBoost:.038,demandBoost:.095,marginBoost:.009,capexBoost:.03,rdCostRate:.007,riskFactor:1.16,timeline:1.32},
+ {id:'modular-affordable-homes',sector:'建筑',name:'低成本模块化住房与节能改造系统',needs:['housing','materials','environment'],problem:'住房建设周期长、成本高，老旧建筑能耗也增加家庭和公共部门负担。',breakthrough:'公司完成标准化模块住房与高效围护结构原型，施工步骤和现场工时有所减少。',verification:'独立机构验证结构安全、消防、隔音、耐久和实际能耗，地方建筑规范仍需逐项适配。',pilot:'公共住房或城市更新项目开展示范建设，土地、审批和基础设施接入仍决定最终成本。',scale:'标准构件产线扩大，物流、设计适配和施工质量管理成为扩张关键。',commercial:'多个地区开始批量采购或采用节能改造服务，项目现金回收和政策预算决定增长速度。',benefitSectors:['工业','交通','能源'],growthBoost:.035,demandBoost:.09,marginBoost:.006,capexBoost:.03,rdCostRate:.005,riskFactor:1.12,timeline:1.28},
+ {id:'rail-intermodal',sector:'交通',name:'低成本铁路多式联运与智能调度系统',needs:['mobility','energy','environment'],problem:'港口拥堵、公路运输成本和高排放使跨区域货运效率受限。',breakthrough:'公司完成铁路、港口和公路节点的统一调度平台及自动化装卸方案原型。',verification:'第三方核验周转时间、准点率、装卸成本和设备安全，跨运营商数据仍需协调。',pilot:'两个物流枢纽开展实际货运试点，网络密度和各方协作决定效率收益。',scale:'系统扩展到更多线路与枢纽，基础设施投资、审批和建设周期构成主要约束。',commercial:'运营商签订长期调度和设施服务合同，利用率与单位货运成本决定现金流质量。',benefitSectors:['工业','电商','能源','零售'],growthBoost:.034,demandBoost:.085,marginBoost:.007,capexBoost:.032,rdCostRate:.006,riskFactor:1.15,timeline:1.38}
+];
+function ensureEraNeedState(){
+ if(!s.eraNeeds||typeof s.eraNeeds!=='object')s.eraNeeds={};
+ eraNeedCatalog.forEach(n=>{if(!s.eraNeeds[n.id]||typeof s.eraNeeds[n.id]!=='object')s.eraNeeds[n.id]={score:0,lastDay:Number(s.day)||1};});
+}
+function eraNeedIntensityFromTier(tier){
+ return ({routine:.12,sporadic:.2,major:.34,windfall:.42,policy:.55,historical:.78})[tier]||.24;
+}
+function registerEraNeedFromContext(text,intensity,duration){
+ ensureEraNeedState();
+ const source=String(text||'');
+ eraNeedCatalog.forEach(n=>{
+  const hits=n.terms.reduce((count,term)=>count+(source.includes(term)?1:0),0);
+  if(!hits)return;
+  const current=s.eraNeeds[n.id],day=Number(s.day)||1,elapsed=Math.max(0,day-(Number(current.lastDay)||day));
+  const decayed=(Number(current.score)||0)*Math.pow(.992,elapsed);
+  const boost=(Number(intensity)||.25)*(1+Math.min(2,hits-1)*.18);
+  current.score=Math.min(3.2,decayed+boost);current.lastDay=day;current.untilDay=Math.max(Number(current.untilDay)||0,day+(Number(duration)||150));
+ });
+}
+function eraNeedScore(id){
+ ensureEraNeedState();
+ const n=s.eraNeeds[id];if(!n)return .12;
+ const elapsed=Math.max(0,(Number(s.day)||1)-(Number(n.lastDay)||1));
+ return .12+(Number(n.score)||0)*Math.pow(.992,elapsed);
+}
+function decayEraNeedState(dayNumber){
+ ensureEraNeedState();
+ Object.values(s.eraNeeds).forEach(n=>{
+  const elapsed=Math.max(0,Number(dayNumber)-(Number(n.lastDay)||Number(dayNumber)));
+  n.score=(Number(n.score)||0)*Math.pow(.992,elapsed);n.lastDay=Number(dayNumber);
+  if(n.score<.008){n.score=0;n.untilDay=0;}
+ });
+}
+function eraNeedSummary(needs){
+ return (needs||[]).map(id=>{const n=eraNeedCatalog.find(v=>v.id===id);return n?n.label:id;}).join('、');
+}
+function eraStageLabel(stage){
+ return ({research:'方案研发与样品',verification:'独立验证',pilot:'现场试点',scale:'规模化建设',commercial:'商业化交付',completed:'商业化完成',failed:'项目受挫'})[stage]||stage;
+}
+function eligibleEraBreakthroughPairs(){
+ const pairs=[];
+ s.stocks.forEach(x=>{
+  if(isCompanyPriceFrozen(x)||(x.eraProject&&x.eraProject.active)||(x.techProject&&x.techProject.active))return;
+  const profiles=eraBreakthroughProfiles.filter(p=>p.sector===x.sector);
+  if(!profiles.length)return;
+  ensureCompanyFinance(x);
+  const f=x.fin||{},b=f.balance||{},monthlyRevenue=Math.max(1,(Number(f.annualRevenue)||1)/240*30);
+  const cashMonths=(Number(b.cash)||0)/monthlyRevenue;
+  const financialFit=financeClamp(.82+Math.min(.42,cashMonths*.07),.78,1.24)*(Number(b.equity)<0?.78:1);
+  profiles.forEach(profile=>{
+   const needLevel=profile.needs.reduce((sum,id)=>sum+eraNeedScore(id),0)/Math.max(1,profile.needs.length);
+   const weight=(Number(profile.baseWeight)||1)*(0.42+needLevel)*financialFit;
+   pairs.push({x,profile,weight});
+  });
+ });
+ return pairs;
+}
+function startEraBreakthrough(){
+ const pairs=eligibleEraBreakthroughPairs();if(!pairs.length)return false;
+ const total=pairs.reduce((sum,p)=>sum+p.weight,0);let draw=Math.random()*total,chosen=pairs[pairs.length-1];
+ for(const pair of pairs){draw-=pair.weight;if(draw<=0){chosen=pair;break;}}
+ const x=chosen.x,profile=chosen.profile,day=Number(s.day)||1;
+ x.eraProject={active:true,profileId:profile.id,profileName:profile.name,profileData:profile,stage:'research',stageDay:day,stageDuration:Math.round((22+Math.random()*44)*(profile.timeline||1)),startedDay:day,quality:.42+Math.random()*.34,history:[]};
+ const f=x.fin;f.pendingOneOffExpenses=(Number(f.pendingOneOffExpenses)||0)+Math.max(1,(Number(f.annualRevenue)||1)*(profile.rdCostRate||.005));
+ const move=.008+Math.random()*.022;
+ x.prev=x.price;x.price=Math.max(.01,x.price*(1+move));queueEventPricePath(x,'eventPriceShocks',move,'major');
+ x.momentumTicks=Math.max(x.momentumTicks||0,90+Math.floor(Math.random()*90));x.momentumDirection=1;
+ const detail=profile.problem+' '+profile.breakthrough+' 公司已批准专项预算，但目前仍是早期方案，距离独立验证、客户采用和规模化交付尚有多个不确定环节。';
+ pushStockNews(x,'时代性突破','era',x.name+'启动'+profile.name+'项目',detail,'正向消息');
+ pushEvent('时代性突破','era',x.name+'尝试解决'+profile.problem,detail+' 当前关联的时代需求：'+eraNeedSummary(profile.needs)+'。');
+ return true;
+}
+function applyEraIndustrySpillovers(x,profile,dayNumber){
+ const endDay=dayNumber+180;
+ (profile.benefitSectors||[]).forEach(sector=>{
+  s.stocks.forEach(peer=>{
+   if(peer.id===x.id||peer.sector!==sector||isCompanyPriceFrozen(peer))return;
+   ensureCompanyFinance(peer);
+   peer.fin.operatingEffects.push({label:profile.name+'带动的配套需求',category:'era',startDay:dayNumber,endDay,demandPct:.012,cogsRateDelta:0});
+  });
+ });
+ s.stocks.filter(peer=>peer.id!==x.id&&peer.sector===x.sector&&!isCompanyPriceFrozen(peer)).forEach(peer=>{
+  ensureCompanyFinance(peer);
+  peer.fin.operatingEffects.push({label:profile.name+'带来的竞争加剧',category:'era',startDay:dayNumber,endDay,demandPct:-.012,sgaPct:.006});
+ });
+}
+function advanceEraBreakthroughProject(x,dayNumber){
+ const p=x.eraProject;if(!p||!p.active||isCompanyPriceFrozen(x))return;
+ const profile=p.profileData||eraBreakthroughProfiles.find(v=>v.id===p.profileId);
+ if(!profile){p.active=false;p.stage='failed';p.resolvedDay=dayNumber;return;}
+ p.profileData=profile;
+ if(dayNumber-(Number(p.stageDay)||dayNumber)<(Number(p.stageDuration)||30))return;
+ ensureCompanyFinance(x);
+ const f=x.fin,b=f.balance||{},monthlyRevenue=Math.max(1,(Number(f.annualRevenue)||1)/240*30),cashMonths=(Number(b.cash)||0)/monthlyRevenue;
+ const stages=['research','verification','pilot','scale','commercial'],idx=stages.indexOf(p.stage);
+ if(idx<0){p.active=false;return;}
+ const stage=p.stage,quality=Number(p.quality)||.5;
+ const baseFailure={research:.15,verification:.22,pilot:.28,scale:.34,commercial:.20};
+ const failureChance=financeClamp(baseFailure[stage]*(profile.riskFactor||1)+(cashMonths<.5?.14:cashMonths<1?.07:0)+(quality<.5?.08:quality>.82?-.025:0),.06,.68);
+ if(Math.random()<failureChance){
+  p.active=false;p.stage='failed';p.resolvedDay=dayNumber;
+  const severity=.035+Math.random()*.075;
+  x.prev=x.price;x.price=Math.max(.01,x.price*(1-severity));queueEventPricePath(x,'eventPriceShocks',-severity,'major');
+  x.momentumTicks=90;x.momentumDirection=-1;
+  f.pendingOneOffExpenses=(Number(f.pendingOneOffExpenses)||0)+Math.max(1,(Number(f.annualRevenue)||1)*.0025);
+  f.operatingEffects.push({label:profile.name+'项目受挫与整改',category:'era',startDay:dayNumber,endDay:dayNumber+45,demandPct:-.018,sgaPct:.018});
+  const failureText='项目在'+eraStageLabel(stage)+'阶段未达到预设验收标准。公司将重新评估技术路线、成本、审批或客户采用条件；此前研发投入可能无法收回，后续商业化时间表存在延期或终止风险。';
+  pushStockNews(x,'时代性突破受挫','era',x.name+profile.name+'项目阶段性失败',failureText,'负面消息');
+  pushEvent('时代性突破受挫','era',x.name+profile.name+'项目未通过阶段评审',failureText);
+  return;
+ }
+ const next=stages[idx+1];
+ const moveRanges={research:[.01,.028],verification:[.018,.05],pilot:[.025,.065],scale:[.03,.085],commercial:[.04,.115]};
+ const range=moveRanges[stage],move=range[0]+Math.random()*(range[1]-range[0]);
+ const stageTitles={research:'完成初步方案与样品评审',verification:'通过独立验证',pilot:'获得现场试点结果',scale:'通过规模化交付评估',commercial:'开始商业化交付'};
+ const stageText={research:profile.breakthrough,verification:profile.verification,pilot:profile.pilot,scale:profile.scale,commercial:profile.commercial};
+ x.prev=x.price;x.price=Math.max(.01,x.price*(1+move));queueEventPricePath(x,'eventPriceShocks',move,stage==='commercial'?'windfall':'major');
+ x.momentumTicks=Math.max(x.momentumTicks||0,80+Math.floor(Math.random()*110));x.momentumDirection=1;
+ pushStockNews(x,'时代性突破里程碑','era',x.name+profile.name+stageTitles[stage],stageText[stage]+' 该进展仍需结合后续订单、成本、现金流和竞争情况判断其商业价值。','正向消息');
+ p.history.push({stage,day:dayNumber,result:'passed'});p.stage=next||'completed';p.stageDay=dayNumber;
+ const durations={verification:24+Math.floor(Math.random()*48),pilot:35+Math.floor(Math.random()*85),scale:55+Math.floor(Math.random()*105),commercial:65+Math.floor(Math.random()*125)};
+ p.stageDuration=next?Math.round((durations[next]||60)*(profile.timeline||1)):0;
+ p.quality=Math.min(.97,quality+.055+Math.random()*.13);
+ if(stage==='scale'){
+  f.capexRate=Math.min(.30,(Number(f.capexRate)||.06)+(Number(profile.capexBoost)||.02));
+  f.pendingOneOffExpenses=(Number(f.pendingOneOffExpenses)||0)+Math.max(1,(Number(f.annualRevenue)||1)*.002);
+  f.operatingEffects.push({label:profile.name+'规模化爬坡',category:'era',startDay:dayNumber,endDay:dayNumber+100,demandPct:.025,cogsRateDelta:.012,sgaPct:.012,capexPct:.20});
+ }
+ if(stage==='commercial'){
+  p.active=false;p.resolvedDay=dayNumber;
+  f.growthRate=Math.min(.55,(Number(f.growthRate)||.04)+(Number(profile.growthBoost)||.03));
+  f.demandIndex=Math.min(1.30,(Number(f.demandIndex)||1)+(Number(profile.demandBoost)||.08)*.55);
+  f.marketShare=Math.min(.65,(Number(f.marketShare)||.08)+.025);
+  f.operatingEffects.push({label:profile.name+'商业化应用',category:'era',startDay:dayNumber,endDay:dayNumber+210,demandPct:Number(profile.demandBoost)||.08,cogsRateDelta:-(Number(profile.marginBoost)||.008),collectionDelta:.008});
+  applyEraIndustrySpillovers(x,profile,dayNumber);
+  pushEvent('产业结构变化','era',profile.name+'开始改变'+x.sector+'行业竞争格局',x.name+'完成初步商业化交付，配套产业需求开始扩张，同行企业也将面临新的成本、产品和客户竞争。实际影响仍取决于后续采用速度与市场规模。');
+ }
+}
+function processEraBreakthroughDay(dayNumber){s.stocks.forEach(x=>advanceEraBreakthroughProject(x,dayNumber));}
+function renderEraBreakthroughSummary(x){
+ const p=x&&x.eraProject;if(!p)return '';
+ const profile=p.profileData||eraBreakthroughProfiles.find(v=>v.id===p.profileId),name=(profile&&profile.name)||p.profileName||'时代性突破项目';
+ if(p.active)return '<div class="small muted" style="margin-top:8px">时代性突破项目：'+name+' · '+eraStageLabel(p.stage)+' · 解决的问题：'+(profile&&profile.problem||'当前行业的一项长期需求')+' · 下一阶段预计第 '+(Number(p.stageDay)+Number(p.stageDuration))+' 模拟日</div>';
+ const day=Number(p.resolvedDay||0);
+ if(day&&Number(s.day)-day<120)return '<div class="small muted" style="margin-top:8px">最近时代性突破：'+name+' · '+(p.stage==='failed'?'项目未通过阶段评审':'已开始商业化交付')+'</div>';
+ return '';
+}
 
 function recentReverseSplitExposure(c,dayNumber){
  const history=(c.reverseSplitHistory||[]).filter(e=>Number(e.day)>dayNumber-480&&Number(e.day)<=dayNumber);
@@ -1251,6 +1452,7 @@ function rollCommunityPost(){
 function randomStock(){const pool=s.stocks.filter(x=>!isCompanyPriceFrozen(x));const source=pool.length?pool:s.stocks;return source[Math.floor(Math.random()*source.length)]}
 const ipoNameA=['星河','蓝鲸','极光','云帆','深空','青禾','赤霄','量子','远山','北辰','灵犀','天际','新曜','山海','光年','长风','银杉','火种','霁月','海图','矩阵','晨星','沧澜','逐浪'];
 const ipoNameB={科技:['智能','云端','数据','软件'],半导体:['微芯','晶圆','光电','芯源'],工业:['精工','装备','制造','机器人'],汽车:['动力','汽车','智行','电驱'],能源:['能源','储能','电力','新能'],医疗:['生物','医疗','制药','诊断'],金融:['资本','银行','支付','金融'],消费:['生活','食品','饮品','消费'],零售:['零售','商贸','百货','供应链'],电商:['网络','商城','电商','物流'],传媒:['传媒','影业','内容','互娱']};
+Object.assign(ipoNameB,{农业:['种业','农科','农机','农服'],水务:['水务','净水','水源','环保水务'],建筑:['建工','建材','建筑科技','工程'],交通:['轨交','交通','物流','航运']});
 function makeTicker(){
  const chars='ABCDEFGHJKLMNPQRSTUVWXYZ';let t='';
  do{t='';for(let i=0;i<4;i++)t+=chars[Math.floor(Math.random()*chars.length)];}
@@ -1418,6 +1620,7 @@ function companyStatementFor(sector,relief){
 }
 function triggerMacroEvent(){
  const e=macroEventScenarios[Math.floor(Math.random()*macroEventScenarios.length)],releases=[],tier=classifyMacroSeverity(e);
+ registerEraNeedFromContext(e.title+' '+e.detail,eraNeedIntensityFromTier(tier),150);
  e.impacts.forEach(([sector,low,high])=>{
   const base=low+Math.random()*(high-low),affected=s.stocks.filter(x=>x.sector===sector&&!isCompanyPriceFrozen(x));
   affected.forEach(x=>{
@@ -1439,6 +1642,14 @@ function triggerMacroEvent(){
   pushStockNews(company,'公司回应','statement',uniqueCompanyHeadline(company,'回应近期外部环境变化'),statement,sentiment);
  });
 }
+ 
+macroEventScenarios.push(
+ {title:'多年干旱冲击主要农业产区，粮食与灌溉压力上升',detail:'连续偏低降水削弱部分地区的作物单产与水库补给，农户增加灌溉投入，食品加工商开始重新评估原料采购和库存策略。具备节水技术、耐旱品种和稳定水源的企业获得关注。',impacts:[['农业',-.085,-.15],['水务',.035,.085],['消费',-.012,-.03],['零售',-.006,-.02]],index:[-.014,-.005]},
+ {title:'城市供水系统投资加速，水处理设备需求上升',detail:'多个地区将管网漏损、污水回用和工业循环用水列为基础设施优先项目，水务企业获得新增招标机会，但项目回款与审批周期仍然较长。',impacts:[['水务',.045,.10],['建筑',.008,.025],['工业',.006,.02]],index:[.001,.007]},
+ {title:'住房可负担性恶化，多地推出公共住房与改造计划',detail:'住房租金和新建成本持续高企，地方政府扩大公共住房、旧房节能改造和模块化建造的项目储备，建筑企业的订单前景出现分化。',impacts:[['建筑',.045,.09],['工业',.008,.025],['金融',-.004,.012]],index:[.002,.009]},
+ {title:'铁路货运与港口运力瓶颈加剧，物流系统重新定价',detail:'关键枢纽拥堵导致货物周转时间拉长，制造商增加安全库存并调整运输方式；具备铁路联运、港口自动化和仓储调度能力的运营商获得替代需求。',impacts:[['交通',.035,.085],['工业',-.018,-.045],['电商',-.012,-.035],['零售',-.008,-.025]],index:[-.01,-.003]},
+ {title:'极端高温推高电力峰值负荷与城市降温需求',detail:'长时间热浪推高制冷用电和城市供水负荷，电网运营商需要更多调峰、储能与高效制冷能力，农业和劳动密集型企业也面临生产率压力。',impacts:[['能源',.025,.07],['水务',.018,.05],['农业',-.025,-.065],['工业',-.008,-.025]],index:[-.009,-.002]}
+);
 const companyRoutineScenarios=[
  {sectors:['科技','半导体'],headline:'研发团队完成一轮内部性能测试',cause:'行业客户正在比较同类产品的性能与总拥有成本。',inside:'测试团队完成新版本压力测试，发现少量边缘场景仍需优化。',statement:'公司称测试没有改变既定产品路线图，修复工作将纳入下一次常规更新。',bias:1},
  {sectors:['科技','半导体'],headline:'设备验收窗口重新排期',cause:'大型客户开始分批验收服务器与算力设备。',inside:'交付团队将两批设备验收时间错开，以减少部署高峰期的支持压力。',statement:'公司表示调整属于正常项目管理，不代表客户取消订单。',bias:0},
@@ -1564,6 +1775,7 @@ function triggerMarketCycle(bullish){
  const indexMove=initialMove*.7;
  s.index=Math.max(300,s.index*(1+indexMove));
  const title=bullish?'全球风险偏好持续升温，市场进入牛市阶段':'经济衰退预期升温，市场进入熊市阶段';
+ registerEraNeedFromContext(bullish?'能源投资与基础设施需求扩张':'融资收紧、就业与家庭可负担性承压',bullish?.18:.34,120);
  const detail=bullish
   ?'市场进入持续性风险偏好上行阶段。股票先出现温和同步上涨，随后在接下来 20～60 个模拟交易日受到持续买盘趋势推动。高杠杆账户有机会显著增值，但并不保证盈利。'
   :'市场进入持续性风险偏好下行阶段。股票先出现同步回落，随后在接下来 20～60 个模拟交易日受到持续卖压影响。高杠杆账户更容易触发维持保证金、强制平仓甚至穿仓。';
@@ -1605,10 +1817,15 @@ const historicalMarketScenarios=[
  {mode:'crash',title:'全球关键支付与云基础设施发生系统性网络攻击',detail:'跨区域支付清算、身份验证和云服务出现长时间故障，企业启动业务连续性预案，监管机构要求全面调查。',winners:['科技'],losers:['金融','电商','传媒','零售'],market:[-.14,-.095]},
  {mode:'boom',title:'通用人工智能技术实现跨行业规模化商业应用',detail:'一项关键技术突破显著降低企业部署成本，多个行业开始启动正式采购计划，市场重新评估软件、芯片和自动化设备需求。',winners:['科技','半导体','工业'],losers:['传媒'],market:[.045,.075]},
  {mode:'boom',title:'新一代储能与电池技术通过大规模商业化验证',detail:'独立测试和首批商业项目表明新技术具备规模化运行条件，电网运营商和整车企业开始评估长期采购。',winners:['能源','汽车','半导体'],losers:[],market:[.035,.065]},
- {mode:'boom',title:'突破性疗法取得重大临床成果并进入申报阶段',detail:'一项新疗法在关键临床研究中达到预设终点，企业开始与监管机构沟通上市申请和生产能力要求。',winners:['医疗'],losers:[],market:[.02,.045]}
+ {mode:'boom',title:'突破性疗法取得重大临床成果并进入申报阶段',detail:'一项新疗法在关键临床研究中达到预设终点，企业开始与监管机构沟通上市申请和生产能力要求。',winners:['医疗'],losers:[],market:[.02,.045]},
+ {mode:'boom',title:'低能耗海水淡化与污水再生技术实现规模化应用',detail:'独立项目验证新一代膜材料与能量回收系统能够在更低综合成本下稳定运行，缺水地区的市政、农业和工业客户开始评估长期采购。',winners:['水务','农业','工业','能源'],losers:[],market:[.025,.055]},
+ {mode:'boom',title:'耐旱高产作物与精准灌溉方案通过多地区验证',detail:'跨气候区田间试验显示，新品种与节水灌溉组合能够在较低用水条件下稳定提高产量，粮食供应链和农业服务模式出现长期重估。',winners:['农业','水务','消费','零售'],losers:[],market:[.02,.05]},
+ {mode:'boom',title:'低成本模块化住房与低碳建材进入大规模交付',detail:'标准化构件、自动化施工和新型低碳材料形成可复制的商业模式，公共住房与城市更新项目开始扩大采购。',winners:['建筑','工业','交通'],losers:[],market:[.02,.045]},
+ {mode:'boom',title:'高效率铁路联运系统显著降低大宗物流成本',detail:'新型信号调度、自动化转运与统一货运接口完成多枢纽验证，货物运输时间和单位能耗下降，供应链布局开始变化。',winners:['交通','工业','电商','能源'],losers:[],market:[.018,.04]}
 ];
 function triggerHistoricalMarketEvent(){
  const e=historicalMarketScenarios[Math.floor(Math.random()*historicalMarketScenarios.length)],isBoom=e.mode==='boom';
+ registerEraNeedFromContext(e.title+' '+e.detail,isBoom?.78:.62,240);
  const marketMove=e.market[0]+Math.random()*(e.market[1]-e.market[0]);
  s.index=Math.max(250,s.index*(1+marketMove));queueEventPricePath(s,'marketPriceShocks',marketMove,'historical');
  s.stocks.forEach(x=>{
@@ -1638,7 +1855,7 @@ function rollMarketEvent(){
  for(const [kind,annualCount] of rates){
   const p=eventChancePerSimYear(annualCount);
   if(draw>=p){draw-=p;continue}
-  if(kind==='innovation'){startTechnologyBreakthrough();return}
+  if(kind==='innovation'){startEraBreakthrough();return}
   if(kind==='ipo'){listNewCompany();return}
   if(kind==='viral'){triggerViralShock();return}
   if(kind==='macro'){triggerMacroEvent();return}
@@ -1659,6 +1876,7 @@ function rollMarketEvent(){
    s.stocks.forEach(x=>{if(isCompanyPriceFrozen(x))return;x.prev=x.price;const actual=-drop*(.62+Math.random()*.58);x.price=Math.max(.01,x.price*(1+actual));queueEventPricePath(x,'eventPriceShocks',actual,'policy')});
    const events=['国际融资环境突然收紧','全球航运保险费用急升','大型银行下调部分企业授信额度','关键原材料供应出现持续中断','跨境网络服务发生大范围故障','主要经济体政策不确定性快速上升'];
    const title=events[Math.floor(Math.random()*events.length)];
+   registerEraNeedFromContext(title+'供应链融资能源安全物流中断',.36,180);
    pushEvent('系统性风险事件','black',title,'市场风险偏好明显下降，企业和金融机构开始重新评估融资、供应链及现金流安排。后续影响将随政策回应和实际经营数据逐步显现。');return;
   }
   if(kind==='major'){
