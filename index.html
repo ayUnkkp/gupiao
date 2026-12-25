@@ -979,10 +979,9 @@ function renderTechnologyProjectSummary(x){
 function startTechnologyBreakthrough(){
  const pool=techEligibleCompanies();if(!pool.length)return false;
  const weighted=pool.map(x=>{
-  ensureCompanyFinance(x);const f=x.fin,b=f.balance;
-  const rd=Number(f.researchRate)||.02,runway=(Number(b.cash)||0)/Math.max(1,f.annualRevenue/240);
-  const cap=Math.max(1,x.price*(Number(x.sharesOutstanding)||1));
-  const sizeBias=cap<1.5e9?1.30:cap<12e9?1.08:.88;
+  ensureCompanyFinance(x);const f=x.fin,b=f.balance,rd=Number(f.researchRate)||.02,runway=(Number(b.cash)||0)/Math.max(1,f.annualRevenue/240);
+  const marketCap=Math.max(1,x.price*(Number(x.sharesOutstanding)||1));
+  const sizeBias=marketCap<1.5e9?1.30:marketCap<12e9?1.08:.88;
   return {x,weight:Math.max(.2,(.65+rd*7+Math.min(.35,runway/600))*sizeBias)};
  });
  let draw=Math.random()*weighted.reduce((a,v)=>a+v.weight,0),x=weighted[weighted.length-1].x;
@@ -993,13 +992,14 @@ function startTechnologyBreakthrough(){
  const cashRunway=(Number(b.cash)||0)/Math.max(1,f.annualRevenue/240),debtRatio=(Number(b.debt)||0)/Math.max(1,f.annualRevenue);
  const rd=Number(f.researchRate)||.02;
  const quality=financeClamp(.34+rd*1.65+Math.min(.16,cashRunway/700)-Math.max(0,debtRatio-.28)*.13+(Math.random()-.5)*.30,.18,.94);
- const day=Math.max(1,Number(s.day)||1);
- x.techProject={active:true,profile:profile.name,profileData:profile,disruptive:profile.disruptive!==false,stage:'research',stageDay:day,stageDuration:18+Math.floor(Math.random()*43),startedDay:day,quality,marketFit:.35+Math.random()*.60,financeSnapshot:{cashRunway,debtRatio},baseResearchRate:rd,history:[],hypeFade:null};
+ const day=Math.max(1,Number(s.day)||1),lead=x.identity.staff&&x.identity.staff.research||'研发负责人';
+ const disruptive=/AI|互连|电池|储能|机器人|视觉检测|快充|芯粒/.test(profile.name)&&Math.random()<.78;
+ x.techProject={active:true,profile:profile.name,profileData:profile,disruptive,stage:'research',stageDay:day,stageDuration:18+Math.floor(Math.random()*43),startedDay:day,quality,marketFit:.35+Math.random()*.60,financeSnapshot:{cashRunway,debtRatio},baseResearchRate:rd,history:[],hypeFade:null};
  x.techCooldownDay=day+180;
  f.researchRate=financeClamp(rd+.006,.01,.28);
  registerOperatingEvent(x,{label:'启动'+profile.name+'研发项目',category:'technology',duration:35,sgaPct:.018,oneOffExpenseRate:.001});
- techProjectNews(x,'研发进展',x.name+'启动'+profile.name+'研发项目',profile.breakthrough+' 公司已批准专项研发预算。项目仍处于工程样品阶段，尚未经过完整独立验证，也未取得商业采购合同。','正向消息',.018+Math.random()*.035);
- pushEvent('科技研发','technology',x.name+'启动'+profile.name+'研发项目','公司披露研发项目进入工程样品阶段。技术指标尚未经过完整独立验证，量产良率、客户采用和融资能力均存在不确定性。');
+ techProjectNews(x,'研发进展',x.name+'启动'+profile.name+'研发项目',x.identity.origin+'的研发团队由'+lead+'牵头，已完成原型样机的首轮工程测试。公司已批准专项研发预算，但样品性能尚未经过独立机构验证，也没有取得正式商业订单。','正向消息',.018+Math.random()*.035);
+ pushEvent('科技研发','technology',x.name+'启动'+profile.name+'研发项目','公司披露研发项目进入工程样品阶段。项目后续仍需完成独立验证、客户试点、正式订单和生产爬坡，技术可行性不等于商业成功。');
  return true;
 }
 function advanceTechnologyProject(x,dayNumber){
