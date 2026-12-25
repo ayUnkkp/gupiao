@@ -721,7 +721,7 @@ function companySpecificStatement(x,headline,baseDetail,bias){
   s.marketNews.unshift({...item,title:x.name+' · '+title});s.marketNews=s.marketNews.slice(0,24);
 }
 const communityUsers=[
-  ['阿凯不看盘','上班摸鱼'],['价值投资小林','长期持有派'],['套牢艺术家','资深散户'],['K线玄学师','技术派'],['第一次炒股','新手股民'],['隔壁老王','神秘网友'],['咖啡续命中','打工人'],['不懂但大受震撼','围观群众'],['全仓等回本','被套投资者'],['只买绿色的','颜色研究员']
+ ['阿凯','个人投资者'],['林女士','长期投资者'],['周先生','行业观察者'],['小陈','新手投资者'],['Milo','自由职业者'],['老许','退休职员'],['Nina','产品经理'],['David','财务从业者'],['小周','学生'],['陈叔','个体经营者'],['Leo','软件工程师'],['王女士','普通股民'],['K先生','独立研究者'],['橙子','上班族'],['Rita','设计师'],['赵先生','企业管理者'],['阿哲','短线交易者'],['Emma','数据分析师']
 ];
 function pickCommunityUser(){return communityUsers[Math.floor(Math.random()*communityUsers.length)]}
 function makeCommunityPost(x){
