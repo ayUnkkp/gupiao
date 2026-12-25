@@ -493,8 +493,11 @@ function ensureCompanyMarketProfile(x){
  const targetADV=Math.max(1000,x.freeFloatShares*p.turnover*otcFactor);
  const profileChanged=Number(x.marketProfileShares)!==shares||Math.abs((Number(x.marketProfileFloatPct)||0)-x.freeFloatPct)>.0001||(!!x.marketProfileOtc)!==!!(x.corporate&&x.corporate.status==='otc');
  if(!Number.isFinite(Number(x.avgDailyVolume))||Number(x.avgDailyVolume)<=0)x.avgDailyVolume=targetADV;
- else if(profileChanged&&Number(x.marketProfileShares)>0){
-  const oldTarget=Math.max(1000,Number(x.marketProfileShares)*(Number(x.marketProfileFloatPct)||x.freeFloatPct)*(p.turnover)*(x.marketProfileOtc?.25:1));
+ else if(profileChanged){
+  const previousShares=Number(x.marketProfileShares)||shares;
+  const previousFloat=Number(x.marketProfileFloatPct)||x.freeFloatPct;
+  const previousOtc=x.marketProfileOtc===true;
+  const oldTarget=Math.max(1000,previousShares*previousFloat*p.turnover*(previousOtc?0.25:1));
   x.avgDailyVolume=Math.max(1000,Number(x.avgDailyVolume)*targetADV/oldTarget);
  }
  x.marketProfileShares=shares;x.marketProfileFloatPct=x.freeFloatPct;x.marketProfileOtc=!!(x.corporate&&x.corporate.status==='otc');
