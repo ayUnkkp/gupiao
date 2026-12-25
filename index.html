@@ -249,21 +249,21 @@ function investorMacroFit(x,side){
 function investorResearch(x,side,q,leverage){
  ensureCompanyFinance(x);
  const f=x.fin,v=f.valuation||{},target=Math.max(.01,Number(v.targetPrice)||x.price),price=Math.max(.01,Number(x.price)||.01);
- const gap=Math.log(target/price),quality=investorCompanyQuality(x),direction=side==='short'?-1:1;
+ const gap=Math.log(target/price),quality=investorCompanyQuality(x),direction=side==='short'?-1:1,qualityFit=side==='short'?100-quality:quality;
  const valuation=financeClamp(50+direction*gap*115,5,95);
  const momentum=investorMomentum(x);
  const timing=financeClamp(57-direction*momentum*115+(direction*gap>0?5:0),5,95);
  const macro=investorMacroFit(x,side);
  const equity=Math.max(1,portfolioSnapshot().equity),positionValue=Math.max(0,Number(q)||0)*price;
- const sizeRatio=positionValue/equity,sectorExposure=s.stocks.filter(z=>z.sector===x.sector).reduce((sum,z)=>sum+((s.hold[z.id]&&s.hold[z.id].q||0)+(s.shortHold[z.id]&&s.shortHold[z.id].q||0))*z.price,0)/equity;
+ const sizeRatio=positionValue/equity,sectorExposure=(s.stocks.filter(z=>z.sector===x.sector).reduce((sum,z)=>sum+((s.hold[z.id]&&s.hold[z.id].q||0)+(s.shortHold[z.id]&&s.shortHold[z.id].q||0))*z.price,0)+positionValue)/equity;
  let risk=96;
  if(sizeRatio>.12)risk-=Math.min(35,(sizeRatio-.12)*75);
  if(sizeRatio>.28)risk-=Math.min(22,(sizeRatio-.28)*90);
  if(sectorExposure>.3)risk-=Math.min(18,(sectorExposure-.3)*55);
  risk-=Math.max(0,(Number(leverage)||1)-1)*5.5;
  risk=financeClamp(risk,4,98);
- const score=financeClamp(valuation*.30+quality*.27+timing*.16+macro*.10+risk*.17,5,98);
- return {score,valuation,quality,timing,macro,risk,gap,momentum,sizeRatio,leverage:Number(leverage)||1,target};
+ const score=financeClamp(valuation*.30+qualityFit*.27+timing*.16+macro*.10+risk*.17,5,98);
+ return {score,valuation,quality,qualityFit,timing,macro,risk,gap,momentum,sizeRatio,leverage:Number(leverage)||1,target};
 }
 function investorGrade(score){
  return score>=78?'A · 高质量决策':score>=68?'B · 相对有利':score>=55?'C · 中性偏谨慎':score>=42?'D · 风险较高':'E · 决策质量偏弱';
@@ -272,7 +272,7 @@ function investorOpenPosition(x,direction,q,research,leverage){
  ensureInvestorSystem();
  const key=direction==='long'?'longMeta':'shortMeta',map=s.investor[key],old=map[x.id];
  const entry=direction==='long'?x.price:x.price;
- const add={q,avgPrice:entry,entryDay:Number(s.day)||1,entryIndex:Number(s.index)||1000,decisionScore:research.score,quality:research.quality,timing:research.timing,risk:research.risk,macro:research.macro,leverage:Number(leverage)||1};
+ const add={q,avgPrice:entry,entryDay:Number(s.day)||1,entryIndex:Number(s.index)||1000,decisionScore:research.score,quality:research.qualityFit||research.quality,timing:research.timing,risk:research.risk,macro:research.macro,leverage:Number(leverage)||1};
  if(old&&old.q>0){
   const total=old.q+q,weighted=k=>((Number(old[k])||0)*old.q+(Number(add[k])||0)*q)/total;
   ['avgPrice','decisionScore','quality','timing','risk','macro','leverage','entryIndex'].forEach(k=>old[k]=weighted(k));
@@ -1102,6 +1102,7 @@ function applyCorporateSplit(x,ratio,direction,dayNumber){
   p.q=Number(next.toFixed(8));if(Number.isFinite(Number(p.avg)))p.avg=Number(p.avg)*priceMultiplier;
  };
  scalePosition(s.hold&&s.hold[x.id],false);scalePosition(s.shortHold&&s.shortHold[x.id],true);
+ if(s.investor){const lm=s.investor.longMeta&&s.investor.longMeta[x.id],sm=s.investor.shortMeta&&s.investor.shortMeta[x.id];if(lm){lm.q=Number(s.hold&&s.hold[x.id]&&s.hold[x.id].q)||0;lm.avgPrice=(Number(lm.avgPrice)||oldPrice)*priceMultiplier;if(lm.q<=0)delete s.investor.longMeta[x.id];}if(sm){sm.q=Number(s.shortHold&&s.shortHold[x.id]&&s.shortHold[x.id].q)||0;sm.avgPrice=(Number(sm.avgPrice)||oldPrice)*priceMultiplier;if(sm.q<=0)delete s.investor.shortMeta[x.id];}}
  const mp=s.marginHold&&s.marginHold[x.id];
  if(mp&&Number(mp.q)>0){
   const exact=Number(mp.q)*shareMultiplier,next=reverse?Math.floor(exact+1e-8):exact,fraction=Math.max(0,exact-next);
