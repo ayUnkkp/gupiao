@@ -4247,7 +4247,7 @@ function tick(){
     generateDailyCompanyNews(closedDay);
     chargeMarginInterest();
     s.day+=1;
-    s.stocks.forEach(x=>{finalizeDailyKline(x,closedDay);updateCompanyRealizedVolatility(x,closedDay);updateStockMarketBehaviorDaily(x,closedDay);if(!Array.isArray(x.dailyHistory))x.dailyHistory=[];x.dailyHistory.push(x.price);if(x.dailyHistory.length>1500)x.dailyHistory.shift();if(!Array.isArray(x.longHistory))x.longHistory=[];x.longHistory.push(x.price);if(x.longHistory.length>1500)x.longHistory.shift();const playerVolume=Math.max(0,Number(x.volumeToday)||0);
+    s.stocks.forEach(x=>{updateCompanyRealizedVolatility(x,closedDay);updateStockMarketBehaviorDaily(x,closedDay);finalizeDailyKline(x,closedDay);if(!Array.isArray(x.dailyHistory))x.dailyHistory=[];x.dailyHistory.push(x.price);if(x.dailyHistory.length>1500)x.dailyHistory.shift();if(!Array.isArray(x.longHistory))x.longHistory=[];x.longHistory.push(x.price);if(x.longHistory.length>1500)x.longHistory.shift();const playerVolume=Math.max(0,Number(x.volumeToday)||0);
       const riskProfile=companyRiskProfiles[x.sector]||companyRiskProfiles['工业'];
       const shares=Math.max(1,Number(x.sharesOutstanding)||1);
       const floatShares=Math.max(1,Number(x.freeFloatShares)||shares*(Number(x.freeFloatPct)||.6));
