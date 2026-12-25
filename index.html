@@ -2517,13 +2517,13 @@ function enforceDailyMarketControls(){
  s.index=Math.max(indexOpen*.8,Number(s.index)||indexOpen);
  const indexDecline=Math.max(0,1-s.index/indexOpen);
  let level=Math.max(0,Number(s.marketCircuitLevel)||0);
- if(indexDecline>=.20&&level<3){
+ if(indexDecline+1e-9>=.20&&level<3){
   s.marketCircuitLevel=3;s.marketHaltTicks=Math.max(Number(s.marketHaltTicks)||0,Math.max(1,273-dayTick));
   pushEvent('市场熔断','black','美国市场触发三级熔断','宽基指数较上一交易日收盘下跌达到 20%。按照美国市场市场级熔断框架，交易暂停至本模拟交易日结束。');
- }else if(dayTick<249&&indexDecline>=.13&&level<2){
+ }else if(dayTick<249&&indexDecline+1e-9>=.13&&level<2){
   s.marketCircuitLevel=2;s.marketHaltTicks=Math.max(Number(s.marketHaltTicks)||0,11);
   pushEvent('市场熔断','black','美国市场触发二级熔断','宽基指数较上一交易日收盘下跌达到 13%。本模拟交易所暂停交易约 11 个 tick。');
- }else if(dayTick<249&&indexDecline>=.07&&level<1){
+ }else if(dayTick<249&&indexDecline+1e-9>=.07&&level<1){
   s.marketCircuitLevel=1;s.marketHaltTicks=Math.max(Number(s.marketHaltTicks)||0,11);
   pushEvent('市场熔断','black','美国市场触发一级熔断','宽基指数较上一交易日收盘下跌达到 7%。本模拟交易所暂停交易约 11 个 tick。');
  }
@@ -2531,7 +2531,7 @@ function enforceDailyMarketControls(){
   if(isCompanyPriceFrozen(x)||(s.marketHaltTicks||0)>0||(x.haltTicks||0)>0||x.luldResumePending)return;
   const reference=luldReferencePrice(x),band=luldBandPercent(x,dayTick),upper=reference*(1+band),lower=Math.max(.01,reference*(1-band));
   const price=Number(x.price)||reference;
-  const side=price>upper?'up':price<lower?'down':null;
+  const side=price>upper?'up':price<lower?'down':price>=upper*.9999?'up':price<=lower*1.0001?'down':null;
   if(side){
    x.luldBandTicks=x.luldBandSide===side?(Number(x.luldBandTicks)||0)+1:1;
    x.luldBandSide=side;x.price=side==='up'?upper:lower;
