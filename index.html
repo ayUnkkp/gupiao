@@ -215,7 +215,7 @@ if(s.marketModelVersion!==2){s.marketDayPath=null;s.marketDayPathDay=0;s.marketM
 s.dividendIncomeTotal=Number(s.dividendIncomeTotal)||0;
 const knownTickers=new Set(s.stocks.map(x=>x.ticker));
 seed.forEach(v=>{if(!knownTickers.has(v[1])){const id=s.stocks.reduce((m,x)=>Math.max(m,Number(x.id)||0),-1)+1;s.stocks.push({id,name:v[0],ticker:v[1],sector:v[2],price:v[3],prev:v[3],dayOpen:v[3],history:[v[3]],dayHistory:[v[3]],news:[],posts:[]});knownTickers.add(v[1]);}});
-s.stocks.forEach(x=>{ensureCompanyCorporate(x);ensureCompanyFinance(x);ensureCompanyMarketProfile(x);ensureCompanyValuation(x);initStockChart(x);if(!Number.isFinite(x.dayOpen))x.dayOpen=x.price;if(!Array.isArray(x.dayHistory))x.dayHistory=Array.from({length:Math.min(273,Math.max(0,s.dayTicks||0))+1},()=>x.price);ensureLongHistory(x);if(!Array.isArray(x.news))x.news=[];x.news=x.news.filter(n=>!['macro','extreme','black'].includes(n.kind));if(!Array.isArray(x.posts)||!x.posts.length)x.posts=createStarterPosts(x);});
+s.stocks.forEach(x=>{ensureCompanyCorporate(x);ensureCompanyFinance(x);ensureCompanyMarketProfile(x);ensureCompanyValuation(x);initStockChart(x);if(!Number.isFinite(x.dayOpen))x.dayOpen=x.price;if(!Array.isArray(x.dayHistory))x.dayHistory=Array.from({length:Math.min(273,Math.max(0,s.dayTicks||0))+1},()=>x.price);ensureLongHistory(x);if(Array.isArray(x.longHistory)&&x.longHistory.length>1500)x.longHistory=x.longHistory.slice(-1500);if(Array.isArray(x.dailyHistory)&&x.dailyHistory.length>1500)x.dailyHistory=x.dailyHistory.slice(-1500);if(!Array.isArray(x.news))x.news=[];x.news=x.news.filter(n=>!['macro','extreme','black'].includes(n.kind));if(!Array.isArray(x.posts)||!x.posts.length)x.posts=createStarterPosts(x);});
 let chosen=0,side='buy',detailOpen=false,chartRange='day';let orderDraft=Object.assign({type:'market',limitPrice:'',stopPrice:'',trailValue:2,trailUnit:'percent'},s.orderDraft||{}),activeOrderExecutionType=null;s.shortHold=s.shortHold||{};s.marginHold=s.marginHold||{};s.hold=s.hold||{};s.trades=s.trades||[];s.marginInterestAccrued=Number(s.marginInterestAccrued)||0;s.bankrupt=!!s.bankrupt;s.marketRegime=s.marketRegime||null;if(!Array.isArray(s.marketNews))s.marketNews=[];if(!Array.isArray(s.sectorNews))s.sectorNews=[];if(!Array.isArray(s.pendingOrders))s.pendingOrders=[];if(!Array.isArray(s.orderHistory))s.orderHistory=[];s.nextOrderId=Math.max(1,Number(s.nextOrderId)||1);const $=id=>document.getElementById(id),fmt=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),fee=n=>Math.max(1,n*.0008);
 function save(){
  const persist=()=>localStorage.setItem('marketSim',JSON.stringify(s));
@@ -486,7 +486,7 @@ function ensureCompanyMarketProfile(x){
  if(!Number.isFinite(Number(x.marketBeta)))x.marketBeta=financeClamp(p.beta*sizeFactor,.30,2.50);
  const debtRatio=x.fin&&x.fin.balance?Math.max(0,(Number(x.fin.balance.debt)||0)/Math.max(1,Number(x.fin.annualRevenue)||1)):0;
  if(!Number.isFinite(Number(x.annualVolatility)))x.annualVolatility=financeClamp(p.vol*sizeFactor+Math.max(0,debtRatio-.20)*.07,.10,.85);
- if(!Number.isFinite(Number(x.freeFloatPct)))x.freeFloatPct=x.ipoMeta&&x.ipoMeta.independent?.18:(.52+Math.random()*.28);
+ if(!Number.isFinite(Number(x.freeFloatPct)))x.freeFloatPct=(x.ipoMeta&&x.ipoMeta.independent)?0.18:(0.52+Math.random()*.28);
  x.freeFloatPct=financeClamp(Number(x.freeFloatPct),.08,.95);
  x.freeFloatShares=shares*x.freeFloatPct;
  const otcFactor=x.corporate&&x.corporate.status==='otc'?.25:1;
@@ -969,7 +969,7 @@ function updateDetail(){
   const x=s.stocks[chosen],change=(x.price/(x.dayOpen||x.price)-1)*100;
   $('detailName').textContent=x.name;$('detailTicker').textContent=x.ticker+' · '+x.sector;
   $('detailPrice').textContent=fmt(x.price);$('detailChange').textContent=(change>=0?'+':'')+change.toFixed(2)+'%';
-  $('detailChange').className=change>=0?'green':'red';$('detailMeta').textContent='市场指数 '+s.index.toFixed(2)+' · 模拟第 '+s.day+' 日 · 每日 10 分钟 · Beta '+Number(x.marketBeta||1).toFixed(2)+' · 年化波动 '+(Number(x.annualVolatility||.25)*100).toFixed(0)+'% · 估算日均成交 '+Math.round(Number(x.avgDailyVolume)||0).toLocaleString()+' 股'+(companyCorporateLabel(x)?' · '+companyCorporateLabel(x):'');
+  $('detailChange').className=change>=0?'green':'red';$('detailMeta').textContent='市场指数 '+s.index.toFixed(2)+' · 模拟第 '+s.day+' 日 · 每日 10 分钟 · Beta '+Number(x.marketBeta||1).toFixed(2)+' · 估算年化总波动 '+(Math.sqrt(Math.pow(Number(x.marketBeta||1)*.195,2)+Math.pow(Number(x.annualVolatility||.25),2))*100).toFixed(0)+'% · 估算日均成交 '+Math.round(Number(x.avgDailyVolume)||0).toLocaleString()+' 股'+(companyCorporateLabel(x)?' · '+companyCorporateLabel(x):'');
   const ranges={day:{title:'当天',hint:'0–10 分钟 · 每 2.2 秒更新 · 固定坐标'},'3d':{title:'最近 3 天',hint:'每个点代表一个模拟交易日'},week:{title:'最近一周',hint:'每个点代表一个模拟交易日'},month:{title:'最近一个月',hint:'每个点代表一个模拟交易日'},year:{title:'最近一年',hint:'最多 365 个模拟交易日'},all:{title:'全部历史',hint:'从本地模拟账户开始记录至今'}};
   let chartValues,chartBase=x.dayOpen||x.price;
   if(chartRange==='day')chartValues=x.dayHistory||[x.price];
@@ -1021,11 +1021,11 @@ function estimate(){
 }
 const orderTypeInfo={
  market:{name:'市价单',description:'按当前可成交市场价格尽快执行。实际成交价可能因行情更新而略有差异。'},
- limit:{name:'限价单',description:'买入在市场价达到或低于限价时成交；卖出在市场价达到或高于限价时成交。未达到条件会继续挂单。'},
- stopLimit:{name:'止损限价单',description:'触发价被触及时，激活限价单；若市场跳空越过限价，订单可能继续等待而不成交。'},
- stopMarket:{name:'止损市价单',description:'触发价被触及时，按当时市场价执行；快速行情下成交价可能偏离触发价。'},
- trailingStopLimit:{name:'跟踪止损限价单',description:'仅用于卖出多头或回补空头。触发线跟随有利价格移动，触发后生成带小幅价格缓冲的限价单。'},
- trailingStopMarket:{name:'跟踪止损市价单',description:'仅用于卖出多头或回补空头。触发线跟随有利价格移动，触发后按市场价执行。'}
+ limit:{name:'限价单',description:'买入在市场价达到或低于限价时成交；卖出在市场价达到或高于限价时成交。未达到条件会继续挂单，30个模拟交易日后自动过期。'},
+ stopLimit:{name:'止损限价单',description:'触发价被触及时，激活限价单；若市场跳空越过限价，订单可能继续等待而不成交，30个模拟交易日后自动过期。'},
+ stopMarket:{name:'止损市价单',description:'触发价被触及时，按当时市场价执行；快速行情下成交价可能偏离触发价，未触发订单30个模拟交易日后自动过期。'},
+ trailingStopLimit:{name:'跟踪止损限价单',description:'仅用于卖出多头或回补空头。触发线跟随有利价格移动，触发后生成带小幅价格缓冲的限价单；未触发订单30个模拟交易日后自动过期。'},
+ trailingStopMarket:{name:'跟踪止损市价单',description:'仅用于卖出多头或回补空头。触发线跟随有利价格移动，触发后按市场价执行；未触发订单30个模拟交易日后自动过期。'}
 };
 function orderTypeLabel(type){return (orderTypeInfo[type]||orderTypeInfo.market).name}
 function isBuyOrder(orderSide){return orderSide==='buy'||orderSide==='cover'}
