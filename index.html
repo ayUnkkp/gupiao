@@ -970,7 +970,7 @@ function technologyProjectUiLabel(p){
 }
 function renderTechnologyProjectSummary(x){
  const p=x.techProject;if(!p)return '';
- if(p.active)return '<div class="small muted" style="margin-top:8px">科技研发项目：'+p.profile+' · '+technologyProjectUiLabel(p)+' · 预计下个评估日：第 '+p.nextReviewDay+' 日</div>';
+ if(p.active)return '<div class="small muted" style="margin-top:8px">科技研发项目：'+p.profile+' · '+technologyProjectUiLabel(p)+' · 预计下个评估日：第 '+(Number(p.stageDay||0)+Number(p.stageDuration||0))+' 日</div>';
  const day=Number(p.resolvedDay||p.completedDay||0);
  if(day&&Number(s.day)-day<100)return '<div class="small muted" style="margin-top:8px">最近科技项目：'+p.profile+' · '+(p.stage==='failed'?'未通过阶段评审':'已完成商业化')+'</div>';
  return '';
