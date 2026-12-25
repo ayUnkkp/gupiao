@@ -299,7 +299,7 @@ html{scroll-behavior:auto}
   <div class="small muted" style="margin-top:9px">评分反映研究判断、买卖时机、风险控制和宏观适应能力；平仓后还会检查相对大盘表现。市场随机波动单独保留，因此好决策也可能暂时亏损，差决策也可能因运气赚钱。评分不会直接改写成交价格或给账户发放收益。</div>
  </div>
 </div>
-</section><section class="tab-page" id="page-market" data-page-panel="market"><div class="layout" id="trading-section"><section class="panel"><div class="head">市场行情 <span class="small" id="clock">正在启动模拟市场…</span></div><div class="pad"><input id="search" placeholder="搜索公司名称或代码"></div><table class="market-table"><thead><tr><th>公司 / 代码</th><th>价格 / 近期走势</th><th>当日涨跌幅</th></tr></thead><tbody id="stocks"></tbody></table></section><section><div class="panel"><div class="head">交易下单</div><div class="pad"><div class="muted" id="selected">请选择一只股票</div><div class="big" id="price">—</div><div class="tabs trade-tabs"><button class="btn active" id="buyTab">买入</button><button class="btn" id="sellTab">卖出</button><button class="btn" id="shortTab">做空</button><button class="btn" id="coverTab">回补</button></div><div class="order-entry"><div class="order-picker-row"><span class="order-picker-label">订单类型</span><button type="button" class="btn order-picker" id="mainOrderTypeButton" onclick="openOrderTypeSheet()"><span id="mainOrderTypeName">市价单</span><span>⌄</span></button></div><div class="order-params" id="mainOrderParams"><div id="mainLimitGroup" style="display:none"><label>限价（美元）</label><input id="mainLimitPrice" type="number" min="0.01" step="0.01" inputmode="decimal"></div><div id="mainStopGroup" style="display:none"><label>触发价（美元）</label><input id="mainStopPrice" type="number" min="0.01" step="0.01" inputmode="decimal"></div><div id="mainTrailGroup" style="display:none"><label>跟踪幅度</label><div class="order-param-inline"><input id="mainTrailValue" type="number" min="0.1" step="0.1" value="2" inputmode="decimal"><select id="mainTrailUnit"><option value="percent">百分比（%）</option><option value="amount">固定金额（$）</option></select></div></div><div class="small order-description" id="mainOrderDescription"></div></div></div><label>新开多仓杠杆倍数</label><select id="leverage"><option value="1">1× · 不借款</option><option value="2">2× · 自有资金 50%</option><option value="3">3× · 自有资金 33.3%</option><option value="5">5× · 自有资金 20%</option><option value="8">8× · 自有资金 12.5%</option><option value="10">10× · 自有资金 10%（极限）</option></select><div class="small" style="margin-top:-6px">杠杆只影响新开多仓；做空沿用 50% 初始保证金。借款年利率 8%，每个模拟交易日计息。8× / 10× 属于极高风险档位。</div><label>交易数量（整股）</label><input id="qty" type="number" min="1" step="1" value="10"><div class="small" id="estimate">预计金额：—</div><button class="btn primary" style="width:100%;margin-top:12px" id="submit">确认买入</button><div class="small" style="margin-top:10px">手续费：成交额的 0.08%，最低 $1。多头维持保证金 6%，做空维持保证金 25%；低于要求将强制平仓，净资产不大于 0 时账户破产。</div></div></div><details class="event-rates"><summary>模拟事件频率 · 每次行情刷新约 2.2 秒</summary><div class="rate-list"><span>宏观 / 行业事件池</span><span>4,745+ 种组合</span><span>公司经营事件池</span><span>3,380+ 种组合</span><span>宏观事件（每模拟年）</span><span>18 次</span><span>独立行业动态（每模拟年）</span><span>240 次</span><span>公司日常经营动态（每模拟年）</span><span>720 次</span><span>普通公司消息（每模拟年）</span><span>600 次</span><span>财报与业绩变化（每模拟年）</span><span>120 次</span><span>重大经营 / 监管事件（每模拟年）</span><span>24 次</span><span>公司爆红 / 崩盘（每模拟年）</span><span>4 次</span><span>系统性风险（每模拟年）</span><span>常态约 0.05 次，压力期最高 0.18 次</span><span>历史级冲击（每模拟年）</span><span>0.08 次</span><span>偶发性公司事件（每模拟年）</span><span>36 次</span><span>个股跌停（每模拟年）</span><span>4 次</span><span>全市场熔断（每模拟年）</span><span>0.15 次</span><span>牛市阶段启动（每模拟年）</span><span>20%</span><span>熊市阶段启动（每模拟年）</span><span>12%</span><span>单次刷新换算后（牛市 / 熊市）</span><span>0.000341% / 0.000196%</span><span>趋势持续时间</span><span>20～60 模拟交易日</span><span>大盘模拟交易日上涨 / 下跌概率</span><span>约 50.6% / 49.4%</span><span>指数长期价格回报校准（不含股息）</span><span>约 6.3% / 年</span><span>指数年化波动率校准</span><span>约 19.5%</span></div><div class="rate-list"><span>最低股价观察条件</span><span>低于 $1 连续 30 日</span><span>整改期限</span><span>120 模拟交易日</span><span>恢复上市条件</span><span>连续 10～20 日高于 $1</span><span>普通拆股评估</span><span>股价 ≥ $800 且持续 30 日</span><span>破产保护评估</span><span>持续资不抵债 / 严重现金危机</span></div><div class="small" style="margin-top:10px">事件频率按模拟年校准；宏观和行业事件频率已降低，系统性危机由金融压力指标驱动；公司季度财报由企业账本定期产生，额外事件只模拟分析师预测修正。事件强度分为日常、偶发、重大、主题性机会、政策性冲击和历史级冲击。严重程度决定初始价格冲击及后续延续、部分修复的时间尺度，正负新闻标签不会直接锁定股价方向。情景参考现实中常见的政策、信用、供应链、技术突破和灾害风险，但均为虚构模拟。 证券生命周期还包括低价合规整改、场外交易、普通拆股、反向拆股、破产保护、债务重整及清算。拆股不改变股东总持有价值；破产后普通股受偿顺序最后，可能被注销。 整改期间收盘价连续 10 日不高于 $0.10，或近 1 年反向拆股、近 2 年累计比例达到 250:1，也可能失去常规整改期。大盘基础收益仍以标普500长期历史统计作为模拟参照，并非未来预测。每个模拟交易日按53%概率收涨、47%概率收跌，并按长期价格回报与波动范围抽取日收益；273次刷新组成一个模拟交易日。个股还叠加公司特异性波动、基本面、新闻和牛熊周期，因此涨跌频率与幅度各不相同。玩家不会因盈利或亏损次数被暗中惩罚。240个模拟交易日 = 1个模拟年，约40小时现实运行时间。普通股票价格以市场Beta和行业/规模差异化波动驱动；模拟宽基指数按年化6.3%价格收益和19.5%波动率校准。订单成交价格包含买卖价差和按订单规模计算的流动性冲击；未成交条件单30个模拟交易日后自动过期。历史长周期行情按每日采样保存，避免本地浏览器存储随运行时间无限膨胀。</div></details></section></div></section><section class="tab-page" id="page-leaderboard" data-page-panel="leaderboard"><div class="panel" id="leaderboard-section" style="margin-top:16px"><div class="head">每日涨跌幅排行榜 <span class="small">按上一交易日收盘表现排序</span></div><div id="dailyLeaderboard"><div class="muted small pad">首个模拟交易日尚未收盘。收盘后将自动生成全市场涨跌幅排行榜。</div></div></div></section><section class="tab-page" id="page-account" data-page-panel="account"><div class="panel" id="positions-section" style="margin-top:16px"><div class="head">我的持仓 <button class="btn" id="reset">重置账户</button></div><table><thead><tr><th>公司</th><th>数量</th><th>买入均价</th><th>现价</th><th>市值</th><th>浮动盈亏</th><th>操作</th></tr></thead><tbody id="positions"><tr><td colspan="7" class="muted">暂无持仓</td></tr></tbody></table></div><div class="panel" id="trades-section" style="margin-top:16px"><div class="head">最近成交</div><div id="trades" class="pad muted">暂无成交记录</div></div><div class="panel" id="pending-orders-section" style="margin-top:16px"><div class="head">待成交订单 <span class="small" id="pendingOrderCount">0 笔</span></div><div id="pendingOrders" class="pad muted">暂无待成交订单</div></div></section><p class="small">本网站为纯本地虚拟股票模拟器。公司名称、证券代码、价格与事件均为虚构，不构成投资建议，也不代表真实市场报价。</p></div>
+</section><section class="tab-page" id="page-market" data-page-panel="market"><div class="layout" id="trading-section"><section class="panel"><div class="head">市场行情 <span class="small" id="clock">正在启动模拟市场…</span></div><div class="pad"><input id="search" placeholder="搜索公司名称或代码"></div><table class="market-table"><thead><tr><th>公司 / 代码</th><th>价格 / 近期走势</th><th>当日涨跌幅</th></tr></thead><tbody id="stocks"></tbody></table></section><section><div class="panel"><div class="head">交易下单</div><div class="pad"><div class="muted" id="selected">请选择一只股票</div><div class="big" id="price">—</div><div class="tabs trade-tabs"><button class="btn active" id="buyTab">买入</button><button class="btn" id="sellTab">卖出</button><button class="btn" id="shortTab">做空</button><button class="btn" id="coverTab">回补</button></div><div class="order-entry"><div class="order-picker-row"><span class="order-picker-label">订单类型</span><button type="button" class="btn order-picker" id="mainOrderTypeButton" onclick="openOrderTypeSheet()"><span id="mainOrderTypeName">市价单</span><span>⌄</span></button></div><div class="order-params" id="mainOrderParams"><div id="mainLimitGroup" style="display:none"><label>限价（美元）</label><input id="mainLimitPrice" type="number" min="0.01" step="0.01" inputmode="decimal"></div><div id="mainStopGroup" style="display:none"><label>触发价（美元）</label><input id="mainStopPrice" type="number" min="0.01" step="0.01" inputmode="decimal"></div><div id="mainTrailGroup" style="display:none"><label>跟踪幅度</label><div class="order-param-inline"><input id="mainTrailValue" type="number" min="0.1" step="0.1" value="2" inputmode="decimal"><select id="mainTrailUnit"><option value="percent">百分比（%）</option><option value="amount">固定金额（$）</option></select></div></div><div class="small order-description" id="mainOrderDescription"></div></div></div><label>新开多仓杠杆倍数</label><select id="leverage"><option value="1">1× · 不借款</option><option value="2">2× · 自有资金 50%</option><option value="3">3× · 自有资金 33.3%</option><option value="5">5× · 自有资金 20%</option><option value="8">8× · 自有资金 12.5%</option><option value="10">10× · 自有资金 10%（极限）</option></select><div class="small" style="margin-top:-6px">杠杆只影响新开多仓；做空沿用 50% 初始保证金。借款年利率 8%，每个模拟交易日计息。8× / 10× 属于极高风险档位。</div><label>交易数量（整股）</label><input id="qty" type="number" min="1" step="1" value="10"><div class="small" id="estimate">预计金额：—</div><button class="btn primary" style="width:100%;margin-top:12px" id="submit">确认买入</button><div class="small" style="margin-top:10px">手续费：成交额的 0.08%，最低 $1。多头维持保证金 6%，做空维持保证金 25%；低于要求将强制平仓，净资产不大于 0 时账户破产。</div></div></div><details class="event-rates"><summary>模拟事件频率 · 每次行情刷新约 2.2 秒</summary><div class="rate-list"><span>宏观 / 行业事件池</span><span>4,745+ 种组合</span><span>公司经营事件池</span><span>3,380+ 种组合</span><span>宏观事件（每模拟年）</span><span>18 次</span><span>独立行业动态（每模拟年）</span><span>240 次</span><span>公司日常经营动态（每模拟年）</span><span>720 次</span><span>普通公司消息（每模拟年）</span><span>600 次</span><span>财报与业绩变化（每模拟年）</span><span>120 次</span><span>重大经营 / 监管事件（每模拟年）</span><span>24 次</span><span>公司爆红 / 崩盘（每模拟年）</span><span>4 次</span><span>系统性风险（每模拟年）</span><span>常态约 0.05 次，压力期最高 0.18 次</span><span>历史级冲击（每模拟年）</span><span>0.08 次</span><span>偶发性公司事件（每模拟年）</span><span>36 次</span><span>个股跌停（每模拟年）</span><span>4 次</span><span>全市场熔断（每模拟年）</span><span>0.15 次</span><span>牛市阶段启动（每模拟年）</span><span>20%</span><span>熊市阶段启动（每模拟年）</span><span>12%</span><span>单次刷新换算后（牛市 / 熊市）</span><span>0.000341% / 0.000196%</span><span>趋势持续时间</span><span>20～60 模拟交易日</span><span>大盘模拟交易日上涨 / 下跌概率</span><span>约 50.6% / 49.4%</span><span>指数长期价格回报校准（不含股息）</span><span>约 6.3% / 年</span><span>指数年化波动率校准</span><span>约 19.5%</span></div><div class="rate-list"><span>最低股价观察条件</span><span>低于 $1 连续 30 日</span><span>整改期限</span><span>120 模拟交易日</span><span>恢复上市条件</span><span>连续 10～20 日高于 $1</span><span>普通拆股评估</span><span>股价 ≥ $800 且持续 30 日</span><span>破产保护评估</span><span>持续资不抵债 / 严重现金危机</span></div><div class="small" style="margin-top:10px">事件频率按模拟年校准；宏观和行业事件频率已降低，系统性危机由金融压力指标驱动；公司季度财报由企业账本定期产生，额外事件只模拟分析师预测修正。事件强度分为日常、偶发、重大、主题性机会、政策性冲击和历史级冲击。严重程度决定初始价格冲击及后续延续、部分修复的时间尺度，正负新闻标签不会直接锁定股价方向。情景参考现实中常见的政策、信用、供应链、技术突破和灾害风险，但均为虚构模拟。 证券生命周期还包括低价合规整改、场外交易、普通拆股、反向拆股、破产保护、债务重整及清算。拆股不改变股东总持有价值；破产后普通股受偿顺序最后，可能被注销。 整改期间收盘价连续 10 日不高于 $0.10，或近 1 年反向拆股、近 2 年累计比例达到 250:1，也可能失去常规整改期。大盘基础收益仍以标普500长期历史统计作为模拟参照，并非未来预测。每个模拟交易日按53%概率收涨、47%概率收跌，并按长期价格回报与波动范围抽取日收益；273次刷新组成一个模拟交易日。个股还叠加公司特异性波动、基本面、新闻和牛熊周期，因此涨跌频率与幅度各不相同。玩家不会因盈利或亏损次数被暗中惩罚。240个模拟交易日 = 1个模拟年；仅正常交易时段约40小时，盘前、盘后、午夜、隔夜和周末会额外增加压缩模拟时间。普通股票价格以市场Beta和行业/规模差异化波动驱动；模拟宽基指数按年化6.3%价格收益和19.5%波动率校准。订单成交价格包含买卖价差和按订单规模计算的流动性冲击；未成交条件单30个模拟交易日后自动过期。历史长周期行情按每日采样保存，避免本地浏览器存储随运行时间无限膨胀。</div></details></section></div></section><section class="tab-page" id="page-leaderboard" data-page-panel="leaderboard"><div class="panel" id="leaderboard-section" style="margin-top:16px"><div class="head">每日涨跌幅排行榜 <span class="small">按上一交易日收盘表现排序</span></div><div id="dailyLeaderboard"><div class="muted small pad">首个模拟交易日尚未收盘。收盘后将自动生成全市场涨跌幅排行榜。</div></div></div></section><section class="tab-page" id="page-account" data-page-panel="account"><div class="panel" id="positions-section" style="margin-top:16px"><div class="head">我的持仓 <button class="btn" id="reset">重置账户</button></div><table><thead><tr><th>公司</th><th>数量</th><th>买入均价</th><th>现价</th><th>市值</th><th>浮动盈亏</th><th>操作</th></tr></thead><tbody id="positions"><tr><td colspan="7" class="muted">暂无持仓</td></tr></tbody></table></div><div class="panel" id="trades-section" style="margin-top:16px"><div class="head">最近成交</div><div id="trades" class="pad muted">暂无成交记录</div></div><div class="panel" id="pending-orders-section" style="margin-top:16px"><div class="head">待成交订单 <span class="small" id="pendingOrderCount">0 笔</span></div><div id="pendingOrders" class="pad muted">暂无待成交订单</div></div></section><p class="small">本网站为纯本地虚拟股票模拟器。公司名称、证券代码、价格与事件均为虚构，不构成投资建议，也不代表真实市场报价。</p></div>
 <div class="detail-overlay" id="detailModal" onclick="if(event.target===this)closeDetail()">
   <section class="detail-dialog">
     <div class="detail-head">
@@ -442,6 +442,13 @@ const companyRiskProfiles={
 
 let s=JSON.parse(localStorage.marketSim||'null')||{cash:100000,stocks:seed.map((x,i)=>({id:i,name:x[0],ticker:x[1],sector:x[2],price:x[3],prev:x[3],history:[x[3]]})),hold:{},trades:[],news:[],index:1000,day:1};
 if(s.marketModelVersion!==2){s.marketDayPath=null;s.marketDayPathDay=0;s.marketModelVersion=2;}
+if(!['regular','premarket','afterhours','midnight','overnight','weekend'].includes(s.sessionPhase))s.sessionPhase='regular';
+if(!Number.isFinite(Number(s.sessionTicks)))s.sessionTicks=0;
+if(!Number.isFinite(Number(s.weekdayIndex)))s.weekdayIndex=(Math.max(1,Number(s.day)||1)-1)%5;
+if(!Number.isFinite(Number(s.calendarDay)))s.calendarDay=Math.floor((Math.max(1,Number(s.day)||1)-1)/5)*7+((Math.max(1,Number(s.day)||1)-1)%5);
+if(!Number.isFinite(Number(s.weekendDay)))s.weekendDay=0;
+if(!Number.isFinite(Number(s.pendingOvernightIndexLogReturn)))s.pendingOvernightIndexLogReturn=0;
+s.marketSessionVersion=1;
 s.dividendIncomeTotal=Number(s.dividendIncomeTotal)||0;
 const knownTickers=new Set(s.stocks.map(x=>x.ticker));
 seed.forEach(v=>{if(!knownTickers.has(v[1])){const id=s.stocks.reduce((m,x)=>Math.max(m,Number(x.id)||0),-1)+1;s.stocks.push({id,name:v[0],ticker:v[1],sector:v[2],price:v[3],prev:v[3],dayOpen:v[3],history:[v[3]],dayHistory:[v[3]],news:[],posts:[]});knownTickers.add(v[1]);}});
@@ -1648,17 +1655,26 @@ function initStockChart(x){
   }
 }
 function sparkline(x){
-  const a=Array.isArray(x.dayHistory)&&x.dayHistory.length?x.dayHistory:[x.price];
+  const phase=marketSessionInfo().phase;
+  const extended=['premarket','afterhours','midnight','overnight','weekend'].includes(phase);
+  const tape=phase==='premarket'?x.premarketTape:x.afterhoursTape;
+  const tapeValues=Array.isArray(tape)?tape.map(v=>Number(v&&v.price)).filter(v=>Number.isFinite(v)&&v>0):[];
+  let a=Array.isArray(x.dayHistory)&&x.dayHistory.length?x.dayHistory:[x.price];
+  if(extended&&tapeValues.length){
+   const anchor=Math.max(.01,Number(x.lastRegularClose)||Number(x.dayOpen)||Number(x.price)||.01);
+   a=[anchor].concat(tapeValues.slice(-36));
+  }
   const mn=Math.min(...a),mx=Math.max(...a),raw=mx-mn;
   const pad=Math.max(raw*.16,(x.price||1)*.0015);
   const low=mn-pad,high=mx+pad,span=high-low||1;
   const pts=a.map((v,i)=>{
-    const px=1+Math.min(1,i/273)*86;
+    const px=1+Math.min(1,i/Math.max(1,a.length-1))*86;
     const py=26-((v-low)/span)*22;
     return px.toFixed(1)+','+py.toFixed(1);
   }).join(' ');
-  const positive=x.price>=(x.dayOpen||x.price);
-  return '<svg class="spark" viewBox="0 0 90 30" aria-label="当日固定时间轴价格走势"><line x1="1" y1="27" x2="87" y2="27" stroke="#edf0f3"/><polyline points="'+pts+'" fill="none" stroke="'+(positive?'#d83252':'#079b69')+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const reference=extended?(Number(x.lastRegularClose)||Number(x.dayOpen)||x.price):(Number(x.dayOpen)||x.price);
+  const positive=x.price>=reference;
+  return '<svg class="spark" viewBox="0 0 90 30" aria-label="当前交易时段价格走势"><line x1="1" y1="27" x2="87" y2="27" stroke="#edf0f3"/><polyline points="'+pts+'" fill="none" stroke="'+(positive?'#d83252':'#079b69')+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 }
 function intradayVolumeSvg(volumes,prices){
  const raw=Array.isArray(volumes)&&volumes.length?volumes:[0],p=Array.isArray(prices)?prices:[];
@@ -1944,11 +1960,14 @@ function renderDetailStats(x,change){
  if(dividendLine)dividendLine.textContent=lastDividend?'最近分红 '+fmt(lastDividend.perShare)+' / 股 · 第 '+lastDividend.day+' 日':'尚无分红记录';
 }
 function updateDetail(){
- const x=s.stocks[chosen],change=(x.price/(x.dayOpen||x.price)-1)*100;
+ const x=s.stocks[chosen],session=marketSessionInfo();
+ const extendedReference=session.extended||!session.trading;
+ const reference=extendedReference?(Number(x.lastRegularClose)||Number(x.dayOpen)||x.price):(Number(x.dayOpen)||x.price);
+ const change=(x.price/Math.max(.01,reference)-1)*100;
  renderDetailStats(x,change);renderOrderBook(x);renderCompanyFinance(x);
  $('detailName').textContent=x.name;$('detailTicker').textContent=x.ticker+' · '+x.sector;
  $('detailPrice').textContent=fmt(x.price);$('detailChange').textContent=(change>=0?'+':'')+change.toFixed(2)+'%';$('detailChange').className=change>=0?'green':'red';
- $('detailMeta').textContent='相对当日开盘价 '+(change>=0?'+':'')+change.toFixed(2)+'% · 价格按模拟撮合更新 · '+marketSessionInfo().label;
+ $('detailMeta').textContent=(extendedReference?'相对最近正常收盘价 ':'相对当日开盘价 ')+(change>=0?'+':'')+change.toFixed(2)+'% · '+(extendedReference?'扩展时段指示性报价':'正常交易报价')+' · '+session.label;
  const ranges={day:{title:'盘中',hint:'盘中逐次报价 · 固定完整交易时段'},'5d':{title:'最近 5 日',hint:'最近 5 个交易日的分时走势'},'3d':{title:'最近 3 天',hint:'按交易日分段'},week:{title:'最近一周',hint:'按交易日分段'},month:{title:'最近一个月',hint:'每日收盘价 · 最多 30 个交易日'},year:{title:'最近一年',hint:'每日收盘价 · 最多 252 个交易日'},all:{title:'全部历史',hint:'从可用历史记录开始展示'}};
  let chartValues,chartBase=x.dayOpen||x.price,sessionSeries=null;
  const valid=a=>(Array.isArray(a)?a:[]).map(Number).filter(v=>Number.isFinite(v)&&v>0);
@@ -2040,10 +2059,21 @@ function estimatedClosingBidPrice(x){
  return price*(1-spreadBps/20000);
 }
 function marketSessionInfo(){
+ const phase=s.sessionPhase||'regular';
+ const weekdayNames=['周一','周二','周三','周四','周五'];
+ const weekday=weekdayNames[Math.max(0,Math.min(4,Number(s.weekdayIndex)||0))];
  const tick=Math.max(0,Math.min(272,Number(s.dayTicks)||0));
- if(tick<6)return {phase:'opening-auction',label:'开盘集合竞价',continuous:false,auction:true};
- if(tick>=267)return {phase:'closing-auction',label:'收盘集合竞价',continuous:false,auction:true};
- return {phase:'continuous',label:'连续交易',continuous:true,auction:false};
+ if(phase==='premarket')return {phase,label:weekday+' · 盘前 04:00–09:25',continuous:false,auction:false,trading:true,extended:true,weekday};
+ if(phase==='afterhours')return {phase,label:weekday+' · 盘后 16:00–20:00',continuous:false,auction:false,trading:true,extended:true,weekday};
+ if(phase==='midnight')return {phase,label:'午夜结算 · 00:00–00:30',continuous:false,auction:false,trading:false,extended:false,weekday};
+ if(phase==='overnight')return {phase,label:'隔夜休市 · 20:00–04:00',continuous:false,auction:false,trading:false,extended:false,weekday};
+ if(phase==='weekend'){
+  const name=Number(s.weekendDay)===0?'周六':'周日';
+  return {phase,label:name+' · 周末休市（新闻与风险积累）',continuous:false,auction:false,trading:false,extended:false,weekday:name};
+ }
+ if(tick<6)return {phase:'opening-auction',label:weekday+' · 开盘集合竞价 09:25–09:30',continuous:false,auction:true,trading:true,extended:false,weekday};
+ if(tick>=267)return {phase:'closing-auction',label:weekday+' · 收盘集合竞价 15:55–16:00',continuous:false,auction:true,trading:true,extended:false,weekday};
+ return {phase:'continuous',label:weekday+' · 正常交易 09:30–15:55',continuous:true,auction:false,trading:true,extended:false,weekday};
 }
 function refreshSyntheticOrderBook(x,force){
  if(!x)return null;
@@ -2057,9 +2087,12 @@ function refreshSyntheticOrderBook(x,force){
  const floatPct=financeClamp(Number(x.freeFloatPct)||.6,.08,.95);
  const vol=financeClamp(Number(x.dynamicAnnualVolatility)||Number(x.annualVolatility)||.25,.08,.98);
  const otc=x.corporate&&x.corporate.status==='otc';
- const baseSpreadBps=financeClamp(2.2+(1-floatPct)*19+vol*13+(cap<250000000?9:0)+(otc?72:0),2,190);
+ const session=marketSessionInfo();
+ const spreadMultiplier=session.extended?2.35:session.trading?(session.auction?1.35:1):4.5;
+ const depthMultiplier=session.extended?.24:session.trading?1:.015;
+ const baseSpreadBps=financeClamp((2.2+(1-floatPct)*19+vol*13+(cap<250000000?9:0)+(otc?72:0))*spreadMultiplier,2,320);
  const flow=financeClamp((Number(x.marketFlowPressure)||0)*.62+((Number(x.institutionalNetFlowToday)||0)/adv)*.38,-1,1);
- const depthFactor=financeClamp((.70+floatPct*.55)*(1-vol*.48)*(otc?.38:1),.18,1.35);
+ const depthFactor=financeClamp((.70+floatPct*.55)*(1-vol*.48)*(otc?.38:1)*depthMultiplier,.01,1.35);
  const weights=[.0015,.0022,.0031,.0043,.0058];
  const sizeNoise=.94+((Math.abs(Number(x.id)||1)*17+day*11+tick*7)%17)/140;
  const tickSize=price>=1?.01:price>=.1?.001:.0001;
@@ -2229,7 +2262,7 @@ function submitOrder(){
  s.pendingOrders.unshift(order);s.pendingOrders=s.pendingOrders.slice(0,100);save();render();alert('订单已提交，达到条件后将自动执行。可在「我的账户 → 待成交订单」查看或撤销。');return true;
 }
 function processPendingOrders(){
- if((s.marketHaltTicks||0)>0||s.marketResumePending||s.bankrupt||!s.pendingOrders.length)return;
+ if((s.marketHaltTicks||0)>0||s.marketResumePending||s.bankrupt||!s.pendingOrders.length||!marketSessionInfo().trading)return;
  for(let i=s.pendingOrders.length-1;i>=0;i--){
   const order=s.pendingOrders[i],x=s.stocks.find(z=>z.id===order.stockId);
   if(!x){s.pendingOrders.splice(i,1);continue}
@@ -2324,8 +2357,14 @@ function render(){
  const selectedCorporate=ensureCompanyCorporate(s.stocks[chosen]),selectedFrozen=isCompanyPriceFrozen(s.stocks[chosen]);
  $('submit').disabled=!!s.bankrupt||selectedFrozen;$('detailSubmit').disabled=!!s.bankrupt||selectedFrozen;
  renderMarketNews();renderDailyLeaderboard();investorRenderDashboard();investorRenderResearch(s.stocks[chosen]);
- const regimeLabel=s.marketRegime&&s.marketRegime.remainingTicks>0?(s.marketRegime.type==='bull'?' · 牛市趋势 '+Math.ceil(s.marketRegime.remainingTicks/273)+' 日':' · 熊市趋势 '+Math.ceil(s.marketRegime.remainingTicks/273)+' 日'):'';$('clock').textContent='模拟第 '+s.day+' 日 · 10 分钟 / 日 · 行情每 2.2 秒更新'+regimeLabel+((s.marketHaltTicks||0)>0?' · 全市场熔断暂停 '+s.marketHaltTicks+' 次刷新':'')+(s.bankrupt?' · 账户破产 / 交易冻结':'');
- $('stocks').innerHTML=s.stocks.filter(x=>(x.name+x.ticker+x.sector).toLowerCase().includes($('search').value.toLowerCase())).map(x=>{let c=(x.price/(x.dayOpen||x.price)-1)*100,trend=c>=0?'up':'down';return '<tr onclick="pick('+x.id+')"><td><b class="market-stock-name">'+x.name+'</b><div class="market-stock-meta">'+x.ticker+' · '+x.sector+(companyCorporateLabel(x)?' · '+companyCorporateLabel(x):'')+'</div></td><td><div class="market-price-cell">'+sparkline(x)+'<b class="market-price '+trend+'">'+fmt(x.price)+'</b></div></td><td class="market-change"><span class="change-pill '+trend+'">'+(c>=0?'+':'')+c.toFixed(2)+'%</span></td></tr>'}).join('');
+ const regimeLabel=s.marketRegime&&s.marketRegime.remainingTicks>0?(s.marketRegime.type==='bull'?' · 牛市趋势 '+Math.ceil(s.marketRegime.remainingTicks/273)+' 日':' · 熊市趋势 '+Math.ceil(s.marketRegime.remainingTicks/273)+' 日'):'';const session=marketSessionInfo();
+ const phaseTick=session.extended?(Number(s.sessionTicks)||0):(Number(s.dayTicks)||0);
+ const phaseLength=session.extended?(EXTENDED_SESSION_TICKS[session.phase]||1):273;
+ const sessionProgress=session.trading?' · 阶段进度 '+Math.min(100,Math.round(phaseTick/phaseLength*100))+'%':'';
+ $('clock').textContent='模拟第 '+s.day+' 日 · '+session.label+sessionProgress+' · 每 2.2 秒刷新'+regimeLabel+((s.marketHaltTicks||0)>0?' · 全市场暂停 '+s.marketHaltTicks+' 次刷新':'')+(s.bankrupt?' · 账户破产 / 交易冻结':'');
+ $('stocks').innerHTML=s.stocks.filter(x=>(x.name+x.ticker+x.sector).toLowerCase().includes($('search').value.toLowerCase())).map(x=>{const sessionPhase=marketSessionInfo().phase;
+ const reference=['afterhours','midnight','overnight','weekend','premarket'].includes(sessionPhase)?(Number(x.lastRegularClose)||Number(x.dayOpen)||x.price):(Number(x.dayOpen)||x.price);
+ let c=(x.price/Math.max(.01,reference)-1)*100,trend=c>=0?'up':'down';return '<tr onclick="pick('+x.id+')"><td><b class="market-stock-name">'+x.name+'</b><div class="market-stock-meta">'+x.ticker+' · '+x.sector+(companyCorporateLabel(x)?' · '+companyCorporateLabel(x):'')+'</div></td><td><div class="market-price-cell">'+sparkline(x)+'<b class="market-price '+trend+'">'+fmt(x.price)+'</b></div></td><td class="market-change"><span class="change-pill '+trend+'">'+(c>=0?'+':'')+c.toFixed(2)+'%</span></td></tr>'}).join('');
  let rows=[];
  s.stocks.forEach(x=>{
   let a=s.hold[x.id],sh=s.shortHold[x.id],mp=s.marginHold[x.id];
@@ -4216,7 +4255,8 @@ function triggerAnalystRevision(){
  pushStockNews(x,'分析师观点','analyst',x.name+'：'+headline,detail,sentiment);
 }
 
-function rollMarketEvent(){
+function rollMarketEvent(eventScale,allowCircuit){
+ const scale=financeClamp(eventScale===undefined?1:Number(eventScale)||0,0,1);
  if((s.marketHaltTicks||0)>0)return;
  if(!s.marketRegime||s.marketRegime.remainingTicks<=0){
   const cycleDraw=Math.random(),bullProbability=marketCycleTickProbability(.20),bearProbability=marketCycleTickProbability(.12);
@@ -4228,7 +4268,8 @@ function rollMarketEvent(){
  const systemicRisk=s.globalCrisis?Math.max(10,...Object.values(s.globalCrisis.risk||{}).map(v=>Number(v)||0)):18;
  const systemicCrisisAnnualRate=financeClamp(.025+systemicRisk*.0014,.03,.18);
  for(const [kind,annualCount] of rates){
-  const p=eventChancePerSimYear(kind==='black'?systemicCrisisAnnualRate:annualCount);
+  if(kind==='circuit'&&allowCircuit===false)continue;
+  const p=eventChancePerSimYear(kind==='black'?systemicCrisisAnnualRate:annualCount)*scale;
   if(draw>=p){draw-=p;continue}
   if(kind==='innovation'){startEraBreakthrough();return}
   if(kind==='ipo'){listNewCompany();return}
@@ -4388,124 +4429,267 @@ function simulateMarketParticipants(x){
  }
  return {flowDrift,volume:tickVolume,retailNet,institutionalNet,shortPct:x.shortInterestShares/floatShares,squeezeRisk,normalizedFlow:Math.abs(normalized)};
 }
-function tick(){
-  rollCommunityPost();
-  s.stocks.forEach(x=>{if(!Number.isFinite(Number(x.luldBandTicks)))x.luldBandTicks=0;if(!Number.isFinite(Number(x.luldReferenceTicks)))x.luldReferenceTicks=0;if(!Number.isFinite(Number(x.haltTicks)))x.haltTicks=0;});
-  if(!(Number(s.indexDayOpen)>0))s.indexDayOpen=Math.max(1,Number(s.index)||1);
-  if((s.marketHaltTicks||0)>0){
-    s.marketHaltTicks--;
-    if(!s.marketHaltTicks)s.marketResumePending=true;
-    s.stocks.forEach(x=>{x.prev=x.price});
-  }else{
-    if(!Array.isArray(s.marketDayPath)||s.marketDayPathDay!==Number(s.day)||s.marketDayPath.length!==273)prepareMarketDayPath();
-    const pathIndex=Math.max(0,Math.min(272,Number(s.dayTicks)||0));
-    const marketLogMove=Number(s.marketDayPath[pathIndex])||0;
-    const regime=s.marketRegime&&s.marketRegime.remainingTicks>0?s.marketRegime:null;
-    const regimeDrift=regime?regime.driftPerTick:0;
-    // 每个模拟交易日依照历史方向概率和收益分布抽样，再将日收益拆分至盘中。
-    if(!(Number(s.indexDayOpen)>0))s.indexDayOpen=Math.max(1,Number(s.index)||1);
-    s.index*=Math.exp(marketLogMove+regimeDrift*.8+consumeEventPricePath(s,'marketPriceShocks')+bankMacroMarketDriftPerTick()+crisisMarketDriftPerTick());
-    s.stocks.forEach(x=>{
-      x.prev=x.price;
-      if(isCompanyPriceFrozen(x))return;
-      if((x.haltTicks||0)>0){x.haltTicks--;if(!x.haltTicks)x.luldResumePending=true;return}
-      if(x.luldResumePending){x.luldResumePending=false;x.luldReferencePrice=x.price;x.luldReferenceTicks=4;x.luldBandTicks=0;x.luldBandSide=null;}
-      if((x.luldReferenceTicks||0)>0)x.luldReferenceTicks--;
-      // 公司特异性波动独立于大盘；个股总波动通常高于宽基指数。
-      ensureCompanyMarketProfile(x);
-      const marketBehavior=ensureStockMarketBehavior(x);
-      const effectiveAnnualVolatility=financeClamp((Number(x.dynamicAnnualVolatility)||Number(x.annualVolatility)||.25)*stockMarketPhaseVolatilityMultiplier(marketBehavior.phase),.08,1.12);
-      const individualMove=standardNormalShock()*(effectiveAnnualVolatility/Math.sqrt(240*273));
-      // 新闻后的惯性只保留温和延续，避免追涨/追跌成为无脑稳赢策略。
-      const followThrough=(x.momentumTicks||0)>0?(x.momentumDirection||0)*(.00018+Math.random()*.00055):0;
-      if((x.momentumTicks||0)>0)x.momentumTicks--;
-      // 基本面估值提供有限、缓慢的方向性机会，而不是把价格强行拉回目标价。
-      const fairTarget=Number(x.fin&&x.fin.valuation&&x.fin.valuation.targetPrice),fundamentalGap=Number.isFinite(fairTarget)&&fairTarget>0?financeClamp(Math.log(fairTarget/x.price)*.0000075,-.00003,.00003):0;const qualityDrift=(investorCompanyQuality(x)-50)/50*.0000009,fundamentalDrift=fundamentalGap+qualityDrift;
-      const eventDrift=consumeEventPricePath(x,'eventPriceShocks');
-      const participantFlow=simulateMarketParticipants(x);
-      const behaviorDrift=stockMarketPhaseDrift(x,marketBehavior);
-      const priceBeforeTick=Math.max(.01,Number(x.price)||.01);
-      x.price=Math.max(.01,x.price*Math.exp(Number(x.marketBeta||1)*marketLogMove+individualMove+followThrough+fundamentalDrift+regimeDrift+behaviorDrift+eventDrift+participantFlow.flowDrift+bankMacroSectorDriftPerTick(x.sector)+crisisSectorDriftPerTick(x.sector)));
-      const realizedAbsMove=Math.abs(Math.log(Math.max(.01,x.price)/priceBeforeTick));
-      const expectedTickSigma=Math.max(.00015,effectiveAnnualVolatility/Math.sqrt(252*273));
-      const shockRatio=realizedAbsMove/expectedTickSigma;
-      const priceActivity=financeClamp(.84+Math.max(0,shockRatio-.70)*.30,.78,3.35);
-      const sessionTrend=Math.abs(Math.log(Math.max(.01,x.price)/Math.max(.01,Number(x.dayOpen)||priceBeforeTick)));
-      const trendActivity=1+Math.min(.18,sessionTrend*.75);
-      const flowActivity=1+Math.min(.16,Math.abs(Number(x.marketFlowPressure)||0)*.16);
-      const eventActivity=consumeCompanyVolumePulse(x);
-      const behaviorActivity=stockMarketPhaseVolumeMultiplier(marketBehavior.phase);
-      const tradedShares=Math.max(1,Math.round(participantFlow.volume*priceActivity*trendActivity*flowActivity*eventActivity*behaviorActivity));
-      x.marketParticipantVolume=(Number(x.marketParticipantVolume)||0)+tradedShares;
-      x.volumeToday=(Number(x.volumeToday)||0)+tradedShares;
-      refreshSyntheticOrderBook(x,true);
-    });
-    if(regime){
-      regime.remainingTicks--;
-      if(regime.remainingTicks<=0){
-        const ended=regime.type;s.marketRegime=null;
-        pushEvent('市场周期','',ended==='bull'?'牛市阶段结束':'熊市阶段结束','本轮市场趋势阶段结束，行情重新回到常态随机波动。');
-      }
-    }
-    rollMarketEvent();
-    s.marketResumePending=false;
+const EXTENDED_SESSION_TICKS={premarket:24,afterhours:18,midnight:4,overnight:24,weekend:18};
+function setMarketSession(phase){s.sessionPhase=phase;s.sessionTicks=0;}
+function applyPendingOvernightMoves(){
+ const indexLog=financeClamp(Number(s.pendingOvernightIndexLogReturn)||0,-4.6,4.0);
+ if(indexLog)s.index=Math.max(1,Number(s.index)||1)*Math.exp(indexLog);
+ s.pendingOvernightIndexLogReturn=0;
+ s.stocks.forEach(x=>{
+  const pending=financeClamp(Number(x.pendingOvernightLogReturn)||0,-4.6,4.0);
+  if(pending){
+   const old=Math.max(.01,Number(x.price)||.01);
+   x.prev=old;x.price=Math.max(.01,old*Math.exp(pending));
+   x.momentumDirection=Math.sign(pending);
+   x.momentumTicks=Math.max(Number(x.momentumTicks)||0,Math.abs(pending)>.12?72:36);
   }
-  // Record one intraday price/volume observation per simulation tick.
-  s.stocks.forEach(x=>{
-    ensureDayFlowHistory(x);
-    const close=Number(x.price)||Number(x.dayOpen)||.01;
-    const cumulativeVolume=Math.max(0,Number(x.volumeToday)||0);
-    const tickVolume=Math.max(0,cumulativeVolume-(Number(x.lastChartVolumeTotal)||0));
-    x.lastChartVolumeTotal=cumulativeVolume;
-    const priorVolume=x.dayVolumeHistory.reduce((sum,v)=>sum+Math.max(0,Number(v)||0),0);
-    const priorVWAP=Number(x.dayVwapHistory[x.dayVwapHistory.length-1])||Number(x.dayOpen)||close;
-    const nextVWAP=tickVolume>0?(priorVWAP*priorVolume+close*tickVolume)/Math.max(1,priorVolume+tickVolume):priorVWAP;
-    x.dayHistory.push(close);x.dayVolumeHistory.push(tickVolume);x.dayVwapHistory.push(nextVWAP);
-    recordDailyKlineTick(x,close,tickVolume);
-    recordIntradaySessionQuote(x,close);
-    if(x.dayHistory.length>274)x.dayHistory.shift();
-    if(x.dayVolumeHistory.length>274)x.dayVolumeHistory.shift();
-    if(x.dayVwapHistory.length>274)x.dayVwapHistory.shift();
-  });
-  enforceDailyMarketControls();
-  processPendingOrders();
-  s.dayTicks=(s.dayTicks||0)+1;
-  if(s.dayTicks>=273){
-    s.dayTicks=0;
-    const closedDay=s.day;
-    captureDailyLeaderboard(closedDay);
-    settleBusinessDay(closedDay);
-    generateDailyCompanyNews(closedDay);
-    chargeMarginInterest();
-    s.day+=1;
-    s.stocks.forEach(x=>{updateCompanyRealizedVolatility(x,closedDay);updateStockMarketBehaviorDaily(x,closedDay);finalizeDailyKline(x,closedDay);if(!Array.isArray(x.dailyHistory))x.dailyHistory=[];x.dailyHistory.push(x.price);if(x.dailyHistory.length>1500)x.dailyHistory.shift();if(!Array.isArray(x.longHistory))x.longHistory=[];x.longHistory.push(x.price);if(x.longHistory.length>1500)x.longHistory.shift();const playerVolume=Math.max(0,Number(x.volumeToday)||0);
-      const riskProfile=companyRiskProfiles[x.sector]||companyRiskProfiles['工业'];
-      const shares=Math.max(1,Number(x.sharesOutstanding)||1);
-      const floatShares=Math.max(1,Number(x.freeFloatShares)||shares*(Number(x.freeFloatPct)||.6));
-      const otcFactor=x.corporate&&x.corporate.status==='otc'?.25:1;
-      const structuralADV=Math.max(1000,floatShares*(Number(riskProfile.turnover)||.01)*otcFactor);
-      const dailyMove=Math.abs((Number(x.price)||1)/Math.max(.01,Number(x.dayOpen)||Number(x.price)||1)-1);
-      x.lastPlayerVolume=playerVolume;
-      x.lastRetailNetFlow=Number(x.retailNetFlowToday)||0;
-      x.lastInstitutionalNetFlow=Number(x.institutionalNetFlowToday)||0;
-      x.lastShortOpened=Number(x.shortOpenedToday)||0;
-      x.lastShortCovered=Number(x.shortCoveredToday)||0;
-      x.retailNetFlowToday=0;x.institutionalNetFlowToday=0;x.shortOpenedToday=0;x.shortCoveredToday=0;
-      // The completed-day volume is the sum of actual simulated tape prints (including player fills).
-      x.lastDailyVolume=Math.max(0,Math.round(playerVolume));
-      x.avgDailyVolume=Math.max(1000,(Number(x.avgDailyVolume)||structuralADV)*.85+x.lastDailyVolume*.15);
-      x.volumeToday=0;x.lastChartVolumeTotal=0;x.dayOpen=x.price;x.dayHistory=[x.price];x.dayVolumeHistory=[0];x.dayVwapHistory=[x.price];x.extremeDailyCapDay=0});
-    updateSectorCapitalRotation(closedDay);
-    s.indexDayOpen=s.index;s.marketCircuitLevel=0;
-    pushEvent('交易日','', '模拟市场进入第 '+s.day+' 个交易日','上一交易日已结束，企业经营账本完成一次日结，工资、采购、现金流及财务指标均已累计。');
-  }
-  s.stocks.forEach(x=>{
-    x.history.push(x.price);if(x.history.length>120)x.history.shift();
-    ensureDayFlowHistory(x);
-  });
-  checkMarginAndLiquidate();save();render();
+  x.pendingOvernightLogReturn=0;
+ });
 }
-
+function beginNextPremarket(afterWeekend){
+ if(afterWeekend){s.weekdayIndex=0;s.calendarDay=(Number(s.calendarDay)||0)+3;}
+ else{s.weekdayIndex=(Math.max(0,Number(s.weekdayIndex)||0)+1)%5;s.calendarDay=(Number(s.calendarDay)||0)+1;}
+ s.day=(Number(s.day)||1)+1;
+ setMarketSession('premarket');applyPendingOvernightMoves();
+ s.marketCircuitLevel=0;s.marketHaltTicks=0;s.marketResumePending=false;s.marketDayPath=null;
+ pushEvent('盘前交易','', '模拟市场进入第 '+s.day+' 个交易日盘前阶段',
+  '隔夜及周末积累的信息开始反映在指示性报价中。盘前流动性较低，仅接受限价单；正式日K开盘价将在正常交易开始时确定。');
+}
+function beginRegularSession(){
+ setMarketSession('regular');s.dayTicks=0;s.indexDayOpen=Math.max(1,Number(s.index)||1);
+ s.marketCircuitLevel=0;s.marketResumePending=false;s.marketDayPath=null;prepareMarketDayPath();
+ s.stocks.forEach(x=>{
+  const open=Math.max(.01,Number(x.price)||.01);
+  x.dayOpen=open;x.dayHistory=[open];x.dayVolumeHistory=[0];x.dayVwapHistory=[open];
+  x.volumeToday=0;x.lastChartVolumeTotal=0;x.extendedHoursVolume=0;
+  x.retailNetFlowToday=0;x.institutionalNetFlowToday=0;x.shortOpenedToday=0;x.shortCoveredToday=0;
+  x.currentDailyKline=null;ensureDayFlowHistory(x);
+  if(Array.isArray(x.intradaySessions)){
+   const current=x.intradaySessions[x.intradaySessions.length-1];
+   if(current&&Number(current.day)===Number(s.day)){current.prices=[open];current.complete=false;current.current=true;current.source='live';}
+  }
+ });
+ pushEvent('交易时段','', '第 '+s.day+' 个模拟交易日正式开市',
+  '盘前价格发现结束，当前价格成为本交易日开盘价。正常交易时段持续 273 次刷新，约 10 分钟；日K只记录正常交易时段的 OHLC。');
+}
+function finishRegularSession(){
+ const closedDay=Number(s.day)||1;
+ captureDailyLeaderboard(closedDay);settleBusinessDay(closedDay);generateDailyCompanyNews(closedDay);chargeMarginInterest();
+ s.stocks.forEach(x=>{
+  updateCompanyRealizedVolatility(x,closedDay);updateStockMarketBehaviorDaily(x,closedDay);finalizeDailyKline(x,closedDay);
+  if(!Array.isArray(x.dailyHistory))x.dailyHistory=[];x.dailyHistory.push(x.price);if(x.dailyHistory.length>1500)x.dailyHistory.shift();
+  if(!Array.isArray(x.longHistory))x.longHistory=[];x.longHistory.push(x.price);if(x.longHistory.length>1500)x.longHistory.shift();
+  const playerVolume=Math.max(0,Number(x.volumeToday)||0);
+  const riskProfile=companyRiskProfiles[x.sector]||companyRiskProfiles['工业'];
+  const shares=Math.max(1,Number(x.sharesOutstanding)||1);
+  const floatShares=Math.max(1,Number(x.freeFloatShares)||shares*(Number(x.freeFloatPct)||.6));
+  const otcFactor=x.corporate&&x.corporate.status==='otc'?.25:1;
+  const structuralADV=Math.max(1000,floatShares*(Number(riskProfile.turnover)||.01)*otcFactor);
+  x.lastPlayerVolume=playerVolume;x.lastRetailNetFlow=Number(x.retailNetFlowToday)||0;
+  x.lastInstitutionalNetFlow=Number(x.institutionalNetFlowToday)||0;
+  x.lastShortOpened=Number(x.shortOpenedToday)||0;x.lastShortCovered=Number(x.shortCoveredToday)||0;
+  x.lastDailyVolume=Math.max(0,Math.round(playerVolume));
+  x.avgDailyVolume=Math.max(1000,(Number(x.avgDailyVolume)||structuralADV)*.85+x.lastDailyVolume*.15);
+  x.lastRegularClose=Math.max(.01,Number(x.price)||.01);x.extendedHoursVolume=0;x.extremeDailyCapDay=0;
+ });
+ updateSectorCapitalRotation(closedDay);
+ s.marketDayPath=null;s.indexDayOpen=Math.max(1,Number(s.index)||1);
+ pushEvent('交易日','', '模拟市场第 '+closedDay+' 个交易日收盘',
+  '正常交易结束，排行榜、企业经营账本、银行和宏观数据已完成日结。盘后交易仍会产生独立的扩展时段价格，不会改写刚刚归档的日K。');
+ setMarketSession('afterhours');
+}
+function rollDeferredOffHoursEvents(scale){
+ const priorIndex=Math.max(1,Number(s.index)||1);
+ const before=new Map(s.stocks.map(x=>[String(x.id),{price:Math.max(.01,Number(x.price)||.01),prev:Number(x.prev)||Number(x.price)||.01}]));
+ rollMarketEvent(scale,false);
+ const afterIndex=Math.max(1,Number(s.index)||1);
+ s.pendingOvernightIndexLogReturn=(Number(s.pendingOvernightIndexLogReturn)||0)+Math.log(afterIndex/priorIndex);
+ s.index=priorIndex;
+ s.stocks.forEach(x=>{
+  const old=before.get(String(x.id));if(!old)return;
+  const after=Math.max(.01,Number(x.price)||.01),move=Math.log(after/old.price);
+  if(Math.abs(move)>1e-10)x.pendingOvernightLogReturn=(Number(x.pendingOvernightLogReturn)||0)+move;
+  x.price=old.price;x.prev=old.prev;
+ });
+}
+function recordExtendedSessionQuote(x,phase){
+ const key=phase==='premarket'?'premarketTape':'afterhoursTape';
+ if(!Array.isArray(x[key]))x[key]=[];
+ x[key].push({day:Number(s.day)||1,tick:Number(s.sessionTicks)||0,price:Number(x.price)||.01});
+ if(x[key].length>48)x[key]=x[key].slice(-48);
+}
+function tickTradableExtendedSession(phase){
+ if((Number(s.marketHaltTicks)||0)>0){
+  s.marketHaltTicks=Math.max(0,Number(s.marketHaltTicks)-1);
+  if(!s.marketHaltTicks)s.marketResumePending=true;
+ }else{
+  const marketShock=standardNormalShock()*(.195/Math.sqrt(240*273))*.85;
+  s.index=Math.max(1,Number(s.index)||1)*Math.exp(marketShock+consumeEventPricePath(s,'marketPriceShocks')*.55);
+  s.stocks.forEach(x=>{
+   x.prev=x.price;if(isCompanyPriceFrozen(x))return;
+   if((x.haltTicks||0)>0){x.haltTicks--;if(!x.haltTicks)x.luldResumePending=true;return}
+   ensureCompanyMarketProfile(x);
+   const behavior=ensureStockMarketBehavior(x);
+   const volatility=financeClamp(Number(x.dynamicAnnualVolatility)||Number(x.annualVolatility)||.25,.08,.98);
+   const idio=standardNormalShock()*(volatility/Math.sqrt(240*273))*.90;
+   const eventDrift=consumeEventPricePath(x,'eventPriceShocks')*.65;
+   const momentum=(Number(x.momentumTicks)||0)>0?(Number(x.momentumDirection)||0)*.00014:0;
+   if((Number(x.momentumTicks)||0)>0)x.momentumTicks--;
+   const behaviorDrift=stockMarketPhaseDrift(x,behavior)*.45;
+   const price=Math.max(.01,Number(x.price)||.01);
+   x.price=Math.max(.01,price*Math.exp(Number(x.marketBeta||1)*marketShock+idio+eventDrift+momentum+behaviorDrift+
+    bankMacroSectorDriftPerTick(x.sector)*.35+crisisSectorDriftPerTick(x.sector)*.45));
+   const adv=Math.max(1000,Number(x.avgDailyVolume)||1000),activity=phase==='premarket'?.045:.060;
+   x.extendedHoursVolume=(Number(x.extendedHoursVolume)||0)+Math.max(1,Math.round(adv/273*activity*(.45+Math.random()*.9)));
+   refreshSyntheticOrderBook(x,true);recordExtendedSessionQuote(x,phase);
+  });
+  rollMarketEvent(.12,false);s.marketResumePending=false;
+ }
+ processPendingOrders();
+ if(Number(s.sessionTicks)%4===0)rollCommunityPost();
+ checkMarginAndLiquidate();
+ s.sessionTicks=(Number(s.sessionTicks)||0)+1;
+ const duration=EXTENDED_SESSION_TICKS[phase];
+ if(s.sessionTicks>=duration){
+  if(phase==='premarket')beginRegularSession();
+  else if(phase==='afterhours'){
+   setMarketSession('midnight');
+   pushEvent('午夜结算','macro','市场进入午夜结算窗口',
+    '交易活动暂停。系统汇总当天收盘后的政策、公司公告、海外市场变化和风险指标；未完成的价格影响将保留至下一次盘前价格发现。');
+  }else if(phase==='midnight')setMarketSession('overnight');
+  else if(phase==='overnight'){
+   if(Number(s.weekdayIndex)===4){
+    s.weekendDay=0;setMarketSession('weekend');
+    pushEvent('周末休市','', '周五收盘后进入周末',
+     '周六和周日不进行股票撮合。全球新闻、政策变化和公司公告仍会累积，并在周一盘前反映。');
+   }else beginNextPremarket(false);
+  }else if(phase==='weekend'){
+   if(Number(s.weekendDay)===0){
+    s.weekendDay=1;setMarketSession('weekend');
+    pushEvent('周末休市','', '模拟市场进入周日',
+     '周末第二个自然日继续休市。隔夜事件与宏观风险继续积累，尚未形成新的正常交易日K线。');
+   }else{s.weekendDay=0;beginNextPremarket(true);}
+  }
+ }
+}
+function tickClosedMarketSession(phase){
+ const weekend=phase==='weekend',timeFactor=weekend?1.35:.82;
+ const marketShock=standardNormalShock()*(.195/Math.sqrt(240*273))*timeFactor;
+ s.pendingOvernightIndexLogReturn=(Number(s.pendingOvernightIndexLogReturn)||0)+marketShock;
+ s.stocks.forEach(x=>{
+  if(isCompanyPriceFrozen(x))return;
+  const volatility=financeClamp(Number(x.dynamicAnnualVolatility)||Number(x.annualVolatility)||.25,.08,.98);
+  const idio=standardNormalShock()*(volatility/Math.sqrt(240*273))*timeFactor;
+  const beta=Math.max(.3,Math.min(2.5,Number(x.marketBeta)||1));
+  const macro=bankMacroSectorDriftPerTick(x.sector)*timeFactor;
+  const crisis=crisisSectorDriftPerTick(x.sector)*timeFactor;
+  x.pendingOvernightLogReturn=(Number(x.pendingOvernightLogReturn)||0)+beta*marketShock+idio+macro+crisis;
+ });
+ rollDeferredOffHoursEvents(weekend?.18:.14);
+ if(Number(s.sessionTicks)%12===0)rollCommunityPost();
+ s.sessionTicks=(Number(s.sessionTicks)||0)+1;
+ const duration=EXTENDED_SESSION_TICKS[phase];
+ if(s.sessionTicks>=duration){
+  if(phase==='midnight')setMarketSession('overnight');
+  else if(phase==='overnight'){
+   if(Number(s.weekdayIndex)===4){
+    s.weekendDay=0;setMarketSession('weekend');
+    pushEvent('周末休市','', '周五收盘后进入周末',
+     '周六和周日不进行股票撮合。全球新闻、政策变化和公司公告仍会累积，并在周一盘前反映。');
+   }else beginNextPremarket(false);
+  }else if(phase==='weekend'){
+   if(Number(s.weekendDay)===0){
+    s.weekendDay=1;setMarketSession('weekend');
+    pushEvent('周末休市','', '模拟市场进入周日',
+     '周末第二个自然日继续休市。隔夜事件与宏观风险继续积累，尚未形成新的正常交易日K线。');
+   }else{s.weekendDay=0;beginNextPremarket(true);}
+  }
+ }
+}
+function tickRegularSession(){
+ rollCommunityPost();
+ s.stocks.forEach(x=>{if(!Number.isFinite(Number(x.luldBandTicks)))x.luldBandTicks=0;if(!Number.isFinite(Number(x.luldReferenceTicks)))x.luldReferenceTicks=0;if(!Number.isFinite(Number(x.haltTicks)))x.haltTicks=0;});
+ if(!(Number(s.indexDayOpen)>0))s.indexDayOpen=Math.max(1,Number(s.index)||1);
+ if((s.marketHaltTicks||0)>0){
+  s.marketHaltTicks--;if(!s.marketHaltTicks)s.marketResumePending=true;
+  s.stocks.forEach(x=>{x.prev=x.price});
+ }else{
+  if(!Array.isArray(s.marketDayPath)||s.marketDayPathDay!==Number(s.day)||s.marketDayPath.length!==273)prepareMarketDayPath();
+  const pathIndex=Math.max(0,Math.min(272,Number(s.dayTicks)||0));
+  const marketLogMove=Number(s.marketDayPath[pathIndex])||0;
+  const regime=s.marketRegime&&s.marketRegime.remainingTicks>0?s.marketRegime:null;
+  const regimeDrift=regime?regime.driftPerTick:0;
+  s.index*=Math.exp(marketLogMove+regimeDrift*.8+consumeEventPricePath(s,'marketPriceShocks')+bankMacroMarketDriftPerTick()+crisisMarketDriftPerTick());
+  s.stocks.forEach(x=>{
+   x.prev=x.price;if(isCompanyPriceFrozen(x))return;
+   if((x.haltTicks||0)>0){x.haltTicks--;if(!x.haltTicks)x.luldResumePending=true;return}
+   if(x.luldResumePending){x.luldResumePending=false;x.luldReferencePrice=x.price;x.luldReferenceTicks=4;x.luldBandTicks=0;x.luldBandSide=null;}
+   if((x.luldReferenceTicks||0)>0)x.luldReferenceTicks--;
+   ensureCompanyMarketProfile(x);
+   const behavior=ensureStockMarketBehavior(x);
+   const effectiveAnnualVolatility=financeClamp((Number(x.dynamicAnnualVolatility)||Number(x.annualVolatility)||.25)*stockMarketPhaseVolatilityMultiplier(behavior.phase),.08,1.12);
+   const individualMove=standardNormalShock()*(effectiveAnnualVolatility/Math.sqrt(240*273));
+   const followThrough=(x.momentumTicks||0)>0?(x.momentumDirection||0)*(.00018+Math.random()*.00055):0;
+   if((x.momentumTicks||0)>0)x.momentumTicks--;
+   const fairTarget=Number(x.fin&&x.fin.valuation&&x.fin.valuation.targetPrice);
+   const fundamentalGap=Number.isFinite(fairTarget)&&fairTarget>0?financeClamp(Math.log(fairTarget/x.price)*.0000075,-.00003,.00003):0;
+   const qualityDrift=(investorCompanyQuality(x)-50)/50*.0000009;
+   const fundamentalDrift=fundamentalGap+qualityDrift;
+   const eventDrift=consumeEventPricePath(x,'eventPriceShocks');
+   const participantFlow=simulateMarketParticipants(x);
+   const behaviorDrift=stockMarketPhaseDrift(x,behavior);
+   const priceBeforeTick=Math.max(.01,Number(x.price)||.01);
+   x.price=Math.max(.01,x.price*Math.exp(Number(x.marketBeta||1)*marketLogMove+individualMove+followThrough+fundamentalDrift+regimeDrift+behaviorDrift+eventDrift+participantFlow.flowDrift+bankMacroSectorDriftPerTick(x.sector)+crisisSectorDriftPerTick(x.sector)));
+   const realizedAbsMove=Math.abs(Math.log(Math.max(.01,x.price)/priceBeforeTick));
+   const expectedTickSigma=Math.max(.00015,effectiveAnnualVolatility/Math.sqrt(252*273));
+   const shockRatio=realizedAbsMove/expectedTickSigma;
+   const priceActivity=financeClamp(.84+Math.max(0,shockRatio-.70)*.30,.78,3.35);
+   const sessionTrend=Math.abs(Math.log(Math.max(.01,x.price)/Math.max(.01,Number(x.dayOpen)||priceBeforeTick)));
+   const trendActivity=1+Math.min(.18,sessionTrend*.75);
+   const flowActivity=1+Math.min(.16,Math.abs(Number(x.marketFlowPressure)||0)*.16);
+   const eventActivity=consumeCompanyVolumePulse(x);
+   const behaviorActivity=stockMarketPhaseVolumeMultiplier(behavior.phase);
+   const tradedShares=Math.max(1,Math.round(participantFlow.volume*priceActivity*trendActivity*flowActivity*eventActivity*behaviorActivity));
+   x.marketParticipantVolume=(Number(x.marketParticipantVolume)||0)+tradedShares;
+   x.volumeToday=(Number(x.volumeToday)||0)+tradedShares;
+   refreshSyntheticOrderBook(x,true);
+  });
+  if(regime){
+   regime.remainingTicks--;
+   if(regime.remainingTicks<=0){
+    const ended=regime.type;s.marketRegime=null;
+    pushEvent('市场周期','',ended==='bull'?'牛市阶段结束':'熊市阶段结束','本轮市场趋势阶段结束，行情重新回到常态随机波动。');
+   }
+  }
+  rollMarketEvent();s.marketResumePending=false;
+ }
+ s.stocks.forEach(x=>{
+  ensureDayFlowHistory(x);
+  const close=Number(x.price)||Number(x.dayOpen)||.01;
+  const cumulativeVolume=Math.max(0,Number(x.volumeToday)||0);
+  const tickVolume=Math.max(0,cumulativeVolume-(Number(x.lastChartVolumeTotal)||0));
+  x.lastChartVolumeTotal=cumulativeVolume;
+  const priorVolume=x.dayVolumeHistory.reduce((sum,v)=>sum+Math.max(0,Number(v)||0),0);
+  const priorVWAP=Number(x.dayVwapHistory[x.dayVwapHistory.length-1])||Number(x.dayOpen)||close;
+  const nextVWAP=tickVolume>0?(priorVWAP*priorVolume+close*tickVolume)/Math.max(1,priorVolume+tickVolume):priorVWAP;
+  x.dayHistory.push(close);x.dayVolumeHistory.push(tickVolume);x.dayVwapHistory.push(nextVWAP);
+  recordDailyKlineTick(x,close,tickVolume);recordIntradaySessionQuote(x,close);
+  if(x.dayHistory.length>274)x.dayHistory.shift();
+  if(x.dayVolumeHistory.length>274)x.dayVolumeHistory.shift();
+  if(x.dayVwapHistory.length>274)x.dayVwapHistory.shift();
+  x.history.push(x.price);if(x.history.length>120)x.history.shift();
+ });
+ enforceDailyMarketControls();processPendingOrders();checkMarginAndLiquidate();
+ s.dayTicks=(Number(s.dayTicks)||0)+1;
+ if(s.dayTicks>=273)finishRegularSession();
+}
+function tick(){
+ const phase=s.sessionPhase||'regular';
+ if(phase==='regular')tickRegularSession();
+ else if(phase==='premarket'||phase==='afterhours')tickTradableExtendedSession(phase);
+ else tickClosedMarketSession(phase);
+ save();render();
+}
 function ensureBankSystem(){
  const defaults={policyRate:4.25,targetInflation:2,inflation:2.4,gdpGrowth:2.1,unemployment:5.2,creditSpread:.9,bankStress:7,productivityIndex:100,educationIndex:100,healthIndex:100,infrastructureIndex:100,livingStandardIndex:100,socialDevelopment:100,marketConfidence:65,publicDebtRatio:98,supplyChainPressure:12,healthSystemPressure:5,energyPriceIndex:100,foodPriceIndex:100,realIncomeIndex:100,industrialProductionIndex:100,fiscalImpulse:0,crisisCreditPremium:0,recessionSignalDays:0,recoverySignalDays:0,industrialProductionMomentum:0,realIncomeMomentum:0,cycle:'moderate',lastPolicyChangeDay:0,lastSocialUpdateDay:0,lastEconomicDay:0};
  s.economy=Object.assign(defaults,s.economy||{});
