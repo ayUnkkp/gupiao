@@ -291,41 +291,34 @@ html{scroll-behavior:auto}
         <div class="detail-market-strip"><span id="detailIndexLine">市场指数 —</span><span id="detailDividendLine">分红记录 —</span></div>
         <div class="detail-data-note">行情为本地模拟数据；52 周区间的初始化历史可能包含系统生成的参考曲线。</div>
       </section>
-      <div class="chart-card detail-main-chart">
-        <div class="chart-title"><span id="lineChartTitle">价格走势 · 当天</span><span class="small muted" id="lineChartHint"></span></div>
-        <div class="chart-range-tabs">
-          <button class="btn" data-range="day" onclick="setChartRange('day')">当天</button>
-          <button class="btn" data-range="3d" onclick="setChartRange('3d')">3天</button>
-          <button class="btn" data-range="week" onclick="setChartRange('week')">一周</button>
-          <button class="btn" data-range="month" onclick="setChartRange('month')">一个月</button>
-          <button class="btn" data-range="year" onclick="setChartRange('year')">一年</button>
-          <button class="btn" data-range="all" onclick="setChartRange('all')">历史</button>
+      <div class="chart-card detail-main-chart market-chart-shell">
+        <div class="market-chart-toolbar" role="group" aria-label="行情图表周期">
+          <button type="button" class="btn active" data-market-view="intraday" onclick="setMarketChartView('intraday')">1D</button>
+          <button type="button" class="btn" data-market-view="5d" onclick="setMarketChartView('5d')">5日</button>
+          <button type="button" class="btn" data-market-view="day" onclick="setMarketChartView('day')">日K</button>
+          <button type="button" class="btn" data-market-view="week" onclick="setMarketChartView('week')">周K</button>
+          <button type="button" class="btn" data-market-view="month" onclick="setMarketChartView('month')">月K</button>
+          <button type="button" class="btn" data-market-view="quarter" onclick="setMarketChartView('quarter')">季K</button>
+          <button type="button" class="btn" data-market-view="year" onclick="setMarketChartView('year')">年K</button>
         </div>
-        <div id="lineChart"></div><div id="intradayVolumeChart"></div><div class="chart-legend" id="lineChartLegend"></div>
+        <div id="lineChartPanel">
+          <div class="market-chart-caption"><b id="lineChartTitle">价格走势 · 盘中</b><span id="lineChartHint" class="small muted"></span></div>
+          <div id="lineChart"></div>
+          <div id="intradayVolumeChart"></div>
+          <div class="chart-legend" id="lineChartLegend"></div>
+        </div>
+        <div id="klinePanel" style="display:none">
+          <div class="market-chart-caption"><b>K线走势</b><span class="small muted" id="klineHint">周K · 最多 60 根</span></div>
+          <div id="klineMaLegend" class="kline-ma-legend"></div>
+          <div id="candleChart"></div>
+          <div class="kline-volume-title"><b>成交量 VOL</b><span id="klineVolumeTotal">—</span></div>
+          <div id="klineVolumeChart"></div>
+          <div class="chart-legend" id="klineLegend">红色空心：收涨 · 绿色实心：收跌 · 均线按所选周期计算。</div>
+        </div>
       </div>
       <div class="chart-card">
         <div class="chart-title"><span>公司经营与财务</span><span class="small muted">自动结算 · 季度财报</span></div>
         <div id="companyFinancePanel"><div class="muted small">正在读取企业财务账本…</div></div>
-      </div>
-      <div class="chart-card kline-card">
-        <div class="chart-title"><span>K 线图</span><span class="small muted" id="klineHint">周K · OHLC + 成交量</span></div>
-        <div class="kline-period-tabs" role="group" aria-label="K线周期">
-          <button type="button" class="btn" data-kline-period="day" onclick="setKlinePeriod('day')">日K</button>
-          <button type="button" class="btn active" data-kline-period="week" onclick="setKlinePeriod('week')">周K</button>
-          <button type="button" class="btn" data-kline-period="month" onclick="setKlinePeriod('month')">月K</button>
-          <button type="button" class="btn" data-kline-period="quarter" onclick="setKlinePeriod('quarter')">季K</button>
-          <button type="button" class="btn" data-kline-period="year" onclick="setKlinePeriod('year')">年K</button>
-        </div>
-        <div class="kline-range-tabs" role="group" aria-label="显示K线根数">
-          <button type="button" class="btn" data-kline-limit="30" onclick="setKlineLimit(30)">30根</button>
-          <button type="button" class="btn active" data-kline-limit="60" onclick="setKlineLimit(60)">60根</button>
-          <button type="button" class="btn" data-kline-limit="120" onclick="setKlineLimit(120)">120根</button>
-        </div>
-        <div id="klineMaLegend" class="kline-ma-legend"></div>
-        <div id="candleChart"></div>
-        <div class="kline-volume-title"><b>成交量 VOL</b><span id="klineVolumeTotal">—</span></div>
-        <div id="klineVolumeChart"></div>
-        <div class="chart-legend" id="klineLegend">红色空心：收涨 · 绿色实心：收跌 · 均线按所选周期计算。</div>
       </div>
       <div class="chart-card stock-news-card">
         <div class="chart-title"><span>公司与行业新闻</span><span class="small muted" id="stockNewsScope">公司公告 · 所属板块动态</span></div>
@@ -407,7 +400,7 @@ s.dividendIncomeTotal=Number(s.dividendIncomeTotal)||0;
 const knownTickers=new Set(s.stocks.map(x=>x.ticker));
 seed.forEach(v=>{if(!knownTickers.has(v[1])){const id=s.stocks.reduce((m,x)=>Math.max(m,Number(x.id)||0),-1)+1;s.stocks.push({id,name:v[0],ticker:v[1],sector:v[2],price:v[3],prev:v[3],dayOpen:v[3],history:[v[3]],dayHistory:[v[3]],news:[],posts:[]});knownTickers.add(v[1]);}});
 s.stocks.forEach(x=>{ensureCompanyCorporate(x);ensureCompanyFinance(x);ensureCompanyMarketProfile(x);ensureCompanyValuation(x);initStockChart(x);if(!Number.isFinite(x.dayOpen))x.dayOpen=x.price;if(!Array.isArray(x.dayHistory))x.dayHistory=[Number(x.dayOpen)||Number(x.price)||.01];ensureLongHistory(x);ensureIntradaySessions(x);ensureDayFlowHistory(x);if(Array.isArray(x.longHistory)&&x.longHistory.length>1500)x.longHistory=x.longHistory.slice(-1500);if(Array.isArray(x.dailyHistory)&&x.dailyHistory.length>1500)x.dailyHistory=x.dailyHistory.slice(-1500);if(!Array.isArray(x.news))x.news=[];x.news=x.news.filter(n=>!['macro','extreme','black'].includes(n.kind));if(!Array.isArray(x.posts)||!x.posts.length)x.posts=createStarterPosts(x);else migrateBlandStarterPosts(x);});
-let chosen=0,side='buy',detailOpen=false,chartRange='day',klinePeriod='week',klineLimit=60;let orderDraft=Object.assign({type:'market',limitPrice:'',stopPrice:'',trailValue:2,trailUnit:'percent'},s.orderDraft||{}),activeOrderExecutionType=null;s.shortHold=s.shortHold||{};s.marginHold=s.marginHold||{};s.hold=s.hold||{};s.trades=s.trades||[];s.marginInterestAccrued=Number(s.marginInterestAccrued)||0;s.bankrupt=!!s.bankrupt;s.marketRegime=s.marketRegime||null;if(!Array.isArray(s.marketNews))s.marketNews=[];if(!Array.isArray(s.sectorNews))s.sectorNews=[];if(!Array.isArray(s.pendingOrders))s.pendingOrders=[];if(!Array.isArray(s.orderHistory))s.orderHistory=[];s.nextOrderId=Math.max(1,Number(s.nextOrderId)||1);const $=id=>document.getElementById(id),fmt=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),fee=n=>Math.max(1,n*.0008);
+let chosen=0,side='buy',detailOpen=false,chartRange='day',klinePeriod='week',klineLimit=60,marketChartView='intraday';let orderDraft=Object.assign({type:'market',limitPrice:'',stopPrice:'',trailValue:2,trailUnit:'percent'},s.orderDraft||{}),activeOrderExecutionType=null;s.shortHold=s.shortHold||{};s.marginHold=s.marginHold||{};s.hold=s.hold||{};s.trades=s.trades||[];s.marginInterestAccrued=Number(s.marginInterestAccrued)||0;s.bankrupt=!!s.bankrupt;s.marketRegime=s.marketRegime||null;if(!Array.isArray(s.marketNews))s.marketNews=[];if(!Array.isArray(s.sectorNews))s.sectorNews=[];if(!Array.isArray(s.pendingOrders))s.pendingOrders=[];if(!Array.isArray(s.orderHistory))s.orderHistory=[];s.nextOrderId=Math.max(1,Number(s.nextOrderId)||1);const $=id=>document.getElementById(id),fmt=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),fee=n=>Math.max(1,n*.0008);
 function save(){
  const persist=()=>localStorage.setItem('marketSim',JSON.stringify(s));
  try{persist();return}
@@ -1283,7 +1276,7 @@ function validChartPrices(values){return (Array.isArray(values)?values:[]).map(N
 
 function ensureDailyKlineHistory(x){
  if(!Array.isArray(x.dailyKlines))x.dailyKlines=[];
- if(Number(x.dailyKlineVersion)!==1){
+ if(Number(x.dailyKlineVersion)!==2){
   const ipo=isIndependentIPO(x);
   const source=(ipo?(Array.isArray(x.dailyHistory)?x.dailyHistory:[]):(Array.isArray(x.longHistory)?x.longHistory:[])).map(Number).filter(v=>Number.isFinite(v)&&v>0);
   const actualCount=ipo?source.length:Math.min(source.length,(Array.isArray(x.dailyHistory)?x.dailyHistory.length:0));
@@ -1294,7 +1287,7 @@ function ensureDailyKlineHistory(x){
    const wick=reference?Math.max(close*.0012,delta*.22+close*(.0008+(seed%13)*.00016)):0;
    const estimatedVolume=reference?Math.max(1,Math.round(adv*(.58+(seed%43)/55))):0;
    return {
-    day:Math.max(1,(Number(s.day)||1)-source.length+i),
+    day:(Number(s.day)||1)-source.length+i,
     open:Math.max(.01,open),
     high:reference?Math.max(open,close)+wick:Math.max(open,close),
     low:reference?Math.max(.01,Math.min(open,close)-wick):Math.max(.01,Math.min(open,close)),
@@ -1302,7 +1295,7 @@ function ensureDailyKlineHistory(x){
     closeOnly:!reference,source:reference?'reference':'close-only'
    };
   }).slice(-1500);
-  x.dailyKlineVersion=1;
+  x.dailyKlineVersion=2;
  }
  return x.dailyKlines;
 }
@@ -1349,22 +1342,30 @@ function finalizeDailyKline(x,dayNumber){
  x.currentDailyKline=null;
 }
 function aggregateKlineBars(dailyBars,periodDays){
+ const sorted=(Array.isArray(dailyBars)?dailyBars:[]).slice().sort((a,b)=>(Number(a.day)||0)-(Number(b.day)||0));
+ const buckets=new Map();
+ sorted.forEach(bar=>{
+  const day=Number(bar.day)||0,key=Math.floor((day-1)/periodDays);
+  if(!buckets.has(key))buckets.set(key,[]);
+  buckets.get(key).push(bar);
+ });
  const out=[];
- for(let i=0;i<dailyBars.length;i+=periodDays){
-  const group=dailyBars.slice(i,i+periodDays);if(!group.length)continue;
+ [...buckets.entries()].sort((a,b)=>a[0]-b[0]).forEach(([bucket,group])=>{
+  if(!group.length)return;
   const first=group[0],last=group[group.length-1];
   out.push({
-   dayStart:Number(first.day)||0,dayEnd:Number(last.day)||0,
+   periodIndex:bucket,dayStart:Number(first.day)||0,dayEnd:Number(last.day)||0,
    open:Number(first.open)||Number(first.close)||.01,
    high:Math.max(...group.map(v=>Number(v.high)||Number(v.close)||.01)),
    low:Math.min(...group.map(v=>Number(v.low)||Number(v.close)||.01)),
    close:Number(last.close)||.01,
    volume:group.reduce((sum,v)=>sum+(v.volumeKnown?Math.max(0,Number(v.volume)||0):0),0),
-   volumeKnown:group.some(v=>v.volumeKnown),volumeEstimated:group.some(v=>v.volumeEstimated),
+   volumeKnown:group.some(v=>v.volumeKnown),
+   volumeEstimated:group.some(v=>v.volumeEstimated),
    volumePartial:group.some(v=>v.volumeKnown)&&!group.every(v=>v.volumeKnown),
    closeOnly:group.every(v=>v.closeOnly),sessions:group.length
   });
- }
+ });
  return out;
 }
 function prepareKlineView(x){
@@ -1384,12 +1385,12 @@ function klineX(index,view,w,padL,padR){
  const step=(w-padL-padR)/view.capacity;return padL+(view.offset+index+.5)*step;
 }
 function candleChartSvg(view){
- const a=view.bars,w=780,h=330,padL=54,padR=8,padT=18,padB=36;
+ const a=view.bars,w=780,h=410,padL=58,padR=8,padT=18,padB=36;
  if(!a.length)return '<div class="muted small" style="padding:24px 4px">上市后的 K 线数据正在积累。</div>';
  const min=Math.min(...a.map(v=>Number(v.low)||v.close)),max=Math.max(...a.map(v=>Number(v.high)||v.close)),extra=Math.max((max-min)*.10,max*.0015),lo=Math.max(.01,min-extra),hi=max+extra,span=hi-lo||1;
  const x=i=>klineX(i,view,w,padL,padR),y=v=>h-padB-(Math.max(lo,Math.min(hi,Number(v)||lo))-lo)/span*(h-padT-padB);
  const grid=[0,1,2,3,4].map(i=>{const gy=padT+i*(h-padT-padB)/4,val=hi-i*span/4;return '<line x1="'+padL+'" y1="'+gy+'" x2="'+(w-padR)+'" y2="'+gy+'" stroke="#e8edf1" stroke-width="1"/><text x="2" y="'+(gy+4)+'" class="chart-axis kline-axis">'+fmt(val)+'</text>'}).join('');
- const step=(w-padL-padR)/view.capacity,bw=Math.max(2.2,Math.min(11,step*.56));
+ const step=(w-padL-padR)/view.capacity,bw=Math.max(4,Math.min(14,step*.66));
  const candles=a.map((bar,i)=>{
   const cx=x(i),open=Number(bar.open)||bar.close,close=Number(bar.close)||open,high=Number(bar.high)||Math.max(open,close),low=Number(bar.low)||Math.min(open,close),up=close>=open,color=up?'#d84d59':'#159568';
   const bodyTop=y(Math.max(open,close)),bodyBottom=y(Math.min(open,close)),bodyH=Math.max(2,bodyBottom-bodyTop);
@@ -1398,15 +1399,16 @@ function candleChartSvg(view){
  }).join('');
  const maSpecs=[{n:5,c:'#e6a23c',label:'MA5'},{n:10,c:'#3389d6',label:'MA10'},{n:20,c:'#d56aa5',label:'MA20'},{n:60,c:'#42a8b8',label:'MA60'}];
  const maPaths=maSpecs.map(spec=>{const vals=klineMa(a,spec.n),points=[];vals.forEach((v,i)=>{if(v!==null)points.push((points.length?'L':'M')+x(i).toFixed(2)+' '+y(v).toFixed(2))});return points.length>1?'<path d="'+points.join(' ')+'" fill="none" stroke="'+spec.c+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>':''}).join('');
- const labels=[];for(let q=0;q<5;q++){const idx=Math.min(a.length-1,Math.max(0,Math.round((a.length-1)*q/4))),bar=a[idx];if(!labels.some(v=>v.idx===idx))labels.push({idx,lab:'D'+bar.dayEnd})}
+ const periodName={day:'日',week:'周',month:'月',quarter:'季',year:'年'}[klinePeriod]||'日';
+ const labels=[];for(let q=0;q<5;q++){const idx=Math.min(a.length-1,Math.max(0,Math.round((a.length-1)*q/4))),bar=a[idx];if(!labels.some(v=>v.idx===idx)){const ago=Math.max(0,(Number(s.day)||1)-(Number(bar.dayEnd)||0));const units=Math.floor(ago/Math.max(1,view.periodDays));const label=units===0?'当前':periodName+units+'前';labels.push({idx,lab:label})}}
  const ticks=labels.map(v=>'<text x="'+x(v.idx).toFixed(2)+'" y="'+(h-10)+'" text-anchor="middle" class="chart-axis kline-axis">'+v.lab+'</text>').join('');
  const blank=view.ipo&&view.offset>0?'<rect x="'+padL+'" y="'+padT+'" width="'+Math.max(0,x(0)-step/2-padL)+'" height="'+(h-padT-padB)+'" fill="#f1f3f5"/><text x="'+(padL+(x(0)-step/2-padL)/2)+'" y="'+(padT+22)+'" text-anchor="middle" fill="#8b949e" font-size="12">上市前 · 无K线</text><line x1="'+(x(0)-step/2)+'" y1="'+padT+'" x2="'+(x(0)-step/2)+'" y2="'+(h-padB)+'" stroke="#9aa3ad" stroke-dasharray="4 4"/>' : '';
  return '<svg class="chart-svg kline-svg" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="蜡烛K线图，包含OHLC和移动平均线">'+blank+grid+candles+maPaths+ticks+'</svg>';
 }
 function klineVolumeSvg(view){
- const a=view.bars,w=780,h=126,padL=54,padR=8,padT=8,padB=20;
+ const a=view.bars,w=780,h=150,padL=58,padR=8,padT=8,padB=22;
  if(!a.length)return '';
- const known=a.map(v=>v.volumeKnown?Math.max(0,Number(v.volume)||0):0),max=Math.max(1,...known),step=(w-padL-padR)/view.capacity,bw=Math.max(2.2,Math.min(11,step*.56));
+ const known=a.map(v=>v.volumeKnown?Math.max(0,Number(v.volume)||0):0),max=Math.max(1,...known),step=(w-padL-padR)/view.capacity,bw=Math.max(4,Math.min(14,step*.66));
  const bars=a.map((bar,i)=>{
   if(!bar.volumeKnown||!(Number(bar.volume)>0))return '';
   const cx=padL+(view.offset+i+.5)*step,bh=Math.max(1,(bar.volume/max)*(h-padT-padB)),up=bar.close>=bar.open,color=up?'#d84d59':'#159568';
@@ -1423,10 +1425,16 @@ function renderKlineChart(x){
  $('klineMaLegend').innerHTML=maSpecs.map(v=>{const values=klineMa(view.bars,v.n),last=values[values.length-1];return '<span class="kline-ma-item" style="color:'+v.c+'">'+v.label+' '+(last===null||last===undefined?'—':fmt(last))+'</span>'}).join('');
  $('klineHint').textContent=(klinePeriod==='day'?'日K':klinePeriod==='week'?'周K':klinePeriod==='month'?'月K':klinePeriod==='quarter'?'季K':'年K')+' · '+view.bars.length+' 根';
  $('klineLegend').textContent=view.ipo?'仅显示上市后OHLC；上市前留白。'+(view.unknownVolume?'旧日成交量未保存，新积累的数据会显示VOL。':''):'红色空心=收涨 · 绿色实心=收跌 · 均线按所选周期计算。'+(view.reference?'早期参考OHLC/VOL为系统估算，后续为逐笔模拟数据。':'');
- document.querySelectorAll('[data-kline-period]').forEach(el=>el.classList.toggle('active',el.dataset.klinePeriod===klinePeriod));
- document.querySelectorAll('[data-kline-limit]').forEach(el=>el.classList.toggle('active',Number(el.dataset.klineLimit)===klineLimit));
+ document.querySelectorAll('[data-market-view]').forEach(el=>el.classList.toggle('active',el.dataset.marketView===marketChartView));
 }
-function setKlinePeriod(period){if(!['day','week','month','quarter','year'].includes(period))return;klinePeriod=period;const x=s.stocks[chosen];if(x)renderKlineChart(x)}
+function setKlinePeriod(period){if(!['day','week','month','quarter','year'].includes(period))return;klinePeriod=period;marketChartView=period;const x=s.stocks[chosen];if(x)updateDetail()}
+function setMarketChartView(view){
+ if(view==='intraday'){marketChartView='intraday';chartRange='day'}
+ else if(view==='5d'){marketChartView='5d';chartRange='5d'}
+ else if(['day','week','month','quarter','year'].includes(view)){marketChartView=view;klinePeriod=view}
+ else return;
+ updateDetail();
+}
 function setKlineLimit(limit){klineLimit=[30,60,120].includes(Number(limit))?Number(limit):60;const x=s.stocks[chosen];if(x)renderKlineChart(x)}
 
 function ensureLongHistory(x){
