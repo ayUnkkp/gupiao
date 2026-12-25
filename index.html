@@ -87,7 +87,7 @@ const financeSectorProfiles={
 let s=JSON.parse(localStorage.marketSim||'null')||{cash:100000,stocks:seed.map((x,i)=>({id:i,name:x[0],ticker:x[1],sector:x[2],price:x[3],prev:x[3],history:[x[3]]})),hold:{},trades:[],news:[],index:1000,day:1};
 const knownTickers=new Set(s.stocks.map(x=>x.ticker));
 seed.forEach(v=>{if(!knownTickers.has(v[1])){const id=s.stocks.reduce((m,x)=>Math.max(m,Number(x.id)||0),-1)+1;s.stocks.push({id,name:v[0],ticker:v[1],sector:v[2],price:v[3],prev:v[3],dayOpen:v[3],history:[v[3]],dayHistory:[v[3]],news:[],posts:[]});knownTickers.add(v[1]);}});
-s.stocks.forEach(x=>{ensureCompanyFinance(x);ensureCompanyValuation(x);initStockChart(x);if(!Number.isFinite(x.dayOpen))x.dayOpen=x.price;if(!Array.isArray(x.dayHistory))x.dayHistory=Array.from({length:Math.min(273,Math.max(0,s.dayTicks||0))+1},()=>x.price);ensureLongHistory(x);if(!Array.isArray(x.news))x.news=[];x.news=x.news.filter(n=>!['macro','extreme','black'].includes(n.kind));if(!Array.isArray(x.posts)||!x.posts.length)x.posts=createStarterPosts(x);});
+s.stocks.forEach(x=>{ensureCompanyCorporate(x);ensureCompanyFinance(x);ensureCompanyValuation(x);initStockChart(x);if(!Number.isFinite(x.dayOpen))x.dayOpen=x.price;if(!Array.isArray(x.dayHistory))x.dayHistory=Array.from({length:Math.min(273,Math.max(0,s.dayTicks||0))+1},()=>x.price);ensureLongHistory(x);if(!Array.isArray(x.news))x.news=[];x.news=x.news.filter(n=>!['macro','extreme','black'].includes(n.kind));if(!Array.isArray(x.posts)||!x.posts.length)x.posts=createStarterPosts(x);});
 let chosen=0,side='buy',detailOpen=false,chartRange='day';s.shortHold=s.shortHold||{};s.marginHold=s.marginHold||{};s.hold=s.hold||{};s.trades=s.trades||[];s.marginInterestAccrued=Number(s.marginInterestAccrued)||0;s.bankrupt=!!s.bankrupt;s.marketRegime=s.marketRegime||null;if(!Array.isArray(s.marketNews))s.marketNews=[];const $=id=>document.getElementById(id),fmt=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),fee=n=>Math.max(1,n*.0008);
 function save(){localStorage.marketSim=JSON.stringify(s)}
 function totalMarginDebt(){
@@ -294,13 +294,13 @@ function ensureCompanyValuation(x){
  const b=f.balance||{},annualRevenue=Math.max(1,Number(f.annualRevenue)||1);
  f.valuation={
   version:1,
-  anchorPrice:Math.max(.5,Number(x.price)||.5),
+  anchorPrice:Math.max(.01,Number(x.price)||.01),
   baseAnnualRevenue:annualRevenue,
   baseNetMargin:expectedCompanyNetMargin(x),
   baseGrowthRate:Number(f.growthRate)||0,
   baseDebtRatio:Math.max(0,(Number(b.debt)||0)/annualRevenue),
   baseCashRatio:Math.max(0,(Number(b.cash)||0)/annualRevenue),
-  targetPrice:Math.max(.5,Number(x.price)||.5),
+  targetPrice:Math.max(.01,Number(x.price)||.5),
   lastUpdatedDay:Math.max(1,Number(s.day)||1),
   annualizedRevenue:annualRevenue,
   annualizedNetIncome:annualRevenue*expectedCompanyNetMargin(x),
@@ -326,7 +326,7 @@ function refreshCompanyValuation(x,dayNumber){
  const leverageFactor=financeClamp(1-Math.max(0,debtRatio-v.baseDebtRatio)*.48+Math.max(0,v.baseDebtRatio-debtRatio)*.15,.72,1.12);
  const liquidityFactor=financeClamp(1+(cashRatio-v.baseCashRatio)*.12,.90,1.10);
  const ratio=financeClamp(revenueFactor*marginFactor*growthFactor*demandFactor*leverageFactor*liquidityFactor,.30,3.20);
- v.targetPrice=Math.max(.5,v.anchorPrice*ratio);
+ v.targetPrice=Math.max(.01,v.anchorPrice*ratio);
  v.annualizedRevenue=annualRevenue;
  v.annualizedNetIncome=trailingIncome;
  v.profitMargin=actualMargin;
@@ -393,7 +393,8 @@ function settleCompanyFinanceDay(x,dayNumber){
  f.lastDaily={day:dayNumber,revenue,netIncome,operatingCashFlow,cash:b.cash,debt:b.debt,employees:f.employees};
  const balanceError=b.assets-b.liabilities-b.equity;
  f.lastBalanceCheck=b.equity-(previousEquity+netIncome);
- if(b.cash<0||b.equity<0)f.distressDays++;else f.distressDays=Math.max(0,f.distressDays-1);
+ const creditStress=b.cash<dailyRevenueBase*5&&b.debt>=creditLimit*.95;
+ if(b.cash<0||b.equity<0||creditStress)f.distressDays++;else f.distressDays=Math.max(0,f.distressDays-1);
  f.journal.unshift({day:dayNumber,revenue,cogs,payroll,research,sga,interest,tax,capex,netIncome,oneOffExpenses:oneOffExpense,cash:b.cash,debt:b.debt});
  if(f.journal.length>90)f.journal.length=90;
  if(f.daysSettled>=f.nextQuarterAt){
@@ -423,7 +424,8 @@ function settleCompanyFinanceDay(x,dayNumber){
 }
 function settleBusinessDay(dayNumber){
  let settled=0,errors=0;
- s.stocks.forEach(x=>{if(settleCompanyFinanceDay(x,dayNumber)){settled++}else if(x.fin&&x.fin.lastBalanceCheck!==undefined&&Math.abs(x.fin.lastBalanceCheck)>=.01){errors++}refreshCompanyValuation(x,dayNumber)});
+ s.stocks.forEach(x=>{if(ensureCompanyCorporate(x).status==='liquidated'){settled++;return}if(settleCompanyFinanceDay(x,dayNumber)){settled++}else if(x.fin&&x.fin.lastBalanceCheck!==undefined&&Math.abs(x.fin.lastBalanceCheck)>=.01){errors++}refreshCompanyValuation(x,dayNumber)});
+ processCompanyCorporateActions(dayNumber);
  s.financeAudit={lastDay:dayNumber,companies:settled,balanceErrors:errors};
 }
 function renderCompanyFinance(x){
@@ -446,7 +448,7 @@ function renderCompanyFinance(x){
  '<div class="small muted" style="margin-top:6px">资产负债核对误差：'+currency(f.lastBalanceCheck||0)+' · 本地模拟财务数据</div>'+
  '<div class="finance-grid" style="margin-top:10px">'+
   '<div class="finance-metric"><span>基本面参考价</span><b>'+currency((f.valuation&&f.valuation.targetPrice)||x.price)+'</b></div>'+
-  '<div class="finance-metric"><span>市价相对估值</span><b class="'+(((x.price/Math.max(.5,(f.valuation&&f.valuation.targetPrice)||x.price)-1)*100)>2?'red':(((x.price/Math.max(.5,(f.valuation&&f.valuation.targetPrice)||x.price)-1)*100)<-2?'green':'muted'))+'">'+(((x.price/Math.max(.5,(f.valuation&&f.valuation.targetPrice)||x.price)-1)*100)>=0?'溢价 ':'折价 ')+Math.abs((x.price/Math.max(.5,(f.valuation&&f.valuation.targetPrice)||x.price)-1)*100).toFixed(1)+'%</b></div>'+
+  '<div class="finance-metric"><span>市价相对估值</span><b class="'+(((x.price/Math.max(.01,(f.valuation&&f.valuation.targetPrice)||x.price)-1)*100)>2?'red':(((x.price/Math.max(.01,(f.valuation&&f.valuation.targetPrice)||x.price)-1)*100)<-2?'green':'muted'))+'">'+(((x.price/Math.max(.01,(f.valuation&&f.valuation.targetPrice)||x.price)-1)*100)>=0?'溢价 ':'折价 ')+Math.abs((x.price/Math.max(.01,(f.valuation&&f.valuation.targetPrice)||x.price)-1)*100).toFixed(1)+'%</b></div>'+
  '</div><div class="small muted" style="margin-top:6px">估值根据模拟收入、利润率、增长、现金与债务计算；每个模拟日更新，市场价格逐步向参考价靠拢。该数值仅用于模拟器，不代表真实证券估值。</div>'+
  '<div class="small muted" style="margin-top:8px">当前经营影响：'+(activeLabels.length?activeLabels.join('、'):'暂无持续中的经营冲击')+'；一次性经营费用待结算 '+currency(f.pendingOneOffExpenses||0)+'</div>';
 }
@@ -639,6 +641,9 @@ function pick(i){
 }
 function trade(){
  const x=s.stocks[chosen],q=Math.floor(+$('qty').value),h=s.hold[x.id]||{q:0,avg:0},sh=s.shortHold[x.id]||{q:0,avg:0};
+ const corporate=ensureCompanyCorporate(x);
+ if(corporate.status==='restructuring')return alert('该公司正在进行破产保护与债务重整，股票暂时停牌。');
+ if(corporate.status==='liquidated')return alert('该公司已完成清算，普通股已注销，不能继续交易。');
  const gross=q*x.price,f=fee(gross),leverage=Math.max(1,Math.min(10,Number($('leverage').value)||1));
  const availableCash=portfolioSnapshot().availableCash;
  if(s.bankrupt)return alert('账户已破产，交易权限已冻结。');
@@ -782,6 +787,130 @@ function classifyMacroSeverity(e){
 function eventSeverityLabel(tier){
  return ({routine:'日常事件',sporadic:'偶发事件',major:'重大事件',windfall:'主题性机会',policy:'政策性冲击',historical:'历史级冲击'})[tier]||'市场动态';
 }
+function ensureCompanyCorporate(x){
+ if(!x.corporate||typeof x.corporate!=='object')x.corporate={};
+ const c=x.corporate;
+ if(!['listed','deficiency','otc','restructuring','liquidated'].includes(c.status))c.status='listed';
+ ['belowOneDays','aboveOneDays','highPriceDays','forwardSplits','reverseSplits','reverseSplitCumulativeRatio','reorgCount','stressStartDay','noticeDay','cureDeadlineDay','resolutionDay','lastSplitDay','lastReverseSplitDay','lastReverseReviewDay','lastHighReviewDay','lastReorgDay'].forEach(k=>{if(!Number.isFinite(Number(c[k])))c[k]=k==='reverseSplitCumulativeRatio'?1:(k.includes('Day')?-99999:0)});
+ if(!Array.isArray(c.history))c.history=[];
+ return c;
+}
+function isCompanyPriceFrozen(x){const c=ensureCompanyCorporate(x);return c.status==='restructuring'||c.status==='liquidated'}
+function companyCorporateLabel(x){
+ const c=ensureCompanyCorporate(x);
+ if(c.status==='deficiency')return '低价合规整改 · 剩余 '+Math.max(0,c.cureDeadlineDay-(Number(s.day)||1))+' 日';
+ if(c.status==='otc')return 'OTC 场外交易';
+ if(c.status==='restructuring')return '破产保护 · 暂停交易';
+ if(c.status==='liquidated')return '清算完成 · 股票已注销';
+ return '';
+}
+function recordCorporateEvent(x,level,kind,title,detail,sentiment){
+ const c=ensureCompanyCorporate(x);c.history.unshift({day:Number(s.day)||1,title,status:c.status});if(c.history.length>40)c.history.length=40;
+ pushStockNews(x,level,kind,title,detail,sentiment||'中性消息');
+}
+function applyCorporateSplit(x,ratio,direction,dayNumber){
+ if(!x||!Number.isFinite(ratio)||ratio<=1||isCompanyPriceFrozen(x))return false;
+ ensureCompanyFinance(x);
+ const reverse=direction==='reverse',shareMultiplier=reverse?1/ratio:ratio,priceMultiplier=1/shareMultiplier;
+ const oldPrice=Number(x.price)||0,newPrice=Math.max(.01,oldPrice*priceMultiplier);
+ const scaleSeries=arr=>{if(Array.isArray(arr))for(let i=0;i<arr.length;i++)if(Number.isFinite(Number(arr[i])))arr[i]=Number(arr[i])*priceMultiplier;};
+ ['history','longHistory','dailyHistory','dayHistory'].forEach(k=>scaleSeries(x[k]));
+ if(Array.isArray(x.candles))x.candles.forEach(c=>['open','high','low','close'].forEach(k=>{if(Number.isFinite(Number(c[k])))c[k]=Number(c[k])*priceMultiplier;}));
+ x.price=newPrice;x.prev=(Number(x.prev)||oldPrice)*priceMultiplier;if(Number.isFinite(Number(x.dayOpen)))x.dayOpen=Number(x.dayOpen)*priceMultiplier;
+ const oldShares=Number(x.sharesOutstanding)||Number(x.fin.sharesOutstanding)||1;
+ x.sharesOutstanding=oldShares*shareMultiplier;x.fin.sharesOutstanding=x.sharesOutstanding;
+ if(x.fin.valuation){x.fin.valuation.anchorPrice=Math.max(.01,(Number(x.fin.valuation.anchorPrice)||oldPrice)*priceMultiplier);x.fin.valuation.targetPrice=Math.max(.01,(Number(x.fin.valuation.targetPrice)||oldPrice)*priceMultiplier);}
+ (x.fin.quarterHistory||[]).forEach(q=>{if(Number.isFinite(Number(q.eps)))q.eps*=priceMultiplier;});
+ (x.fin.annualHistory||[]).forEach(q=>{if(Number.isFinite(Number(q.eps)))q.eps*=priceMultiplier;});
+ if(x.fin.lastQuarter&&Number.isFinite(Number(x.fin.lastQuarter.eps)))x.fin.lastQuarter.eps*=priceMultiplier;
+ const scalePosition=(p,isShort)=>{
+  if(!p||!(Number(p.q)>0))return;
+  const exact=Number(p.q)*shareMultiplier,next=reverse?Math.floor(exact+1e-8):exact,fraction=Math.max(0,exact-next);
+  if(reverse&&fraction>1e-8)s.cash+=(isShort?-1:1)*fraction*newPrice;
+  p.q=Number(next.toFixed(8));if(Number.isFinite(Number(p.avg)))p.avg=Number(p.avg)*priceMultiplier;
+ };
+ scalePosition(s.hold&&s.hold[x.id],false);scalePosition(s.shortHold&&s.shortHold[x.id],true);
+ const mp=s.marginHold&&s.marginHold[x.id];
+ if(mp&&Number(mp.q)>0){
+  const exact=Number(mp.q)*shareMultiplier,next=reverse?Math.floor(exact+1e-8):exact,fraction=Math.max(0,exact-next);
+  if(reverse&&fraction>1e-8){const repayment=(Number(mp.debt)||0)*(fraction/Math.max(exact,1e-9));mp.debt=Math.max(0,(Number(mp.debt)||0)-repayment);s.cash-=repayment;}
+  mp.q=Math.min(Number(next.toFixed(8)),Number((s.hold&&s.hold[x.id]&&s.hold[x.id].q)||0));
+  if(mp.q<1e-8||mp.debt<.01)delete s.marginHold[x.id];
+ }
+ if(s.hold&&s.hold[x.id]&&s.hold[x.id].q<1e-8)delete s.hold[x.id];
+ if(s.shortHold&&s.shortHold[x.id]&&s.shortHold[x.id].q<1e-8)delete s.shortHold[x.id];
+ const c=ensureCompanyCorporate(x);
+ if(reverse){
+  c.reverseSplits++;c.reverseSplitCumulativeRatio*=ratio;c.lastReverseSplitDay=Number(dayNumber)||Number(s.day)||1;c.belowOneDays=0;c.aboveOneDays=0;
+  recordCorporateEvent(x,'公司行动','corporate',x.name+'实施 1 拆 '+ratio+' 反向拆股','公司董事会批准反向拆股，以调整每股交易价格及股本结构。拆股不会凭空增加股东持有价值；持仓股数按比例减少，反向拆股产生的零碎股已按参考价格进行现金结算。','中性消息');
+ }else{
+  c.forwardSplits++;c.lastSplitDay=Number(dayNumber)||Number(s.day)||1;c.highPriceDays=0;
+  recordCorporateEvent(x,'公司行动','corporate',x.name+'实施 '+ratio+' 拆 1 普通拆股','公司完成普通拆股，每股价格按比例调整、股东持股数量同步增加，公司总市值及股东持有的总经济价值在拆股时保持不变。','中性消息');
+ }
+ return true;
+}
+function startCompanyBankruptcyProtection(x,dayNumber){
+ const c=ensureCompanyCorporate(x);
+ if(c.status==='restructuring'||c.status==='liquidated')return false;
+ c.status='restructuring';c.stressStartDay=dayNumber;c.resolutionDay=dayNumber+12+Math.floor(Math.random()*19);c.aboveOneDays=0;c.belowOneDays=0;
+ x.prev=x.price;x.price=Math.max(.01,(Number(x.price)||.01)*(.25+Math.random()*.35));x.momentumTicks=0;x.eventPriceShocks=[];
+ recordCorporateEvent(x,'破产保护','bankruptcy',x.name+'申请破产保护并启动债务重整','公司因持续流动性压力及资产负债状况恶化，向模拟市场公告进入破产保护与债务重整程序。公司将暂停普通股交易，管理层继续维持必要经营，并与债权人协商债务削减、展期及新资金安排。旧普通股存在被大幅稀释或取消的风险。','负面消息');
+ pushEvent('公司破产保护','bankruptcy',x.name+'进入破产保护程序','公司已暂停普通股交易，重整结果将在后续模拟交易日公布。');
+ return true;
+}
+function resolveCompanyRestructuring(x,dayNumber){
+ const c=ensureCompanyCorporate(x),f=x.fin,b=f.balance,recent=(f.journal||[]).slice(0,30);
+ const avgCash=recent.length?recent.reduce((a,r)=>a+Number(r.operatingCashFlow||0),0)/recent.length:0;
+ const annual=Math.max(1,Number(f.annualRevenue)||1),lossQuarters=(f.quarterHistory||[]).slice(0,3).filter(q=>Number(q.netIncome)<0).length;
+ let chance=.10+(avgCash>0?.25:0)+(b.cash>annual*.025?.10:0)+(b.assets>b.liabilities*.85?.12:0)+(f.demandIndex>.98?.06:0)-(lossQuarters>=3?.15:0)-(Number(f.distressDays)>60?.12:0);
+ chance=Math.max(.04,Math.min(.62,chance));
+ if(Math.random()<chance){
+  const haircut=.35+Math.random()*.25;b.debt=Math.max(0,b.debt*(1-haircut));
+  b.cash+=annual*(.025+Math.random()*.035);b.assets=b.cash+b.receivables+b.inventory+b.fixedAssets;b.liabilities=b.debt+b.payables;b.equity=b.assets-b.liabilities;
+  const dilution=6+Math.random()*9,scale=1/dilution;x.prev=x.price;x.price=Math.max(.01,x.price*scale);
+  x.sharesOutstanding=(Number(x.sharesOutstanding)||Number(f.sharesOutstanding)||1)*dilution;f.sharesOutstanding=x.sharesOutstanding;
+  if(f.valuation){f.valuation.anchorPrice=Math.max(.01,f.valuation.anchorPrice*scale);f.valuation.targetPrice=Math.max(.01,f.valuation.targetPrice*scale);}
+  c.status='otc';c.reorgCount++;c.lastReorgDay=dayNumber;c.resolutionDay=0;c.aboveOneDays=0;c.belowOneDays=0;
+  f.distressDays=0;f.operatingEffects=[];f.pendingOneOffExpenses=0;
+  recordCorporateEvent(x,'重整完成','bankruptcy',x.name+'完成债务重整，旧股遭遇大幅稀释','法院批准模拟重整方案。债权人同意削减部分债务并延长剩余债务期限，新投资者向公司注入资金；原普通股未被完全注销，但新股发行造成显著稀释，原股东仅保留重整后公司的少数权益。公司股票恢复场外交易，未来仍需满足上市条件才能重新上市。','负面消息');
+ }else{
+  c.status='liquidated';c.resolutionDay=0;c.aboveOneDays=0;x.prev=x.price;x.price=0;x.momentumTicks=0;x.eventPriceShocks=[];
+  recordCorporateEvent(x,'破产清算','bankruptcy',x.name+'重整失败并进入清算，普通股注销','债权人及法院未能批准可行的持续经营重整方案，公司进入清算程序。担保及无担保债权人的受偿顺序均优先于普通股股东，原普通股被注销，普通股股东未获剩余分配。该证券停止交易。','负面消息');
+ }
+ pushEvent('公司重整结果','bankruptcy',c.status==='otc'?x.name+'完成重整并转入场外交易':x.name+'清算完成，普通股注销',c.status==='otc'?'公司已完成债务重整，旧股大幅稀释并暂时在场外市场交易。':'公司清算后普通股被注销，原股票停止交易。');
+ return c.status;
+}
+function processCompanyCorporateActions(dayNumber){
+ s.stocks.forEach(x=>{
+  const c=ensureCompanyCorporate(x),f=x.fin,b=f&&f.balance;
+  if(c.status==='liquidated')return;
+  if(c.status==='restructuring'){if(dayNumber>=c.resolutionDay)resolveCompanyRestructuring(x,dayNumber);return;}
+  if(f&&Number(f.distressDays)>=20&&b&&(b.equity<0||(b.cash<0&&Number(b.debt)>=Number(f.annualRevenue)*Number(f.maxDebtRevenue||0)*.90))){startCompanyBankruptcyProtection(x,dayNumber);return;}
+  if(x.price>=800){
+   c.highPriceDays++;
+   if(c.highPriceDays>=30&&dayNumber-c.lastSplitDay>=240&&dayNumber-c.lastHighReviewDay>=30){c.lastHighReviewDay=dayNumber;if(Math.random()<.72)applyCorporateSplit(x,x.price>=5000?10:x.price>=2000?5:2,'forward',dayNumber);}
+  }else c.highPriceDays=0;
+  if(c.status==='listed'){
+   c.belowOneDays=x.price<1?c.belowOneDays+1:0;
+   if(c.belowOneDays>=30){
+    c.status='deficiency';c.noticeDay=dayNumber;c.cureDeadlineDay=dayNumber+120;c.aboveOneDays=0;c.lastReverseReviewDay=dayNumber;
+    recordCorporateEvent(x,'上市合规','corporate',x.name+'收到最低股价合规整改通知','公司股价连续 30 个模拟交易日低于 1 美元，交易所已发出最低价格不合规通知。公司获得约 120 个模拟交易日的整改期，可通过股价恢复或董事会批准的反向拆股尝试重新满足上市要求。','负面消息');
+   }
+  }else if(c.status==='deficiency'){
+   c.aboveOneDays=x.price>=1?c.aboveOneDays+1:0;
+   if(c.aboveOneDays>=10){c.status='listed';c.belowOneDays=0;c.cureDeadlineDay=0;recordCorporateEvent(x,'上市合规','corporate',x.name+'恢复最低股价合规','公司股价已连续 10 个模拟交易日达到 1 美元或以上，交易所确认最低价格整改要求已满足。','正向消息');}
+   else if(dayNumber>=c.cureDeadlineDay){c.status='otc';c.aboveOneDays=0;recordCorporateEvent(x,'退市转场外','corporate',x.name+'未能按期恢复上市条件，转入场外交易','公司未能在整改期限内恢复最低股价合规，交易所已启动退市程序。股票转入场外市场继续报价交易，原持仓不会自动清零。','负面消息');}
+  }else if(c.status==='otc'){
+   c.aboveOneDays=x.price>=1&&b&&b.equity>0?c.aboveOneDays+1:0;
+   if(c.aboveOneDays>=20){c.status='listed';c.belowOneDays=0;c.cureDeadlineDay=0;recordCorporateEvent(x,'重新上市','corporate',x.name+'恢复交易所上市资格','公司股价连续 20 个模拟交易日维持在 1 美元或以上，且模拟净资产恢复为正，交易所批准其重新上市。','正向消息');}
+  }
+  if((c.status==='deficiency'||c.status==='otc')&&x.price<1&&dayNumber-c.lastReverseSplitDay>=240&&dayNumber-c.lastReverseReviewDay>=20&&dayNumber>=c.noticeDay+45&&c.reverseSplitCumulativeRatio<100){
+   c.lastReverseReviewDay=dayNumber;const odds=x.price<.20?.52:x.price<.50?.34:.18;
+   if(Math.random()<odds){const targetRatio=1.20/Math.max(.01,x.price),candidates=[2,5,10,20,50,100].filter(v=>v<=100/c.reverseSplitCumulativeRatio),ratio=candidates.find(v=>v>=targetRatio)||candidates[candidates.length-1];if(ratio>=2)applyCorporateSplit(x,ratio,'reverse',dayNumber);}
+  }
+ });
+}
+
 function applyNewsMarketReaction(x,sentiment,minMove,maxMove,minTicks,maxTicks,tier){
  const label=classifyNewsSentiment(sentiment);
  let upProbability=label==='正向消息'?.56:label==='负面消息'?.44:.50;
@@ -869,7 +998,7 @@ function likeCommunityPost(stockId,postId){
 function rollCommunityPost(){
   if(Math.random()<.10){const x=randomStock();x.posts.unshift(makeCommunityPost(x));x.posts=x.posts.slice(0,24)}
 }
-function randomStock(){return s.stocks[Math.floor(Math.random()*s.stocks.length)]}
+function randomStock(){const pool=s.stocks.filter(x=>!isCompanyPriceFrozen(x));const source=pool.length?pool:s.stocks;return source[Math.floor(Math.random()*source.length)]}
 const ipoNameA=['星河','蓝鲸','极光','云帆','深空','青禾','赤霄','量子','远山','北辰','灵犀','天际','新曜','山海','光年','长风','银杉','火种','霁月','海图','矩阵','晨星','沧澜','逐浪'];
 const ipoNameB={科技:['智能','云端','数据','软件'],半导体:['微芯','晶圆','光电','芯源'],工业:['精工','装备','制造','机器人'],汽车:['动力','汽车','智行','电驱'],能源:['能源','储能','电力','新能'],医疗:['生物','医疗','制药','诊断'],金融:['资本','银行','支付','金融'],消费:['生活','食品','饮品','消费'],零售:['零售','商贸','百货','供应链'],电商:['网络','商城','电商','物流'],传媒:['传媒','影业','内容','互娱']};
 function makeTicker(){
@@ -886,7 +1015,7 @@ function listNewCompany(){
  while(s.stocks.some(x=>x.name===name));
  const id=s.stocks.reduce((m,x)=>Math.max(m,Number(x.id)||0),-1)+1,price=Math.round((12+Math.random()*238)*100)/100;
  const x={id,name,ticker:makeTicker(),sector,price,prev:price,dayOpen:price,history:[price],dayHistory:[price],longHistory:[],dailyHistory:[],candles:[],news:[],posts:[],momentumTicks:0,momentumDirection:0};
- initStockChart(x);ensureLongHistory(x);ensureCompanyIdentity(x);ensureCompanyFinance(x);x.fin.lastSettledDay=s.day;ensureCompanyValuation(x);x.posts=createStarterPosts(x);s.stocks.push(x);
+ initStockChart(x);ensureLongHistory(x);ensureCompanyIdentity(x);ensureCompanyFinance(x);ensureCompanyCorporate(x);x.fin.lastSettledDay=s.day;ensureCompanyValuation(x);x.posts=createStarterPosts(x);s.stocks.push(x);
  pushStockNews(x,'新股上市','ipo',x.name+'（'+x.ticker+'）正式加入模拟市场','新公司完成模拟上市，所属行业为'+sector+'，发行参考价 $'+price.toFixed(2)+'。上市初期成交与估值仍可能出现较大波动。','观察');
 }
 function triggerViralShock(){
@@ -1040,9 +1169,9 @@ function companyStatementFor(sector,relief){
 function triggerMacroEvent(){
  const e=macroEventScenarios[Math.floor(Math.random()*macroEventScenarios.length)],releases=[],tier=classifyMacroSeverity(e);
  e.impacts.forEach(([sector,low,high])=>{
-  const base=low+Math.random()*(high-low),affected=s.stocks.filter(x=>x.sector===sector);
+  const base=low+Math.random()*(high-low),affected=s.stocks.filter(x=>x.sector===sector&&!isCompanyPriceFrozen(x));
   affected.forEach(x=>{
-   x.prev=x.price;const actual=base*(.82+Math.random()*.36);x.price=Math.max(.5,x.price*(1+actual));
+   x.prev=x.price;const actual=base*(.82+Math.random()*.36);x.price=Math.max(.01,x.price*(1+actual));
    queueEventPricePath(x,'eventPriceShocks',actual,tier);
    macroOperatingImpact(x,e.title,actual);
   });
@@ -1141,7 +1270,7 @@ routineBaseScenarios.forEach(base=>{
  }));
 });
 function applyEventPriceMove(x,move,minTicks,maxTicks){
- x.prev=x.price;x.price=Math.max(.5,x.price*(1+move));
+ x.prev=x.price;x.price=Math.max(.01,x.price*(1+move));
  x.momentumDirection=Math.sign(move);x.momentumTicks=minTicks+Math.floor(Math.random()*(maxTicks-minTicks+1));
  return move;
 }
@@ -1179,7 +1308,8 @@ function triggerMarketCycle(bullish){
  const driftPerTick=bullish?(0.00001+Math.random()*0.00001):-(0.000012+Math.random()*0.000012);
  s.marketRegime={type:bullish?'bull':'bear',remainingTicks:durationDays*273,durationDays,driftPerTick,startedDay:s.day};
  s.stocks.forEach(x=>{
-  x.prev=x.price;x.price=Math.max(.5,x.price*(1+initialMove));
+  if(isCompanyPriceFrozen(x))return;
+  x.prev=x.price;x.price=Math.max(.01,x.price*(1+initialMove));
  });
  const indexMove=initialMove*.7;
  s.index=Math.max(300,s.index*(1+indexMove));
@@ -1232,13 +1362,14 @@ function triggerHistoricalMarketEvent(){
  const marketMove=e.market[0]+Math.random()*(e.market[1]-e.market[0]);
  s.index=Math.max(250,s.index*(1+marketMove));queueEventPricePath(s,'marketPriceShocks',marketMove,'historical');
  s.stocks.forEach(x=>{
+  if(isCompanyPriceFrozen(x))return;
   x.prev=x.price;
   const winner=e.winners.includes(x.sector),loser=e.losers.includes(x.sector);
   let move;
   if(isBoom)move=winner?.12+Math.random()*.10:.018+Math.random()*.055;
   else if(winner)move=.07+Math.random()*.08;
   else move=marketMove*(.72+Math.random()*.48)*(loser?1.12:1);
-  x.price=Math.max(.5,x.price*(1+move));queueEventPricePath(x,'eventPriceShocks',move,'historical');
+  x.price=Math.max(.01,x.price*(1+move));queueEventPricePath(x,'eventPriceShocks',move,'historical');
  });
  pushEvent('历史级冲击',isBoom?'macro':'black',e.title,e.detail+' 该事件被设定为低频、跨市场的结构性冲击，后续价格路径将经历持续调整与部分修复。');
 }
@@ -1264,17 +1395,17 @@ function rollMarketEvent(){
   if(kind==='sporadic'){triggerSporadicCompanyEvent();return}
   if(kind==='circuit'){
    const drop=.07+Math.random()*.02;s.index*=1-drop;
-   s.stocks.forEach(x=>{x.prev=x.price;x.price=Math.max(.5,x.price*(1-drop*(.72+Math.random()*.45)))});
+   s.stocks.forEach(x=>{if(isCompanyPriceFrozen(x))return;x.prev=x.price;x.price=Math.max(.01,x.price*(1-drop*(.72+Math.random()*.45)))});
    s.marketHaltTicks=8;
    pushEvent('交易临时暂停','extreme','交易所启动临时停市安排','市场出现异常波动，交易所依据模拟规则暂停全市场交易。暂停期间将继续进行风险监测，恢复交易时间以系统公告为准。');return;
   }
   if(kind==='limit'){
-   const x=randomStock();x.prev=x.price;x.price=Math.max(.5,x.price*.90);x.haltTicks=6;
+   const x=randomStock();x.prev=x.price;x.price=Math.max(.01,x.price*.90);x.haltTicks=6;
    pushEvent('个股临时停牌','extreme',x.name+'：交易临时暂停','该公司股票因异常交易情况被暂停交易。交易所正在核查相关情况，复牌安排将另行通知。');return;
   }
   if(kind==='black'){
    const drop=.05+Math.random()*.04;s.index*=1-drop;queueEventPricePath(s,'marketPriceShocks',-drop,'policy');
-   s.stocks.forEach(x=>{x.prev=x.price;const actual=-drop*(.62+Math.random()*.58);x.price=Math.max(.5,x.price*(1+actual));queueEventPricePath(x,'eventPriceShocks',actual,'policy')});
+   s.stocks.forEach(x=>{if(isCompanyPriceFrozen(x))return;x.prev=x.price;const actual=-drop*(.62+Math.random()*.58);x.price=Math.max(.01,x.price*(1+actual));queueEventPricePath(x,'eventPriceShocks',actual,'policy')});
    const events=['国际融资环境突然收紧','全球航运保险费用急升','大型银行下调部分企业授信额度','关键原材料供应出现持续中断','跨境网络服务发生大范围故障','主要经济体政策不确定性快速上升'];
    const title=events[Math.floor(Math.random()*events.length)];
    pushEvent('系统性风险事件','black',title,'市场风险偏好明显下降，企业和金融机构开始重新评估融资、供应链及现金流安排。后续影响将随政策回应和实际经营数据逐步显现。');return;
@@ -1354,6 +1485,7 @@ function tick(){
     s.index*=Math.exp(marketLogMove+regimeDrift*.8+consumeEventPricePath(s,'marketPriceShocks'));
     s.stocks.forEach(x=>{
       x.prev=x.price;
+      if(isCompanyPriceFrozen(x))return;
       if((x.haltTicks||0)>0){x.haltTicks--;return}
       // 公司特异性波动独立于大盘；个股总波动通常高于宽基指数。
       const individualMove=(Math.random()-.5)*.0036;
@@ -1363,7 +1495,7 @@ function tick(){
       // 基本面估值提供有限、缓慢的方向性机会，而不是把价格强行拉回目标价。
       const fairTarget=Number(x.fin&&x.fin.valuation&&x.fin.valuation.targetPrice),fundamentalDrift=Number.isFinite(fairTarget)&&fairTarget>0?financeClamp(Math.log(fairTarget/x.price)*.000006,-.000025,.000025):0;
       const eventDrift=consumeEventPricePath(x,'eventPriceShocks');
-      x.price=Math.max(.5,x.price*Math.exp(marketLogMove*.7+individualMove+followThrough+fundamentalDrift+regimeDrift+eventDrift));
+      x.price=Math.max(.01,x.price*Math.exp(marketLogMove*.7+individualMove+followThrough+fundamentalDrift+regimeDrift+eventDrift));
     });
     if(regime){
       regime.remainingTicks--;
