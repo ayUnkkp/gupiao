@@ -3444,7 +3444,7 @@ function simulateMarketParticipants(x){
  x.shortOpenedToday+=shortOpen;
  x.shortCoveredToday+=voluntaryCover+forcedCover;
  const dailyVolatility=volatility/Math.sqrt(252);
- const flowDrift=financeClamp(normalized*dailyVolatility*.000035,-.00015,.00015);
+ const flowDrift=financeClamp(normalized*dailyVolatility*.0008,-.00008,.00008);
  if(forcedCover>tickVolume*.08&&squeezeRisk>.12&&Number(x.lastSqueezeDay)!==Number(s.day)){
   x.lastSqueezeDay=Number(s.day)||1;
   if(Math.random()<.035)pushStockNews(x,'市场交易','market','空头回补压力上升','模拟市场中部分空头仓位开始回补，买入需求短时增加。该信号不保证股价上涨，后续仍取决于市场供需与公司基本面。','偏多消息',true);
@@ -3523,7 +3523,7 @@ function tick(){
       x.lastShortOpened=Number(x.shortOpenedToday)||0;
       x.lastShortCovered=Number(x.shortCoveredToday)||0;
       x.retailNetFlowToday=0;x.institutionalNetFlowToday=0;x.shortOpenedToday=0;x.shortCoveredToday=0;
-      x.lastDailyVolume=Math.max(0,modeledMarketVolume+playerVolume);
+      x.lastDailyVolume=Math.max(0,Math.round(Math.max(Number(x.volumeToday)||0,modeledMarketVolume)));
       x.avgDailyVolume=Math.max(1000,(Number(x.avgDailyVolume)||structuralADV)*.85+x.lastDailyVolume*.15);
       x.volumeToday=0;x.dayOpen=x.price;x.dayHistory=[x.price];x.extremeDailyCapDay=0});
     s.indexDayOpen=s.index;s.marketCircuitLevel=0;
