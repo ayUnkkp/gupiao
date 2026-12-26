@@ -100,6 +100,19 @@ if(macroMarketBridge) macroMarketBridge.onMarketClose(closedDay);
 
 收盘归档有按日幂等保护。隔夜与周末的价格跳空由主站开盘后第一次正常交易 tick 体现；核心模块分别记录 overnight gap 和盘中收益，不会把隔夜跳空当成 5 分钟波动去年化。
 
+### 盘前 / 盘后时段
+
+主站的 `tickTradableExtendedSession(phase)` 也会推进 `s.index` 和个股价格，并且执行 `processPendingOrders()` 与 `checkMarginAndLiquidate()`。因此在该函数中，`processPendingOrders()` 之后、`checkMarginAndLiquidate()` 之前也必须加入：
+
+```js
+processPendingOrders();
+if(macroMarketBridge) macroMarketBridge.onMarketTick();
+if(Number(s.sessionTicks)%4===0)rollCommunityPost();
+checkMarginAndLiquidate();
+```
+
+核心按 `s.sessionTicks` 区分扩展时段 tick，防止因正常交易的 `s.dayTicks` 不变而错误地把整段盘后行情压成一个 tick。盘前/盘后标记跟随底层资产；但 `executeOrder()` 仍要求 `marketSessionInfo().continuous===true`，因此这版宏观面板只接受正常连续交易时段的主动市价单。保证金强平遵循主站逻辑：只要 `session.trading===true`，即使是集合竞价或扩展时段，也可使用当前合成报价；周末、隔夜关闭时则锁定并延期。周末期间不生成新的 ETF 价格，下一可交易时段由主站的隔夜 gap 传导更新。
+
 ## 5. 风险反馈的三个接线点
 
 这些是有限幅度的反馈，不是第二套宏观价格引擎。核心的 `riskTransmission()` 是常数时间读取，不扫描全股票池。除盘口、参与者和个股波动外，还可在 `tickRegularSession()` 的宽基指数对数收益表达式中加入 `macroRisk.marketIndexDrift`（每 tick 上限约 -0.00044%），让高 VIX 对大盘风险偏好形成轻微、封顶的负反馈。
@@ -306,7 +319,7 @@ function macroPositionAction(id,side){
 
 ## 8. 合并前必须通过的测试
 
-核心自测位于 `MacroMarketCore.createAdapter(...).selfTest()`。当前 21 项检查覆盖：
+核心自测位于 `MacroMarketCore.createAdapter(...).selfTest()`。当前 24 项检查覆盖：
 - 主站连续交易 session 状态兼容；
 - 宽基跟踪主站指数；
 - 行业 ETF 跟踪个股篮子；
@@ -318,7 +331,19 @@ function macroPositionAction(id,side){
 - 宏观资产强平；
 - tick/close 幂等；
 - 隔夜 gap 与盘中波动分开；
+- 盘前/盘后报价跟随底层行情、主动交易仍受连续交易阶段限制、扩展时段保证金强平可执行；
 - 熔断期间不更新行情；
 - 证券池同步只在 universe 变化时扫描一次；新 IPO / 新行业会自动生成对应 ETF，行业代码使用固定映射或哈希后缀以避免 ticker 冲突。
 
 **仍需在接线后的主站完整页面上做浏览器回归测试：** 买卖/做空/回补、账户净值、可用现金、短仓保证金、杠杆债务、强平、休市/盘前/盘后、周末、历史事件和存档恢复。单测通过不等于已证明真实主站集成零 bug。
+
+## 9. 可复核的一次性补丁应用器
+
+`apply-macro-market-patch.js` 接受完整的主站 HTML 字符串，执行所有锚点唯一性校验，返回一个已接线的 HTML 字符串。任一锚点缺失或重复都会抛错，不会返回半成品；已打过补丁的 HTML 会被拒绝，防止重复插入。它不会访问文件系统、自动提交或部署。当前补丁应用器已对本分支起点的正式 `main/index.html`（SHA `667cf8f867945046cda841212c5c0533f4c04363`）执行 dry-run，完整输出约 1.72 MB，内联脚本语法解析通过；预览结果没有写回根目录文件。
+
+调用方式（在本地取得完整 `index.html` 文本后）：
+
+```js
+const patchedHtml = MacroMarketPatch.apply(indexHtml);
+// 先保存为独立测试副本，完成浏览器回归后再决定是否替换主站。
+```
