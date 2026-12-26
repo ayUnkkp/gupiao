@@ -162,7 +162,8 @@
     }
     function onMarketTick(){
       const m=ensure(),session=sessionFn()||{};
-      if(session.phase&&session.phase!=='regular')return {skipped:'non-regular-session'};
+      if(session.trading===false)return {skipped:'non-trading-session'};
+      if(session.phase&&!['regular','continuous','opening-auction','closing-auction'].includes(session.phase))return {skipped:'non-regular-session'};
       const key=[num(state.day,1),num(state.calendarDay,0),String(state.sessionPhase||'regular'),num(state.dayTicks,0)].join('|');
       if(m.lastTickKey===key)return {skipped:'duplicate-tick'};
       m.lastTickKey=key;
