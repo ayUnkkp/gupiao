@@ -2575,85 +2575,177 @@ function sparkline(x){
  const compact=n=>n>=1e6?(n/1e6).toFixed(2)+'M':n>=1e3?(n/1e3).toFixed(1)+'K':Math.round(n).toLocaleString('en-US');
  return '<div class="detail-volume-caption">成交量 VOL：<b>'+compact(total)+' 股</b><span>蓝色：你的订单占该柱总成交量的比例</span></div><svg class="chart-svg detail-volume-svg" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="盘中总成交量柱状图；蓝色部分表示玩家订单在各柱中的占比">'+grid+bars+'</svg>';
 }
-function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapacity,isIPO,axisLabelsOverride,axisPositionsOverride,axisSegmentsOverride){
+function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapacity,isIPO,axisLabelsOverride,axisPositionsOverride,axisSegmentsOverride,maSegmentsOverride){
  let low,high,labels,ipoOffset=0;
- let points=[];
- const multi=['3d','5d','week','month','year','all'].includes(range)&&Array.isArray(sessionSeries)&&sessionSeries.length>0;
- if(multi){const n=sessionSeries.length;sessionSeries.forEach((session,si)=>{const vals=validChartPrices(session.values);vals.forEach((value,i)=>{const progress=session.current?Math.min(1,i/273):(session.closeOnly&&vals.length===1?.985:i/Math.max(1,vals.length-1));const position=Number.isFinite(Number(session.rangePosition))?Number(session.rangePosition)+(progress*(Number(session.rangeSlotWidth)||0)):((si+progress)/n);points.push({value,x:financeClamp(position,0,1),session:si,day:Number(session.day)||si+1,closeOnly:!!session.closeOnly})})})}
- else validChartPrices(values).forEach((value,i,arr)=>{
-  const capacity=Math.max(arr.length,Number(historyCapacity)||arr.length);
-  const offset=isIPO&&range!=='day'&&capacity>arr.length?(capacity-arr.length)/capacity:0;
-  ipoOffset=offset;
-  // Regular trading uses its fixed 273-tick session clock. Extended/overnight
-  // tapes are plotted across their own recorded observations, not another
-  // session's tick budget (overnight spans multiple sub-sessions).
-  const sessionTicks=chartSessionView==='regular'?273:(chartSessionView==='overnight'?224:(Number(EXTENDED_SESSION_TICKS&&EXTENDED_SESSION_TICKS[chartSessionView])||82));
-  const hasDatePositions=(range==='all'||range==='day')&&Array.isArray(axisPositionsOverride)&&axisPositionsOverride.length===arr.length;
-  const position=hasDatePositions?financeClamp(Number(axisPositionsOverride[i])||0,0,1):(range==='day'?Math.min(1,i/Math.max(1,sessionTicks)):offset+(1-offset)*i/Math.max(1,arr.length-1));
-  if(hasDatePositions&&isIPO&&i===0)ipoOffset=position;
-  const group=Array.isArray(axisSegmentsOverride)&&axisSegmentsOverride.length===arr.length?Number(axisSegmentsOverride[i])||0:0;
-  points.push({value,x:position,group});
- });
- if(!points.length)points=[{value:Number(dayOpen)||1,x:0}];
- const a=points.map(p=>p.value),w=780,h=620,padL=62,padR=12,padT=28,padB=68;
-
- if(range==='day'){const mn=Math.min(...a),mx=Math.max(...a),raw=mx-mn,pad=Math.max(raw*.16,dayOpen*.0015);low=Math.min(mn-pad,dayOpen-dayOpen*.0008);high=Math.max(mx+pad,dayOpen+dayOpen*.0008);
+ const points=[];
+ const multi=['3d','5d','week'].includes(range)&&Array.isArray(sessionSeries)&&sessionSeries.length>0;
+ const dateRange=['all','month','year'].includes(range);
+ if(multi){
+  const n=sessionSeries.length;
+  sessionSeries.forEach((session,si)=>{
+   const vals=validChartPrices(session.values);
+   vals.forEach((value,i)=>{
+    const progress=session.current?Math.min(1,i/273):(session.closeOnly&&vals.length===1?.985:i/Math.max(1,vals.length-1));
+    const position=Number.isFinite(Number(session.rangePosition))?Number(session.rangePosition)+(progress*(Number(session.rangeSlotWidth)||0)):((si+progress)/n);
+    points.push({value,x:financeClamp(position,0,1),session:si,group:si,maGroup:si,day:Number(session.day)||si+1,closeOnly:!!session.closeOnly});
+   });
+  });
+ }else{
+  const valid=validChartPrices(values);
+  valid.forEach((value,i,arr)=>{
+   const capacity=Math.max(arr.length,Number(historyCapacity)||arr.length);
+   const offset=isIPO&&range!=='day'&&capacity>arr.length?(capacity-arr.length)/capacity:0;
+   const hasDatePositions=dateRange&&Array.isArray(axisPositionsOverride)&&axisPositionsOverride.length===arr.length;
+   const sessionTicks=chartSessionView==='regular'?273:(chartSessionView==='overnight'?224:(Number(EXTENDED_SESSION_TICKS&&EXTENDED_SESSION_TICKS[chartSessionView])||82));
+   const position=hasDatePositions?financeClamp(Number(axisPositionsOverride[i])||0,0,1):(range==='day'?Math.min(1,i/Math.max(1,sessionTicks)):offset+(1-offset)*i/Math.max(1,arr.length-1));
+   if(hasDatePositions&&isIPO&&i===0)ipoOffset=position;
+   const group=Array.isArray(axisSegmentsOverride)&&axisSegmentsOverride.length===arr.length?Number(axisSegmentsOverride[i])||0:0;
+   const maGroup=Array.isArray(maSegmentsOverride)&&maSegmentsOverride.length===arr.length?Number(maSegmentsOverride[i])||0:0;
+   points.push({value,x:position,group,maGroup});
+  });
+ }
+ if(!points.length)points.push({value:Number(dayOpen)||1,x:0,group:0,maGroup:0});
+ const a=points.map(point=>point.value),w=780,h=620,padL=62,padR=12,padT=28,padB=68;
+ if(range==='day'){
+  const mn=Math.min(...a),mx=Math.max(...a),raw=mx-mn,open=Number(dayOpen)||a[0],pad=Math.max(raw*.16,open*.0015);
+  low=Math.min(mn-pad,open-open*.0008);high=Math.max(mx+pad,open+open*.0008);
   const phase=chartSessionView;
-  const phaseLabels=phase==='premarket'?[['04:00',0],['05:23',.25],['06:45',.5],['08:08',.75],['09:30',1]]
+  labels=phase==='premarket'?[['04:00',0],['05:23',.25],['06:45',.5],['08:08',.75],['09:30',1]]
    :phase==='afterhours'?[['16:00',0],['17:00',.25],['18:00',.5],['19:00',.75],['20:00',1]]
    :phase==='overnight'?[['20:00',0],['22:00',.25],['00:00',.5],['02:00',.75],['04:00',1]]
    :[['09:30',0],['11:08',.25],['12:45',.5],['14:23',.75],['16:00',1]];
-  labels=phaseLabels
- }else{const mn=Math.min(...a),mx=Math.max(...a),span=mx-mn||Math.max(1,mx*.02);low=mn-span*.12;high=mx+span*.12;
-  if(multi&&sessionSeries.length){
-   if(range==='month')labels=[['30个交易日前',0],['20个交易日前',.333],['10个交易日前',.667],['当前',1]];
-   else if(range==='year')labels=[['约一年前',0],['约9个月前',.25],['约6个月前',.5],['约3个月前',.75],['当前',1]];
-   else {const n=sessionSeries.length,used=new Set();labels=[0,.25,.5,.75,1].map((fraction,idx)=>{const si=Math.min(n-1,Math.round(fraction*(n-1))),session=sessionSeries[si],day=Number(session.day)||si+1;const label=idx===4?'当前':('第'+day+'交易日');return [label,fraction];}).filter(([label])=>{if(used.has(label))return false;used.add(label);return true});}
-  }else if(range==='all'&&Array.isArray(axisLabelsOverride)&&axisLabelsOverride.length){
+ }else{
+  const mn=Math.min(...a),mx=Math.max(...a),rangeSpan=mx-mn||Math.max(1,mx*.02);
+  low=mn-rangeSpan*.12;high=mx+rangeSpan*.12;
+  if(multi){
+   const n=sessionSeries.length,used=new Set();
+   labels=[0,.25,.5,.75,1].map((fraction,index)=>{
+    const si=Math.min(n-1,Math.round(fraction*(n-1))),session=sessionSeries[si],day=Number(session.day)||si+1;
+    return [index===4?'当前':'第'+day+'交易日',fraction];
+   }).filter(([label])=>{if(used.has(label))return false;used.add(label);return true;});
+  }else if(dateRange&&Array.isArray(axisLabelsOverride)&&axisLabelsOverride.length){
    labels=axisLabelsOverride;
   }else if(ipoOffset>0){
-   labels=range==='month'?[['周期起点',0],['上市日',ipoOffset],['当前',1]]:range==='year'?[['周期起点',0],['上市日',ipoOffset],['当前',1]]:[['周期起点',0],['上市日',ipoOffset],['当前',1]];
+   labels=[['周期起点',0],['上市日',ipoOffset],['当前',1]];
   }else{
    labels=range==='3d'?[['第1日',0],['第2日',.5],['当前',1]]
     :range==='5d'?[['第1日',0],['第2日',.25],['第3日',.5],['第4日',.75],['当前',1]]
     :range==='week'?[['第1日',0],['第2日',.25],['第4日',.5],['第6日',.75],['当前',1]]
-    :range==='month'?[['月初',0],['第1周',.25],['第2周',.5],['第3周',.75],['当前',1]]
-    :range==='year'?[['年初',0],['第1季度',.25],['第2季度',.5],['第3季度',.75],['当前',1]]
     :[['历史起点',0],['较早',.25],['中段',.5],['近期',.75],['当前',1]];
   }
  }
- const span=high-low||1,x=t=>padL+t*(w-padL-padR),y=v=>h-padB-Math.max(0,Math.min(1,(v-low)/span))*(h-padT-padB),xAt=i=>x(points[i].x);
- const grid=[0,1,2,3,4].map(i=>{const gy=padT+i*(h-padT-padB)/4,val=high-i*span/4;return '<line x1="'+padL+'" y1="'+gy+'" x2="'+(w-padR)+'" y2="'+gy+'" stroke="#e8edf1" stroke-width="1.1"/><text x="2" y="'+(gy+4)+'" class="chart-axis detail-chart-axis">'+fmt(val)+'</text>'}).join('');
- const ticks=labels.map(([t,v])=>'<text x="'+x(v)+'" y="'+(h-20)+'" text-anchor="middle" class="chart-axis detail-chart-axis">'+t+'</text>').join('');
- const xAxisTitle='<text x="'+((padL+w-padR)/2)+'" y="'+(h-3)+'" text-anchor="middle" class="chart-axis detail-chart-axis" font-weight="600">'+(range==='day'?'模拟交易时间':(range==='all'&&Array.isArray(axisLabelsOverride)?'真实历史月份 / 模拟日期':'模拟交易日'))+'</text>';
- const path=points.map((p,i)=>((i&&(multi?p.session===points[i-1].session:p.group===points[i-1].group))?'L':'M')+x(p.x).toFixed(1)+' '+y(p.value).toFixed(1)).join(' ');
- const maWindow=24;
- const ma=a.map((v,i)=>{
-  let segmentStart=0;
-  if(multi){segmentStart=i;while(segmentStart>0&&points[segmentStart-1].session===points[i].session)segmentStart--}
-  else if(range==='all'&&Array.isArray(axisSegmentsOverride)){segmentStart=i;while(segmentStart>0&&points[segmentStart-1].group===points[i].group)segmentStart--}
-  // Draw from the first available observation toward the right. During the
-  // initial warm-up, average the observations available so far; afterward use
-  // a rolling 24-point SMA. Never leave a false flat VWAP from another session.
-  const start=Math.max(segmentStart,i-maWindow+1);
-  let total=0;for(let k=start;k<=i;k++)total+=a[k];
-  return total/(i-start+1);
+ const span=high-low||1,x=t=>padL+t*(w-padL-padR),y=value=>h-padB-Math.max(0,Math.min(1,(value-low)/span))*(h-padT-padB),xAt=index=>x(points[index].x);
+ const grid=[0,1,2,3,4].map(index=>{
+  const gy=padT+index*(h-padT-padB)/4,value=high-index*span/4;
+  return '<line x1="'+padL+'" y1="'+gy+'" x2="'+(w-padR)+'" y2="'+gy+'" stroke="#e8edf1" stroke-width="1.1"/><text x="2" y="'+(gy+4)+'" class="chart-axis detail-chart-axis">'+fmt(value)+'</text>';
+ }).join('');
+ const ticks=labels.map(([label,position])=>'<text x="'+x(position)+'" y="'+(h-20)+'" text-anchor="middle" class="chart-axis detail-chart-axis">'+label+'</text>').join('');
+ const axisTitle=dateRange&&Array.isArray(axisLabelsOverride)?'真实历史月份 / 模拟交易日期':'模拟交易日';
+ const xAxisTitle='<text x="'+((padL+w-padR)/2)+'" y="'+(h-3)+'" text-anchor="middle" class="chart-axis detail-chart-axis" font-weight="600">'+(range==='day'?'模拟交易时间':axisTitle)+'</text>';
+ const path=points.map((point,index)=>{
+  const connected=index>0&&(multi?points[index-1].session===point.session:(!dateRange||points[index-1].group===point.group));
+  return (connected?'L':'M')+x(point.x).toFixed(1)+' '+y(point.value).toFixed(1);
+ }).join(' ');
+ // Historical monthly observations and simulated daily observations use separate moving averages.
+ const ma=points.map((point,index)=>{
+  const windowSize=range==='all'?(point.maGroup===0?12:20):(range==='month'?5:(range==='year'?20:24));
+  let start=index;
+  while(start>0&&index-start+1<windowSize){
+   const sameSession=!multi||points[start-1].session===point.session;
+   const sameDateGroup=multi||!dateRange||points[start-1].group===point.group;
+   const sameSource=multi||!dateRange||points[start-1].maGroup===point.maGroup;
+   if(!sameSession||!sameDateGroup||!sameSource)break;
+   start--;
+  }
+  let total=0;for(let k=start;k<=index;k++)total+=a[k];
+  return total/(index-start+1);
  });
  let maPath='';
- ma.forEach((v,i)=>{
-  if(v===null)return;
-  const connected=i>0&&ma[i-1]!==null&&(multi?points[i].session===points[i-1].session:(range!=='all'||points[i].group===points[i-1].group));
-  maPath+=(connected?'L':'M')+xAt(i).toFixed(1)+' '+y(v).toFixed(1)+' ';
+ ma.forEach((value,index)=>{
+  const point=points[index];
+  const connected=index>0&&(multi?points[index-1].session===point.session:(!dateRange||points[index-1].group===point.group)&&points[index-1].maGroup===point.maGroup);
+  maPath+=(connected?'L':'M')+xAt(index).toFixed(1)+' '+y(value).toFixed(1)+' ';
  });
- const orangePath=maPath;
- const last=points.length-1,previousClose=Number(dayOpen)||a[0],refY=y(previousClose),ref=range==='day'?'<line x1="'+padL+'" y1="'+refY.toFixed(1)+'" x2="'+(w-padR)+'" y2="'+refY.toFixed(1)+'" stroke="#9aa3ad" stroke-width="1.7" stroke-dasharray="8 7"/>':'';
- const separators=multi?Array.from({length:sessionSeries.length-1},(_,i)=>'<line x1="'+x((i+1)/sessionSeries.length).toFixed(1)+'" y1="'+padT+'" x2="'+x((i+1)/sessionSeries.length).toFixed(1)+'" y2="'+(h-padB)+'" stroke="#aab4be" stroke-width="1" stroke-dasharray="3 5" opacity=".5"/>').join(''):'';
- const area=(multi||(range==='all'&&Array.isArray(axisSegmentsOverride)))?'':path+' L'+xAt(last).toFixed(1)+' '+(h-padB)+' L'+xAt(0).toFixed(1)+' '+(h-padB)+' Z';
- const closeMarkers=multi?points.filter(p=>p.closeOnly).map(p=>'<circle cx="'+x(p.x).toFixed(1)+'" cy="'+y(p.value).toFixed(1)+'" r="5" fill="#2689df" stroke="#fff" stroke-width="1.5"/>').join(''):'';
+ const last=points.length-1,reference=Number(dayOpen)||a[0],refY=y(reference);
+ const referenceLine=range==='day'?'<line x1="'+padL+'" y1="'+refY.toFixed(1)+'" x2="'+(w-padR)+'" y2="'+refY.toFixed(1)+'" stroke="#9aa3ad" stroke-width="1.7" stroke-dasharray="8 7"/>':'';
+ const separators=multi?Array.from({length:sessionSeries.length-1},(_,index)=>{
+  const at=x((index+1)/sessionSeries.length).toFixed(1);
+  return '<line x1="'+at+'" y1="'+padT+'" x2="'+at+'" y2="'+(h-padB)+'" stroke="#aab4be" stroke-width="1" stroke-dasharray="3 5" opacity=".5"/>';
+ }).join(''):'';
+ const area=(multi||dateRange)?'':path+' L'+xAt(last).toFixed(1)+' '+(h-padB)+' L'+xAt(0).toFixed(1)+' '+(h-padB)+' Z';
+ const closeMarkers=multi?points.filter(point=>point.closeOnly).map(point=>'<circle cx="'+x(point.x).toFixed(1)+'" cy="'+y(point.value).toFixed(1)+'" r="5" fill="#2689df" stroke="#fff" stroke-width="1.5"/>').join(''):'';
  const ipoBlank=ipoOffset>0?'<rect x="'+padL+'" y="'+padT+'" width="'+Math.max(0,x(ipoOffset)-padL)+'" height="'+(h-padT-padB)+'" fill="#eef1f4" opacity=".78"/><text x="'+((padL+x(ipoOffset))/2).toFixed(1)+'" y="'+(padT+22)+'" text-anchor="middle" fill="#87919b" font-size="13">上市前 · 无交易数据</text><line x1="'+x(ipoOffset).toFixed(1)+'" y1="'+padT+'" x2="'+x(ipoOffset).toFixed(1)+'" y2="'+(h-padB)+'" stroke="#87919b" stroke-width="1.3" stroke-dasharray="4 4"/>':'';
- return '<svg class="chart-svg detail-price-svg" viewBox="0 0 '+w+' '+(h+14)+'" role="img" aria-label="股票价格走势图，横轴为模拟交易时间或交易日">'+ipoBlank+grid+separators+ref+ticks+xAxisTitle+(multi?'':'<path d="'+area+'" fill="#2689df" opacity=".055"/>')+'<path d="'+orangePath+'" fill="none" stroke="#e28a43" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="'+path+'" fill="none" stroke="#2689df" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'+closeMarkers+'<circle cx="'+xAt(last)+'" cy="'+y(a[last]).toFixed(1)+'" r="4.4" fill="#2689df"/></svg>';
+ return '<svg class="chart-svg detail-price-svg" viewBox="0 0 '+w+' '+(h+14)+'" role="img" aria-label="股票价格走势图，横轴为真实交易日期或模拟交易时间">'+ipoBlank+grid+separators+referenceLine+ticks+xAxisTitle+(area?'<path d="'+area+'" fill="#2689df" opacity=".055"/>':'')+'<path d="'+maPath+'" fill="none" stroke="#e28a43" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="'+path+'" fill="none" stroke="#2689df" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'+closeMarkers+'<circle cx="'+xAt(last)+'" cy="'+y(a[last]).toFixed(1)+'" r="4.4" fill="#2689df"/></svg>';
 }
 function validChartPrices(values){return (Array.isArray(values)?values:[]).map(Number).filter(v=>Number.isFinite(v)&&v>0)}
+
+function chartDateOrdinal(value){
+ const match=String(value||'').trim().match(/^(\\d{4})-(\\d{2})(?:-(\\d{2}))?$/);
+ if(!match)return NaN;
+ const year=Number(match[1]),month=Number(match[2]);
+ if(!year||month<1||month>12)return NaN;
+ const day=match[3]?Number(match[3]):new Date(Date.UTC(year,month,0)).getUTCDate();
+ if(day<1||day>31)return NaN;
+ return Date.UTC(year,month-1,day)/86400000;
+}
+function chartDateIso(ordinal){
+ return new Date(Math.round(Number(ordinal))*86400000).toISOString().slice(0,10);
+}
+function buildStockDateSeries(x,session){
+ const points=[],ipo=isIndependentIPO(x);
+ if(!ipo){
+  const monthly=PRE_2015_MONTHLY_PRICES[x.companyHistoryTicker||x.ticker]||[];
+  monthly.forEach(row=>{
+   if(!row||!(Number(row[1])>0))return;
+   const ordinal=chartDateOrdinal(String(row[0]));
+   if(Number.isFinite(ordinal))points.push({date:chartDateIso(ordinal),ordinal,price:Number(row[1]),source:'historical-monthly'});
+  });
+ }
+ const useLong=!ipo&&Array.isArray(x.longHistory)&&x.longHistory.length>0;
+ const history=ipo||!useLong?x.dailyHistory:x.longHistory;
+ const values=validChartPrices(history);
+ const storedDates=ipo||!useLong
+  ?(Array.isArray(x.dailyHistoryDates)?x.dailyHistoryDates:[])
+  :(Array.isArray(x.longHistoryDates)?x.longHistoryDates:[]);
+ const startDay=Math.max(1,Number(ipo||!useLong?x.dailyHistoryStartDay:x.longHistoryStartDay)||1);
+ const fallbackDates=(Array.isArray(s.simulatedDayDates)?s.simulatedDayDates:[]).slice(startDay-1,startDay-1+values.length);
+ values.forEach((price,index)=>{
+  const date=String(storedDates[index]||fallbackDates[index]||'');
+  const ordinal=chartDateOrdinal(date);
+  if(Number.isFinite(ordinal))points.push({date,ordinal,price,source:'simulated-daily'});
+ });
+ const regularActive=['opening-auction','continuous','closing-auction'].includes(session&&session.phase);
+ if(regularActive){
+  const date=simulationClock().date,ordinal=chartDateOrdinal(date),price=Math.max(.01,Number(x.price)||Number(x.lastRegularClose)||.01);
+  if(Number.isFinite(ordinal)){
+   const existing=points.find(point=>point.date===date&&point.source==='simulated-daily');
+   if(existing)existing.price=price;
+   else points.push({date,ordinal,price,source:'simulated-daily'});
+  }
+ }
+ if(!points.length){
+  const date=String(ipo&&x.ipoDate?x.ipoDate:simulationClock().date);
+  const ordinal=chartDateOrdinal(date);
+  const fallbackPrice=regularActive?Number(x.price):Number(x.lastRegularClose)||Number(x.price);
+  if(Number.isFinite(ordinal))points.push({date,ordinal,price:Math.max(.01,Number(fallbackPrice)||.01),source:'simulated-current'});
+ }
+ points.sort((a,b)=>a.ordinal-b.ordinal||(a.source==='historical-monthly'?-1:1));
+ const deduped=new Map();
+ points.forEach(point=>{
+  const prior=deduped.get(point.date);
+  if(!prior||point.source!=='historical-monthly')deduped.set(point.date,point);
+ });
+ return [...deduped.values()].sort((a,b)=>a.ordinal-b.ordinal);
+}
+function calendarPriceAxisLabels(range,startOrdinal,endOrdinal){
+ const fractions=range==='month'?[0,.333,.667,1]:[0,.25,.5,.75,1];
+ const span=Math.max(1,endOrdinal-startOrdinal);
+ return fractions.map((fraction,index)=>{
+  const date=new Date(Math.round(startOrdinal+span*fraction)*86400000);
+  const year=date.getUTCFullYear(),month=String(date.getUTCMonth()+1).padStart(2,'0'),day=String(date.getUTCDate()).padStart(2,'0');
+  return [index===fractions.length-1?'当前':(range==='month'?month+'/'+day:year+'-'+month),fraction];
+ });
+}
 
 function ensureDailyKlineHistory(x){
  if(!Array.isArray(x.dailyKlines))x.dailyKlines=[];
@@ -2916,10 +3008,10 @@ function updateDetail(){
  renderDetailStats(extendedReference?Object.assign({},x,{price:displayPrice}):x,change);renderOrderBook(x);renderCompanyFinance(x);
  $('detailName').textContent=x.name;$('detailTicker').textContent=x.ticker+' · '+x.sector+' / '+(x.industrySubsector||'综合业务');
  $('detailPrice').textContent=fmt(displayPrice);$('detailChange').textContent=(change>=0?'+':'')+change.toFixed(2)+'%';$('detailChange').className=change>=0?'green':'red';
- $('detailMeta').textContent=(extendedReference?'相对前一正常交易日收盘 ':'相对当日开盘 ')+(change>=0?'+':'')+change.toFixed(2)+'% · '+(extendedReference?'最近正常交易时段结束状态':'正常交易实时状态')+' · '+session.label;
+ $('detailMeta').textContent=(extendedReference?'相对前一正常交易日收盘 ':'相对当日开盘 ')+(change>=0?'+':'')+change.toFixed(2)+'% · '+session.label;
  const detailStatus=$('detailStatus');if(detailStatus&&extendedReference)detailStatus.textContent='';
- const ranges={day:{title:'盘中',hint:'盘中逐次报价 · 固定完整交易时段'},'5d':{title:'最近 5 日',hint:'最近 5 个交易日的分时走势'},'3d':{title:'最近 3 天',hint:'按交易日分段'},week:{title:'最近一周',hint:'按交易日分段'},month:{title:'最近一个月',hint:'每日收盘价 · 最多 30 个交易日'},year:{title:'最近一年',hint:'每日收盘价 · 最多 252 个交易日'},all:{title:'全部历史',hint:'从可用历史记录开始展示'}};
- let chartValues,chartBase=x.dayOpen||x.price,sessionSeries=null,chartDateLabels=null,chartDatePositions=null,chartDateSegments=null,selectedChartSessionLabel='盘中';
+ const ranges={day:{title:'盘中',hint:'盘中逐次报价 · 固定完整交易时段'},'5d':{title:'最近 5 日',hint:'最近 5 个交易日的分时走势'},'3d':{title:'最近 3 天',hint:'按交易日分段'},week:{title:'最近一周',hint:'按交易日分段'},month:{title:'最近一个月',hint:'按真实日期截取 · 历史月线 / 模拟日线'},year:{title:'最近一年',hint:'按真实日期截取 · 历史月线 / 模拟日线'},all:{title:'全部历史',hint:'从可用历史记录开始展示'}};
+ let chartValues,chartBase=x.dayOpen||x.price,sessionSeries=null,chartDateLabels=null,chartDatePositions=null,chartDateSegments=null,chartMaSegments=null,selectedChartSessionLabel='盘中';
  const pre2015Series=!isIndependentIPO(x)?(PRE_2015_MONTHLY_PRICES[x.ticker]||[]):[];
  const valid=a=>(Array.isArray(a)?a:[]).map(Number).filter(v=>Number.isFinite(v)&&v>0);
  if(chartRange==='day'){
@@ -2935,74 +3027,38 @@ function updateDetail(){
   chartBase=chartValues[0]||x.price;
  }else{
   const ipo=isIndependentIPO(x);
+  const datedPoints=buildStockDateSeries(x,session);
+  const lastPoint=datedPoints[datedPoints.length-1];
+  const firstPoint=datedPoints[0];
+  const lastOrdinal=lastPoint?lastPoint.ordinal:chartDateOrdinal(simulationClock().date);
+  const firstOrdinal=firstPoint?firstPoint.ordinal:lastOrdinal;
+  const lookbackDays=chartRange==='month'?42:(chartRange==='year'?366:null);
+  const startOrdinal=chartRange==='all'?firstOrdinal:lastOrdinal-(lookbackDays||0);
+  const endOrdinal=Math.max(startOrdinal+1,lastOrdinal);
+  const visiblePoints=datedPoints.filter(point=>point.ordinal>=startOrdinal&&point.ordinal<=endOrdinal);
+  const plotted=visiblePoints.length?visiblePoints:datedPoints.slice(-1);
+  chartValues=plotted.map(point=>point.price);
+  chartBase=chartValues[0]||Number(x.price)||1;
+  const dateSpan=Math.max(1,endOrdinal-startOrdinal);
+  chartDatePositions=plotted.map(point=>financeClamp((point.ordinal-startOrdinal)/dateSpan,0,1));
+  chartDateSegments=[];
+  let segment=0,previousOrdinal=null;
+  plotted.forEach(point=>{
+   if(previousOrdinal!==null&&point.ordinal-previousOrdinal>45)segment++;
+   previousOrdinal=point.ordinal;
+   chartDateSegments.push(segment);
+  });
+  chartMaSegments=plotted.map(point=>point.source==='historical-monthly'?0:1);
   if(chartRange==='all'){
-   const points=[];
-   if(!ipo){
-    const pre=PRE_2015_MONTHLY_PRICES[x.companyHistoryTicker||x.ticker]||[];
-    pre.forEach(v=>{if(v&&Number(v[1])>0)points.push({date:String(v[0]),price:Number(v[1])});});
-   }
-   const simulated=ipo?valid(x.dailyHistory):valid(x.longHistory);
-   const storedDates=ipo?(Array.isArray(x.dailyHistoryDates)?x.dailyHistoryDates:[]):(Array.isArray(x.longHistoryDates)?x.longHistoryDates:[]);
-   const startDay=ipo?Math.max(1,Number(x.ipoMeta&&x.ipoMeta.listedDay)||1):Math.max(1,Number(x.longHistoryStartDay)||1);
-   const fallbackDates=(Array.isArray(s.simulatedDayDates)?s.simulatedDayDates:[]).slice(startDay-1,startDay-1+simulated.length);
-   simulated.forEach((price,i)=>points.push({date:storedDates[i]||fallbackDates[i]||('交易日 '+(startDay+i)),price}));
-   const currentDate=simulationClock().date;
-   if(points.length&&points[points.length-1].date!==currentDate&&currentDate>'2015-01-01')points.push({date:currentDate,price:Number(x.price)||points[points.length-1].price});
-   if(!points.length)points.push({date:currentDate,price:Number(x.price)||chartBase});
-   chartValues=points.map(v=>v.price);
-   const dateOrdinal=value=>{
-    const parts=String(value||'').split('-').map(Number);
-    if(parts.length<2||!parts[0]||!parts[1]||parts[1]>12)return NaN;
-    const day=parts.length>2&&parts[2]>0?parts[2]:new Date(Date.UTC(parts[0],parts[1],0)).getUTCDate();
-    return Date.UTC(parts[0],parts[1]-1,day)/86400000;
-   };
-   const parsedDates=points.map(v=>dateOrdinal(v.date));
-   const finiteDates=parsedDates.filter(Number.isFinite);
-   const firstDate=finiteDates.length?finiteDates[0]:dateOrdinal(currentDate);
-   const lastDate=finiteDates.length?finiteDates[finiteDates.length-1]:firstDate;
-   const startDate=ipo&&String(x.ipoDate||'')>='2015-01-01'?dateOrdinal('2015-01-01'):(x.ipoDate?Math.min(firstDate,dateOrdinal(x.ipoDate)):firstDate);
-   const endDate=Math.max(lastDate,dateOrdinal(currentDate)||lastDate);
-   const dateSpan=Math.max(1,endDate-startDate);
-   chartDatePositions=parsedDates.map(v=>Number.isFinite(v)?financeClamp((v-startDate)/dateSpan,0,1):0);
-   chartDateSegments=[];
-   let segment=0,previousDate=null;
-   parsedDates.forEach(v=>{
-    if(Number.isFinite(v)){
-     if(previousDate!==null&&v-previousDate>45)segment++;
-     previousDate=v;
-    }
-    chartDateSegments.push(segment);
-   });
-   chartDateLabels=[0,.25,.5,.75,1].map(f=>{
-    const target=startDate+dateSpan*f;
+   chartDateLabels=[0,.25,.5,.75,1].map((fraction,index)=>{
+    const target=startOrdinal+dateSpan*fraction;
     let nearest=0,gap=Infinity;
-    parsedDates.forEach((v,i)=>{if(!Number.isFinite(v))return;const distance=Math.abs(v-target);if(distance<gap){nearest=i;gap=distance;}});
-    const label=(f===0&&ipo&&String(x.ipoDate||'')>='2015-01-01')?'2015-01':(points[nearest]&&points[nearest].date||currentDate);
-    return [label,f];
+    plotted.forEach((point,k)=>{const distance=Math.abs(point.ordinal-target);if(distance<gap){nearest=k;gap=distance;}});
+    const label=index===4?'当前':String(plotted[nearest]&&plotted[nearest].date||simulationClock().date).slice(0,7);
+    return [label,fraction];
    });
-   chartBase=chartValues[0]||x.price;
   }else{
-   const history=ipo?valid(x.dailyHistory):valid(x.longHistory);
-   const all=history.concat([Number(x.price)||chartBase]);
-   const limits={month:30,year:252};
-   const capacity=limits[chartRange]||all.length;
-   const closes=all.slice(-capacity);
-   const firstIndex=Math.max(0,all.length-closes.length);
-   sessionSeries=closes.map((close,i)=>{
-    const absoluteIndex=firstIndex+i;
-    const previous=absoluteIndex>0?all[absoluteIndex-1]:close;
-    const sessionDay=Math.max(1,(Number(ipo?x.dailyHistoryStartDay:x.longHistoryStartDay)||1)+absoluteIndex);
-    const current=i===closes.length-1;
-    const prices=current
-     ? valid(x.dayHistory).length?valid(x.dayHistory):[Number(x.price)||close]
-     : buildSimulatedHistoricalIntraday(previous,close,x.id,sessionDay);
-    // Match the week view: distribute only the sessions that actually exist
-    // from left to right. As new daily closes are recorded, the visible history
-    // naturally extends; missing earlier sessions are never fabricated.
-    return {day:sessionDay,values:prices,complete:!current,current,closeOnly:false,simulatedHistory:!current};
-   });
-   chartValues=sessionSeries.flatMap(v=>v.values);
-   chartBase=chartValues[0]||x.price;
+   chartDateLabels=calendarPriceAxisLabels(chartRange,startOrdinal,endOrdinal);
   }
  }
  let selectedAxisPositions=null;
@@ -3061,26 +3117,36 @@ function updateDetail(){
   document.querySelectorAll('[data-chart-session]').forEach(el=>el.classList.toggle('active',el.dataset.chartSession==='auto'));
  }
  $('lineChartTitle').textContent='价格走势 · '+(chartRange==='day'?selectedChartSessionLabel:ranges[chartRange].title);
- $('lineChartHint').textContent=chartRange==='all'&&chartDateLabels
-  ?(pre2015Series.length
-    ?'2015年前月度复权收盘价覆盖 '+pre2015Series[0][0]+' 至 '+pre2015Series[pre2015Series.length-1][0]+'，共 '+pre2015Series.length+' 个可用观察点；2015年起转为模拟每日收盘价。开局价锚定最后一个 2014-12 历史数据点，2015-01-01 是模拟日历起点；缺失月份留白。'
-    :(isIndependentIPO(x)?'该公司仅从 '+(x.ipoDate||'实际上市日')+' 起记录公开市场行情；上市前不生成价格。':'该股票没有可用的 2015 年前月度行情序列；不补造历史。2015 年起由模拟引擎生成每日收盘价。'))
-  :(sessionSeries?'展示 '+sessionSeries.length+' 个交易日 · 每日含盘中价格路径 · 收盘点与其他周期共用同一价格锚点':ranges[chartRange].hint);
+ if(chartRange==='all'&&chartDateLabels){
+  $('lineChartHint').textContent=pre2015Series.length
+   ?'2015年前月度复权收盘价覆盖 '+pre2015Series[0][0]+' 至 '+pre2015Series[pre2015Series.length-1][0]+'，共 '+pre2015Series.length+' 个可用观察点；2015年起只接入实际保存的模拟日收盘价。开局价锚定最后一个 2014-12 历史数据点；缺失月份留白。'
+   :(isIndependentIPO(x)?'该公司仅从 '+(x.ipoDate||'实际上市日')+' 起记录公开市场行情；上市前不生成价格。':'该股票没有可用的 2015 年前月度行情序列；不补造历史。2015 年起由模拟引擎生成每日收盘价。');
+ }else if((chartRange==='month'||chartRange==='year')&&chartDateLabels){
+  const historicalCount=(chartMaSegments||[]).filter(value=>value===0).length;
+  const simulatedCount=(chartMaSegments||[]).filter(value=>value===1).length;
+  $('lineChartHint').textContent='展示 '+chartValues.length+' 个观察点 · 历史月线 '+historicalCount+' 个 · 模拟日线 '+simulatedCount+' 个';
+ }else{
+  $('lineChartHint').textContent=sessionSeries?'展示 '+sessionSeries.length+' 个交易日 · 每日含盘中价格路径 · 收盘点与其他周期共用同一价格锚点':ranges[chartRange].hint;
+ }
  const ipoHistoryCount=(x.dailyHistory||[]).length+(chartRange==='day'?0:1);
  if(chartRange==='day')$('lineChartLegend').textContent='蓝线为当前所选时段的逐次价格，橙线为从左到右计算的 24 点简单移动平均（前 24 点按已有数据逐步计算），灰色虚线为前收盘价；下方显示逐次区间成交量。';
  else if(sessionSeries){
-  $('lineChartLegend').textContent=(isIndependentIPO(x)?'仅展示上市日之后的交易日，不生成上市前价格；':'')+'蓝线为每日盘中价格路径，橙线为每个交易日内从左到右计算的 24 点简单移动平均；每个交易日的最后一点严格等于该日收盘价。不同周期重叠日期共用相同的日收盘锚点，因此日、3日、周、月、年和全部历史可以逐日对应。历史盘中细节为确定性模拟，不代表真实逐笔成交。';
+  $('lineChartLegend').textContent=(isIndependentIPO(x)?'仅展示上市日之后的交易日，不生成上市前价格；':'')+'蓝线为每日盘中价格路径，橙线为每个交易日内从左到右计算的 24 点简单移动平均；每个交易日的最后一点严格等于该日收盘价。不同周期重叠日期共用相同的日收盘锚点。历史盘中细节为确定性模拟，不代表真实逐笔成交。';
+ }else if((chartRange==='all'||chartRange==='month'||chartRange==='year')&&chartDateLabels){
+  const monthlyCount=(chartMaSegments||[]).filter(value=>value===0).length;
+  const dailyCount=(chartMaSegments||[]).filter(value=>value===1).length;
+  const windowText=chartRange==='all'?'历史月线 SMA12个月 / 模拟日线 SMA20日':(chartRange==='month'?'SMA5':'SMA20');
+  $('lineChartLegend').textContent=monthlyCount
+   ?'蓝线：历史部分为月末复权收盘价（'+monthlyCount+' 个观察点），模拟部分为实际保存的每日收盘价（'+dailyCount+' 个观察点）。橙线按数据频率分别计算 '+windowText+'；缺失月份不插值，不补造日线。'
+   :'蓝线为实际保存的每日收盘价（'+dailyCount+' 个观察点）；橙线为 '+windowText+'。上市前不生成价格，也不补造缺失交易日。';
  }else{
   const maWindow=chartRange==='month'?5:chartRange==='year'?20:50;
   const base=isIndependentIPO(x)?'仅显示上市后的实际记录；上市前区域留白，不补造价格。':'每个点代表一个模拟交易日的收盘价；所有较长周期共享同一条每日价格历史。';
-  const historicalLegend=pre2015Series.length
-   ?'蓝线左侧为 '+pre2015Series[0][0]+' 至 '+pre2015Series[pre2015Series.length-1][0]+' 的 '+pre2015Series.length+' 个可用月度复权收盘点；2015年起为模拟每日收盘价。缺失月份不插值，月度数据不伪装成逐日行情。'
-   :(isIndependentIPO(x)?'仅显示 '+(x.ipoDate||'上市日')+' 之后的公开市场记录；上市前留白。':'该股票没有可用的2015年前月度行情；不生成虚假历史点。');
-  $('lineChartLegend').textContent=(chartRange==='all'&&chartDateLabels?historicalLegend:base+' 蓝线为所选周期内的每日收盘价，橙线为同一序列的 '+maWindow+' 日简单移动平均（SMA'+maWindow+'）。');
+  $('lineChartLegend').textContent=base+' 蓝线为所选周期内的每日收盘价，橙线为同一序列的 '+maWindow+' 日简单移动平均（SMA'+maWindow+'）。';
  }
  document.querySelectorAll('.chart-range-tabs [data-range]').forEach(el=>el.classList.toggle('active',el.dataset.range===chartRange));
  updateDetailTrade();
- const ipoCapacity=chartRange==='month'?30:chartRange==='year'?252:chartValues.length;$('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange,undefined,sessionSeries,isIndependentIPO(x)?ipoCapacity:chartValues.length,isIndependentIPO(x),chartDateLabels,selectedAxisPositions||chartDatePositions,chartDateSegments);
+ const ipoCapacity=chartRange==='month'?30:chartRange==='year'?252:chartValues.length;$('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange,undefined,sessionSeries,isIndependentIPO(x)?ipoCapacity:chartValues.length,isIndependentIPO(x),chartDateLabels,selectedAxisPositions||chartDatePositions,chartDateSegments,chartMaSegments);
  const volume=$('intradayVolumeChart');
  if(volume){if(chartRange==='day'){const vols=Array.isArray(x.dayVolumeHistory)?x.dayVolumeHistory.slice(-chartValues.length):[],playerVols=Array.isArray(x.dayPlayerVolumeHistory)?x.dayPlayerVolumeHistory.slice(-chartValues.length):[],vwap=Array.isArray(x.dayVwapHistory)?x.dayVwapHistory.slice(-chartValues.length):[];$('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange,vwap,null,chartValues.length,isIndependentIPO(x));volume.style.display='block';volume.innerHTML=intradayVolumeSvg(vols,chartValues,playerVols)}else{volume.style.display='none';volume.innerHTML=''}}
  renderKlineChart(x);renderCommunity(x);renderStockNews(x);
