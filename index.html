@@ -2579,7 +2579,7 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
  let low,high,labels,ipoOffset=0;
  let points=[];
  const multi=['3d','5d','week','month','year','all'].includes(range)&&Array.isArray(sessionSeries)&&sessionSeries.length>0;
- if(multi){const n=sessionSeries.length;sessionSeries.forEach((session,si)=>{const vals=validChartPrices(session.values);vals.forEach((value,i)=>{const progress=session.current?Math.min(1,i/273):(session.closeOnly&&vals.length===1?.985:i/Math.max(1,vals.length-1));points.push({value,x:(si+progress)/n,session:si,day:Number(session.day)||si+1,closeOnly:!!session.closeOnly})})})}
+ if(multi){const n=sessionSeries.length;sessionSeries.forEach((session,si)=>{const vals=validChartPrices(session.values);vals.forEach((value,i)=>{const progress=session.current?Math.min(1,i/273):(session.closeOnly&&vals.length===1?.985:i/Math.max(1,vals.length-1));const position=Number.isFinite(Number(session.rangePosition))?Number(session.rangePosition)+(progress*(Number(session.rangeSlotWidth)||0)):((si+progress)/n);points.push({value,x:financeClamp(position,0,1),session:si,day:Number(session.day)||si+1,closeOnly:!!session.closeOnly})})})}
  else validChartPrices(values).forEach((value,i,arr)=>{
   const capacity=Math.max(arr.length,Number(historyCapacity)||arr.length);
   const offset=isIPO&&range!=='day'&&capacity>arr.length?(capacity-arr.length)/capacity:0;
@@ -2606,12 +2606,9 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
   labels=phaseLabels
  }else{const mn=Math.min(...a),mx=Math.max(...a),span=mx-mn||Math.max(1,mx*.02);low=mn-span*.12;high=mx+span*.12;
   if(multi&&sessionSeries.length){
-   const n=sessionSeries.length,used=new Set();
-   labels=[0,.25,.5,.75,1].map((fraction,idx)=>{
-    const si=Math.min(n-1,Math.round(fraction*(n-1))),session=sessionSeries[si],day=Number(session.day)||si+1;
-    const label=idx===4?'当前':('第'+day+'交易日');
-    return [label,fraction];
-   }).filter(([label])=>{if(used.has(label))return false;used.add(label);return true});
+   if(range==='month')labels=[['30个交易日前',0],['20个交易日前',.333],['10个交易日前',.667],['当前',1]];
+   else if(range==='year')labels=[['约一年前',0],['约9个月前',.25],['约6个月前',.5],['约3个月前',.75],['当前',1]];
+   else {const n=sessionSeries.length,used=new Set();labels=[0,.25,.5,.75,1].map((fraction,idx)=>{const si=Math.min(n-1,Math.round(fraction*(n-1))),session=sessionSeries[si],day=Number(session.day)||si+1;const label=idx===4?'当前':('第'+day+'交易日');return [label,fraction];}).filter(([label])=>{if(used.has(label))return false;used.add(label);return true});}
   }else if(range==='all'&&Array.isArray(axisLabelsOverride)&&axisLabelsOverride.length){
    labels=axisLabelsOverride;
   }else if(ipoOffset>0){
@@ -2630,7 +2627,7 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
  const ticks=labels.map(([t,v])=>'<text x="'+x(v)+'" y="'+(h-20)+'" text-anchor="middle" class="chart-axis detail-chart-axis">'+t+'</text>').join('');
  const xAxisTitle='<text x="'+((padL+w-padR)/2)+'" y="'+(h-3)+'" text-anchor="middle" class="chart-axis detail-chart-axis" font-weight="600">'+(range==='day'?'模拟交易时间':(range==='all'&&Array.isArray(axisLabelsOverride)?'真实历史月份 / 模拟日期':'模拟交易日'))+'</text>';
  const path=points.map((p,i)=>((i&&(multi?p.session===points[i-1].session:p.group===points[i-1].group))?'L':'M')+x(p.x).toFixed(1)+' '+y(p.value).toFixed(1)).join(' ');
- const maWindow=multi?(range==='month'?24:range==='year'?48:range==='all'?48:12):(range==='day'?5:5);
+ const maWindow=multi?(range==='month'||range==='year'?24:range==='all'?48:12):(range==='day'?5:5);
  const ma=a.map((v,i)=>{
   let start=0;
   if(multi){start=i;while(start>0&&points[start-1].session===points[i].session)start--}
@@ -2984,12 +2981,14 @@ function updateDetail(){
    sessionSeries=closes.map((close,i)=>{
     const absoluteIndex=firstIndex+i;
     const previous=absoluteIndex>0?all[absoluteIndex-1]:close;
-    const sessionDay=Math.max(1,(Number(s.day)||1)-closes.length+i);
+    const sessionDay=Math.max(1,(Number(ipo?x.dailyHistoryStartDay:x.longHistoryStartDay)||1)+absoluteIndex);
     const current=i===closes.length-1;
+    const rangeCapacity=chartRange==='month'?30:252;
+    const rangePosition=chartRange==='month'||chartRange==='year'?financeClamp((sessionDay-((Number(s.day)||sessionDay)-rangeCapacity+1))/rangeCapacity,0,1):null;
     const prices=current
      ? valid(x.dayHistory).length?valid(x.dayHistory):[Number(x.price)||close]
      : buildSimulatedHistoricalIntraday(previous,close,x.id,sessionDay);
-    return {day:sessionDay,values:prices,complete:!current,current,closeOnly:false,simulatedHistory:!current};
+    return {day:sessionDay,values:prices,complete:!current,current,closeOnly:false,simulatedHistory:!current,rangePosition,rangeSlotWidth:(chartRange==='month'||chartRange==='year')?1/rangeCapacity:0};
    });
    chartValues=sessionSeries.flatMap(v=>v.values);
    chartBase=chartValues[0]||x.price;
