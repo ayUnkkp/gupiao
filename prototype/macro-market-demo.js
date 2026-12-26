@@ -83,12 +83,13 @@ function simulateTradingDay(){
  const dailySigma=annualVol/Math.sqrt(tradingDays);
  for(let t=0;t<ticks;t++){
   state.sessionPhase='regular';state.dayTicks=t;
-  const marketLog=dailyMean/ticks+dailySigma/Math.sqrt(ticks)*normal()+getMarketDrift();
+  const risk=adapter.riskTransmission();
+  const marketLog=dailyMean/ticks+dailySigma/Math.sqrt(ticks)*normal()+getMarketDrift()+risk.riskAppetiteSignal*.00000045;
   state.index=Math.max(250,state.index*Math.exp(marketLog));
   state.stocks.forEach(x=>{
    const sectorFlow=Number(state.sectorCapitalRotation.flows[x.sector])||0;
-   const idio=normal()*(x.annualVolatility/Math.sqrt(240*ticks));
-   const flowDrift=sectorFlow*.00000075;
+   const idio=normal()*(x.annualVolatility*risk.volatilityMultiplier/Math.sqrt(240*ticks));
+   const flowDrift=sectorFlow*.00000075+risk.riskAppetiteSignal*.00000020;
    const energyLevel=(state.economy.energyPriceIndex-100)/100;
    const sectorEnergy=x.sector==='能源'?energyLevel*.0000006:['工业','交通','农业','消费','零售','汽车'].includes(x.sector)?-energyLevel*.00000018:0;
    x.price=Math.max(.01,x.price*Math.exp(x.marketBeta*marketLog+idio+getSectorDrift(x.sector)+flowDrift+sectorEnergy));
