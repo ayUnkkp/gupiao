@@ -2684,7 +2684,7 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
 function validChartPrices(values){return (Array.isArray(values)?values:[]).map(Number).filter(v=>Number.isFinite(v)&&v>0)}
 
 function chartDateOrdinal(value){
- const match=String(value||'').trim().match(/^(\\d{4})-(\\d{2})(?:-(\\d{2}))?$/);
+ const match=String(value||'').trim().match(/^(\d{4})-(\d{2})(?:-(\d{2}))?$/);
  if(!match)return NaN;
  const year=Number(match[1]),month=Number(match[2]);
  if(!year||month<1||month>12)return NaN;
