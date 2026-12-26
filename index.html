@@ -2234,7 +2234,7 @@ function renderStockNews(x){
  const sector=(Array.isArray(s.sectorNews)?s.sectorNews:[]).filter(n=>n.sector===x.sector).map(n=>({...n,feedScope:'sector'}));
  const items=[...own,...sector].sort((a,b)=>(Number(b.simTimestamp)||Number(b.ts)||0)-(Number(a.simTimestamp)||Number(a.ts)||0)).slice(0,24);
  const scope=$('stockNewsScope');if(scope)scope.textContent=x.sector+'板块 · 本公司公告';
- el.innerHTML=items.map(n=>'<div class="news"><span class="event-tag '+(n.kind||'')+'">'+(n.feedScope==='sector'?'行业消息':(n.level||'公司公告'))+'</span>'+(n.sentiment?'<span class="event-tag">'+n.sentiment+'</span>':'')+'<b>'+n.title+'</b><div class="small">'+n.detail+'</div><div class="small muted">'+(n.simDate?(n.simDate+' '+(n.simTime||n.time||'')):(n.time||''))+(n.simDay?' · 模拟第 '+n.simDay+' 日':'')+'</div></div>').join('')||'<div class="muted small" style="padding:8px 0">这家公司及所属板块暂时没有新公告。</div>';
+ el.innerHTML=items.map(n=>'<div class="news"><span class="event-tag '+(n.kind||'')+'">'+(n.feedScope==='sector'?'行业消息':(n.level||'公司公告'))+'</span>'+(n.sentiment?'<span class="event-tag">'+n.sentiment+'</span>':'')+'<b>'+n.title+'</b><div class="small">'+n.detail+'</div><div class="small muted">'+(n.simDate?(n.simDate+' '+(n.simTime||n.time||'')):'旧版本记录 · 未保存模拟日期')+(n.simDay?' · 模拟第 '+n.simDay+' 日':'')+'</div></div>').join('')||'<div class="muted small" style="padding:8px 0">这家公司及所属板块暂时没有新公告。</div>';
 }
 function renderDetailStats(x,change){
  const shares=Math.max(1,Number(x.sharesOutstanding)||1);
@@ -2720,7 +2720,7 @@ function renderMarketNews(){
  if(!macroEl&&!sectorEl&&!companyEl)return;
  const renderItems=(items,empty,tagLabel)=>items.map(n=>{
   const sentiment=n.sentiment||'',label=typeof tagLabel==='function'?tagLabel(n):tagLabel;
-  return '<article class="market-news-item"><div><span class="event-tag '+(n.kind||'macro')+'">'+label+'</span>'+(n.sector?'<span class="event-tag">'+n.sector+'</span>':'')+(sentiment?'<span class="market-news-sentiment">'+sentiment+'</span>':'')+'</div><div class="market-news-title">'+n.title+'</div><div class="market-news-detail">'+n.detail+'</div><div class="market-news-meta">'+(n.simDate?(n.simDate+' '+(n.simTime||n.time||'')):(n.time||''))+(n.simDay?' · 模拟第 '+n.simDay+' 日':'')+'</div></article>';
+  return '<article class="market-news-item"><div><span class="event-tag '+(n.kind||'macro')+'">'+label+'</span>'+(n.sector?'<span class="event-tag">'+n.sector+'</span>':'')+(sentiment?'<span class="market-news-sentiment">'+sentiment+'</span>':'')+'</div><div class="market-news-title">'+n.title+'</div><div class="market-news-detail">'+n.detail+'</div><div class="market-news-meta">'+(n.simDate?(n.simDate+' '+(n.simTime||n.time||'')):'旧版本记录 · 未保存模拟日期')+(n.simDay?' · 模拟第 '+n.simDay+' 日':'')+'</div></article>';
  }).join('')||'<div class="muted small" style="padding:12px 0">'+empty+'</div>';
  const market=Array.isArray(s.marketNews)?s.marketNews:[];
  const macro=market.filter(n=>n.scope==='market'||(!n.scope&&!n.companyId&&(n.kind==='macro'||n.kind==='black'))).sort((a,b)=>(Number(b.simTimestamp)||Number(b.ts)||0)-(Number(a.simTimestamp)||Number(a.ts)||0)).slice(0,8);
