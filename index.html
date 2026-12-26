@@ -975,7 +975,7 @@ if(forceFreshMarketStart){
  const priorMarketSave=localStorage.getItem('marketSim');
  if(priorMarketSave){
   let backupKey='marketSim_backup_pre_history_v12',suffix=1;
-  while(localStorage.getItem(backupKey)){suffix++;backupKey='marketSim_backup_pre_history_v11_'+suffix;}
+  while(localStorage.getItem(backupKey)){suffix++;backupKey='marketSim_backup_pre_history_v12_'+suffix;}
   try{
    localStorage.setItem(backupKey,priorMarketSave);
    localStorage.removeItem('marketSim');
@@ -2921,7 +2921,7 @@ function updateDetail(){
   document.querySelectorAll('[data-chart-session]').forEach(el=>el.classList.toggle('active',el.dataset.chartSession==='auto'));
  }
  $('lineChartTitle').textContent='价格走势 · '+(chartRange==='day'?selectedChartSessionLabel:ranges[chartRange].title);
- $('lineChartHint').textContent=chartRange==='all'&&chartDateLabels?'上市后月度复权价格历史（含股息再投资调整）+ 2015年起模拟每日收盘价':(sessionSeries?'展示 '+sessionSeries.length+' 个交易日 · 每日含盘中价格路径 · 收盘点与其他周期共用同一价格锚点':ranges[chartRange].hint);
+ $('lineChartHint').textContent=chartRange==='all'&&chartDateLabels?'数据源可用区间内的月度复权收盘价（拆股与股息调整）+ 2015年起模拟每日收盘价；缺失月份留白':(sessionSeries?'展示 '+sessionSeries.length+' 个交易日 · 每日含盘中价格路径 · 收盘点与其他周期共用同一价格锚点':ranges[chartRange].hint);
  const ipoHistoryCount=(x.dailyHistory||[]).length+(chartRange==='day'?0:1);
  if(chartRange==='day')$('lineChartLegend').textContent='蓝线为盘中逐次价格，橙线为成交量加权均价 VWAP，灰色虚线为前收盘价；下方显示逐次区间成交量。';
  else if(sessionSeries){
@@ -2929,7 +2929,7 @@ function updateDetail(){
  }else{
   const maWindow=chartRange==='month'?5:chartRange==='year'?20:50;
   const base=isIndependentIPO(x)?'仅显示上市后的实际记录；上市前区域留白，不补造价格。':'每个点代表一个模拟交易日的收盘价；所有较长周期共享同一条每日价格历史。';
-  $('lineChartLegend').textContent=(chartRange==='all'&&chartDateLabels?'蓝线左侧为上市后的真实月度复权价格（股息再投资口径）；2015年开始为模拟每日收盘价。缺失历史不补造，模拟盘中路径不伪装成历史逐笔行情。':base+' 蓝线为所选周期内的每日收盘价，橙线为同一序列的 '+maWindow+' 日简单移动平均（SMA'+maWindow+'）。');
+  $('lineChartLegend').textContent=(chartRange==='all'&&chartDateLabels?'蓝线左侧为数据源提供的上市后月度复权收盘价（拆股与股息调整）；2015年开始为模拟每日收盘价。没有数据的月份留白，不生成假价格，也不把月线伪装成日线。':base+' 蓝线为所选周期内的每日收盘价，橙线为同一序列的 '+maWindow+' 日简单移动平均（SMA'+maWindow+'）。');
  }
  document.querySelectorAll('.chart-range-tabs [data-range]').forEach(el=>el.classList.toggle('active',el.dataset.range===chartRange));
  updateDetailTrade();
