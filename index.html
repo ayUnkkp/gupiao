@@ -1704,34 +1704,41 @@ function initStockChart(x){
   }
 }
 function sparkline(x){
-  const phase=marketSessionInfo().phase;
-  const extended=['premarket','afterhours','midnight','overnight','weekend'].includes(phase);
-  // Only tradable extended sessions have a live tape; closed sessions retain the last regular-session path.
+  const session=marketSessionInfo(),phase=session.phase;
+  const extended=phase==='premarket'||phase==='afterhours';
   const tape=phase==='premarket'?x.premarketTape:phase==='afterhours'?x.afterhoursTape:null;
-  // 固定完整交易时段横轴：数据只向右新增，不把最近 N 个点重新铺满整张图。
-  // 正常交易时段为 273 次刷新；即使目前只有少量报价，也保留右侧尚未走过的时间空间。
-  const tapeValues=Array.isArray(tape)?tape.map(v=>Number(v&&v.price)).filter(v=>Number.isFinite(v)&&v>0):[];
-  let a=Array.isArray(x.dayHistory)?x.dayHistory.map(Number).filter(v=>Number.isFinite(v)&&v>0):[];
-  let extendedTape=false;
-  if(!a.length)a=[Number(x.price)||.01];
-  if((phase==='premarket'||phase==='afterhours')&&tapeValues.length){
+  let points=[];
+  if(extended&&Array.isArray(tape)&&tape.length){
    const anchor=Math.max(.01,Number(x.lastRegularClose)||Number(x.dayOpen)||Number(x.price)||.01);
-   a=[anchor].concat(tapeValues);extendedTape=true;
+   const length=Math.max(1,Number(EXTENDED_SESSION_TICKS[phase])||82);
+   points.push({price:anchor,progress:0});
+   tape.forEach(v=>{
+    const price=Number(v&&v.price),tick=Number(v&&v.tick);
+    if(Number.isFinite(price)&&price>0)points.push({price,progress:Math.max(0,Math.min(1,tick/length))});
+   });
+   const current=Number(x.price),progress=Math.max(0,Math.min(1,(Number(s.sessionTicks)||0)/length));
+   if(Number.isFinite(current)&&current>0&&(!points.length||Math.abs(current-points[points.length-1].price)>1e-9||progress>points[points.length-1].progress))points.push({price:current,progress});
+  }else{
+   const a=Array.isArray(x.dayHistory)?x.dayHistory.map(Number).filter(v=>Number.isFinite(v)&&v>0):[];
+   if(a.length){
+    const denom=phase==='regular'||phase==='continuous'||phase==='opening-auction'||phase==='closing-auction'?273:Math.max(1,a.length-1);
+    points=a.map((price,i)=>({price,progress:Math.min(1,i/denom)}));
+   }
+   const current=Number(x.price);
+   if(Number.isFinite(current)&&current>0&&(!points.length||Math.abs(current-points[points.length-1].price)>1e-9)){
+    const progress=phase==='regular'||phase==='continuous'||phase==='opening-auction'||phase==='closing-auction'?Math.min(1,(Number(s.dayTicks)||0)/273):1;
+    points.push({price:current,progress});
+   }
   }
-  const current=Number(x.price);
-  if(Number.isFinite(current)&&current>0&&Math.abs(current-a[a.length-1])>1e-9)a.push(current);
-  const mn=Math.min(...a),mx=Math.max(...a),raw=mx-mn;
-  const pad=Math.max(raw*.16,(Math.max(...a)||1)*.0015);
-  const low=mn-pad,high=mx+pad,span=high-low||1;
-  const fixedSlots=273;
-  const pts=a.map((v,i)=>{
-   const progress=extendedTape?Math.min(1,i/fixedSlots):Math.min(1,i/fixedSlots);
-   const px=1+progress*86;
-   const py=26-((v-low)/span)*22;
+  if(!points.length)points=[{price:Number(x.price)||.01,progress:0}];
+  const a=points.map(v=>v.price),mn=Math.min(...a),mx=Math.max(...a),raw=mx-mn;
+  const pad=Math.max(raw*.16,(Math.max(...a)||1)*.0015),low=mn-pad,span=(mx+pad)-low||1;
+  const pts=points.map(v=>{
+   const px=1+v.progress*86,py=26-((v.price-low)/span)*22;
    return px.toFixed(1)+','+py.toFixed(1);
   }).join(' ');
   const reference=extended?(Number(x.lastRegularClose)||Number(x.dayOpen)||x.price):(Number(x.dayOpen)||x.price);
-  const positive=current>=reference;
+  const positive=(Number(x.price)||0)>=reference;
   return '<svg class="spark" viewBox="0 0 90 30" aria-label="当前交易时段价格走势"><line x1="1" y1="27" x2="87" y2="27" stroke="#edf0f3"/><polyline points="'+pts+'" fill="none" stroke="'+(positive?'#d83252':'#079b69')+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
  }
  function intradayVolumeSvg(volumes,prices){
@@ -4615,7 +4622,8 @@ function recordExtendedSessionQuote(x,phase){
  const key=phase==='premarket'?'premarketTape':'afterhoursTape';
  if(!Array.isArray(x[key]))x[key]=[];
  x[key].push({day:Number(s.day)||1,tick:Number(s.sessionTicks)||0,price:Number(x.price)||.01});
- if(x[key].length>48)x[key]=x[key].slice(-48);
+ // Preserve the full extended session so its sparkline can start at the left edge.
+ if(x[key].length>90)x[key]=x[key].slice(-90);
 }
 function tickTradableExtendedSession(phase){
  if((Number(s.marketHaltTicks)||0)>0){
