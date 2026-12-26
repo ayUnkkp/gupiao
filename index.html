@@ -2986,12 +2986,13 @@ function updateDetail(){
     const previous=absoluteIndex>0?all[absoluteIndex-1]:close;
     const sessionDay=Math.max(1,(Number(ipo?x.dailyHistoryStartDay:x.longHistoryStartDay)||1)+absoluteIndex);
     const current=i===closes.length-1;
-    const rangeCapacity=chartRange==='month'?30:252;
-    const rangePosition=chartRange==='month'||chartRange==='year'?financeClamp((sessionDay-((Number(s.day)||sessionDay)-rangeCapacity+1))/rangeCapacity,0,1):null;
     const prices=current
      ? valid(x.dayHistory).length?valid(x.dayHistory):[Number(x.price)||close]
      : buildSimulatedHistoricalIntraday(previous,close,x.id,sessionDay);
-    return {day:sessionDay,values:prices,complete:!current,current,closeOnly:false,simulatedHistory:!current,rangePosition,rangeSlotWidth:(chartRange==='month'||chartRange==='year')?1/rangeCapacity:0};
+    // Match the week view: distribute only the sessions that actually exist
+    // from left to right. As new daily closes are recorded, the visible history
+    // naturally extends; missing earlier sessions are never fabricated.
+    return {day:sessionDay,values:prices,complete:!current,current,closeOnly:false,simulatedHistory:!current};
    });
    chartValues=sessionSeries.flatMap(v=>v.values);
    chartBase=chartValues[0]||x.price;
