@@ -6978,6 +6978,7 @@ function historicalTimelineActive(){
 function historicalThemeState(){
  if(!s.historicalTimeline||typeof s.historicalTimeline!=='object')s.historicalTimeline={version:1,lastMonth:'',seenMilestones:[],legacy:{}};
  if(!Array.isArray(s.historicalTimeline.seenMilestones))s.historicalTimeline.seenMilestones=[];
+ if(!Array.isArray(s.historicalTimeline.seenCompanyMilestones))s.historicalTimeline.seenCompanyMilestones=[];
  if(!s.historicalTimeline.legacy||typeof s.historicalTimeline.legacy!=='object')s.historicalTimeline.legacy={};
  return s.historicalTimeline;
 }
