@@ -3086,7 +3086,7 @@ function updateDetail(){
    selectedAxisPositions=[0,...tape.map(v=>financeClamp((Number(v.tick)+1)/82,0,1))].slice(0,chartValues.length);
    chartBase=anchor;
   }else if(selected==='overnight'){
-   const tape=(Array.isArray(x.overnightTape)?x.overnightTape:[]).filter(v=>Number(v.day)===Number(s.day));
+   const tape=(Array.isArray(x.overnightTape)?x.overnightTape:[]).filter(v=>Number(v.day)===Number(s.day)&&v.phase!=='weekend');
    chartValues=[anchor,...tape.map(v=>Number(v.price)).filter(v=>Number.isFinite(v)&&v>0)];
    selectedAxisPositions=[0,...tape.map(v=>{
     const segment=Number(v.segment)||0,phase=v.phase;
@@ -6815,7 +6815,9 @@ function tickClosedMarketSession(phase){
   x.pendingOvernightLogReturn=(Number(x.pendingOvernightLogReturn)||0)+beta*marketShock+idio+macro+crisis;
  });
  rollDeferredOffHoursEvents(weekend?.18:.14);
- s.stocks.forEach(x=>{
+ // Weekend risk may accumulate in pendingOvernightLogReturn, but a closed
+ // equity market must not publish indicative price ticks or move the chart.
+ if(!weekend)s.stocks.forEach(x=>{
   const implied=Math.max(.01,(Number(x.price)||.01)*Math.exp(financeClamp(Number(x.pendingOvernightLogReturn)||0,-4.6,4.0)));
   x.overnightTape.push({day:Number(s.day)||1,tick:Number(s.sessionTicks)||0,phase,segment:Number(s.overnightSegment)||0,weekendDay:Number(s.weekendDay)||0,price:implied});
   if(x.overnightTape.length>420)x.overnightTape=x.overnightTape.slice(-420);
