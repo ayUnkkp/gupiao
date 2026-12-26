@@ -395,6 +395,7 @@
       const rootStateUnchanged=fixture.index===980&&fixture.stocks[0].price===105;
       const oldBond=a.quote('MM_UST10').price;fixture.economy.policyRate+=.25;fixture.dayTicks++;a.onMarketTick();const newBond=a.quote('MM_UST10').price;
       const bondRateLinked=newBond<oldBond;
+      const priorEcon=Object.assign({},fixture.economy);fixture.economy.gdpGrowth=-3;fixture.economy.inflation=1;fixture.economy.unemployment=10;const invertedCurve=a.yieldCurve();const yieldCurveInversionWorks=invertedCurve[4].yield<invertedCurve[0].yield;Object.assign(fixture.economy,priorEcon);
       const totalsBefore=a.portfolioContributions();
       const cashBefore=fixture.cash,buy=a.executeOrder({id:'MM_INDEX',side:'buy',quantity:10,leverage:2});
       const short=a.executeOrder({id:'MM_VOL_ETP',side:'short',quantity:5});
@@ -407,6 +408,7 @@
       fixture.globalCrisis={active:{severity:.9}};fixture.dayTicks++;a.onMarketTick();
       const risk=a.riskTransmission();
       const riskFeedbackFinite=Number.isFinite(risk.volatilityMultiplier+risk.spreadMultiplier+risk.depthMultiplier+risk.riskAppetiteSignal)&&risk.volatilityMultiplier>1&&risk.spreadMultiplier>1&&risk.depthMultiplier<1&&risk.riskAppetiteSignal<0;
+      const vixBeforeEnergy=risk.vix;fixture.economy.energyPriceIndex=220;fixture.dayTicks++;a.onMarketTick();const energyStressMovesVix=a.riskTransmission().vix>vixBeforeEnergy;
       const forced=a.liquidateToMaintenance();
       const macroLiquidationWorks=forced.length>=2&&!fixture.hold.MM_INDEX&&!fixture.shortHold.MM_VOL_ETP;
       const macroLiquidationLedger=fixture.trades.some(t=>t.unit==='份'&&t.side==='宏观资产保证金强平')&&fixture.trades.some(t=>t.unit==='份'&&t.side==='宏观资产强制回补');
@@ -422,8 +424,8 @@
       gapState.marketHaltTicks=2;gapState.dayTicks++;const haltResult=gapAdapter.onMarketTick();const haltSafe=haltResult.skipped==='market-halt';
       const checks={hostContinuousSessionAccepted:fixture.macroMarket.lastTickKey!==null,universeSyncIsCached:universeCacheWorks,newIPOAddsSectorInstrument:newSectorDiscovered,
         broadIndexFollowsHostIndex:broadLinked,sectorETFTracksHostStocks:sectorLinked,hostStocksAndIndexNotMutated:rootStateUnchanged,
-        noInitialLongBondYieldJump:initialBondStable,bondRespondsToPolicyRate:bondRateLinked,usesHostCashAndPositionMaps:ledgerLinked,
-        macroPositionsEnterPortfolioTotals:accountLinked,macroPositionCostBasisAndPnl:positionCostBasisLinked,sectorRotationReadOnly:noDoubleCount,riskFeedbackChangesMarketRisk:riskFeedbackFinite,
+        noInitialLongBondYieldJump:initialBondStable,bondRespondsToPolicyRate:bondRateLinked,yieldCurveCanInvert:yieldCurveInversionWorks,usesHostCashAndPositionMaps:ledgerLinked,
+        macroPositionsEnterPortfolioTotals:accountLinked,macroPositionCostBasisAndPnl:positionCostBasisLinked,sectorRotationReadOnly:noDoubleCount,riskFeedbackChangesMarketRisk:riskFeedbackFinite,energyShockRaisesMarketRisk:energyStressMovesVix,
         macroMarginLiquidationAvailable:macroLiquidationWorks,macroLiquidationWritesLedger:macroLiquidationLedger,duplicateTickIsIdempotent:duplicateSafe,duplicateCloseIsIdempotent:closeIdempotent,
         overnightGapVolatilitySeparated:gapVolatilitySeparated,marketHaltPausesMarks:haltSafe};
       return {ok:Object.values(checks).every(Boolean),checks};
