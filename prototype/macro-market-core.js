@@ -277,7 +277,7 @@
       ensure();const rows=[];
       Object.values(macro().instruments).forEach(a=>{
         const h=state.hold&&state.hold[a.id],sh=state.shortHold&&state.shortHold[a.id];
-        if((h&&num(h.q)>0)||(sh&&num(sh.q)>0))rows.push({id:a.id,ticker:a.ticker,name:a.name,price:a.price,longQty:num(h&&h.q),shortQty:num(sh&&sh.q),marketValue:(num(h&&h.q)-num(sh&&sh.q))*a.price,tradable:a.tradable});
+        if((h&&num(h.q)>0)||(sh&&num(sh.q)>0)){const longQty=num(h&&h.q),shortQty=num(sh&&sh.q),longAvg=num(h&&h.avg),shortAvg=num(sh&&sh.avg),longPnl=(a.price-longAvg)*longQty,shortPnl=(shortAvg-a.price)*shortQty;rows.push({id:a.id,ticker:a.ticker,name:a.name,price:a.price,longQty,shortQty,longAvg,shortAvg,longValue:longQty*a.price,shortLiability:shortQty*a.price,longPnl,shortPnl,unrealizedPnl:longPnl+shortPnl,marketValue:(longQty-shortQty)*a.price,tradable:a.tradable});}
       });
       return rows;
     }
@@ -326,7 +326,7 @@
         sh.q-=q;if(sh.q<1e-6)delete state.shortHold[id];else state.shortHold[id]=sh;state.cash-=gross+commission;
       }else return {ok:false,error:'未知订单方向。'};
       const clock=clockFn()||{},labels={buy:'宏观资产买入',sell:'宏观资产卖出',short:'宏观资产做空',cover:'宏观资产回补'};
-      state.trades.unshift({side:labels[action],name:a.name,ticker:a.ticker,instrumentId:id,q,total:gross,price:fill,time:clock.label||clock.date||''});
+      state.trades.unshift({side:labels[action],name:a.name,ticker:a.ticker,instrumentId:id,q,unit:'份',total:gross,price:fill,time:clock.label||clock.date||''});
       if(state.trades.length>500)state.trades.length=500;
       return {ok:true,instrument:a,quantity:q,price:fill,gross,fee:commission,cash:state.cash,position:positionRows().find(x=>x.id===id)||null};
     }
@@ -350,7 +350,7 @@
           const q=Math.min(num(h.q),num(mh.q)),ratio=q/Math.max(.000001,num(mh.q)),debt=Math.min(num(mh.debt),(num(mh.debt)*ratio)),fill=quote(id).bid*.997,gross=q*fill,commission=Math.max(0,num(feeFn(gross)));
           state.cash+=gross-commission-debt;h.q-=q;mh.q-=q;mh.debt=Math.max(0,num(mh.debt)-debt);
           if(h.q<1e-6)delete state.hold[id];if(mh.q<1e-6||mh.debt<.01)delete state.marginHold[id];
-          state.trades=Array.isArray(state.trades)?state.trades:[];state.trades.unshift({side:'宏观资产保证金强平',name:a.name,ticker:a.ticker,instrumentId:id,q,total:gross,price:fill,time:(clockFn()||{}).label||''});
+          state.trades=Array.isArray(state.trades)?state.trades:[];state.trades.unshift({side:'宏观资产保证金强平',name:a.name,ticker:a.ticker,instrumentId:id,q,unit:'份',total:gross,price:fill,time:(clockFn()||{}).label||''});
           closed.push(a.ticker+' 多仓 '+q.toFixed(0)+' 份');
         }
       });
