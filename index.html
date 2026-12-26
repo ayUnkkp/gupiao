@@ -615,8 +615,9 @@ const seed=[
 // Keep the full pre-2015 public-company reference universe, but start the simulation with a curated core.
 const ALL_HISTORICAL_SEED=seed.slice();
 // 2015年开局保留50家公司；以下10家保留在完整历史公司池中，后续分批纳入模拟市场。
-const DEFERRED_INITIAL_TICKERS=new Set(["AXP","BLK","MA","SCHW","WFC","TXN","BMY","ABT","HON","LOW"]);
-const INITIAL_MARKET_TICKERS=new Set(["AAPL","MSFT","NVDA","AMZN","GOOGL","TSLA","FB","NFLX","KO","MCD","SBUX","WMT","DIS","NKE","PCLN","JPM","GS","BAC","V","MS","BA","F","IBM","INTC","CSCO","CRM","ORCL","ADBE","AMD","AVGO","QCOM","PFE","LLY","ABBV","JNJ","MRK","UNH","XOM","CVX","CAT","GE","GM","UPS","COST","PEP","PG","TGT","HD","DUK","NEE"]);
+const DEFERRED_INITIAL_TICKERS=new Set(["AXP","BLK","MA","SCHW","WFC","TXN","BMY","ABT","HON","LOW","ADBE","GE","IBM","INTC","AMD","PFE","ABBV","QCOM","CSCO","ORCL"]);
+const DEFERRED_NEW_LISTING_TICKERS=new Set(["ADBE","GE","IBM","INTC","AMD","PFE","ABBV","QCOM","CSCO","ORCL"]);
+const INITIAL_MARKET_TICKERS=new Set(["AAPL","MSFT","NVDA","AMZN","GOOGL","TSLA","FB","NFLX","KO","MCD","SBUX","WMT","DIS","NKE","PCLN","JPM","GS","BAC","V","MS","BA","F","CRM","AVGO","LLY","JNJ","MRK","UNH","XOM","CVX","CAT","GM","UPS","COST","PEP","PG","TGT","HD","DUK","NEE"]);
 const DEFERRED_HISTORICAL_SEED=ALL_HISTORICAL_SEED.filter(row=>!INITIAL_MARKET_TICKERS.has(row[1]));
 seed.splice(0,seed.length,...ALL_HISTORICAL_SEED.filter(row=>INITIAL_MARKET_TICKERS.has(row[1])));
 
@@ -1035,7 +1036,7 @@ function dedupeSavedStockRecords(){
  return removed;
 }
 const startupDuplicateStockCount=dedupeSavedStockRecords();
-const MARKET_UNIVERSE_VERSION=2;
+const MARKET_UNIVERSE_VERSION=3;
 if(Number(s.marketUniverseVersion||0)<MARKET_UNIVERSE_VERSION){
  const initialIds=new Set(ALL_HISTORICAL_SEED.filter(row=>INITIAL_MARKET_TICKERS.has(row[1])).map(row=>row[1]));
  const protectedIds=new Set();
@@ -7227,10 +7228,73 @@ function listHistoricalIPOCompany(event){
  return true;
 }
 
+function listDeferredNewMarketCompany(row,eventDate){
+ if(!row||!row[1]||s.stocks.some(x=>x.ticker===row[1]||normalizeStockIdentity(x.name)===normalizeStockIdentity(row[0])))return false;
+ if(s.stocks.length>=220)return false;
+ const ticker=row[1],meta=COMPANY_HISTORY_META[ticker]||{};
+ const priceRanges={'科技':[18,76],'半导体':[14,66],'医疗':[12,58],'工业':[20,88],'金融':[16,72],'消费':[14,58],'零售':[16,64],'电商':[18,82],'传媒':[14,66],'汽车':[14,72],'能源':[16,78]};
+ const range=priceRanges[row[2]]||[15,70];
+ const price=Number((range[0]+Math.random()*(range[1]-range[0])).toFixed(2));
+ const id=s.stocks.reduce((max,x)=>Math.max(max,Number(x.id)||0),-1)+1;
+ const strength=82+Math.floor(Math.random()*14);
+ const marketCap=Math.max(500000000,Math.min(80000000000,price*100000000*(.25+Math.random()*1.25)));
+ const shares=Math.max(1000000,Math.floor(marketCap/price)),currentDate=simulationClock().date;
+ const x={
+  id,name:row[0],ticker,sector:row[2],industrySubsector:'',
+  price,prev:price,dayOpen:price,
+  history:[price],dayHistory:[price],dayVolumeHistory:[0],dayVwapHistory:[price],
+  longHistory:[],dailyHistory:[],longHistoryDates:[],dailyHistoryDates:[],
+  longHistoryStartDay:Number(s.day)||1,dailyHistoryStartDay:Number(s.day)||1,
+  foundedDate:meta.foundedDate||null,realIpoDate:meta.ipoDate||null,
+  marketEntryDate:eventDate,simulatedListingDate:currentDate,
+  marketEntryMode:'new-listing-no-prehistory',
+  historicalDataStart:null,historicalDataEnd:null,historicalDataPoints:0,
+  historicalPriceBasis:'no-pre-entry-stock-history',
+  sharesOutstanding:shares,freeFloatPct:.16+Math.random()*.20,
+  news:[],posts:[],momentumTicks:0,momentumDirection:0,volumeToday:0,
+  ipoMeta:{
+   market:'US',country:'United States',exchange:Math.random()<.58?'NASDAQ':'NYSE',
+   benchmark:row[2],competitiveStrength:strength,competitiveTier:ipoStrengthTier(strength),
+   listedDay:Number(s.day)||1,independent:true,historyModelVersion:1,
+   companyOrigin:'historical-market-entry',ipoSignal:'simulated-new-listing',
+   ipoDate:eventDate,realIpoDate:meta.ipoDate||null,
+   pricingType:'simulated market-entry reference price',
+   earliestIPOYear:meta.ipoDate?Number(String(meta.ipoDate).slice(0,4)):Number(eventDate.slice(0,4))
+  },
+  corporate:{status:'listed'}
+ };
+ s.stocks.push(x);
+ ensureIndustryClassification(x);ensureCompanyCorporate(x);ensureCompanyIdentity(x);
+ ensureCompanyFinance(x);ensureCompanyMarketProfile(x);ensureCompanyValuation(x);
+ x.fin.lastSettledDay=Math.max(0,(Number(s.day)||1)-1);
+ x.fin.marketShare=.001+Math.random()*.003;
+ x.fin.valuation=null;ensureCompanyValuation(x);
+ x.freeFloatPct=.16+Math.random()*.20;
+ x.posts=createStarterPosts(x);
+ // Earlier milestones remain in the company's news archive but do not produce pre-listing stock prices.
+ if(Array.isArray(HISTORICAL_COMPANY_MILESTONES)){
+  HISTORICAL_COMPANY_MILESTONES.filter(event=>event.ticker===ticker&&event.date<currentDate).forEach(event=>{
+   const stamp=Date.parse(event.date+'T09:30:00Z');
+   x.news.push({level:event.eventType||'历史档案',kind:'historical-company',title:event.title,detail:event.detail,
+    sentiment:'中性消息',time:'09:30',simDate:event.date,simTime:'09:30',simTimestamp:stamp,ts:stamp,
+    scope:'company',companyId:x.id,companyName:x.name,ticker:x.ticker,sector:x.sector});
+  });
+  x.news.sort((a,b)=>(Number(b.simTimestamp)||0)-(Number(a.simTimestamp)||0));
+  x.news=x.news.slice(0,40);
+ }
+ const realIpoText=meta.ipoDate?'公司现实中的 IPO 日期为 '+meta.ipoDate+'；':'';
+ const detail=realIpoText+'本次于 '+eventDate+' 进入模拟交易池，按新上市公司处理。模拟发行参考价为 $'+price.toFixed(2)+'，只从本次挂牌开始建立股价、成交量与 K 线记录；不导入此前的真实股价历史。公司既有产品、并购、监管和经营里程碑仍保留为历史新闻。';
+ pushStockNews(x,'新公司加入模拟市场','listing',x.name+'（'+ticker+'）开始在模拟市场交易',detail,'中性消息');
+ pushEvent('公司与证券生命周期','',x.name+'（'+ticker+'）以新公司身份加入模拟市场',detail);
+ s.historicalCoverageAdded.push(ticker);
+ s.deferredHistoricalTickers=s.deferredHistoricalTickers.filter(value=>value!==ticker);
+ return true;
+}
+
 function historicalCoverageSchedule(){
  return DEFERRED_HISTORICAL_SEED.map((row,index)=>{
   const date=new Date(Date.UTC(2015,1,1+index*18)).toISOString().slice(0,10);
-  return {date,row};
+  return {date,row,entryMode:DEFERRED_NEW_LISTING_TICKERS.has(row[1])?'new-listing':'historical-coverage'};
  });
 }
 const HISTORICAL_MARKET_EXPANSION_EVENTS=historicalCoverageSchedule();
@@ -7280,8 +7344,6 @@ function listHistoricalCoverageCompany(row,eventDate){
 }
 function updateHistoricalTimeline(){
  const clock=simulationClock(),date=clock.date,month=date.slice(0,7),state=historicalThemeState();
- // Existing saves may already be partway through the historical period. Align the
- // starting policy-rate proxy to the last known Fed milestone without replaying past shocks.
  if(!state.bootstrapDone){
   state.bootstrapDone=true;
   if(date>='2015-01-01'&&date<='2026-12-31'){
@@ -7301,13 +7363,15 @@ function updateHistoricalTimeline(){
  }
  if(date>='2015-01-01'&&date<='2026-12-31'){
   HISTORICAL_MARKET_EXPANSION_EVENTS.forEach(event=>{
-   if(event.date<=date&&!s.historicalCoverageAdded.includes(event.row[1]))listHistoricalCoverageCompany(event.row,event.date);
+   if(event.date<=date&&!s.historicalCoverageAdded.includes(event.row[1])){
+    if(event.entryMode==='new-listing')listDeferredNewMarketCompany(event.row,event.date);
+    else listHistoricalCoverageCompany(event.row,event.date);
+   }
   });
   HISTORICAL_IPO_EVENTS.forEach(event=>{if(event.date===date)listHistoricalIPOCompany(event)});
   HISTORICAL_MILESTONES.forEach(event=>{if(event.date===date)applyHistoricalMilestone(event)});
   HISTORICAL_COMPANY_MILESTONES.forEach(event=>{if(event.date===date)applyHistoricalCompanyMilestone(event)});
  }else if(date>='2027-01-01'){
-  // Bootstrap new future-scenario state for older saves already beyond 2026.
   updateFutureSimulationScenario(month);
  }
 }
@@ -8101,17 +8165,19 @@ function bankRender(){
 }
 const knownTickers=new Set(s.stocks.map(x=>x.ticker));
 seed.forEach(v=>{if(!knownTickers.has(v[1])){const id=s.stocks.reduce((m,x)=>Math.max(m,Number(x.id)||0),-1)+1;s.stocks.push({id,name:v[0],ticker:v[1],sector:v[2],price:v[3],prev:v[3],dayOpen:v[3],history:[v[3]],dayHistory:[v[3]],news:[],posts:[]});knownTickers.add(v[1]);}});
-// Attach the actual pre-2015 data coverage metadata; the price series itself stays in the static source map.
+// Attach pre-2015 price metadata only to companies that actually use the historical-price path.
 s.stocks.forEach(x=>{
  const meta=COMPANY_HISTORY_META[x.ticker]||{},model=HISTORICAL_STOCK_MAP[x.ticker]||{};
  if(!x.foundedDate&&meta.foundedDate)x.foundedDate=meta.foundedDate;
- if(!x.ipoDate&&meta.ipoDate)x.ipoDate=meta.ipoDate;
- if(!x.historicalDataStart&&model.dataStart)x.historicalDataStart=model.dataStart;
- if(!x.historicalDataEnd&&model.dataEnd)x.historicalDataEnd=model.dataEnd;
- if(!Number.isFinite(Number(x.historicalDataPoints)))x.historicalDataPoints=Number(model.dataPoints)||0;
- if(!x.historicalPriceBasis&&model.priceBasis)x.historicalPriceBasis=model.priceBasis;
- if(!x.historicalOpeningReferenceDate&&model.dataEnd)x.historicalOpeningReferenceDate=model.dataEnd;
- if(!x.companyHistoryTicker)x.companyHistoryTicker=x.ticker;
+ if(!x.ipoDate&&meta.ipoDate&&!isIndependentIPO(x))x.ipoDate=meta.ipoDate;
+ if(!isIndependentIPO(x)){
+  if(!x.historicalDataStart&&model.dataStart)x.historicalDataStart=model.dataStart;
+  if(!x.historicalDataEnd&&model.dataEnd)x.historicalDataEnd=model.dataEnd;
+  if(!Number.isFinite(Number(x.historicalDataPoints)))x.historicalDataPoints=Number(model.dataPoints)||0;
+  if(!x.historicalPriceBasis&&model.priceBasis)x.historicalPriceBasis=model.priceBasis;
+  if(!x.historicalOpeningReferenceDate&&model.dataEnd)x.historicalOpeningReferenceDate=model.dataEnd;
+  if(!x.companyHistoryTicker)x.companyHistoryTicker=x.ticker;
+ }
  if(!Array.isArray(x.longHistory))x.longHistory=[];
  if(!Array.isArray(x.dailyHistory))x.dailyHistory=[];
  if(!Array.isArray(x.longHistoryDates))x.longHistoryDates=[];
@@ -8120,7 +8186,6 @@ s.stocks.forEach(x=>{
  if(!Number.isFinite(Number(x.dailyHistoryStartDay)))x.dailyHistoryStartDay=1;
  x.longHistoryDailyV2=true;
 });
-s.stocks.forEach(x=>{ensureIndustryClassification(x);ensureCompanyCorporate(x);ensureCompanyFinance(x);ensureCompanyMarketProfile(x);ensureCompanyValuation(x);initStockChart(x);if(!Number.isFinite(x.dayOpen))x.dayOpen=x.price;if(!Array.isArray(x.dayHistory))x.dayHistory=[Number(x.dayOpen)||Number(x.price)||.01];ensureLongHistory(x);ensureIntradaySessions(x);ensureDayFlowHistory(x);if(Array.isArray(x.longHistory)&&x.longHistory.length>1500){x.longHistory=x.longHistory.slice(-1500);if(Array.isArray(x.longHistoryDates))x.longHistoryDates=x.longHistoryDates.slice(-1500);}if(Array.isArray(x.dailyHistory)&&x.dailyHistory.length>1500){x.dailyHistory=x.dailyHistory.slice(-1500);if(Array.isArray(x.dailyHistoryDates))x.dailyHistoryDates=x.dailyHistoryDates.slice(-1500);}if(!Array.isArray(x.news))x.news=[];x.news=x.news.filter(n=>!['macro','extreme','black'].includes(n.kind));if(!Array.isArray(x.posts)||!x.posts.length)x.posts=createStarterPosts(x);else migrateBlandStarterPosts(x);});
 
 ensureBankSystem();
 updateHistoricalTimeline();
