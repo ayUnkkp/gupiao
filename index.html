@@ -1107,7 +1107,9 @@ function registerOperatingEvent(x,options){
  const effect={label:String(options.label||'经营事项'),category:String(options.category||'routine'),startDay:day,endDay:day+duration-1,duration,
   demandPct:financeClamp(Number(options.demandPct)||0,-.18,.18),cogsRateDelta:financeClamp(Number(options.cogsRateDelta)||0,-.08,.12),
   payrollPct:financeClamp(Number(options.payrollPct)||0,-.25,.4),sgaPct:financeClamp(Number(options.sgaPct)||0,-.3,.5),
-  collectionDelta:financeClamp(Number(options.collectionDelta)||0,-.2,.12),capexPct:financeClamp(Number(options.capexPct)||0,-.5,1.5)};
+  collectionDelta:financeClamp(Number(options.collectionDelta)||0,-.2,.12),capexPct:financeClamp(Number(options.capexPct)||0,-.5,1.5),
+  retentionDelta:financeClamp(Number(options.retentionDelta)||0,-.12,.08),pricingPowerDelta:financeClamp(Number(options.pricingPowerDelta)||0,-.12,.10),
+  recurringRevenueDelta:financeClamp(Number(options.recurringRevenueDelta)||0,-.10,.10)};
  const growthDelta=financeClamp(Number(options.growthDelta)||0,-.015,.015);
  if(growthDelta)f.growthRate=financeClamp(f.growthRate+growthDelta,-.08,.22);
  const employeePct=financeClamp(Number(options.employeePct)||0,-.08,.08);
@@ -1123,22 +1125,27 @@ function registerOperatingEvent(x,options){
 }
 function activeOperatingEffects(f,dayNumber){
  ensureOperatingFinance(f);
- const totals={demandPct:0,cogsRateDelta:0,payrollPct:0,sgaPct:0,collectionDelta:0,capexPct:0,labels:[]};
+ const totals={demandPct:0,cogsRateDelta:0,payrollPct:0,sgaPct:0,collectionDelta:0,capexPct:0,retentionDelta:0,pricingPowerDelta:0,recurringRevenueDelta:0,labels:[]};
  f.operatingEffects=f.operatingEffects.filter(e=>Number(e.endDay)>=dayNumber);
  f.operatingEffects.forEach(e=>{
   if(dayNumber<e.startDay||dayNumber>e.endDay)return;
   const span=Math.max(1,e.endDay-e.startDay),weight=span===1?1:financeClamp((e.endDay-dayNumber)/span,0,1);
-  ['demandPct','cogsRateDelta','payrollPct','sgaPct','collectionDelta','capexPct'].forEach(k=>totals[k]+=Number(e[k]||0)*weight);
+  ['demandPct','cogsRateDelta','payrollPct','sgaPct','collectionDelta','capexPct','retentionDelta','pricingPowerDelta','recurringRevenueDelta'].forEach(k=>totals[k]+=Number(e[k]||0)*weight);
   if(weight>.15)totals.labels.push(e.label);
  });
  totals.demandPct=financeClamp(totals.demandPct,-.25,.25);totals.cogsRateDelta=financeClamp(totals.cogsRateDelta,-.12,.16);
  totals.payrollPct=financeClamp(totals.payrollPct,-.35,.55);totals.sgaPct=financeClamp(totals.sgaPct,-.4,.65);
  totals.collectionDelta=financeClamp(totals.collectionDelta,-.25,.15);totals.capexPct=financeClamp(totals.capexPct,-.6,2);
+ totals.retentionDelta=financeClamp(totals.retentionDelta,-.15,.10);totals.pricingPowerDelta=financeClamp(totals.pricingPowerDelta,-.15,.12);totals.recurringRevenueDelta=financeClamp(totals.recurringRevenueDelta,-.12,.12);
  return totals;
 }
 function routineOperatingImpact(x,event){
  const h=event.headline||'',bias=event.bias||0,dir=bias===0?(Math.random()<.5?1:-1):Math.sign(bias);
  const o={label:h,category:'routine',duration:16};
+ if(/客户流失|客户取消|停止续约|订阅取消/.test(h)){o.retentionDelta=-.025;o.demandPct=Math.min(Number(o.demandPct)||0,-.018);o.growthDelta=-.0012;o.duration=32;}
+ if(/客户续约|多年期合同|长期合同|订阅续费|复购/.test(h)){o.retentionDelta=.012;o.recurringRevenueDelta=.008;o.demandPct=Math.max(Number(o.demandPct)||0,.008);o.duration=36;}
+ if(/涨价|提价|调价|价格调整/.test(h)){o.pricingPowerDelta=dir>0?.025:-.018;o.duration=28;}
+ if(/大客户|主要客户|单一客户/.test(h)){o.retentionDelta=dir>0?.006:-.012;o.duration=24;}
  if(/订单|合作成果|补货|版权采购|续签|复购|热销/.test(h)){o.demandPct=dir>0?.038:-.026;o.growthDelta=dir>0?.0012:-.0009;o.duration=24;}
  if(/供应商|交货|零件|采购|库存|退货|物流|运输|原材料/.test(h)){o.cogsRateDelta=dir>0?-.006:.018;o.demandPct=dir>0?.004:-.012;o.duration=20;}
  if(/研发|测试|临床|技术|车型/.test(h)){o.growthDelta=dir>0?.0015:-.0006;o.sgaPct=.025;o.duration=30;}
@@ -1153,7 +1160,7 @@ function routineOperatingImpact(x,event){
  if(/安全演练|信息安全/.test(h)){o.sgaPct=.045;o.oneOffExpenseRate=.0008;o.duration=18;}
  if(/广告|营销|内容团队/.test(h)){o.sgaPct=dir>0?-.025:.035;o.demandPct=dir>0?.012:-.008;o.duration=20;}
  if(/后台系统|支付业务/.test(h)){o.sgaPct=.025;o.oneOffExpenseRate=.0005;o.duration=12;}
- if(!o.demandPct&&!o.cogsRateDelta&&!o.payrollPct&&!o.sgaPct&&!o.collectionDelta&&!o.capexPct&&!o.growthDelta&&!o.oneOffExpenseRate){o.demandPct=dir*.004;o.duration=10;}
+ if(!o.demandPct&&!o.cogsRateDelta&&!o.payrollPct&&!o.sgaPct&&!o.collectionDelta&&!o.capexPct&&!o.retentionDelta&&!o.pricingPowerDelta&&!o.recurringRevenueDelta&&!o.growthDelta&&!o.oneOffExpenseRate){o.demandPct=dir*.004;o.duration=10;}
  return registerOperatingEvent(x,o);
 }
 function macroOperatingImpact(x,title,sectorShock){
@@ -1175,10 +1182,13 @@ function macroOperatingImpact(x,title,sectorShock){
  return registerOperatingEvent(x,o);
 }
 function expectedCompanyNetMargin(x){
- const p=financeSectorProfiles[x.sector]||financeSectorProfiles['工业'];
- const interestShare=(p.debtRatio||0)*(p.interestRate||0)+(p.creditLoss||0);
- const pretaxMargin=p.grossMargin-p.payroll-p.rd-p.sga-p.depreciation-interestShare;
- return Math.max(.012,pretaxMargin*(1-p.tax));
+ const p=financeSectorProfiles[x.sector]||financeSectorProfiles['工业'],f=x&&x.fin||{};
+ const balance=f.balance||{},annual=Math.max(1,Number(f.annualRevenue)||1);
+ const payrollRate=f.employees&&f.averageSalary?Number(f.employees)*Number(f.averageSalary)/annual:(p.payroll||.1);
+ const debtRatio=Math.max(0,(Number(balance.debt)||0)/annual);
+ const interestShare=debtRatio*(Number(f.annualInterestRate)||p.interestRate||.08)+(Number(f.creditLossRate)||p.creditLoss||0);
+ const pretaxMargin=(Number(f.grossMargin)||p.grossMargin)-payrollRate-(Number(f.researchRate)||p.rd)-(Number(f.sgaRate)||p.sga)-(Number(f.depreciationRate)||p.depreciation)-interestShare;
+ return Math.max(-.35,pretaxMargin*(1-(Number(f.taxRate)||p.tax)));
 }
 function ensureCompanyValuation(x){
  ensureCompanyFinance(x);
@@ -1447,9 +1457,12 @@ function settleCompanyFinanceDay(x,dayNumber){
  const dailyRevenueBase=f.annualRevenue/240;
  const operating=activeOperatingEffects(f,dayNumber);
  const model=f.businessModel||businessModelProfiles.manufacturer;
- const demandNoise=(Math.random()-.5)*.012*(1-(Number(model.recurring)||0)*.48);
+ const effectiveRetention=financeClamp((Number(f.customerRetention)||Number(model.retention)||.85)+operating.retentionDelta,.55,.995);
+ const effectivePricingPower=financeClamp((Number(f.pricingPower)||Number(model.pricing)||.5)+operating.pricingPowerDelta,.10,.98);
+ const effectiveRecurring=financeClamp((Number(f.recurringRevenueShare)||Number(model.recurring)||.35)+operating.recurringRevenueDelta,0,1);
+ const demandNoise=(Math.random()-.5)*.012*(1-effectiveRecurring*.48);
  f.demandIndex=financeClamp(f.demandIndex+(1-f.demandIndex)*.12+demandNoise,.82,1.22);
- const modelDemandFactor=financeClamp(1+(Number(f.customerRetention||model.retention)-.88)*.075+(Number(model.recurring)||0)*.018,.92,1.07);
+ const modelDemandFactor=financeClamp(1+(effectiveRetention-.88)*.075+effectiveRecurring*.018,.92,1.07);
  const inflationPct=Number(s.economy&&s.economy.inflation)||2;f.annualRevenue*=1+financeClamp((f.growthRate+inflationPct/100)/240,-.001,.0012);
  const economy=s.economy||{},gdpGrowth=Number(economy.gdpGrowth)||2,social=Number(economy.socialDevelopment)||100,confidence=Number(economy.marketConfidence)||65;
  const discretionary={科技:.9,半导体:.55,工业:.8,汽车:1.55,能源:.45,医疗:.45,金融:.7,消费:1.45,零售:1.5,电商:1.25,传媒:1.35,农业:.65,水务:.35,建筑:1.2,交通:1.0}[f.sector]||.85;
@@ -1459,10 +1472,11 @@ function settleCompanyFinanceDay(x,dayNumber){
  const healthDemand=f.sector==='医疗'?financeClamp(1+Math.max(0,healthPressure-5)*.0018,1,1.18):1;
  const laborExposure={工业:.9,汽车:1.0,零售:1.0,交通:1.2,建筑:1.1,医疗:.85}[f.sector]||.35;
  const healthLabor=financeClamp(1-Math.max(0,healthPressure-5)*.00018*laborExposure,.90,1);
- const macroDemand=financeClamp((1+(gdpGrowth-2)*.0035*bankSectorDemandSensitivity(f.sector)+(social-100)*.00012)*confidenceDemand*incomeDemand*healthDemand*healthLabor,.82,1.22);
+ const macroDemand=financeClamp((1+(gdpGrowth-2)*.0035*bankSectorDemandSensitivity(f.sector)*(Number(model.elasticity)||1)+(social-100)*.00012)*confidenceDemand*incomeDemand*healthDemand*healthLabor,.82,1.22);
  const revenue=Math.max(0,dailyRevenueBase*f.demandIndex*financeClamp(1+operating.demandPct,.68,1.35)*macroDemand*modelDemandFactor);
  const macroInflation=Number(economy.inflation)||2,productivity=Number(economy.productivityIndex)||100;
- const baseCogsRate=1-f.grossMargin+operating.cogsRateDelta+(macroInflation-2)*.0008-(productivity-100)*.00005;
+ const pricingShield=(macroInflation-2)*(effectivePricingPower-.5)*.00045;
+ const baseCogsRate=1-f.grossMargin+operating.cogsRateDelta+(macroInflation-2)*.0008-(productivity-100)*.00005-pricingShield;
  const supplySensitivity={科技:.65,半导体:1.35,工业:1.15,汽车:1.25,能源:.6,医疗:.8,金融:.2,消费:.9,零售:.85,电商:1.0,传媒:.28,农业:1.2,水务:.8,建筑:1.05,交通:1.1}[f.sector]||.85;
  const supplyCost=Math.max(0,(Number(economy.supplyChainPressure)||12)-12)*.00034*supplySensitivity*(Number(model.supplySensitivity)||1);
  const energyShare={科技:.06,半导体:.09,工业:.17,汽车:.18,能源:.11,医疗:.055,金融:.015,消费:.12,零售:.08,电商:.07,传媒:.025,农业:.16,水务:.12,建筑:.18,交通:.27}[f.sector]||.1;
