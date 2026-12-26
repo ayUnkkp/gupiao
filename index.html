@@ -1044,7 +1044,7 @@ function compactMarketStateForStorage(){
   }
   if(Array.isArray(x.news)&&x.news.length>24)x.news=x.news.slice(0,24);
   if(Array.isArray(x.posts)&&x.posts.length>10)x.posts=x.posts.slice(0,10);
-  if(Array.isArray(x.overnightTape)&&x.overnightTape.length>240)x.overnightTape=x.overnightTape.slice(-240);
+  if(Array.isArray(x.overnightTape)&&x.overnightTape.length>420)x.overnightTape=x.overnightTape.slice(-420);
  });
  if(Array.isArray(s.trades)&&s.trades.length>160)s.trades=s.trades.slice(0,160);
  if(Array.isArray(s.orderHistory)&&s.orderHistory.length>100)s.orderHistory=s.orderHistory.slice(0,100);
@@ -2445,29 +2445,54 @@ function marketHomeQuote(x){
  return {price,reference,change,regular,phase,indicative:extended||closed};
 }
 function sparkline(x){
- const quote=marketHomeQuote(x),phase=quote.phase;
+ const quote=marketHomeQuote(x),phase=quote.phase,day=Math.max(1,Number(s.day)||1);
  let points=[];
- const validTape=(items)=>Array.isArray(items)?items.filter(v=>Number.isFinite(Number(v&&v.price))&&Number(v.price)>0).slice(-90):[];
- const asPoints=(items)=>items.map((v,i)=>({price:Number(v.price),progress:items.length>1?i/(items.length-1):0}));
- if(quote.regular){
-  const a=Array.isArray(x.dayHistory)?x.dayHistory.map(Number).filter(v=>Number.isFinite(v)&&v>0):[];
-  points=a.map((price,i)=>({price,progress:Math.min(1,i/273)}));
-  const current=Number(x.price);
-  if(Number.isFinite(current)&&current>0&&(!points.length||Math.abs(current-points[points.length-1].price)>1e-9)){
-   points.push({price:current,progress:Math.min(1,(Number(s.dayTicks)||0)/273)});
+ const addFixedPoints=(items,getProgress)=>items.forEach(item=>{
+  const price=Number(item&&item.price),progress=getProgress(item);
+  if(Number.isFinite(price)&&price>0&&Number.isFinite(progress)){
+   points.push({price,progress:Math.max(0,Math.min(1,progress))});
   }
- }else if(phase==='premarket'){
-  points=asPoints(validTape(x.premarketTape));
- }else if(phase==='afterhours'){
-  points=asPoints(validTape(x.afterhoursTape));
+ });
+ if(quote.regular){
+  // The trading-day axis is always 273 ticks wide. New quotes advance to the right;
+  // the unused part of the chart stays blank instead of stretching old points.
+  const a=Array.isArray(x.dayHistory)?x.dayHistory:[];
+  addFixedPoints(a.map((price,tick)=>({price,tick})).filter(v=>Number.isFinite(Number(v.price))&&Number(v.price)>0),
+   item=>Number(item.tick)/273);
+  const current=Number(x.price),progress=Number(s.dayTicks||0)/273;
+  if(Number.isFinite(current)&&current>0&&(!points.length||Math.abs(current-points[points.length-1].price)>1e-9)){
+   points.push({price:current,progress:Math.max(0,Math.min(1,progress))});
+  }
+ }else if(phase==='premarket'||phase==='afterhours'){
+  const key=phase==='premarket'?'premarketTape':'afterhoursTape';
+  const tape=(Array.isArray(x[key])?x[key]:[]).filter(v=>Number(v.day)===day);
+  const duration=EXTENDED_SESSION_TICKS[phase]||82;
+  addFixedPoints(tape,item=>Number(item.tick)/duration);
  }else if(['midnight','overnight','weekend'].includes(phase)){
-  points=asPoints(validTape(x.overnightTape));
+  // One fixed overnight timeline: 82 ticks (20:00–00:00), 60 (midnight),
+  // 82 (00:30–04:00); Friday extends through both weekend sessions.
+  const tape=(Array.isArray(x.overnightTape)?x.overnightTape:[]).filter(v=>Number(v.day)===day&&v.phase);
+  const isWeekend=phase==='weekend'||Number(s.weekdayIndex)===4;
+  const total=isWeekend?404:224;
+  addFixedPoints(tape,item=>{
+   const t=Math.max(0,Number(item.tick)||0);
+   let offset=0;
+   if(item.phase==='overnight'&&Number(item.segment)===0)offset=t;
+   else if(item.phase==='midnight')offset=82+t;
+   else if(item.phase==='overnight'&&Number(item.segment)===1)offset=142+t;
+   else if(item.phase==='weekend')offset=224+Math.max(0,Number(item.weekendDay)||0)*90+t;
+   else return NaN;
+   return offset/total;
+  });
  }
  if(!points.length){
-  const history=Array.isArray(x.dayHistory)?x.dayHistory.map(Number).filter(v=>Number.isFinite(v)&&v>0):[];
-  points=history.slice(-90).map((price,i,arr)=>({price,progress:arr.length>1?i/(arr.length-1):0}));
+  // Saved states from before fixed-timeline metadata keep their last completed
+  // regular-session curve anchored to the same 273-tick scale.
+  const history=Array.isArray(x.dayHistory)?x.dayHistory:[];
+  addFixedPoints(history.map((price,tick)=>({price,tick})).slice(-274),item=>Number(item.tick)/273);
  }
  if(!points.length)points=[{price:quote.price||.01,progress:0}];
+ points.sort((a,b)=>a.progress-b.progress);
  const values=points.map(v=>v.price),mn=Math.min(...values),mx=Math.max(...values),raw=mx-mn;
  const pad=Math.max(raw*.16,(Math.max(...values)||1)*.0015),low=mn-pad,span=(mx+pad)-low||1;
  const pts=points.map(v=>{
@@ -6233,8 +6258,8 @@ function tickClosedMarketSession(phase){
  rollDeferredOffHoursEvents(weekend?.18:.14);
  s.stocks.forEach(x=>{
   const implied=Math.max(.01,(Number(x.price)||.01)*Math.exp(financeClamp(Number(x.pendingOvernightLogReturn)||0,-4.6,4.0)));
-  x.overnightTape.push({day:Number(s.day)||1,tick:Number(s.sessionTicks)||0,price:implied});
-  if(x.overnightTape.length>400)x.overnightTape=x.overnightTape.slice(-400);
+  x.overnightTape.push({day:Number(s.day)||1,tick:Number(s.sessionTicks)||0,phase,segment:Number(s.overnightSegment)||0,weekendDay:Number(s.weekendDay)||0,price:implied});
+  if(x.overnightTape.length>420)x.overnightTape=x.overnightTape.slice(-420);
  });
  if(Number(s.sessionTicks)%12===0)rollCommunityPost();
  s.sessionTicks=(Number(s.sessionTicks)||0)+1;
