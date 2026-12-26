@@ -5126,17 +5126,19 @@ function enforceDailyMarketControls(){
  if(!(Number(s.indexDayOpen)>0))s.indexDayOpen=Math.max(1,Number(s.index)||1);
  const indexOpen=Number(s.indexDayOpen)||1;
  s.index=Math.max(indexOpen*.8,Number(s.index)||indexOpen);
- const indexDecline=Math.max(0,1-s.index/indexOpen);
+ // US market-wide circuit levels are measured against the prior regular-session close.
+ const circuitReference=Math.max(1,Number(s.lastRegularIndexClose)||indexOpen);
+ const indexDecline=Math.max(0,1-s.index/circuitReference);
  let level=Math.max(0,Number(s.marketCircuitLevel)||0);
  if(indexDecline+1e-9>=.20&&level<3){
   s.marketCircuitLevel=3;s.marketHaltTicks=Math.max(Number(s.marketHaltTicks)||0,Math.max(1,273-dayTick));
-  pushEvent('市场熔断','black','美国市场触发三级熔断','宽基指数较上一交易日收盘下跌达到 20%。按照美国市场市场级熔断框架，交易暂停至本模拟交易日结束。');
+  pushEvent('市场熔断','black','美国市场触发三级熔断','宽基指数较上一正常交易日收盘下跌达到 20%。按照美国市场级熔断框架，交易暂停至本模拟交易日结束。');
  }else if(dayTick<249&&indexDecline+1e-9>=.13&&level<2){
   s.marketCircuitLevel=2;s.marketHaltTicks=Math.max(Number(s.marketHaltTicks)||0,11);
-  pushEvent('市场熔断','black','美国市场触发二级熔断','宽基指数较上一交易日收盘下跌达到 13%。本模拟交易所暂停交易约 11 个 tick。');
+  pushEvent('市场熔断','black','美国市场触发二级熔断','宽基指数较上一正常交易日收盘下跌达到 13%。本模拟交易所暂停交易约 11 个 tick。');
  }else if(dayTick<249&&indexDecline+1e-9>=.07&&level<1){
   s.marketCircuitLevel=1;s.marketHaltTicks=Math.max(Number(s.marketHaltTicks)||0,11);
-  pushEvent('市场熔断','black','美国市场触发一级熔断','宽基指数较上一交易日收盘下跌达到 7%。本模拟交易所暂停交易约 11 个 tick。');
+  pushEvent('市场熔断','black','美国市场触发一级熔断','宽基指数较上一正常交易日收盘下跌达到 7%。本模拟交易所暂停交易约 11 个 tick。');
  }
  s.stocks.forEach(x=>{
   if(isCompanyPriceFrozen(x)||ensureCompanyCorporate(x).status==='otc'||(s.marketHaltTicks||0)>0||(x.haltTicks||0)>0||x.luldResumePending)return;
@@ -5838,7 +5840,7 @@ function rollMarketEvent(eventScale,allowCircuit){
  const scale=financeClamp(eventScale===undefined?1:Number(eventScale)||0,0,1);
  if((s.marketHaltTicks||0)>0)return;
  if(!s.marketRegime||s.marketRegime.remainingTicks<=0){
-  const cycleDraw=Math.random(),bullProbability=marketCycleTickProbability(.20),bearProbability=marketCycleTickProbability(.12);
+  const cycleDraw=Math.random(),bullProbability=marketCycleTickProbability(.20)*scale,bearProbability=marketCycleTickProbability(.12)*scale;
   if(cycleDraw<bullProbability){triggerMarketCycle(true);return}
   if(cycleDraw<bullProbability+bearProbability){triggerMarketCycle(false);return}
  }
@@ -6125,6 +6127,7 @@ function beginRegularSession(){
 function finishRegularSession(){
  const closedDay=Number(s.day)||1;
  const closedDate=simulationClock().date;
+ s.lastRegularIndexClose=Math.max(1,Number(s.index)||1);
  if(!Array.isArray(s.simulatedDayDates))s.simulatedDayDates=[];
  if(s.simulatedDayDates[s.simulatedDayDates.length-1]!==closedDate)s.simulatedDayDates.push(closedDate);
  if(s.simulatedDayDates.length>4000)s.simulatedDayDates.shift();
@@ -6926,7 +6929,7 @@ function applyHistoricalMonthlyBackdrop(month){
   e.policyRate=.125;e.lastPolicyChangeDay=Number(s.day)||1;e.historicalStartRateApplied=true;
  }
  state.lastMonth=month;
- pushEvent('宏观新闻','macro',record.title,'');
+ pushEvent('宏观新闻','macro',record.title,record.detail+' 本月历史背景：'+record.cycle+'。该背景会通过宏观变量、融资条件及行业结构逐步影响模拟市场；它不是单日固定涨跌指令。');
  return true;
 }
 function applyHistoricalMilestone(event){
@@ -6955,7 +6958,7 @@ function applyHistoricalMilestone(event){
   s.stocks.filter(x=>x.sector===sector&&!isCompanyPriceFrozen(x)).forEach(x=>queueEventPricePath(x,'eventPriceShocks',move,'historical'));
  });
  (event.legacy||[]).forEach(id=>{state.legacy[id]=Math.min(1,(Number(state.legacy[id])||0)+.24)});
- pushEvent('宏观新闻','macro',event.title,'');
+ pushEvent('宏观新闻','macro',event.title,event.detail+' 历史事件影响会通过利率、通胀、信用、能源和行业价格路径逐步传导；实际市场反应仍由后续随机行情与公司差异共同决定。');
 }
 function listHistoricalIPOCompany(event){
  if(!event||!event.ticker||s.stocks.some(x=>x.ticker===event.ticker||x.name===event.name))return false;
