@@ -2288,6 +2288,7 @@ function updateDetail(){
  }
  if(chartRange==='day'){
   const phase=session.phase;
+  const regularSessionActive=['opening-auction','continuous','closing-auction'].includes(phase);
   const autoSession=phase==='premarket'?'premarket':(phase==='afterhours'?'afterhours':(['midnight','overnight','weekend'].includes(phase)?'overnight':'regular'));
   const selected=chartSession==='auto'?autoSession:chartSession;
   chartSessionView=selected;
@@ -2306,14 +2307,26 @@ function updateDetail(){
    chartValues=[anchor,...tape.map(v=>Number(v.price)).filter(v=>Number.isFinite(v)&&v>0)];
    chartBase=anchor;
   }else{
+   // Regular-session replay is a frozen tape. Never append x.price here:
+   // after-hours and overnight ticks continue to update x.price, but are not
+   // part of the regular-session intraday history.
    chartValues=valid(x.dayHistory);
-   if(!chartValues.length)chartValues=[Number(x.dayOpen)||Number(x.price)||chartBase];
-   if(Number.isFinite(Number(x.price))&&Math.abs(Number(x.price)-chartValues[chartValues.length-1])>1e-9)chartValues.push(Number(x.price));
+   if(!chartValues.length){
+    const fallback=regularSessionActive
+     ? Number(x.price)
+     : (Number(x.lastRegularClose)||Number(x.dayOpen)||Number(x.price));
+    chartValues=[fallback||chartBase];
+   }
    chartBase=Number(x.dayOpen)||chartValues[0];
   }
   $('chartSessionStatus').textContent='当前市场：'+session.label+' · 图表：'+statusNames[selected];
   document.querySelectorAll('[data-chart-session]').forEach(el=>el.classList.toggle('active',el.dataset.chartSession===chartSession));
-  $('lineChartHint').textContent=(selected==='regular'?'正常交易逐次报价':selected==='premarket'?'盘前指示性报价':selected==='afterhours'?'盘后指示性报价':'休市期间隔夜参考价格路径')+' · '+(selected===autoSession?'自动跟随当前时段':'手动选择时段');
+  const chartSessionHint=selected==='regular'
+   ? (regularSessionActive?'正常交易逐次报价':'正常交易已结束 · 固定显示最近交易日的盘中记录')
+   : selected==='premarket'?'盘前指示性报价'
+   : selected==='afterhours'?'盘后指示性报价'
+   :'休市期间隔夜参考价格路径';
+  $('lineChartHint').textContent=chartSessionHint+' · '+(selected===autoSession?'自动跟随当前时段':'手动选择时段');
  }else{
   $('chartSessionStatus').textContent='当前市场：'+session.label+' · 长周期视图';
   document.querySelectorAll('[data-chart-session]').forEach(el=>el.classList.toggle('active',el.dataset.chartSession==='auto'));
