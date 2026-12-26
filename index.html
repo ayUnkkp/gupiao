@@ -583,6 +583,12 @@ Object.assign(financeSectorProfiles,{
  '交通':{pe:17,grossMargin:.30,payroll:.14,rd:.03,sga:.11,depreciation:.095,tax:.24,growth:.05,capex:.115,debtRatio:.30,interestRate:.085,cashDays:40,receivableDays:38,payableDays:46,inventoryDays:14,collection:.82,supplierPay:.76,salary:63000,maxLeverage:1.0}
 });
 
+Object.assign(financeSectorProfiles,{
+ '材料':{pe:18,grossMargin:.31,payroll:.09,rd:.045,sga:.09,depreciation:.075,tax:.24,growth:.04,capex:.105,debtRatio:.24,interestRate:.082,cashDays:46,receivableDays:44,payableDays:42,inventoryDays:58,collection:.76,supplierPay:.72,salary:70000,maxLeverage:.85},
+ '公用事业':{pe:17,grossMargin:.42,payroll:.09,rd:.025,sga:.09,depreciation:.13,tax:.24,growth:.025,capex:.16,debtRatio:.42,interestRate:.078,cashDays:36,receivableDays:36,payableDays:35,inventoryDays:8,collection:.94,supplierPay:.88,salary:78000,maxLeverage:1.35},
+ '房地产':{pe:19,grossMargin:.54,payroll:.08,rd:.01,sga:.15,depreciation:.13,tax:.18,growth:.04,capex:.22,debtRatio:.48,interestRate:.078,cashDays:50,receivableDays:42,payableDays:30,inventoryDays:3,collection:.96,supplierPay:.82,salary:72000,maxLeverage:1.65}
+});
+
 const companyRiskProfiles={
  '科技':{beta:1.18,vol:.30,turnover:.020},'半导体':{beta:1.38,vol:.38,turnover:.026},
  '工业':{beta:1.04,vol:.24,turnover:.017},'汽车':{beta:1.26,vol:.34,turnover:.025},
@@ -591,7 +597,10 @@ const companyRiskProfiles={
  '零售':{beta:.94,vol:.23,turnover:.017},'电商':{beta:1.24,vol:.33,turnover:.027},
  '传媒':{beta:1.10,vol:.28,turnover:.021},'农业':{beta:.80,vol:.21,turnover:.012},
  '水务':{beta:.58,vol:.14,turnover:.009},'建筑':{beta:1.13,vol:.27,turnover:.016},
- '交通':{beta:1.05,vol:.24,turnover:.014}
+ '交通':{beta:1.05,vol:.24,turnover:.014},
+ '材料':{beta:1.06,vol:.27,turnover:.017},
+ '公用事业':{beta:.68,vol:.16,turnover:.010},
+ '房地产':{beta:.92,vol:.24,turnover:.014}
 };
 
 
@@ -612,7 +621,10 @@ const INDUSTRY_DIRECTORY={
  '农业':{description:'农产品加工贸易、种子、化肥、农业科技与畜牧食品。',subsectors:['农产品加工与贸易','种子与农业科技','化肥与农业投入品','畜牧与食品加工']},
  '水务':{description:'市政供水、污水处理、水处理技术与受监管基础设施。',subsectors:['公共供水与污水处理','水处理技术与设备','水务基础设施运营']},
  '建筑':{description:'住宅开发、建筑材料、工程总包与基础设施施工。',subsectors:['住宅开发与建造','建筑材料与骨料','工程总包与基础设施','建筑设备与服务']},
- '交通':{description:'航空、铁路、海运、快递物流与新型无人运输。',subsectors:['航空运输','铁路与公共交通','海运与港口','物流快递与供应链','无人机配送与新型运输']}
+ '交通':{description:'航空、铁路、海运、快递物流与新型无人运输。',subsectors:['航空运输','铁路与公共交通','海运与港口','物流快递与供应链','无人机配送与新型运输']},
+ '材料':{description:'化工、特种材料、金属矿业、建筑材料与新型材料。',subsectors:['特种化学品与工业气体','金属与矿业','半导体材料','电池材料与回收','先进材料与复合材料']},
+ '公用事业':{description:'电力、燃气、独立发电商、受监管公用网络与核能基础设施。',subsectors:['受监管电力公用事业','独立发电与电力交易','燃气公用事业','核能与先进电力技术','综合公用事业']},
+ '房地产':{description:'数据中心、住宅租赁、商业物业、仓储物流地产与地产服务。',subsectors:['数据中心地产','住宅租赁与公寓','工业与物流地产','商业与零售地产','房地产开发与服务']}
 };
 const INITIAL_INDUSTRY_SUBSECTORS={
  APPL:'消费电子与终端设备',MSFTX:'企业软件与云服务',NVIDA:'GPU与AI加速器',AMZON:'综合电商平台',GOOGLX:'搜索与数字广告',
@@ -704,7 +716,22 @@ const INDUSTRY_SUBSECTOR_FACTORS={
  '铁路与公共交通':{beta:.82,vol:.78,turnover:.72,pe:.92,margin:.025,capex:.10,debt:.08,cycle:'defensive'},
  '海运与港口':{beta:1.32,vol:1.42,turnover:1.12,pe:.78,margin:-.055,capex:.09,cycle:'cyclical'},
  '物流快递与供应链':{beta:1.06,vol:1.04,turnover:.98,pe:.90,margin:-.025,capex:.06,cycle:'cyclical'},
- '无人机配送与新型运输':{beta:1.30,vol:1.32,turnover:1.18,pe:1.08,margin:-.075,rd:.05,capex:.08,growth:.05,cycle:'growth'}
+ '无人机配送与新型运输':{beta:1.30,vol:1.32,turnover:1.18,pe:1.08,margin:-.075,rd:.05,capex:.08,growth:.05,cycle:'growth'},
+ '特种化学品与工业气体':{beta:1.02,vol:1.02,turnover:.90,pe:.98,margin:.025,capex:.035,cycle:'cyclical'},
+ '金属与矿业':{beta:1.22,vol:1.32,turnover:1.02,pe:.82,margin:-.055,capex:.12,debt:.06,cycle:'cyclical'},
+ '半导体材料':{beta:1.20,vol:1.22,turnover:1.04,pe:1.08,margin:.035,rd:.03,capex:.055,growth:.03,cycle:'cyclical'},
+ '电池材料与回收':{beta:1.28,vol:1.36,turnover:1.10,pe:.98,margin:-.045,rd:.025,capex:.10,growth:.04,cycle:'growth'},
+ '先进材料与复合材料':{beta:1.10,vol:1.13,turnover:.98,pe:1.05,margin:.02,rd:.035,capex:.055,growth:.025},
+ '受监管电力公用事业':{beta:.62,vol:.58,turnover:.68,pe:.98,margin:.035,capex:.14,debt:.08,cycle:'defensive'},
+ '独立发电与电力交易':{beta:.98,vol:1.08,turnover:.92,pe:.90,margin:-.015,capex:.13,debt:.06,cycle:'cyclical'},
+ '燃气公用事业':{beta:.68,vol:.64,turnover:.68,pe:.96,margin:.025,capex:.12,debt:.075,cycle:'defensive'},
+ '核能与先进电力技术':{beta:1.10,vol:1.18,turnover:.96,pe:1.02,margin:-.055,rd:.06,capex:.16,debt:.08,growth:.03,cycle:'growth'},
+ '综合公用事业':{beta:.66,vol:.62,turnover:.68,pe:.98,margin:.03,capex:.13,debt:.075,cycle:'defensive'},
+ '数据中心地产':{beta:1.02,vol:1.02,turnover:.88,pe:1.04,margin:.045,capex:.18,debt:.10,growth:.035,cycle:'growth'},
+ '住宅租赁与公寓':{beta:.78,vol:.76,turnover:.80,pe:.94,margin:.055,capex:.12,debt:.08,cycle:'defensive'},
+ '工业与物流地产':{beta:.90,vol:.88,turnover:.82,pe:1.00,margin:.06,capex:.15,debt:.085,cycle:'cyclical'},
+ '商业与零售地产':{beta:1.02,vol:1.08,turnover:.90,pe:.84,margin:.035,capex:.14,debt:.10,cycle:'cyclical'},
+ '房地产开发与服务':{beta:1.14,vol:1.18,turnover:.98,pe:.90,margin:-.025,capex:.16,debt:.12,cycle:'cyclical'}
 };
 function industrySubsectorFactor(x){
  return INDUSTRY_SUBSECTOR_FACTORS[x&&x.industrySubsector]||{};
@@ -819,6 +846,27 @@ function inferIndustrySubsector(x){
   if(has('水泥','骨料','aggregate','材料','vulcan','martin marietta'))return '建筑材料与骨料';
   if(has('工程','infrastructure','quanta','jacobs'))return '工程总包与基础设施';
   return '建筑设备与服务';
+ }
+ if(sector==='材料'){
+  if(has('battery','电池','redwood','recycling','回收'))return '电池材料与回收';
+  if(has('semiconductor','半导体','wafer','晶圆','silicon','硅片'))return '半导体材料';
+  if(has('mining','矿业','lithium','锂','copper','铜','nickel','镍'))return '金属与矿业';
+  if(has('chemical','化学','gas','气体','solugen'))return '特种化学品与工业气体';
+  return '先进材料与复合材料';
+ }
+ if(sector==='公用事业'){
+  if(has('nuclear','核能','fusion','聚变','terrapower'))return '核能与先进电力技术';
+  if(has('gas','燃气'))return '燃气公用事业';
+  if(has('merchant power','independent power','电力交易','发电'))return '独立发电与电力交易';
+  if(has('electric','电力','grid','电网','utility','公用事业'))return '受监管电力公用事业';
+  return '综合公用事业';
+ }
+ if(sector==='房地产'){
+  if(has('data center','数据中心','vantage'))return '数据中心地产';
+  if(has('industrial','warehouse','物流仓库'))return '工业与物流地产';
+  if(has('residential','apartment','住宅','租赁'))return '住宅租赁与公寓';
+  if(has('retail','shopping','商业'))return '商业与零售地产';
+  return '房地产开发与服务';
  }
  if(sector==='交通'){
   if(has('无人机','drone','zipline'))return '无人机配送与新型运输';
@@ -1206,7 +1254,8 @@ function ensureCompanyMarketProfile(x){
   const previousShares=Number(x.marketProfileShares)||shares;
   const previousFloat=Number(x.marketProfileFloatPct)||x.freeFloatPct;
   const previousOtc=x.marketProfileOtc===true;
-  const oldTarget=Math.max(1000,previousShares*previousFloat*p.turnover*(previousOtc?0.25:1));
+  const previousSubsector=x.marketProfileSubsector,previousSubFactor=previousSubsector&&INDUSTRY_SUBSECTOR_FACTORS[previousSubsector]?financeClamp(Number(INDUSTRY_SUBSECTOR_FACTORS[previousSubsector].turnover)||1,.55,1.60):1;
+  const oldTarget=Math.max(1000,previousShares*previousFloat*p.turnover*previousSubFactor*(previousOtc?0.25:1));
   x.avgDailyVolume=Math.max(1000,Number(x.avgDailyVolume)*targetADV/oldTarget);
  }
  x.marketProfileShares=shares;x.marketProfileFloatPct=x.freeFloatPct;x.marketProfileOtc=!!(x.corporate&&x.corporate.status==='otc');x.marketProfileSubsector=x.industrySubsector;
@@ -1500,9 +1549,29 @@ function ensureBusinessModelFinance(x){
  f.assetLight=!!m.assetLight;return m;
 }
 
+function migrateSavedIndustryFinanceProfile(x){
+ const f=x&&x.fin;if(!f||Number(f.industryFinanceModelVersion)===1)return;
+ const base=financeSectorProfiles[x.sector]||financeSectorProfiles['工业'];
+ const adjusted=applyIndustryFinanceProfile(x,base);
+ const delta=(key,lo,hi)=>{
+  const old=Number(f[key]),baseValue=Number(base[key]),next=Number(adjusted[key]);
+  if(Number.isFinite(old)&&Number.isFinite(baseValue)&&Number.isFinite(next))f[key]=financeClamp(old+next-baseValue,lo,hi);
+ };
+ delta('grossMargin',.08,.94);
+ delta('payrollRate',.01,.36);
+ delta('researchRate',.002,.38);
+ delta('sgaRate',.015,.42);
+ delta('depreciationRate',.005,.30);
+ delta('capexRate',.005,.40);
+ delta('growthRate',-.10,.32);
+ if(Number.isFinite(Number(adjusted.maxLeverage)))f.maxDebtRevenue=financeClamp(Number(adjusted.maxLeverage),.15,2.0);
+ if(Number.isFinite(Number(adjusted.tax)))f.taxRate=financeClamp(Number(adjusted.tax),.05,.42);
+ if(Number.isFinite(Number(adjusted.interestRate)))f.annualInterestRate=financeClamp(Number(adjusted.interestRate),0,.22);
+ f.industryFinanceModelVersion=1;
+}
 function ensureCompanyFinance(x){
  if(x.fin&&x.fin.version===1&&x.fin.balance&&x.fin.period){
-  const f=x.fin,b=f.balance;ensureOperatingFinance(f);
+  const f=x.fin,b=f.balance;ensureOperatingFinance(f);migrateSavedIndustryFinanceProfile(x);
   if(!f.workingCapitalModelVersion){
    const annual=Math.max(1,Number(f.annualRevenue)||1),days=Math.max(1,Number(f.receivableDays)||30);
    const collection=financeClamp(Number(f.collectionRatio)||.78,.40,.99);
@@ -1537,7 +1606,7 @@ function ensureCompanyFinance(x){
  const liabilities=debt+payables;
  x.sharesOutstanding=shares;
  x.fin={
-  version:1,workingCapitalModelVersion:2,sector:x.sector,sharesOutstanding:shares,initialMarketCap:marketCap,
+  version:1,workingCapitalModelVersion:2,industryFinanceModelVersion:1,sector:x.sector,sharesOutstanding:shares,initialMarketCap:marketCap,
   annualRevenue:annualRevenue,growthRate:p.growth,demandIndex:1,marketShare:.08+((Math.abs(Number(x.id)||0)%7)*.012),
   grossMargin:p.grossMargin,taxRate:p.tax,annualInterestRate:p.interestRate,
   payrollRate:p.payroll,researchRate:p.rd,sgaRate:p.sga,depreciationRate:p.depreciation,capexRate:p.capex,
@@ -3305,6 +3374,11 @@ Object.assign(companyIdentityOptions,{
  '建筑':{products:['模块化住宅系统','低碳水泥材料','建筑节能改造','预制构件','智能施工装备','城市更新工程'],customers:['房地产开发商','公共住房机构','工程总承包商','城市建设部门'],strengths:['单位造价','施工周期','项目交付率','建筑能耗表现'],risks:['利率与融资','土地成本','工程延期','原材料价格']},
  '交通':{products:['电气化铁路设备','多式联运平台','智能信号系统','城市公共交通','低排放物流车队','港口自动化设备'],customers:['铁路运营商','港口集团','城市交通部门','大型物流企业'],strengths:['准点率','单位运输成本','运力利用率','长期运营合同'],risks:['基础设施投资','燃料与电力成本','监管审批','项目建设周期']}
 });
+Object.assign(companyIdentityOptions,{
+ '材料':{products:['特种化学品','半导体工艺材料','电池回收材料','高性能复合材料','工业气体与涂层'],customers:['半导体制造商','汽车与电池厂商','工业集团','建筑材料供应商'],strengths:['产品纯度与良率','客户认证','原料采购成本','规模化生产能力'],risks:['大宗商品价格','能源成本','环保审批','客户验证周期']},
+ '公用事业':{products:['区域电力供应','储能电站运营','燃气输配网络','核能发电技术','电网调度软件'],customers:['居民与商业用户','工业园区','区域电网运营商','大型数据中心'],strengths:['受监管资产回报','发电可用率','长期购电协议','电网接入能力'],risks:['利率与再融资','燃料成本','监管费率调整','项目建设延期']},
+ '房地产':{products:['数据中心园区','工业物流仓库','住宅租赁社区','商业办公物业','物业运营与管理服务'],customers:['云服务与企业客户','物流运营商','家庭租户','商业租户'],strengths:['出租率','租金续约率','资产地段','融资期限结构'],risks:['利率与债务到期','空置率','物业维护资本开支','资产估值波动']}
+});
 const companyVoices=[
  {name:'谨慎型',open:['公司在审慎评估后认为','管理层目前更关注','经内部复核，公司判断'],close:['我们不会仅凭短期变化调整全年计划。','后续进展将以正式披露为准。','目前尚不足以改变既定经营安排。']},
  {name:'直接型',open:['公司确认','管理层明确表示','根据运营部门最新数据'],close:['相关团队已开始执行调整。','预计下一次经营更新会披露更多细节。','公司将对结果负责并持续跟进。']},
@@ -4457,7 +4531,59 @@ const futureIPOCompanyCatalog=[
  // Additional private-market candidates; timing remains deliberately speculative.
  ['Waymo','WAYM','汽车','Waymo','自动驾驶出租车、自动驾驶系统与城市出行服务','自动驾驶数据、安全验证、运营网络与技术积累','监管许可、事故风险、车队成本与商业化进度',91,'real','自动驾驶与出行平台','watch',2029]
 ];
+// Additional private-company candidates. IPO years are simulation windows, not announced dates.
+const futureIPOCompanyAdditions=[
+ ['Cohesity','COHE','科技','Cohesity','企业数据保护、备份恢复与网络韧性软件','大型企业客户、数据保护平台和渠道体系','大型客户采购周期、并购整合与AI软件替代',89,'real','数据平台与基础设施','probable',2027],
+ ['Proofpoint','PROO','科技','Proofpoint','企业邮件安全、身份防护与数据治理','企业安全客户基础、威胁情报和合规能力','并购整合、产品竞争和企业预算',90,'real','网络安全与身份验证','watch',2028],
+ ['Illumio','ILLU','科技','Illumio','零信任微隔离与企业网络韧性平台','安全架构、企业部署和关键系统保护','销售周期、平台竞争和技术迭代',87,'real','网络安全与身份验证','watch',2028],
+ ['Cyera','CYER','科技','Cyera','云数据安全、数据分类与AI数据治理','数据发现能力、云安全集成和企业客户','云平台竞争、监管变化和客户集中',90,'real','网络安全与身份验证','watch',2028],
+ ['Veeam','VEEA','科技','Veeam','企业数据备份、灾难恢复与云数据管理','渠道网络、企业客户和多云兼容能力','并购整合、软件订阅迁移和竞争',90,'real','数据平台与基础设施','watch',2028],
+ ['ID.me','IDME','科技','ID.me','数字身份认证、政府身份服务与欺诈预防','政府合作、身份验证数据和合规能力','政府合同集中、隐私监管和安全事故',86,'real','网络安全与身份验证','probable',2028],
+ ['Cato Networks','CATO','科技','Cato Networks','SASE云安全、企业网络与安全访问服务','全球网络节点、单平台架构和企业续约','云安全竞争、网络基础设施投入和销售周期',90,'real','网络安全与身份验证','probable',2027],
+ ['Verkada','VERK','科技','Verkada','企业视频监控、门禁控制与物理安全云平台','硬件与软件整合、企业部署和订阅服务','硬件成本、数据隐私和大型项目交付',89,'real','网络安全与身份验证','probable',2027],
+ ['Island','ISLD','科技','Island','企业浏览器、终端安全与工作场所访问控制','企业浏览器管理、身份集成和安全策略','大厂平台捆绑、客户转化和研发开支',86,'real','网络安全与身份验证','watch',2029],
+ ['Ping Identity','PINGX','科技','Ping Identity','身份访问管理、单点登录与企业身份安全','企业身份系统集成、客户切换成本和渠道','订阅增长、云转型和网络安全竞争',85,'real','网络安全与身份验证','watch',2029],
+ ['Glean','GLEA','科技','Glean','企业搜索、知识管理与AI工作助手','企业知识索引、系统连接器和组织数据','大模型平台竞争、推理成本和企业预算',90,'real','AI模型与应用','watch',2029],
+ ['Rippling','RIPP','科技','Rippling','人力资源、薪资、IT设备与企业运营软件','员工数据整合、跨模块销售和企业工作流','合规、客户流失和产品复杂度',92,'real','企业软件与云服务','watch',2029],
+ ['Deel','DEEL','科技','Deel','全球薪资、雇佣合规与跨境人力资源平台','跨国雇佣网络、合规数据库和支付渠道','劳动法规、外汇风险和市场竞争',89,'real','企业软件与云服务','watch',2029],
+ ['Airtable','AIRT','科技','Airtable','企业协作数据库、无代码应用与工作流平台','灵活数据模型、企业工作流和团队协同','低代码竞争、AI替代和订阅续费',85,'real','企业软件与云服务','watch',2029],
+ ['Tenstorrent','TENS','半导体','Tenstorrent','AI处理器、RISC-V CPU与芯片IP授权','处理器架构、开放生态和定制芯片能力','软件生态成熟度、晶圆供应与量产成本',87,'real','GPU与AI加速器','watch',2029],
+ ['SiFive','SIFI','半导体','SiFive','RISC-V处理器IP、芯片设计与定制计算平台','指令集生态、IP授权和设计服务客户','商业化速度、生态竞争和客户集中',86,'real','通用计算与通信芯片','watch',2029],
+ ['Lightmatter','LMAT','半导体','Lightmatter','光子互连、光计算与数据中心高速连接技术','光子芯片、互连效率和先进封装合作','制造良率、客户验证和资本开支',88,'real','先进封装与电子材料','watch',2029],
+ ['Etched','ETCH','半导体','Etched','面向AI推理的专用芯片与系统平台','专用架构、软件协同和推理性能','模型架构变化、芯片良率和客户集中',84,'real','GPU与AI加速器','watch',2030],
+ ['General Atlantic','GATL','金融','General Atlantic','全球成长型股权投资、资产管理与资本解决方案','长期资本、全球投资网络和行业研究','退出周期、估值回落和基金募集环境',91,'real','资产管理与保险','probable',2027],
+ ['Mercury','MERC','金融','Mercury','创业企业银行服务、现金管理与金融软件','科技企业客户、产品体验和金融工作流','银行合作方、监管、存款集中和信用风险',86,'real','金融科技与企业支付','watch',2029],
+ ['Carta','CART','金融','Carta','股权管理、私募资本市场与基金管理软件','股权数据、基金工作流和私募市场网络','监管边界、数据安全和交易量周期',87,'real','金融科技与企业支付','watch',2029],
+ ['Gusto','GUST','金融','Gusto','中小企业薪资、员工福利与人力资源服务','中小企业客户关系、薪资数据和产品交叉销售','小企业周期、合规成本和客户流失',87,'real','金融科技与企业支付','watch',2029],
+ ['Ro','ROHE','医疗','Ro','远程医疗、处方管理与慢病护理服务','患者直达渠道、医疗服务网络和订阅产品','医疗监管、获客成本、处方依赖和赔付率',88,'real','医疗服务与健康软件','watch',2029],
+ ['Headway','HEAD','医疗','Headway','心理健康服务网络、保险支付与医生预约平台','临床服务网络、保险覆盖和患者匹配','医生供给、保险报销和医疗合规',87,'real','医疗服务与健康软件','watch',2029],
+ ['Aledade','ALED','医疗','Aledade','基层医疗价值医疗、医生网络与医疗数据分析','基层诊所合作、医疗数据和成本管理能力','医保政策、医疗成本和合同执行',88,'real','医疗服务与健康软件','watch',2029],
+ ['Devoted Health','DEVO','医疗','Devoted Health','医疗保险、老年人健康管理与护理服务','医疗服务整合、会员关系和风险管理','医疗赔付率、监管费率和资本要求',86,'real','医疗服务与健康软件','watch',2030],
+ ['Spring Health','SPRH','医疗','Spring Health','企业心理健康福利、临床服务与数字健康平台','企业合同、临床服务网络和数据评估','企业预算、临床供给和隐私合规',86,'real','医疗服务与健康软件','watch',2030],
+ ['Whatnot','WHAT','电商','Whatnot','直播购物、收藏品交易与社群电商平台','直播卖家网络、交易社区和兴趣品类','平台治理、假货控制和消费周期',88,'real','垂直与跨境电商','watch',2028],
+ ['Faire','FAIR','电商','Faire','独立零售商批发采购与品牌分销平台','品牌与零售商双边网络、订单数据和物流服务','零售库存周期、坏账和商家获客成本',87,'real','垂直与跨境电商','watch',2029],
+ ['Vuori','VUOR','消费','Vuori','运动休闲服饰、直营零售与生活方式品牌','品牌定位、产品复购和直营渠道','库存折扣、消费放缓和渠道扩张成本',88,'real','服饰鞋履与运动品牌','watch',2028],
+ ['Chobani','CHOB','消费','Chobani','酸奶、植物基饮品与包装食品品牌','品牌认知、零售渠道、产品创新和规模采购','乳制品成本、零售商议价和消费偏好',89,'real','饮料与包装食品','watch',2029],
+ ['Liquid Death','LIQD','消费','Liquid Death','包装饮用水、功能饮料与品牌营销','品牌差异化、零售铺货和营销渠道','广告效率、渠道折扣和饮料竞争',86,'real','饮料与包装食品','watch',2029],
+ ['Fervo Energy','FERV','能源','Fervo Energy','增强型地热发电、钻井技术与长期电力供应','地热储层工程、钻井技术和购电协议','项目融资、钻井成本、并网和建设周期',88,'real','可再生能源开发','watch',2029],
+ ['Form Energy','FORM','能源','Form Energy','长时储能、电网级电池与电力系统服务','长时储能技术、材料体系和公用事业客户','规模化生产、成本曲线和项目融资',87,'real','储能与电池材料','watch',2029],
+ ['Commonwealth Fusion Systems','CFSX','公用事业','Commonwealth Fusion Systems','高温超导磁体、聚变反应堆与商业电力技术','磁体技术、工程集成和长期研发项目','科学验证、工程进度、资本需求和监管',89,'real','核能与先进电力技术','watch',2030],
+ ['TerraPower','TPWR','公用事业','TerraPower','先进核反应堆、核燃料循环与电力系统','核技术研发、工程项目和能源合作关系','许可审批、建设成本、燃料供应和项目延期',88,'real','核能与先进电力技术','watch',2030],
+ ['Helion Energy','HELI','公用事业','Helion Energy','聚变能源装置、磁约束技术与电力开发','聚变工程、技术迭代和长期能源采购合作','商业化验证、资本消耗和项目时间表',86,'real','核能与先进电力技术','watch',2030],
+ ['Solugen','SOLU','材料','Solugen','生物基化学品、可持续材料与工业化工生产','生物制造工艺、客户配方认证和低碳产品','工厂利用率、原料成本和工业客户验证',85,'real','特种化学品与工业气体','watch',2030],
+ ['Gradiant','GRAD','水务','Gradiant','工业水处理、废水回用与高难度分离技术','工业客户、工艺设计和水资源循环能力','项目执行、能源成本和工程回款',86,'real','水处理技术与设备','watch',2030],
+ ['Pivot Bio','PIVO','农业','Pivot Bio','微生物氮肥、作物营养与农业生物技术','微生物技术、农场试验和农业渠道','田间效果稳定性、农产品价格和季节性现金流',84,'real','种子与农业科技','watch',2030],
+ ['EquipmentShare','EQSH','建筑','EquipmentShare','工程设备租赁、施工设备管理与现场软件','设备网络、数字化调度和承包商客户关系','设备折旧、融资成本和建筑周期',87,'real','建筑设备与服务','watch',2029],
+ ['Relativity Space','RELA','工业','Relativity Space','商业火箭、增材制造与航天发射服务','大型金属增材制造、火箭设计和发射能力','发射可靠性、研发支出和项目延期',86,'real','航空航天制造','watch',2030],
+ ['Sierra Space','SIER','工业','Sierra Space','商业航天飞机、空间站模块与轨道基础设施','航天工程、政府客户和在轨基础设施项目','项目融资、认证、发射安排和交付成本',87,'real','航空航天制造','watch',2030],
+ ['Stoke Space','STOK','工业','Stoke Space','可重复使用火箭、发动机与商业发射服务','可重复使用设计、发动机制造和发射系统','技术验证、资本开支和发射周期',85,'real','航空航天制造','watch',2030],
+ ['Vantage Data Centers','VANT','房地产','Vantage Data Centers','超大规模数据中心开发、租赁与基础设施运营','电力接入、园区开发、长期租约和客户关系','利率、供电瓶颈、建设成本和客户集中',89,'real','数据中心地产','watch',2029],
+ ['Greystar','GREY','房地产','Greystar','住宅租赁开发、物业管理与多户住宅投资','住宅资产管理、开发能力和运营规模','利率、租金周期、开发成本和杠杆',87,'real','住宅租赁与公寓','watch',2030]
+];
+futureIPOCompanyCatalog.push(...futureIPOCompanyAdditions);
+
 function chooseFutureIPOCompany(available){
+ available=available.filter((c,i,all)=>all.findIndex(z=>z[0]===c[0]||z[1]===c[1])===i);
  const weight={filing:3.2,probable:2.0,watch:.85};
  const total=available.reduce((sum,c)=>sum+(weight[c[10]]||1),0);
  let draw=Math.random()*Math.max(.001,total);
@@ -5499,6 +5625,24 @@ function advanceSectorAttentionDaily(day){
   }
  }
 }
+Object.assign(sectorNewsScenarios,{
+ '材料':[
+  ['电池材料企业调整长期供货合同','电池制造商正在重新谈判关键金属与回收材料的采购数量、价格区间和交付安排。'],
+  ['特种化学品客户认证周期延长','工业客户增加了材料验证与质量审查环节，新产品放量节奏取决于认证和稳定供货能力。'],
+  ['关键矿产供应来源发生变化','矿山产能、出口政策与冶炼环节的供应安排出现调整，材料企业重新评估采购与库存。']
+ ],
+ '公用事业':[
+  ['区域电力需求与电网负荷预测调整','电力运营商根据天气、工业负荷和数据中心接入需求修订用电预测与备用容量安排。'],
+  ['大型电力项目进入许可与建设阶段','项目公司推进环评、并网、融资和设备采购，建设成本与投产时间仍存在不确定性。'],
+  ['燃气采购与长期供电合同重新谈判','公用事业企业更新燃料采购、输配和长期供电安排，合同价格与监管条款出现变化。']
+ ],
+ '房地产':[
+  ['数据中心园区电力接入排期调整','数据中心开发商重新安排供电、变电站、冷却系统和租户交付节点。'],
+  ['商业物业租约集中到期','部分办公与零售物业进入续租期，业主需要处理空置、租金优惠和翻新资本开支。'],
+  ['住宅租赁市场空置率出现变化','区域新增供应、就业和家庭收入影响租赁需求，运营商调整租金与物业维护预算。']
+ ]
+});
+
 function triggerSectorNewsEvent(){
  ensureSectorAttentionSystem();
  const sector=chooseSectorForNews();
@@ -6141,7 +6285,7 @@ function bankShowEvent(title,detail){
  if(typeof pushEvent==='function')pushEvent('银行与宏观经济','macro',title,detail);
 }
 function bankSectorDemandSensitivity(sector){
- const map={科技:1.05,半导体:1.08,消费:1.25,零售:1.3,电商:1.22,汽车:1.15,建筑:1.12,工业:1,金融:1.05,医疗:.78,能源:.82,水务:.72,农业:.86,交通:1.02,传媒:1.12};
+ const map={科技:1.05,半导体:1.08,消费:1.25,零售:1.3,电商:1.22,汽车:1.15,建筑:1.12,工业:1,金融:1.05,医疗:.78,能源:.82,水务:.72,农业:.86,交通:1.02,传媒:1.12,材料:.88,公用事业:.62,房地产:.92};
  return map[sector]||.95;
 }
 function bankMacroMarketDriftPerTick(){
@@ -6154,7 +6298,7 @@ function bankMacroMarketDriftPerTick(){
 function bankMacroSectorDriftPerTick(sector){
  const e=s.economy||{},growth=(Number(e.gdpGrowth||2)-2)*.000095*bankSectorDemandSensitivity(sector);
  const inflation=(Number(e.inflation||2)-2)*.000043;
- const duration=['科技','半导体','传媒'].includes(sector)?1.35:['公用事业','水务','能源'].includes(sector)?.72:1;
+ const duration=['科技','半导体','传媒'].includes(sector)?1.35:['公用事业','水务','能源'].includes(sector)?.72:sector==='房地产'?1.25:sector==='材料'?1.05:1;
  const rates=(Number(e.policyRate||3)-3)*.000052*duration;
  const backdrop=s.historicalBackdrop||{},monthlySectorBias=(Number(backdrop.sectorBias&&backdrop.sectorBias[sector])||0)+historicalLegacySectorBias(sector);
  const futureBias=historicalTimelineActive()?0:futureSectorCycleBias(sector)+futurePoliticsSectorBias(sector);
