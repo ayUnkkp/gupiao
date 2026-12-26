@@ -44,7 +44,7 @@
 
 ## 自测
 
-`MacroMarketCore.createAdapter({state: fixture}).selfTest()` 当前包含 25 项自检，覆盖主站 session、universe 缓存、宽基/行业跟踪、债券利率响应、共用账户、保证金、VIX 风险反馈、重复 tick/close、隔夜波动与熔断保护。
+`MacroMarketCore.createAdapter({state: fixture}).selfTest()` 当前包含 26 项自检，覆盖主站 session、universe 缓存、宽基/行业跟踪、债券利率响应、共用账户、保证金、VIX 风险反馈、重复 tick/close、隔夜波动与熔断保护。
 
 ## 尚未接入 / 尚不能宣称
 
