@@ -743,10 +743,10 @@ function chargeMarginInterest(){
 }
 
 function emptyFinancePeriod(){
- return {days:0,revenue:0,cogs:0,grossProfit:0,payroll:0,research:0,sga:0,depreciation:0,operatingProfit:0,ebitda:0,interest:0,tax:0,netIncome:0,collections:0,supplierPayments:0,operatingCashFlow:0,capex:0,freeCashFlow:0,financingCashFlow:0,orders:0,oneOffExpenses:0};
+ return {days:0,revenue:0,cogs:0,grossProfit:0,payroll:0,research:0,sga:0,depreciation:0,operatingProfit:0,ebitda:0,interest:0,tax:0,netIncome:0,collections:0,supplierPayments:0,operatingCashFlow:0,capex:0,freeCashFlow:0,investingCashFlow:0,assetSaleProceeds:0,financingCashFlow:0,orders:0,oneOffExpenses:0};
 }
 function financeAdd(a,b){
- ['days','revenue','cogs','grossProfit','payroll','research','sga','depreciation','operatingProfit','ebitda','interest','tax','netIncome','collections','supplierPayments','operatingCashFlow','capex','freeCashFlow','financingCashFlow','orders','oneOffExpenses'].forEach(k=>a[k]=(a[k]||0)+(b[k]||0));
+ ['days','revenue','cogs','grossProfit','payroll','research','sga','depreciation','operatingProfit','ebitda','interest','tax','netIncome','collections','supplierPayments','operatingCashFlow','capex','freeCashFlow','investingCashFlow','assetSaleProceeds','financingCashFlow','orders','oneOffExpenses'].forEach(k=>a[k]=(a[k]||0)+(b[k]||0));
 }
 
 function ensureCompanyMarketProfile(x){
@@ -1023,11 +1023,13 @@ function ensureBusinessModelFinance(x){
  const hash=ticker.split('').reduce((sum,ch)=>(sum*31+ch.charCodeAt(0))>>>0,Math.abs(Number(x.id)||1));
  const key=options[hash%options.length],m=businessModelProfiles[key]||businessModelProfiles.manufacturer,b=f.balance||{};
  f.businessModelKey=key;f.businessModel={...m};f.businessModelVersion=1;f.businessModelLabel=m.label;
+ f.businessModel.supplySensitivity=({saas:.65,fabless:1.18,foundry:1.42,manufacturer:1.22,automaker:1.35,energyProducer:.78,biotech:.82,paymentNetwork:.24,insurer:.28,consumerBrand:.88,franchise:.82,retailer:.98,marketplace:.72,ecommerceRetail:1.04,contentIP:.38,agriculture:1.42,utility:.82,contractor:1.28,airline:1.62,logisticsAssetLight:1.08,professionalServices:.36})[key]||1;
  f.recurringRevenueShare=m.recurring;f.customerRetention=m.retention;f.pricingPower=m.pricing;f.customerConcentration=m.concentration;
  f.capitalIntensity=m.capex;f.assetIntensity=m.assets;
  if(Number(f.businessModelAppliedVersion)!==1){
-  const annual=Math.max(1,Number(f.annualRevenue)||1),cogs=Math.max(0,annual*(1-(Number(f.grossMargin)||.3)));
+  const annual=Math.max(1,Number(f.annualRevenue)||1);
   f.grossMargin=financeClamp((Number(f.grossMargin)||.3)+m.margin,.08,.92);
+  const cogs=Math.max(0,annual*(1-f.grossMargin));
   f.capexRate=financeClamp((Number(f.capexRate)||.05)*m.capex,.003,.38);
   f.receivableDays=financeClamp((Number(f.receivableDays)||30)*m.receivables,2,120);
   f.payableDays=financeClamp((Number(f.payableDays)||35)*m.payables,3,150);
@@ -1251,7 +1253,8 @@ function processQuarterlyDividend(x,q,dayNumber){
  if(!q||Number(q.netIncome)<=0||Number(q.operatingCashFlow)<=0)return 0;
  const growth=Number(f.growthRate)||0,debtRatio=Math.max(0,(Number(b.debt)||0)/Math.max(1,Number(f.annualRevenue)||1));
  if(growth>.14||debtRatio>Math.max(.25,(Number(f.maxDebtRevenue)||.8)*.82))return 0;
- const dailyRevenue=Math.max(1,(Number(f.annualRevenue)||1)/240),cashReserve=dailyRevenue*22;
+ const dailyRevenue=Math.max(1,(Number(f.annualRevenue)||1)/240),reserveDays=Number(f.businessModel&&f.businessModel.reserve)||22,cashReserve=dailyRevenue*reserveDays;
+ if(Number(q.freeCashFlow)<0&&Number(b.cash)<cashReserve*2)return 0;
  const surplus=Math.max(0,(Number(b.cash)||0)-cashReserve);
  const payoutRatio=financeClamp(.12+(growth<.045?.07:0)+(Number(q.operatingCashFlow)>Number(q.netIncome)*1.15?.04:0),.10,.25);
  const distribution=Math.min(Number(q.netIncome)*payoutRatio,surplus*.22);
@@ -1300,12 +1303,12 @@ function processCompanyCapitalAction(x,q,dayNumber){
    b.fixedAssets=Math.max(0,b.fixedAssets-bookValue);b.cash+=proceeds;
    b.assets=b.cash+(Number(b.receivables)||0)+(Number(b.inventory)||0)+b.fixedAssets;
    b.liabilities=(Number(b.debt)||0)+(Number(b.payables)||0);b.equity=b.assets-b.liabilities;
-   f.lastCapitalActionDay=dayNumber;f.lastAssetSaleProceeds=proceeds;
+   f.lastCapitalActionDay=dayNumber;f.lastAssetSaleProceeds=proceeds;f.pendingAssetSaleProceeds=(Number(f.pendingAssetSaleProceeds)||0)+proceeds;
    const detail='公司在现金储备偏低、固定资产占比较高的情况下出售部分非核心设备或物业，收到约 '+fmt(proceeds)+'。该款项属于资产处置现金流，不计入经营活动现金流；若出售价格低于账面价值，差额会形成处置损失。';
    recordCorporateEvent(x,'资产处置','corporate',x.name+'出售部分非核心资产补充流动性',detail,gain>=0?'中性消息':'负面消息');return true;
   }
  }
- if(Number(q.netIncome)>0&&Number(q.operatingCashFlow)>0&&cashDays>48&&debtRatio<.32&&(Number(f.growthRate)||0)<.12&&Math.random()<.035){
+ if(Number(q.netIncome)>0&&Number(q.operatingCashFlow)>0&&Number(q.freeCashFlow)>0&&cashDays>48&&debtRatio<.32&&(Number(f.growthRate)||0)<.12&&Math.random()<.035){
   const ratio=.0025+Math.random()*.0075,cost=marketCap*ratio;
   if(cost>0&&Number(b.cash)-cost>daily*22){
    b.cash-=cost;b.assets-=cost;b.equity=b.assets-b.liabilities;
@@ -1351,8 +1354,17 @@ function calculateEarningsSurprise(x,q,consensusOverride){
 }
 function applyEarningsSurpriseReaction(x,q){
  const score=financeClamp(Number(q.surpriseScore)||0,-.75,.75);
- if(Math.abs(score)<.012)return 0;
- const move=financeClamp(score*.145,-.055,.055);
+ const history=(Array.isArray(x.dailyHistory)?x.dailyHistory:[]).slice(-20).filter(v=>v>0);
+ const runup=history.length>1?Math.log(Math.max(.01,Number(x.price)||.01)/history[0]):0;
+ const fair=Number(x.fin&&x.fin.valuation&&x.fin.valuation.targetPrice)||Number(x.price)||.01;
+ const valuationPremium=Math.log(Math.max(.01,Number(x.price)||.01)/Math.max(.01,fair));
+ const pricedIn=Math.max(0,runup-.035)*.58+Math.max(0,valuationPremium-.06)*.34;
+ const relief=Math.max(0,-runup-.08)*.22;
+ const reactionScore=financeClamp(score-pricedIn+relief,-.75,.75);
+ q.preEarningsRunup=runup;q.valuationPremiumBeforeReport=valuationPremium;q.reactionScore=reactionScore;
+ q.marketReactionReason=score>.025&&reactionScore<-.02?'业绩虽然超预期，但此前涨幅或估值溢价已计入较高预期，出现利好出尽式回落':score<-.025&&reactionScore>.015?'业绩低于预期，但此前股价已明显下跌，实际结果没有市场担忧的那么差，出现利空出尽式修复':Math.abs(reactionScore)<.012?'业绩差异有限，或已大致反映在价格中':'市场根据业绩差异、此前涨幅及估值重新定价';
+ if(Math.abs(reactionScore)<.012)return 0;
+ const move=financeClamp(reactionScore*.13,-.065,.065);
  const actual=applyEventPriceMove(x,move,6,13);
  queueEventPricePath(x,'eventPriceShocks',actual,'sporadic');
  return actual;
@@ -1510,7 +1522,9 @@ function settleCompanyFinanceDay(x,dayNumber){
  const capex=f.annualRevenue*f.capexRate/240*financeClamp(1+operating.capexPct*(Number(model.capexResponse)||1),.4,2.8);
  const operatingCashFlow=collections-supplierPayments-payroll-research-sga-interest-tax-creditLoss-oneOffExpense;
  const freeCashFlow=operatingCashFlow-capex,ebitda=operatingProfit+depreciation;
- let cashBeforeFinancing=b.cash+freeCashFlow;
+ const assetSaleProceeds=Math.max(0,Number(f.pendingAssetSaleProceeds)||0);f.pendingAssetSaleProceeds=0;
+ const investingCashFlow=assetSaleProceeds-capex;
+ let cashBeforeFinancing=b.cash+freeCashFlow+assetSaleProceeds;
  const minCash=dailyRevenueBase*(Number(model.reserve)||24);
  const creditLimit=f.annualRevenue*f.maxDebtRevenue;
  let debtDraw=0,debtRepayment=0;
@@ -1533,7 +1547,7 @@ function settleCompanyFinanceDay(x,dayNumber){
  const financingCashFlow=debtDraw-debtRepayment;
  const cashConversion=netIncome>Math.max(1,revenue*.0001)?operatingCashFlow/netIncome:null;
  const cashRunwayDays=(Number(b.cash)||0)/Math.max(1,payroll+sga+research+interest);
- const row={days:1,revenue,cogs,grossProfit:revenue-cogs,payroll,research,sga,depreciation,operatingProfit,ebitda,interest,tax,netIncome,collections,supplierPayments,operatingCashFlow,capex,freeCashFlow,financingCashFlow,orders:revenue*(1.015+(Math.random()-.5)*.04)*(1+(1-(Number(f.customerRetention)||.85))*.12),oneOffExpenses:oneOffExpense};
+ const row={days:1,revenue,cogs,grossProfit:revenue-cogs,payroll,research,sga,depreciation,operatingProfit,ebitda,interest,tax,netIncome,collections,supplierPayments,operatingCashFlow,capex,freeCashFlow,investingCashFlow,assetSaleProceeds,financingCashFlow,orders:revenue*(1.015+(Math.random()-.5)*.04)*(1+(1-(Number(f.customerRetention)||.85))*.12),oneOffExpenses:oneOffExpense};
  financeAdd(f.period,row);financeAdd(f.ytd,row);
  f.daysSettled++;
  f.lastSettledDay=dayNumber;
@@ -1556,6 +1570,7 @@ function settleCompanyFinanceDay(x,dayNumber){
   const previous=f.quarterHistory[0];
   q.revenueGrowth=previous&&previous.revenue>0?q.revenue/previous.revenue-1:null;
   calculateEarningsSurprise(x,q,consensus);
+  applyEarningsSurpriseReaction(x,q);
   f.quarterHistory.unshift(q);if(f.quarterHistory.length>12)f.quarterHistory.length=12;
   f.lastQuarter=q;f.period=emptyFinancePeriod();f.nextQuarterAt+=60;x.earningsConsensus=null;
   const profitText=q.netIncome>=0?'实现净利润 '+fmt(q.netIncome):'录得净亏损 '+fmt(Math.abs(q.netIncome));
@@ -1563,7 +1578,6 @@ function settleCompanyFinanceDay(x,dayNumber){
   const surpriseText='市场预期收入 '+fmt(q.expectedRevenue)+'，实际收入'+(q.revenueSurprisePct>=0?'高于':'低于')+'预期 '+Math.abs(q.revenueSurprisePct*100).toFixed(1)+'%；预期 EPS '+fmt(q.expectedEPS)+'，实际 EPS '+fmt(q.eps)+'，'+q.surpriseLabel+'。'+(q.marketReactionReason||'');
   const narrative='第 '+q.quarter+' 期模拟财报：营业收入 '+fmt(q.revenue)+'，营业成本 '+fmt(q.cogs)+'，毛利润 '+fmt(q.grossProfit)+'，'+profitText+'。经营活动现金流 '+fmt(q.operatingCashFlow)+'，资本开支 '+fmt(q.capex)+'，自由现金流 '+fmt(q.freeCashFlow)+'。'+growthText+surpriseText+'期末现金 '+fmt(b.cash)+'，有息债务 '+fmt(b.debt)+'。市场预期差由财报前模型估计值与实际结果比较生成。所有数字来自本地企业经营模拟账本。';
   const reportSentiment=q.surpriseScore>.025?'正向消息':q.surpriseScore<-.025?'负面消息':'中性消息';
-  applyEarningsSurpriseReaction(x,q);
   pushStockNews(x,'季度财报','earnings',x.name+'：发布第 '+q.quarter+' 期模拟财务报告',narrative,reportSentiment);
   processQuarterlyDividend(x,q,dayNumber);
   processCompanyCapitalAction(x,q,dayNumber);
