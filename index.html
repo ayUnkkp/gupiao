@@ -5002,11 +5002,20 @@ function makeTicker(preferred){
 function ipoStrengthTier(score){
  return score>=93?'全球龙头竞争档':score>=88?'成熟强势竞争档':score>=83?'专业领先竞争档':'成长型挑战者档';
 }
+// Keep real, currently private-company candidates ahead of fictional listings.
+ // Fictional IPOs are a distant-future expansion, not a 2027-era fallback.
+const VIRTUAL_IPO_START_YEAR=2040;
 function listNewCompany(){
  if(simulationClock().date<'2027-01-01'||s.stocks.length>=220)return;
  const currentYear=Number(simulationClock().date.slice(0,4))||2027;
  const available=futureIPOCompanyCatalog.filter(c=>(Number(c[11])||2027)<=currentYear&&!s.stocks.some(x=>x.name===c[0]||x.ticker===c[1]));
- const c=available.length&&Math.random()<.58?chooseFutureIPOCompany(available):createVirtualIPOCompanyRecord();
+ let c;
+ if(available.length){
+  c=chooseFutureIPOCompany(available);
+ }else{
+  if(currentYear<VIRTUAL_IPO_START_YEAR)return;
+  c=createVirtualIPOCompanyRecord();
+ }
  const [name,preferredTicker,sector,benchmark,product,edge,risk,baseStrength,companyOrigin,industrySubsector,ipoSignal,earliestYear]=c;
  const strength=Math.max(60,Math.min(99,baseStrength+Math.round((Math.random()-.5)*6)));
  const archetype=ipoStrengthTier(strength);
