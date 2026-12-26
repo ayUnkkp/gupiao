@@ -2656,8 +2656,8 @@ function renderMarketNews(){
  const macroEl=$('macroNewsList'),sectorEl=$('sectorNewsList'),companyEl=$('companyMajorNewsList');
  if(!macroEl&&!sectorEl&&!companyEl)return;
  const renderItems=(items,empty,tagLabel)=>items.map(n=>{
-  const sentiment=n.sentiment||'';
-  return '<article class="market-news-item"><div><span class="event-tag '+(n.kind||'macro')+'">'+tagLabel(n)+'</span>'+(n.sector?'<span class="event-tag">'+n.sector+'</span>':'')+(sentiment?'<span class="market-news-sentiment">'+sentiment+'</span>':'')+'</div><div class="market-news-title">'+n.title+'</div><div class="market-news-detail">'+n.detail+'</div><div class="market-news-meta">'+(n.time||'')+(n.simDay?' · 模拟第 '+n.simDay+' 日':'')+'</div></article>';
+  const sentiment=n.sentiment||'',label=typeof tagLabel==='function'?tagLabel(n):tagLabel;
+  return '<article class="market-news-item"><div><span class="event-tag '+(n.kind||'macro')+'">'+label+'</span>'+(n.sector?'<span class="event-tag">'+n.sector+'</span>':'')+(sentiment?'<span class="market-news-sentiment">'+sentiment+'</span>':'')+'</div><div class="market-news-title">'+n.title+'</div><div class="market-news-detail">'+n.detail+'</div><div class="market-news-meta">'+(n.time||'')+(n.simDay?' · 模拟第 '+n.simDay+' 日':'')+'</div></article>';
  }).join('')||'<div class="muted small" style="padding:12px 0">'+empty+'</div>';
  const market=Array.isArray(s.marketNews)?s.marketNews:[];
  const macro=market.filter(n=>n.scope==='market'||(!n.scope&&!n.companyId&&(n.kind==='macro'||n.kind==='black'))).sort((a,b)=>(Number(b.ts)||0)-(Number(a.ts)||0)).slice(0,8);
