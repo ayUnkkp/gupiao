@@ -921,14 +921,14 @@ function applyIndustryFinanceProfile(x,base){
 }
 
 // One-time reset for the 2015 historical universe. Back up first; never delete the live save unless the backup was written successfully.
-const MARKET_SIM_RESET_VERSION=6;
+const MARKET_SIM_RESET_VERSION=7;
 const marketSimResetVersion=Number(localStorage.getItem('marketSimResetVersion')||0);
 let forceFreshMarketStart=marketSimResetVersion<MARKET_SIM_RESET_VERSION;
 if(forceFreshMarketStart){
  const priorMarketSave=localStorage.getItem('marketSim');
  if(priorMarketSave){
-  let backupKey='marketSim_backup_pre_history_v6',suffix=1;
-  while(localStorage.getItem(backupKey)){suffix++;backupKey='marketSim_backup_pre_history_v6_'+suffix;}
+  let backupKey='marketSim_backup_pre_history_v7',suffix=1;
+  while(localStorage.getItem(backupKey)){suffix++;backupKey='marketSim_backup_pre_history_v7_'+suffix;}
   try{
    localStorage.setItem(backupKey,priorMarketSave);
    localStorage.removeItem('marketSim');
@@ -940,7 +940,7 @@ if(forceFreshMarketStart){
  if(forceFreshMarketStart)localStorage.setItem('marketSimResetVersion',String(MARKET_SIM_RESET_VERSION));
 }
 const hasExistingMarketSave=!forceFreshMarketStart&&!!localStorage.marketSim;
-let s=JSON.parse(localStorage.marketSim||'null')||{cash:100000,stocks:seed.map((x,i)=>({id:i,name:x[0],ticker:x[1],sector:x[2],price:x[3],prev:x[3],history:[x[3]],dayOpen:x[3],longHistory:[],dailyHistory:[],longHistoryStartDay:1,dailyHistoryStartDay:1,foundedDate:(COMPANY_HISTORY_META[x[1]]||{}).foundedDate||null,ipoDate:(COMPANY_HISTORY_META[x[1]]||{}).ipoDate||null,historicalDataStart:(HISTORICAL_STOCK_MAP[x[1]]||{}).dataStart||null})),hold:{},trades:[],news:[],index:1000,day:1,simulatedDayDates:[]};
+let s=JSON.parse(localStorage.marketSim||'null')||{cash:100000,stocks:seed.map((x,i)=>({id:i,name:x[0],ticker:x[1],sector:x[2],price:x[3],prev:x[3],history:[x[3]],dayOpen:x[3],longHistory:[],dailyHistory:[],longHistoryDates:[],dailyHistoryDates:[],longHistoryStartDay:1,dailyHistoryStartDay:1,foundedDate:(COMPANY_HISTORY_META[x[1]]||{}).foundedDate||null,ipoDate:(COMPANY_HISTORY_META[x[1]]||{}).ipoDate||null,historicalDataStart:(HISTORICAL_STOCK_MAP[x[1]]||{}).dataStart||null})),hold:{},trades:[],news:[],index:1000,day:1,simulatedDayDates:[]};
 if(!Array.isArray(s.simulatedDayDates))s.simulatedDayDates=[];
 if(!hasExistingMarketSave){s.calendarDay=0;s.weekdayIndex=3;s.sessionPhase='premarket';s.sessionTicks=0;s.overnightSegment=0;s.weekendDay=0;s.simulatedDayDates=[];}
 if(s.marketModelVersion!==2){s.marketDayPath=null;s.marketDayPathDay=0;s.marketModelVersion=2;}
@@ -2697,6 +2697,8 @@ function ensureLongHistory(x){
  // Never invent pre-launch prices. Original companies receive only actual pre-2015 monthly data from PRE_2015_MONTHLY_PRICES and daily closes generated after the 2015 start.
  if(!Array.isArray(x.longHistory))x.longHistory=[];
  if(!Array.isArray(x.dailyHistory))x.dailyHistory=[];
+ if(!Array.isArray(x.longHistoryDates))x.longHistoryDates=[];
+ if(!Array.isArray(x.dailyHistoryDates))x.dailyHistoryDates=[];
  if(!Number.isFinite(Number(x.longHistoryStartDay)))x.longHistoryStartDay=1;
  x.longHistorySeeded=false;x.longHistoryDailyV2=true;
  return x.longHistory;
@@ -2803,9 +2805,10 @@ function updateDetail(){
     pre.forEach(v=>{if(v&&Number(v[1])>0)points.push({date:String(v[0]),price:Number(v[1])});});
    }
    const simulated=ipo?valid(x.dailyHistory):valid(x.longHistory);
+   const storedDates=ipo?(Array.isArray(x.dailyHistoryDates)?x.dailyHistoryDates:[]):(Array.isArray(x.longHistoryDates)?x.longHistoryDates:[]);
    const startDay=ipo?Math.max(1,Number(x.ipoMeta&&x.ipoMeta.listedDay)||1):Math.max(1,Number(x.longHistoryStartDay)||1);
-   const simDates=(Array.isArray(s.simulatedDayDates)?s.simulatedDayDates:[]).slice(startDay-1,startDay-1+simulated.length);
-   simulated.forEach((price,i)=>points.push({date:simDates[i]||('交易日 '+(startDay+i)),price}));
+   const fallbackDates=(Array.isArray(s.simulatedDayDates)?s.simulatedDayDates:[]).slice(startDay-1,startDay-1+simulated.length);
+   simulated.forEach((price,i)=>points.push({date:storedDates[i]||fallbackDates[i]||('交易日 '+(startDay+i)),price}));
    const currentDate=simulationClock().date;
    if(points.length&&points[points.length-1].date!==currentDate&&currentDate>'2015-01-01')points.push({date:currentDate,price:Number(x.price)||points[points.length-1].price});
    if(!points.length)points.push({date:currentDate,price:Number(x.price)||chartBase});
@@ -6119,13 +6122,17 @@ function finishRegularSession(){
   if(!Array.isArray(x.dailyHistory))x.dailyHistory=[];
   x.previousRegularClose=Math.max(.01,Number(x.dailyHistory[x.dailyHistory.length-1])||Number(x.lastRegularClose)||Number(x.dayOpen)||Number(x.prev)||Number(x.price)||.01);
   x.dailyHistory.push(x.price);
+  if(!Array.isArray(x.dailyHistoryDates))x.dailyHistoryDates=[];
+  x.dailyHistoryDates.push(closedDate);
   if(isIndependentIPO(x)){
-   if(x.dailyHistory.length>4000)x.dailyHistory.shift();
+   if(x.dailyHistory.length>4000){x.dailyHistory.shift();x.dailyHistoryDates.shift();}
   }else{
-   if(x.dailyHistory.length>252)x.dailyHistory.shift();
+   if(x.dailyHistory.length>252){x.dailyHistory.shift();x.dailyHistoryDates.shift();}
    if(!Array.isArray(x.longHistory))x.longHistory=[];
+   if(!Array.isArray(x.longHistoryDates))x.longHistoryDates=[];
    if(!Number.isFinite(Number(x.longHistoryStartDay)))x.longHistoryStartDay=1;
-   x.longHistory.push(x.price);if(x.longHistory.length>4000)x.longHistory.shift();
+   x.longHistory.push(x.price);x.longHistoryDates.push(closedDate);
+   if(x.longHistory.length>4000){x.longHistory.shift();x.longHistoryDates.shift();}
   }
   const playerVolume=Math.max(0,Number(x.volumeToday)||0);
   const riskProfile=companyRiskProfiles[x.sector]||companyRiskProfiles['工业'];
@@ -7863,6 +7870,8 @@ s.stocks.forEach(x=>{
  if(!x.historicalDataStart&&model.dataStart)x.historicalDataStart=model.dataStart;
  if(!Array.isArray(x.longHistory))x.longHistory=[];
  if(!Array.isArray(x.dailyHistory))x.dailyHistory=[];
+ if(!Array.isArray(x.longHistoryDates))x.longHistoryDates=[];
+ if(!Array.isArray(x.dailyHistoryDates))x.dailyHistoryDates=[];
  if(!Number.isFinite(Number(x.longHistoryStartDay)))x.longHistoryStartDay=1;
  if(!Number.isFinite(Number(x.dailyHistoryStartDay)))x.dailyHistoryStartDay=1;
  x.longHistoryDailyV2=true;
