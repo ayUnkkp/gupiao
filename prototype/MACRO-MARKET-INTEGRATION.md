@@ -1,0 +1,196 @@
+# 主站接口契约与合并清单
+
+本目录的原型以正式模拟器的根状态 `s` 为唯一数据源。**本分支还没有修改根目录 `index.html`；本文是后续合并时的精确接线清单，不代表已经接入。**
+
+## 1. 主站现有字段（已核对）
+
+| 用途 | 正式模拟器字段 / 函数 | 模块处理 |
+|---|---|---|
+| 现金 | `s.cash` | 直接共用 |
+| 多头持仓 | `s.hold[id]` | 直接共用 |
+| 空头持仓 | `s.shortHold[id]` | 直接共用 |
+| 杠杆债务 | `s.marginHold[id]` | 直接共用 |
+| 交易记录 | `s.trades` | 追加同格式记录 |
+| 大盘 | `s.index` | 宽基 ETF 跟踪其收益率 |
+| 个股池 | `s.stocks` | 行业 ETF 从真实个股篮子计算 |
+| 宏观环境 | `s.economy` | 读取政策利率、GDP、通胀、信用利差、银行压力等 |
+| 行业资金轮动 | `s.sectorCapitalRotation.flows` | 只读展示，不重复施加价格冲击 |
+| 系统性危机 | `s.globalCrisis.active` | 读取危机严重程度，映射到风险溢价 |
+| 时间 | `simulationClock()`、`s.day`、`s.dayTicks` | 跟随主站模拟时间 |
+| 交易阶段 | `marketSessionInfo()` | 连续交易时段允许即时成交 |
+| 手续费 | `fee(amount)` | 使用主站费率 |
+
+主站已有 `bankMacroMarketDriftPerTick()`、`bankMacroSectorDriftPerTick(sector)`、`updateSectorCapitalRotation(day)`。宏观资产模块**不再创建第二个股票宏观冲击引擎**，否则会把利率、增长、通胀或行业轮动重复加到股价上。
+
+## 2. 加载顺序和初始化
+
+将 `macro-market-core.js` 放在主站内联模拟器脚本之前加载。等 `fee`、`simulationClock`、`marketSessionInfo` 和 `s` 都初始化后，在主站的 `ensureBankSystem();` 之后初始化桥接：
+
+```js
+let macroMarketBridge = null;
+function ensureMacroMarketBridge(){
+  if(!macroMarketBridge && window.MacroMarketCore){
+    macroMarketBridge = window.MacroMarketCore.createAdapter({
+      state:s,
+      fee,
+      clock:simulationClock,
+      marketSession:marketSessionInfo
+    });
+  }
+  if(macroMarketBridge) macroMarketBridge.ensure();
+  return macroMarketBridge;
+}
+ensureMacroMarketBridge();
+```
+
+不要复制 `s.economy` 到模块自己的第二份状态。不要再独立设置一个模拟日期。
+
+## 3. 每个正常交易 tick 的同步点
+
+在 `tickRegularSession()` 的个股价格、事件、订单撮合、成交量和保证金处理完成后，也就是现有：
+
+```js
+enforceDailyMarketControls();
+processPendingOrders();
+checkMarginAndLiquidate();
+```
+
+之后、`s.dayTicks++` 之前，加入：
+
+```js
+if(macroMarketBridge) macroMarketBridge.onMarketTick();
+```
+
+这样宽基 ETF 读取本 tick 最终的 `s.index`，行业 ETF 读取本 tick 最终的全部个股价格。该同步函数具有 tick 幂等键，重复调用同一 tick 不会重复记收益。
+
+不要在 `simulateMarketParticipants(x)` 循环内部调用 `onMarketTick()`，否则会在每只股票的循环中重复扫描全市场。
+
+## 4. 正常交易日收盘
+
+在 `finishRegularSession()` 现有的：
+
+```js
+updateSectorCapitalRotation(closedDay);
+```
+
+之后加入：
+
+```js
+if(macroMarketBridge) macroMarketBridge.onMarketClose(closedDay);
+```
+
+收盘归档有按日幂等保护。隔夜与周末的价格跳空由主站开盘后第一次正常交易 tick 体现；核心模块分别记录 overnight gap 和盘中收益，不会把隔夜跳空当成 5 分钟波动去年化。
+
+## 5. 风险反馈的三个接线点
+
+这些是有限幅度的反馈，不是第二次宏观价格冲击。
+
+### 合成盘口
+
+在 `refreshSyntheticOrderBook(x,force)` 已有的 `spreadMultiplier`、`depthMultiplier` 计算上增加：
+
+```js
+const macroRisk = macroMarketBridge ? macroMarketBridge.riskTransmission() : null;
+// 现有 spreadMultiplier 乘以 (macroRisk ? macroRisk.spreadMultiplier : 1)
+// 现有 depthMultiplier 乘以 (macroRisk ? macroRisk.depthMultiplier : 1)
+```
+
+### 散户 / 机构流量
+
+在 `simulateMarketParticipants(x)` 的信号公式中加入：
+- `retailSignal` 增加 `macroRisk.riskAppetiteSignal * 0.12`
+- `institutionalSignal` 增加 `macroRisk.riskAppetiteSignal * 0.20`
+- 空头开仓率可增加 `Math.max(0,-macroRisk.riskAppetiteSignal) * 0.035`
+
+信号原本已有 `financeClamp`，必须保留原来的上下限。这样高 VIX 会收缩风险偏好、压低盘口深度、扩大报价差；价格波动又会更新 VIX。核心中的乘数都有上限，且使用上一 tick 的 VIX，形成有滞后一拍的稳定反馈，而不是同一 tick 自我递归。
+
+### 个股波动率
+
+在 `tickRegularSession()` 的 `effectiveAnnualVolatility` 原计算结果上乘：
+
+```js
+macroMarketBridge ? macroMarketBridge.riskTransmission().volatilityMultiplier : 1
+```
+
+外层原有的 `financeClamp` 上限仍要保留，避免风险反馈突破主站风险限制。
+
+## 6. 账户汇总 / 保证金 / 利息（必须一起接）
+
+只接交易按钮是不够的。以下聚合函数必须同时扩展，否则账户净值和强平会漏掉指数、ETF 和债券。
+
+### 空头负债与初始保证金
+
+```js
+function shortLiabilityTotal(){
+  // 保留现有个股空头合计
+  return stockShortLiability + (macroMarketBridge ? macroMarketBridge.shortLiability() : 0);
+}
+function requiredShortMargin(){
+  // 保留现有个股空头保证金
+  return stockShortMargin + (macroMarketBridge ? macroMarketBridge.shortMargin() : 0);
+}
+```
+
+上面 `stockShortLiability` / `stockShortMargin` 指当前函数原本的个股 reduce 结果；合并时只在原 return 表达式上加模块项，不要复制或重写个股计算逻辑。
+
+### 账户净值
+
+在 `portfolioSnapshot()` 原有个股循环之后、计算 `marginDebt` 之前：
+
+```js
+if(macroMarketBridge){
+  const macro = macroMarketBridge.portfolioContributions();
+  longValue += macro.longValue;
+  shortLiability += macro.shortLiability;
+  leveragedLongValue += macro.leveragedLongValue;
+}
+```
+
+`totalMarginDebt()` 已经按整个 `s.marginHold` 求和，因此宏观资产杠杆借款会自动计入，不应再重复加一次。现有 `maintenance` 根据汇总后的多头杠杆市值与空头负债计算即可。
+
+### 强制平仓
+
+在 `checkMarginAndLiquidate()` 的个股强平循环之后、计算 `lockedExposure` 之前：
+
+```js
+if(macroMarketBridge){
+  closed.push(...macroMarketBridge.liquidateToMaintenance());
+}
+```
+
+在原 `lockedExposure` 结果上增加：
+
+```js
+|| (macroMarketBridge && macroMarketBridge.hasLockedExposure())
+```
+
+模块强平会更新 `s.cash`、`s.hold`、`s.shortHold`、`s.marginHold`，并写入 `s.trades`。主站 `chargeMarginInterest()` 已通过 `totalMarginDebt()` 和 `shortLiabilityTotal()` 计息；只要上面扩展空头负债，宏观空头利息也会计入，不需要第二个利息引擎。
+
+## 7. 新闻和事件如何联动
+
+- 历史事件、宏观随机事件、央行决策仍由主站原有事件系统触发。
+- 这些事件改变 `s.economy`、`s.index`、`s.stocks` 或 `s.globalCrisis` 后，宏观市场模块自动读取结果。
+- 宽基 ETF 跟随 `s.index` 的收益率，不再重复对 ETF 单独抽事件涨跌幅。
+- 行业 ETF 从行业内个股市值加权收益生成；主站行业轮动对个股的影响已经通过参与者信号与股价引擎发生，所以行业 ETF 只反映结果，不再额外乘一次轮动因子。
+- 债券收益率曲线从现有政策利率、通胀、增长、财政/信用风险计算；债券价格通过久期、凸性和持有收益变动。
+- VIX 从指数盘中实际收益、隔夜跳空、信用利差、银行压力、市场信心、供应链压力和危机严重程度得到；VIX 再通过有限反馈影响盘口、市场参与者和个股波动率。
+- 能源和供应链事件通过主站现有行业、经营账本和宏观变量传导；能源 ETF 跟随能源股票篮子，不另造一个和股票价格冲突的能源指数。
+
+## 8. 合并前必须通过的测试
+
+核心自测位于 `MacroMarketCore.createAdapter(...).selfTest()`。当前 16 项检查覆盖：
+- 主站连续交易 session 状态兼容；
+- 宽基跟踪主站指数；
+- 行业 ETF 跟踪个股篮子；
+- 不反向修改主站股票和指数价格；
+- 国债初始化无假跳价、利率变化正确反映到债券；
+- 共享现金、持仓、杠杆与空头账本；
+- 行业轮动只读；
+- VIX 风险反馈有界；
+- 宏观资产强平；
+- tick/close 幂等；
+- 隔夜 gap 与盘中波动分开；
+- 熔断期间不更新行情；
+- 证券池同步只在 universe 变化时扫描一次。
+
+**仍需在接线后的主站完整页面上做浏览器回归测试：** 买卖/做空/回补、账户净值、可用现金、短仓保证金、杠杆债务、强平、休市/盘前/盘后、周末、历史事件和存档恢复。单测通过不等于已证明真实主站集成零 bug。
