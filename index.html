@@ -2551,26 +2551,10 @@ function validChartPrices(values){return (Array.isArray(values)?values:[]).map(N
 
 function ensureDailyKlineHistory(x){
  if(!Array.isArray(x.dailyKlines))x.dailyKlines=[];
- if(Number(x.dailyKlineVersion)!==2){
-  const ipo=isIndependentIPO(x);
-  const source=(ipo?(Array.isArray(x.dailyHistory)?x.dailyHistory:[]):(Array.isArray(x.longHistory)?x.longHistory:[])).map(Number).filter(v=>Number.isFinite(v)&&v>0);
-  const actualCount=ipo?source.length:Math.min(source.length,(Array.isArray(x.dailyHistory)?x.dailyHistory.length:0));
-  const referenceCount=ipo?0:Math.max(0,source.length-actualCount);
-  const adv=Math.max(1000,Number(x.avgDailyVolume)||1000);
-  x.dailyKlines=source.map((close,i)=>{
-   const open=i?source[i-1]:close,reference=i<referenceCount,seed=(Math.abs(Number(x.id)||1)*97+i*37+11)%101,delta=Math.abs(close-open);
-   const wick=reference?Math.max(close*.0012,delta*.22+close*(.0008+(seed%13)*.00016)):0;
-   const estimatedVolume=reference?Math.max(1,Math.round(adv*(.58+(seed%43)/55))):0;
-   return {
-    day:(Number(s.day)||1)-source.length+i,
-    open:Math.max(.01,open),
-    high:reference?Math.max(open,close)+wick:Math.max(open,close),
-    low:reference?Math.max(.01,Math.min(open,close)-wick):Math.max(.01,Math.min(open,close)),
-    close,volume:estimatedVolume,volumeKnown:reference,volumeEstimated:reference,
-    closeOnly:!reference,source:reference?'reference':'close-only'
-   };
-  }).slice(-1500);
-  x.dailyKlineVersion=2;
+ if(Number(x.dailyKlineVersion)!==3){
+  // K lines contain only simulated sessions with recorded OHLC and volume.
+  // Monthly historical closes are not converted into invented daily bars.
+  x.dailyKlineVersion=3;
  }
  return x.dailyKlines;
 }
