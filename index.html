@@ -2449,8 +2449,19 @@ function sparkline(x){
 function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapacity,isIPO,axisLabelsOverride){
  let low,high,labels,ipoOffset=0;
  let points=[];
- const multi=['3d','5d','week','month','year','all'].includes(range)&&Array.isArray(sessionSeries)&&sessionSeries.length>0;
- if(multi){const n=sessionSeries.length;sessionSeries.forEach((session,si)=>{const vals=validChartPrices(session.values);vals.forEach((value,i)=>{const progress=session.current?Math.min(1,i/273):(session.closeOnly&&vals.length===1?.985:i/Math.max(1,vals.length-1));points.push({value,x:(si+progress)/n,session:si,day:Number(session.day)||si+1,closeOnly:!!session.closeOnly})})})}
+ const dateSeries=range==='all'&&Array.isArray(values&&values._timestamps)&&values._timestamps.length===values.length;
+ const multi=dateSeries||(['3d','5d','week','month','year','all'].includes(range)&&Array.isArray(sessionSeries)&&sessionSeries.length>0);
+ if(dateSeries){
+  const times=values._timestamps.map(Number),segments=Array.isArray(values._segments)?values._segments:[];
+  const minTime=Math.min(...times),maxTime=Math.max(...times);
+  validChartPrices(values).forEach((value,i)=>{
+   const rawIndex=values.findIndex((v,j)=>j>=i&&Number(v)===value);
+   const index=rawIndex>=0?rawIndex:i;
+   const t=Number(times[index]);
+   if(!Number.isFinite(t))return;
+   points.push({value,x:maxTime>minTime?(t-minTime)/(maxTime-minTime):1,session:index,group:Number(segments[index])||0,day:index+1,closeOnly:false,dateSeries:true});
+  });
+ }else if(multi){const n=sessionSeries.length;sessionSeries.forEach((session,si)=>{const vals=validChartPrices(session.values);vals.forEach((value,i)=>{const progress=session.current?Math.min(1,i/273):(session.closeOnly&&vals.length===1?.985:i/Math.max(1,vals.length-1));points.push({value,x:(si+progress)/n,session:si,group:Number(session.segment)||0,day:Number(session.day)||si+1,closeOnly:!!session.closeOnly})})})}
  else validChartPrices(values).forEach((value,i,arr)=>{
   const capacity=Math.max(arr.length,Number(historyCapacity)||arr.length);
   const offset=isIPO&&range!=='day'&&capacity>arr.length?(capacity-arr.length)/capacity:0;
@@ -2472,7 +2483,9 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
    :[['09:30',0],['11:08',.25],['12:45',.5],['14:23',.75],['16:00',1]];
   labels=phaseLabels
  }else{const mn=Math.min(...a),mx=Math.max(...a),span=mx-mn||Math.max(1,mx*.02);low=mn-span*.12;high=mx+span*.12;
-  if(multi&&sessionSeries.length){
+  if(dateSeries&&Array.isArray(axisLabelsOverride)&&axisLabelsOverride.length){
+   labels=axisLabelsOverride;
+  }else if(multi&&sessionSeries&&sessionSeries.length){
    const n=sessionSeries.length,used=new Set();
    labels=[0,.25,.5,.75,1].map((fraction,idx)=>{
     const si=Math.min(n-1,Math.round(fraction*(n-1))),session=sessionSeries[si],day=Number(session.day)||si+1;
@@ -2495,12 +2508,13 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
  const span=high-low||1,x=t=>padL+t*(w-padL-padR),y=v=>h-padB-Math.max(0,Math.min(1,(v-low)/span))*(h-padT-padB),xAt=i=>x(points[i].x);
  const grid=[0,1,2,3,4].map(i=>{const gy=padT+i*(h-padT-padB)/4,val=high-i*span/4;return '<line x1="'+padL+'" y1="'+gy+'" x2="'+(w-padR)+'" y2="'+gy+'" stroke="#e8edf1" stroke-width="1.1"/><text x="2" y="'+(gy+4)+'" class="chart-axis detail-chart-axis">'+fmt(val)+'</text>'}).join('');
  const ticks=labels.map(([t,v])=>'<text x="'+x(v)+'" y="'+(h-20)+'" text-anchor="middle" class="chart-axis detail-chart-axis">'+t+'</text>').join('');
- const xAxisTitle='<text x="'+((padL+w-padR)/2)+'" y="'+(h-3)+'" text-anchor="middle" class="chart-axis detail-chart-axis" font-weight="600">'+(range==='day'?'模拟交易时间':(range==='all'&&Array.isArray(axisLabelsOverride)?'真实历史月份 / 模拟日期':'模拟交易日'))+'</text>';
- const path=points.map((p,i)=>((i&&(!multi||p.session===points[i-1].session))?'L':'M')+x(p.x).toFixed(1)+' '+y(p.value).toFixed(1)).join(' ');
+ const xAxisTitle='<text x="'+((padL+w-padR)/2)+'" y="'+(h-3)+'" text-anchor="middle" class="chart-axis detail-chart-axis" font-weight="600">'+(range==='day'?'模拟交易时间':(dateSeries?'公司上市以来的历史日期 → 模拟日期':(range==='all'&&Array.isArray(axisLabelsOverride)?'历史月份 / 模拟日期':'模拟交易日')))+'</text>';
+ const path=points.map((p,i)=>((i&&(!multi||(dateSeries?p.group===points[i-1].group:p.session===points[i-1].session)))?'L':'M')+x(p.x).toFixed(1)+' '+y(p.value).toFixed(1)).join(' ');
  const maWindow=multi?(range==='month'?24:range==='year'?48:range==='all'?48:12):(range==='day'?5:5);
  const ma=a.map((v,i)=>{
   let start=0;
-  if(multi){start=i;while(start>0&&points[start-1].session===points[i].session)start--}
+  if(multi&&!dateSeries){start=i;while(start>0&&points[start-1].session===points[i].session)start--}
+  if(dateSeries){start=i;while(start>0&&points[start-1].group===points[i].group)start--}
   if(i-start+1<maWindow)return null;
   let total=0;for(let k=i-maWindow+1;k<=i;k++)total+=a[k];
   return total/maWindow;
@@ -2508,14 +2522,14 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
  let maPath='';
  ma.forEach((v,i)=>{
   if(v===null)return;
-  const connected=i>0&&ma[i-1]!==null&&(!multi||points[i].session===points[i-1].session);
+  const connected=i>0&&ma[i-1]!==null&&(!multi||(dateSeries?points[i].group===points[i-1].group:points[i].session===points[i-1].session));
   maPath+=(connected?'L':'M')+xAt(i).toFixed(1)+' '+y(v).toFixed(1)+' ';
  });
  const vwap=range==='day'&&Array.isArray(vwapValues)&&vwapValues.length?vwapValues.slice(-a.length):[],orangePath=vwap.length===a.length?vwap.map((v,i)=>(i?'L':'M')+xAt(i).toFixed(1)+' '+y(Number(v)||a[i]).toFixed(1)).join(' '):maPath;
  const last=points.length-1,previousClose=Number(dayOpen)||a[0],refY=y(previousClose),ref=range==='day'?'<line x1="'+padL+'" y1="'+refY.toFixed(1)+'" x2="'+(w-padR)+'" y2="'+refY.toFixed(1)+'" stroke="#9aa3ad" stroke-width="1.7" stroke-dasharray="8 7"/>':'';
- const separators=multi?Array.from({length:sessionSeries.length-1},(_,i)=>'<line x1="'+x((i+1)/sessionSeries.length).toFixed(1)+'" y1="'+padT+'" x2="'+x((i+1)/sessionSeries.length).toFixed(1)+'" y2="'+(h-padB)+'" stroke="#aab4be" stroke-width="1" stroke-dasharray="3 5" opacity=".5"/>').join(''):'';
+ const separators=multi&&!dateSeries?Array.from({length:sessionSeries.length-1},(_,i)=>'<line x1="'+x((i+1)/sessionSeries.length).toFixed(1)+'" y1="'+padT+'" x2="'+x((i+1)/sessionSeries.length).toFixed(1)+'" y2="'+(h-padB)+'" stroke="#aab4be" stroke-width="1" stroke-dasharray="3 5" opacity=".5"/>').join(''):'';
  const area=multi?'':path+' L'+xAt(last).toFixed(1)+' '+(h-padB)+' L'+xAt(0).toFixed(1)+' '+(h-padB)+' Z';
- const closeMarkers=multi?points.filter(p=>p.closeOnly).map(p=>'<circle cx="'+x(p.x).toFixed(1)+'" cy="'+y(p.value).toFixed(1)+'" r="5" fill="#2689df" stroke="#fff" stroke-width="1.5"/>').join(''):'';
+ const closeMarkers=multi&&!dateSeries?points.filter(p=>p.closeOnly).map(p=>'<circle cx="'+x(p.x).toFixed(1)+'" cy="'+y(p.value).toFixed(1)+'" r="5" fill="#2689df" stroke="#fff" stroke-width="1.5"/>').join(''):'';
  const ipoBlank=ipoOffset>0?'<rect x="'+padL+'" y="'+padT+'" width="'+Math.max(0,x(ipoOffset)-padL)+'" height="'+(h-padT-padB)+'" fill="#eef1f4" opacity=".78"/><text x="'+((padL+x(ipoOffset))/2).toFixed(1)+'" y="'+(padT+22)+'" text-anchor="middle" fill="#87919b" font-size="13">上市前 · 无交易数据</text><line x1="'+x(ipoOffset).toFixed(1)+'" y1="'+padT+'" x2="'+x(ipoOffset).toFixed(1)+'" y2="'+(h-padB)+'" stroke="#87919b" stroke-width="1.3" stroke-dasharray="4 4"/>':'';
  return '<svg class="chart-svg detail-price-svg" viewBox="0 0 '+w+' '+(h+14)+'" role="img" aria-label="股票价格走势图，横轴为模拟交易时间或交易日">'+ipoBlank+grid+separators+ref+ticks+xAxisTitle+(multi?'':'<path d="'+area+'" fill="#2689df" opacity=".055"/>')+'<path d="'+orangePath+'" fill="none" stroke="#e28a43" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="'+path+'" fill="none" stroke="#2689df" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'+closeMarkers+'<circle cx="'+xAt(last)+'" cy="'+y(a[last]).toFixed(1)+'" r="4.4" fill="#2689df"/></svg>';
 }
