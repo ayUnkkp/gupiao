@@ -93,17 +93,19 @@
     }
     function yieldCurve(){
       const e=econ(),policy=clamp(num(e.policyRate,4.25),0,20);
-      const inflationGap=clamp(num(e.inflation,2.4)-num(e.targetInflation,2),-4,10);
-      const growthGap=clamp(num(e.gdpGrowth,2.1)-2,-10,10);
+      const inflation=num(e.inflation,2.4),targetInflation=num(e.targetInflation,2),growth=num(e.gdpGrowth,2.1);
+      const inflationGap=clamp(inflation-targetInflation,-4,10);
+      const growthGap=clamp(growth-2,-10,10);
       const confidenceGap=clamp((55-num(e.marketConfidence,65))/55,0,1.5);
       const fiscalPremium=clamp((num(e.publicDebtRatio,98)-80)*.004,0,.65);
-      const term=(base,inf,growth)=>Math.max(.01,policy+base+inflationGap*inf+growthGap*growth+fiscalPremium);
+      const expectedEasing=clamp(Math.max(0,2-growth)*.10+Math.max(0,targetInflation-inflation)*.06+Math.max(0,num(e.unemployment,5.2)-5)*.045,0,1.35);
+      const term=(base,inf,growthSensitivity,years)=>Math.max(.01,policy+base+inflationGap*inf+growthGap*growthSensitivity+fiscalPremium-expectedEasing*(years/10)-confidenceGap*.10*(years/10));
       return [
         {key:'3M',label:'3个月',yield:Math.max(.01,policy-.12+inflationGap*.035)},
-        {key:'1Y',label:'1年',yield:term(.04,.07,.015)},
-        {key:'2Y',label:'2年',yield:term(.14,.11,.025)},
-        {key:'5Y',label:'5年',yield:term(.34,.17,.045)},
-        {key:'10Y',label:'10年',yield:term(.53,.22,.065)+confidenceGap*.04}
+        {key:'1Y',label:'1年',yield:term(.04,.07,.015,1)},
+        {key:'2Y',label:'2年',yield:term(.14,.11,.025,2)},
+        {key:'5Y',label:'5年',yield:term(.34,.17,.045,5)},
+        {key:'10Y',label:'10年',yield:term(.53,.22,.065,10)}
       ];
     }
     function curveValue(curve,key){const x=curve.find(v=>v.key===key);return x?num(x.yield):num(econ().policyRate);}
@@ -132,10 +134,13 @@
     function marketStress(){
       const e=econ(),crisis=state.globalCrisis&&state.globalCrisis.active;
       const crisisStress=crisis?num(crisis.severity)*9:0;
+      const energyStress=Math.max(0,num(e.energyPriceIndex,100)-100)*.018;
+      const foodStress=Math.max(0,num(e.foodPriceIndex,100)-100)*.012;
       return clamp(Math.max(0,45-num(e.marketConfidence,65))*.30+
         Math.max(0,num(e.creditSpread,.9)-.8)*2.0+
         num(e.bankStress,7)*.10+
-        Math.max(0,num(e.supplyChainPressure,12)-12)*.07+crisisStress,0,55);
+        Math.max(0,num(e.supplyChainPressure,12)-12)*.07+
+        energyStress+foodStress+crisisStress,0,55);
     }
     function quote(id){
       ensure();const a=macro().instruments[id];if(!a)return null;
