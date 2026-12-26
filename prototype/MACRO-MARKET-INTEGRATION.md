@@ -102,7 +102,7 @@ if(macroMarketBridge) macroMarketBridge.onMarketClose(closedDay);
 
 ## 5. 风险反馈的三个接线点
 
-这些是有限幅度的反馈，不是第二套宏观价格引擎。核心的 `riskTransmission()` 是常数时间读取，不扫描全股票池。
+这些是有限幅度的反馈，不是第二套宏观价格引擎。核心的 `riskTransmission()` 是常数时间读取，不扫描全股票池。除盘口、参与者和个股波动外，还可在 `tickRegularSession()` 的宽基指数对数收益表达式中加入 `macroRisk.marketIndexDrift`（每 tick 上限约 -0.00044%），让高 VIX 对大盘风险偏好形成轻微、封顶的负反馈。
 
 ### 合成盘口：扩大点差、降低深度
 
