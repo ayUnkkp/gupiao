@@ -968,13 +968,13 @@ function applyIndustryFinanceProfile(x,base){
 }
 
 // One-time reset for the 2015 historical universe. Back up first; never delete the live save unless the backup was written successfully.
-const MARKET_SIM_RESET_VERSION=11;
+const MARKET_SIM_RESET_VERSION=12;
 const marketSimResetVersion=Number(localStorage.getItem('marketSimResetVersion')||0);
 let forceFreshMarketStart=marketSimResetVersion<MARKET_SIM_RESET_VERSION;
 if(forceFreshMarketStart){
  const priorMarketSave=localStorage.getItem('marketSim');
  if(priorMarketSave){
-  let backupKey='marketSim_backup_pre_history_v11',suffix=1;
+  let backupKey='marketSim_backup_pre_history_v12',suffix=1;
   while(localStorage.getItem(backupKey)){suffix++;backupKey='marketSim_backup_pre_history_v11_'+suffix;}
   try{
    localStorage.setItem(backupKey,priorMarketSave);
@@ -6890,7 +6890,7 @@ const HISTORICAL_COMPANY_MILESTONES=[
  {date:'2023-11-22',ticker:'AVGO',title:'Broadcom 完成收购 VMware',detail:'Broadcom 完成对 VMware 的收购，企业软件业务组合与整合任务发生重大变化。',tier:'major',move:0.012,operating:{label:'VMware 并购整合',duration:180,demandPct:.006,growthDelta:.0003}},
  {date:'2022-02-28',ticker:'SPGI',title:'S&P Global 完成收购 IHS Markit',detail:'S&P Global 与 IHS Markit 完成合并，数据、指数、评级和市场信息服务业务组合扩大。',tier:'major',move:0.01,operating:{label:'IHS Markit 合并整合',duration:180,demandPct:.006,growthDelta:.0003}}
 ,
-{date:'2016-01-15',ticker:'ACE',title:'ACE 完成收购 Chubb 并以 Chubb 名义开始交易',detail:'ACE Limited 完成对 Chubb Corporation 的收购，合并后的公司采用 Chubb 名称，并开始使用 CB 股票代码交易。',tier:'major',move:.012,operating:{label:'Chubb 保险业务整合',duration:180,demandPct:.008,sgaPct:.012},renameTo:{ticker:'CB',name:'Chubb'}},
+ {date:'2016-01-15',ticker:'ACE',title:'ACE 完成收购 Chubb，合并后公司以 CB 代码开始交易',detail:'ACE Limited 完成对 Chubb Corporation 的收购，合并后的公司采用 Chubb 名称，并于当日起使用 CB 股票代码交易。',tier:'major',move:.012,operating:{label:'Chubb 保险业务整合',duration:180,demandPct:.008,sgaPct:.012},newName:'Chubb',newTicker:'CB'},
  {date:'2016-03-23',ticker:'EXC',title:'Exelon 完成收购 Pepco Holdings',detail:'Exelon 完成对 Pepco Holdings 的收购，扩大其受监管电力公用事业业务版图。',tier:'major',move:.008,operating:{label:'Pepco 区域公用事业整合',duration:180,demandPct:.006,capexPct:.008,sgaPct:.006}},
  {date:'2016-09-23',ticker:'MAR',title:'Marriott 完成收购 Starwood Hotels & Resorts',detail:'Marriott 完成对 Starwood 的收购，旗下酒店品牌与会员体系开始整合。',tier:'major',move:.015,operating:{label:'Starwood 品牌与会员体系整合',duration:180,demandPct:.012,sgaPct:.008,capexPct:.01,growthDelta:.0004}},
  {date:'2018-10-01',ticker:'MPC',title:'Marathon Petroleum 完成 Andeavor 合并',detail:'Marathon Petroleum 完成与 Andeavor 的合并，炼油、管道、营销及零售网络进入整合阶段。',tier:'major',move:.016,operating:{label:'Andeavor 炼化与零售网络整合',duration:180,demandPct:.012,capexPct:.012,sgaPct:.01}},
@@ -6902,7 +6902,6 @@ const HISTORICAL_COMPANY_MILESTONES=[
  {date:'2022-12-01',ticker:'USB',title:'U.S. Bancorp 完成收购 MUFG Union Bank 核心业务',detail:'U.S. Bancorp 完成收购 MUFG Union Bank 的核心区域银行业务，西海岸分支与客户业务开始整合。',tier:'major',move:.006,operating:{label:'Union Bank 西海岸业务整合',duration:180,demandPct:.008,sgaPct:.007}},
  {date:'2023-02-03',ticker:'NSC',title:'Norfolk Southern East Palestine 事故发生',detail:'Norfolk Southern 货运列车在俄亥俄州 East Palestine 发生脱轨事故，后续调查、监管审查、运营整改和法律责任评估持续展开。',tier:'historical',move:-.035,operating:{label:'East Palestine 事故后续与运营整顿',duration:240,demandPct:-.018,cogsRateDelta:.015,sgaPct:.025,oneOffExpenseRate:.004}}
 ,
- {date:'2016-01-14',ticker:'ACE',newName:'Chubb',newTicker:'CB',title:'ACE 完成收购 Chubb 并启用 Chubb 品牌',detail:'ACE Limited 完成对 Chubb Corporation 的收购，并采用 Chubb 作为集团名称；公司股票随后以 CB 代码交易。',tier:'major',move:.010,operating:{label:'Chubb 并购整合与品牌迁移',duration:180,sgaPct:.012,capexPct:.004}},
  {date:'2018-06-07',ticker:'MDLZ',title:'Mondelēz 完成收购 Tate’s Bake Shop',detail:'Mondelēz 完成对 Tate’s Bake Shop 的收购，将高端饼干品牌纳入其全球零食产品组合。',tier:'sporadic',move:.007,operating:{label:'Tate’s 品牌与渠道整合',duration:120,demandPct:.008,sgaPct:.003}},
  {date:'2021-12-01',ticker:'ITW',title:'Illinois Tool Works 完成收购 MTS 测试与仿真业务',detail:'Illinois Tool Works 完成收购 MTS Test & Simulation 业务，扩充工业测试、测量与仿真能力。',tier:'sporadic',move:.006,operating:{label:'MTS 测试与仿真业务整合',duration:150,demandPct:.006,sgaPct:.004}},
  {date:'2022-02-02',ticker:'EXC',title:'Exelon 完成与 Constellation Energy 的业务分拆',detail:'Exelon 完成将发电与竞争性能源业务分拆为 Constellation Energy，Exelon 保留受监管的输配电公用事业业务。',tier:'major',move:.008,operating:{label:'发电业务分拆与公用事业聚焦',duration:160,sgaPct:-.006,capexPct:-.006}},
@@ -6910,9 +6909,13 @@ const HISTORICAL_COMPANY_MILESTONES=[
  {date:'2023-09-13',ticker:'PSA',title:'Public Storage 完成收购 Simply Self Storage',detail:'Public Storage 完成以约 22 亿美元收购 Simply Self Storage，增加自助仓储物业与第三方管理规模。',tier:'sporadic',move:.007,operating:{label:'Simply Self Storage 物业整合',duration:150,capexPct:.010,sgaPct:.004}},
  {date:'2023-09-20',ticker:'NOW',title:'ServiceNow 推出 Now Assist 生成式 AI 产品系列',detail:'ServiceNow 发布 Now Assist，将生成式 AI 功能引入 IT 服务管理、客户服务、人力资源与工作流产品。',tier:'major',move:.014,operating:{label:'Now Assist 产品商业化',duration:180,demandPct:.012,researchRate:.010,capexPct:.006}},
  {date:'2023-05-16',ticker:'NOW',title:'ServiceNow 公布生成式 AI 工作流能力',detail:'ServiceNow 发布 Generative AI Controller 与 Now Assist for Search，扩展企业工作流中的生成式 AI 功能。',tier:'major',move:.010,operating:{label:'生成式 AI 产品研发与部署',duration:150,researchRate:.008,sgaPct:.004}},
- {date:'2021-04-15',ticker:'C',title:'Citigroup 公布全球消费者银行业务战略调整',detail:'Citigroup 宣布将资源集中到规模和增长潜力更高的市场，并计划退出亚洲和欧洲中东非部分消费者银行业务。',tier:'major',move:.008,operating:{label:'全球消费者银行业务组合调整',duration:180,sgaPct:-.006,capexPct:-.008}}
+ {date:'2021-04-15',ticker:'C',title:'Citigroup 公布全球消费者银行业务战略调整',detail:'Citigroup 宣布将资源集中到规模和增长潜力更高的市场，并计划退出亚洲和欧洲中东非部分消费者银行业务。',tier:'major',move:.008,operating:{label:'全球消费者银行业务组合调整',duration:180,sgaPct:-.006,capexPct:-.008}},
+ {date:'2015-10-02',ticker:'GOOGL',title:'Google 完成 Alphabet 控股公司重组',detail:'Alphabet 控股公司架构正式生效，Google 成为其旗下全资子公司。',tier:'major',move:.004,operating:{label:'Alphabet 控股架构正式实施',duration:120,sgaPct:.002},newName:'Alphabet'},
+ {date:'2016-04-28',ticker:'MHFI',title:'McGraw Hill Financial 更名为 S&P Global，股票代码改为 SPGI',detail:'公司完成品牌与名称调整，股票从当日起以 SPGI 代码交易。',tier:'sporadic',move:.002,operating:{label:'评级、指数与市场数据业务整合',duration:120,recurringRevenueDelta:.003},newName:'S&P Global',newTicker:'SPGI'},
+ {date:'2017-05-10',ticker:'D',title:'Dominion Resources 更名为 Dominion Energy',detail:'Dominion Resources 正式启用 Dominion Energy 名称，股票代码保持 D。',tier:'routine',move:0,operating:{label:'公司品牌与业务架构更新',duration:60,sgaPct:.001},newName:'Dominion Energy'},
+ {date:'2022-06-09',ticker:'FB',title:'Meta Platforms 股票代码由 FB 更改为 META',detail:'公司股票开始使用 META 代码，取代自2012年IPO以来使用的 FB 代码。',tier:'routine',move:0,operating:{label:'股票代码切换',duration:20},newName:'Meta',newTicker:'META'},
+ {date:'2022-10-24',ticker:'SLB',title:'Schlumberger 正式更名为 SLB',detail:'Schlumberger 启用 SLB 新品牌，强调能源技术、数字化与能源转型业务定位；股票代码保持 SLB。',tier:'routine',move:0,operating:{label:'品牌与业务定位调整',duration:90,sgaPct:.001},newName:'SLB'}
 ];
-HISTORICAL_COMPANY_MILESTONES.sort((a,b)=>a.date.localeCompare(b.date));
 function applyHistoricalCompanyMilestone(event){
  const state=historicalThemeState();
  if(!Array.isArray(state.seenCompanyMilestones))state.seenCompanyMilestones=[];
