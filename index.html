@@ -2627,14 +2627,17 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
  const ticks=labels.map(([t,v])=>'<text x="'+x(v)+'" y="'+(h-20)+'" text-anchor="middle" class="chart-axis detail-chart-axis">'+t+'</text>').join('');
  const xAxisTitle='<text x="'+((padL+w-padR)/2)+'" y="'+(h-3)+'" text-anchor="middle" class="chart-axis detail-chart-axis" font-weight="600">'+(range==='day'?'模拟交易时间':(range==='all'&&Array.isArray(axisLabelsOverride)?'真实历史月份 / 模拟日期':'模拟交易日'))+'</text>';
  const path=points.map((p,i)=>((i&&(multi?p.session===points[i-1].session:p.group===points[i-1].group))?'L':'M')+x(p.x).toFixed(1)+' '+y(p.value).toFixed(1)).join(' ');
- const maWindow=multi?(range==='month'||range==='year'?24:range==='all'?48:12):(range==='day'?5:5);
+ const maWindow=24;
  const ma=a.map((v,i)=>{
-  let start=0;
-  if(multi){start=i;while(start>0&&points[start-1].session===points[i].session)start--}
-  else if(range==='all'&&Array.isArray(axisSegmentsOverride)){start=i;while(start>0&&points[start-1].group===points[i].group)start--}
-  if(i-start+1<maWindow)return null;
-  let total=0;for(let k=i-maWindow+1;k<=i;k++)total+=a[k];
-  return total/maWindow;
+  let segmentStart=0;
+  if(multi){segmentStart=i;while(segmentStart>0&&points[segmentStart-1].session===points[i].session)segmentStart--}
+  else if(range==='all'&&Array.isArray(axisSegmentsOverride)){segmentStart=i;while(segmentStart>0&&points[segmentStart-1].group===points[i].group)segmentStart--}
+  // Draw from the first available observation toward the right. During the
+  // initial warm-up, average the observations available so far; afterward use
+  // a rolling 24-point SMA. Never leave a false flat VWAP from another session.
+  const start=Math.max(segmentStart,i-maWindow+1);
+  let total=0;for(let k=start;k<=i;k++)total+=a[k];
+  return total/(i-start+1);
  });
  let maPath='';
  ma.forEach((v,i)=>{
@@ -2642,7 +2645,7 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
   const connected=i>0&&ma[i-1]!==null&&(multi?points[i].session===points[i-1].session:(range!=='all'||points[i].group===points[i-1].group));
   maPath+=(connected?'L':'M')+xAt(i).toFixed(1)+' '+y(v).toFixed(1)+' ';
  });
- const vwap=range==='day'&&Array.isArray(vwapValues)&&vwapValues.length?vwapValues.slice(-a.length):[],orangePath=vwap.length===a.length?vwap.map((v,i)=>(i?'L':'M')+xAt(i).toFixed(1)+' '+y(Number(v)||a[i]).toFixed(1)).join(' '):maPath;
+ const orangePath=maPath;
  const last=points.length-1,previousClose=Number(dayOpen)||a[0],refY=y(previousClose),ref=range==='day'?'<line x1="'+padL+'" y1="'+refY.toFixed(1)+'" x2="'+(w-padR)+'" y2="'+refY.toFixed(1)+'" stroke="#9aa3ad" stroke-width="1.7" stroke-dasharray="8 7"/>':'';
  const separators=multi?Array.from({length:sessionSeries.length-1},(_,i)=>'<line x1="'+x((i+1)/sessionSeries.length).toFixed(1)+'" y1="'+padT+'" x2="'+x((i+1)/sessionSeries.length).toFixed(1)+'" y2="'+(h-padB)+'" stroke="#aab4be" stroke-width="1" stroke-dasharray="3 5" opacity=".5"/>').join(''):'';
  const area=(multi||(range==='all'&&Array.isArray(axisSegmentsOverride)))?'':path+' L'+xAt(last).toFixed(1)+' '+(h-padB)+' L'+xAt(0).toFixed(1)+' '+(h-padB)+' Z';
@@ -3047,9 +3050,9 @@ function updateDetail(){
     :(isIndependentIPO(x)?'该公司仅从 '+(x.ipoDate||'实际上市日')+' 起记录公开市场行情；上市前不生成价格。':'该股票没有可用的 2015 年前月度行情序列；不补造历史。2015 年起由模拟引擎生成每日收盘价。'))
   :(sessionSeries?'展示 '+sessionSeries.length+' 个交易日 · 每日含盘中价格路径 · 收盘点与其他周期共用同一价格锚点':ranges[chartRange].hint);
  const ipoHistoryCount=(x.dailyHistory||[]).length+(chartRange==='day'?0:1);
- if(chartRange==='day')$('lineChartLegend').textContent='蓝线为盘中逐次价格，橙线为成交量加权均价 VWAP，灰色虚线为前收盘价；下方显示逐次区间成交量。';
+ if(chartRange==='day')$('lineChartLegend').textContent='蓝线为当前所选时段的逐次价格，橙线为从左到右计算的 24 点简单移动平均（前 24 点按已有数据逐步计算），灰色虚线为前收盘价；下方显示逐次区间成交量。';
  else if(sessionSeries){
-  $('lineChartLegend').textContent=(isIndependentIPO(x)?'仅展示上市日之后的交易日，不生成上市前价格；':'')+'蓝线为每日盘中价格路径，橙线为分段移动平均；每个交易日的最后一点严格等于该日收盘价。不同周期重叠日期共用相同的日收盘锚点，因此日、3日、周、月、年和全部历史可以逐日对应。历史盘中细节为确定性模拟，不代表真实逐笔成交。';
+  $('lineChartLegend').textContent=(isIndependentIPO(x)?'仅展示上市日之后的交易日，不生成上市前价格；':'')+'蓝线为每日盘中价格路径，橙线为每个交易日内从左到右计算的 24 点简单移动平均；每个交易日的最后一点严格等于该日收盘价。不同周期重叠日期共用相同的日收盘锚点，因此日、3日、周、月、年和全部历史可以逐日对应。历史盘中细节为确定性模拟，不代表真实逐笔成交。';
  }else{
   const maWindow=chartRange==='month'?5:chartRange==='year'?20:50;
   const base=isIndependentIPO(x)?'仅显示上市后的实际记录；上市前区域留白，不补造价格。':'每个点代表一个模拟交易日的收盘价；所有较长周期共享同一条每日价格历史。';
