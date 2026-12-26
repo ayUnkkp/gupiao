@@ -20,7 +20,7 @@ const sectorRows=[
  ['传媒','WAVE','Wave Media',76,1.02,.29,62]
 ];
 const state={
- cash:100000,index:1000,day:1,calendarDay:1,dayTicks:0,sessionPhase:'regular',simDate:'2015-01-02',
+ cash:100000,index:1000,lastIndexClose:1000,day:1,calendarDay:1,dayTicks:0,sessionPhase:'regular',simDate:'2015-01-02',
  economy:{policyRate:4.25,targetInflation:2,inflation:2.4,gdpGrowth:2.1,unemployment:5.2,creditSpread:.9,bankStress:7,marketConfidence:65,supplyChainPressure:12,energyPriceIndex:100,publicDebtRatio:98,cycle:'moderate'},
  stocks:sectorRows.map((r,i)=>({id:i+1,sector:r[0],ticker:r[1],name:r[2],price:r[3],sharesOutstanding:35000000+(i%7)*19000000,marketBeta:r[4],annualVolatility:r[5],quality:r[6],avgDailyVolume:1000000+(i%5)*700000,lastInstitutionalNetFlow:0,dailyHistory:[r[3]]})),
  hold:{},shortHold:{},marginHold:{},trades:[],news:[],
