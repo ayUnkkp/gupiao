@@ -29,7 +29,7 @@
 ```html
 <script src="prototype/macro-market-core.js"></script>
 <script src="prototype/macro-market-host-ui.js"></script>
-```等 `fee`、`simulationClock`、`marketSessionInfo` 和 `s` 都初始化后，在主站的 `ensureBankSystem();` 之后初始化桥接：
+```等 `fee`、`simulationClock`、`marketSessionInfo` 和 `s` 都初始化后，在主站的 `ensureBankSystem();` 和 `updateHistoricalTimeline();` 都完成之后初始化桥接。这样历史启动利率、当月宏观背景和历史 IPO 会先写入主状态，ETF 的第一笔基准价不会误读初始化前的指数，也不会漏掉启动时已加入的历史公司：
 
 ```js
 let macroMarketBridge = null;
@@ -39,7 +39,8 @@ function ensureMacroMarketBridge(){
       state:s,
       fee,
       clock:simulationClock,
-      marketSession:marketSessionInfo
+      marketSession:marketSessionInfo,
+      isPriceFrozen:isCompanyPriceFrozen
     });
   }
   if(macroMarketBridge) macroMarketBridge.ensure();
