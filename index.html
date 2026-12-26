@@ -2825,7 +2825,8 @@ function updateDetail(){
    const dateOrdinal=value=>{
     const parts=String(value||'').split('-').map(Number);
     if(parts.length<2||!parts[0]||!parts[1]||parts[1]>12)return NaN;
-    return Date.UTC(parts[0],parts[1]-1,parts.length>2&&parts[2]>0?parts[2]:15)/86400000;
+    const day=parts.length>2&&parts[2]>0?parts[2]:new Date(Date.UTC(parts[0],parts[1],0)).getUTCDate();
+    return Date.UTC(parts[0],parts[1]-1,day)/86400000;
    };
    const parsedDates=points.map(v=>dateOrdinal(v.date));
    const finiteDates=parsedDates.filter(Number.isFinite);
