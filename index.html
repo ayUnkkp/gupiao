@@ -5112,7 +5112,7 @@ function listNewCompany(){
  const id=s.stocks.reduce((m,x)=>Math.max(m,Number(x.id)||0),-1)+1,price=scale.price;
  const marketCap=Math.max(50000000,scale.listingValuation),shares=Math.max(1000000,Math.floor(marketCap/price)),ticker=makeTicker(preferredTicker);
  const x={id,name,ticker,sector,industrySubsector:industrySubsector||'',price,prev:price,dayOpen:price,history:[price],dayHistory:[price],longHistory:[],dailyHistory:[],candles:[],news:[],posts:[],momentumTicks:0,momentumDirection:0,sharesOutstanding:shares,
-  ipoMeta:{market:'US',country:'United States',exchange:Math.random()<.58?'NASDAQ':'NYSE',benchmark,product,edge,risk,competitiveStrength:strength,competitiveTier:archetype,listedDay:s.day||1,independent:true,historyModelVersion:1,companyOrigin:companyOrigin||'virtual',ipoSignal:ipoSignal||'generated',earliestIPOYear:Number(earliestYear)||Number(simulationClock().date.slice(0,4)),scaleTier:scale.tier,referencePrivateValuation:scale.referenceValuation,listingValuation:scale.listingValuation,annualRevenueAtListing:scale.annualRevenue,employeesAtListing:scale.employees,revenueBasis:scale.revenueBasis,profitMode:scale.profitMode,productEventSequence:0}};
+  ipoMeta:{market:'US',country:'United States',exchange:Math.random()<.58?'NASDAQ':'NYSE',benchmark,product,edge,risk,competitiveStrength:strength,competitiveTier:archetype,listedDay:s.day||1,independent:true,historyModelVersion:1,companyOrigin:companyOrigin||'virtual',ipoSignal:ipoSignal||'generated',earliestIPOYear:Number(earliestYear)||Number(simulationClock().date.slice(0,4)),scaleTier:scale.tier,referencePrivateValuation:scale.referenceValuation,listingValuation:scale.listingValuation,annualRevenueAtListing:scale.annualRevenue,employeesAtListing:scale.employees,revenueBasis:scale.revenueBasis,profitMode:scale.profitMode,productEventSequence:0,cashToRevenueAtListing:scale.cashToRevenue,debtToRevenueAtListing:scale.debtToRevenue,freeFloatPctAtListing:scale.freeFloatPct,referenceBasis:scale.revenueBasis}};
  ensureIndustryClassification(x);initStockChart(x);ensureLongHistory(x);ensureCompanyIdentity(x);ensureCompanyFinance(x);ensureCompanyCorporate(x);
  x.fin.lastSettledDay=s.day;x.fin.marketShare=financeClamp(.002+Math.random()*.025,.001,.06);x.fin.technologyValueFactor=financeClamp(1+(strength-65)/40,1,8);
  x.fin.ipoProfile={referenceSector:sector,competitiveStrength:strength,competitiveTier:archetype,profile:edge};
@@ -5185,17 +5185,83 @@ function futureIPOProductRule(x){
  };
  return defaults[sector]||{names:['Series','Platform','Next','Core','Pro'],kind:'新产品与服务版本',cadence:[90,210]};
 }
+// Company-specific product families keep future releases recognizable without pretending
+// that these simulated model numbers are real-world announcements.
+const FUTURE_IPO_PRODUCT_FAMILIES={
+ OPEN:{names:['GPT','o-series','Realtime','Agents'],format:'version'},
+ DBRX:{names:['Lakehouse','Mosaic AI','Vector Search'],format:'version'},
+ LAMB:{names:['Lambda Cloud','GPU Cluster','Inference Fabric'],format:'version'},
+ VAST:{names:['VAST Data Platform','AI OS','InsightEngine'],format:'version'},
+ CNVA:{names:['Canva','Magic Studio','Visual Suite'],format:'version'},
+ PASS:{names:['1Password','Extended Access','Device Trust'],format:'version'},
+ STRP:{names:['Payments','Connect','Billing','Radar'],format:'version'},
+ PLAI:{names:['Link','Signal','Identity','Transfer'],format:'version'},
+ RAMP:{names:['Ramp Intelligence','Corporate Card','Treasury'],format:'version'},
+ KRAK:{names:['Kraken Pro','Institutional','Custody'],format:'version'},
+ REVO:{names:['Revolut','Ultra','Business','Wealth'],format:'version'},
+ OURA:{names:['Oura Ring','Oura Health','Oura Labs'],format:'generation'},
+ WHOP:{names:['WHOOP','WHOOP Coach','WHOOP MG'],format:'generation'},
+ COMM:{names:['Commure Ambient','Commure OS','Clinical AI'],format:'version'},
+ WOND:{names:['Wonder Kitchen','Wonder Market','Wonder Delivery'],format:'version'},
+ DISC:{names:['Discord','Nitro','Activities','Community'],format:'version'},
+ STRA:{names:['Strava','Beacon','Athlete Intelligence'],format:'version'},
+ BYTD:{names:['TikTok','CapCut','Lemon8','Creator Suite'],format:'version'},
+ EPIC:{names:['Unreal Engine','Epic Online Services','Creator Economy'],format:'version'},
+ SHEI:{names:['SHEIN Marketplace','SHEIN Curve','SHEIN Home'],format:'collection'},
+ ANDR:{names:['Lattice','Roadrunner','Anvil','Fury'],format:'generation'},
+ SHLD:{names:['Hivemind','Nova','Sentinel'],format:'generation'},
+ AXSP:{names:['Axiom Station','AxEMU','Orbital Module'],format:'generation'},
+ FIGR:{names:['Figure','Helix','BotQ'],format:'generation'},
+ SARO:{names:['Corsair','Marauder','Saronic Autonomy'],format:'generation'},
+ ZIPL:{names:['Platform 1','Platform 2','Delivery Network'],format:'generation'},
+ FLXP:{names:['Flexport OS','Trade Finance','Freight Network'],format:'version'},
+ SBEN:{names:['Solar Portfolio','Storage Hub','Energy Campus'],format:'project'},
+ REDW:{names:['Anode','Recycling Hub','Materials Platform'],format:'generation'},
+ WAYM:{names:['Waymo Driver','Waymo One','Waymo Fleet'],format:'generation'},
+ COHE:{names:['Data Cloud','FortKnox','Helios'],format:'version'},
+ PROO:{names:['Proofpoint Prime','Threat Protection','Identity Defense'],format:'version'},
+ CYER:{names:['Data Security Cloud','AI Guardian','DSPM'],format:'version'},
+ VEEA:{names:['Data Platform','Kasten','Cloud Vault'],format:'version'},
+ GLEA:{names:['Glean Work AI','Assistant','Enterprise Search'],format:'version'},
+ RIPP:{names:['Rippling Unity','Payroll','IT Cloud'],format:'version'},
+ TENS:{names:['Grayskull','Wormhole','Blackhole'],format:'generation'},
+ SIFI:{names:['RISC-V Core','Intelligence X','Performance Core'],format:'generation'},
+ LMAT:{names:['Envise','Passage','Guide'],format:'generation'},
+ ETCH:{names:['Sohu','AI Inference Engine','Transformer ASIC'],format:'generation'},
+ ROHE:{names:['Ro Derm','Ro Body','Ro Pharmacy'],format:'version'},
+ HEAD:{names:['Headway Care','Provider Network','Care Navigation'],format:'version'},
+ WHAT:{names:['Whatnot Live','Whatnot Auctions','Seller Studio'],format:'version'},
+ FAIR:{names:['Faire Direct','Faire Market','Retail Intelligence'],format:'version'},
+ VUOR:{names:['Vuori Performance','Vuori Studio','Vuori Trail'],format:'collection'},
+ CHOB:{names:['Chobani Complete','Chobani Oat','Chobani Zero'],format:'collection'},
+ LIQD:{names:['Liquid Death','Mountain Water','Energy'],format:'collection'},
+ FORM:{names:['Iron-Air Cell','Form Energy System','Grid Storage'],format:'generation'},
+ TPWR:{names:['Natrium','Fuel Cycle','Advanced Reactor'],format:'generation'},
+ HELI:{names:['Polaris','Fusion Platform','Helion Pulse'],format:'generation'},
+ FERV:{names:['Cape Station','Enhanced Geothermal','Fervo Loop'],format:'project'},
+ RELA:{names:['Terran R','Stargate','Additive Rocket'],format:'generation'},
+ SIER:{names:['Dream Chaser','Orbital Reef','Sierra Spacecraft'],format:'generation'},
+ STOK:{names:['Nova','Nova 2','Reusable Launch System'],format:'generation'},
+ VANT:{names:['Data Center Campus','PowerBlock','Cooling Platform'],format:'project'},
+ GREY:{names:['Greystar Living','Resident Platform','Smart Communities'],format:'version'}
+};
 function futureIPOModelName(x,rule,sequence){
- const prefix=rule.names[Math.floor(Math.random()*rule.names.length)];
- const generation=Math.max(1,Math.floor((sequence+1)/2)),variant=String(1+Math.floor(Math.random()*9));
- const version=(1+Math.floor((sequence-1)/3))+'.'+variant;
+ const specific=FUTURE_IPO_PRODUCT_FAMILIES[String(x.ticker||'')];
+ const names=specific&&specific.names&&specific.names.length?specific.names:rule.names;
+ const prefix=names[(sequence-1)%names.length];
+ const major=1+Math.floor((sequence-1)/3),minor=1+((sequence-1)%3);
  const code=String(x.ticker||'').replace(/[^A-Z0-9]/g,'').slice(0,4)||'NOVA';
+ const format=specific&&specific.format||'version';
  if(/药物研发/.test(rule.kind))return prefix+'-'+code+'-'+(210+Math.floor(Math.random()*780))+' 候选项目';
- if(/芯片|晶圆制造设备|先进封装/.test(rule.kind))return prefix+'-'+(100+generation*20+Math.floor(Math.random()*80))+' '+rule.kind;
- if(/车型/.test(rule.kind))return prefix+' '+(2028+generation)+' '+rule.kind;
- if(/机器人|防务|无人系统/.test(rule.kind))return prefix+'-'+(2+generation)+'.'+variant+' '+rule.kind;
- if(/可穿戴/.test(rule.kind))return prefix+' Gen '+(3+generation)+' '+rule.kind;
- return prefix+' '+version+' '+rule.kind;
+ if(format==='generation')return prefix+' Gen '+(major+1)+' '+(rule.kind||'产品型号');
+ if(format==='collection')return prefix+' '+(2027+major)+' '+(rule.kind||'产品系列');
+ if(format==='project')return prefix+' '+(2027+major)+' 项目';
+ if(/芯片|晶圆制造设备|先进封装/.test(rule.kind))return prefix+'-'+(100+major*100+minor*10)+' '+rule.kind;
+ if(/车型/.test(rule.kind))return prefix+' '+(2027+major)+' '+rule.kind;
+ const candidate=prefix+' '+major+'.'+minor;
+ const history=Array.isArray(x.ipoMeta&&x.ipoMeta.productModelHistory)?x.ipoMeta.productModelHistory:[];
+ if(history.includes(candidate))return prefix+' '+major+'.'+minor+' '+code;
+ return candidate+' '+rule.kind;
 }
 function futureIPOCompanyOperatingEvent(x){
  const events={
@@ -5218,11 +5284,14 @@ function futureIPOCompanyOperatingEvent(x){
 function futureIPOProductEvent(x,day){
  const meta=x.ipoMeta,rule=futureIPOProductRule(x),sequence=(Number(meta.productEventSequence)||0)+1;
  meta.productEventSequence=sequence;
+ if(!Array.isArray(meta.productModelHistory))meta.productModelHistory=[];
  const model=futureIPOModelName(x,rule,sequence),roll=Math.random();
+ meta.productModelHistory.push(model);
+ if(meta.productModelHistory.length>24)meta.productModelHistory=meta.productModelHistory.slice(-24);
  let headline='',detail='',sentiment='正向消息',tier='sporadic',impact={duration:45,demandPct:.012,growthDelta:.001,recurringRevenueDelta:.002};
  if(roll<.48){
   headline=x.name+'发布'+model;
-  detail=x.name+'在本模拟时间线中推出'+model+'，产品方向围绕'+(meta.product||x.identity&&x.identity.product||'主营业务')+'展开。首批产品将面向指定客户或渠道分阶段开放，具体规格、价格和交付范围由模拟经营系统生成。本型号属于模拟器虚构的后续产品，不代表现实世界已发布产品。';
+  detail=x.name+'在本模拟时间线中推出'+model+'，产品方向围绕'+(meta.product||x.identity&&x.identity.product||'主营业务')+'展开。该产品属于公司现有产品线的模拟后续型号或版本，规格、性能、定价、发布时间和交付范围均由模拟经营系统生成；不代表现实世界已经发布或宣布该型号。';
  }else if(roll<.70){
   headline=x.name+'启动'+model+'客户试点';
   detail=x.name+'开始向首批合作客户提供'+model+'试用或工程样品，测试内容包括实际场景适配、稳定性、交付成本和用户反馈。本型号及试点安排为模拟器生成的后续经营事件。';
