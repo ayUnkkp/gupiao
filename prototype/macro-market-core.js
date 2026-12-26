@@ -297,7 +297,7 @@
       if(action==='buy'){
         if(num(sh.q)>0)return {ok:false,error:'该工具已有空头；请先选择回补，避免同一工具同时持有多空仓位。'};
         const leverage=clamp(num(o.leverage,1),1,3),own=gross/leverage,borrowed=gross-own;
-        const stockMargin=typeof opt.requiredShortMargin==='function'?num(opt.requiredShortMargin()):existingStockShortMargin();
+        const stockMargin=existingStockShortMargin();
         const macroMargin=portfolioContributions().requiredShortMargin;
         if(own+commission>state.cash-stockMargin-macroMargin)return {ok:false,error:'可用现金不足（含现有空头保证金）。'};
         h.avg=(num(h.avg)*num(h.q)+gross+commission)/(num(h.q)+q);h.q=num(h.q)+q;state.cash-=own+commission;state.hold[id]=h;
@@ -327,11 +327,16 @@
     function shortLiability(){return portfolioContributions().shortLiability;}
     function shortMargin(){return portfolioContributions().requiredShortMargin;}
     function hasLockedExposure(){
-      if(num(state.marketHaltTicks)>0||state.marketResumePending)return positionRows().length>0;
-      return positionRows().length>0&&sessionFn().trading===false;
+      ensure();
+      const ids=new Set();
+      Object.keys(state.marginHold||{}).forEach(id=>{const p=state.marginHold[id];if(p&&num(p.q)>0&&macro().instruments[id])ids.add(id);});
+      Object.keys(state.shortHold||{}).forEach(id=>{const p=state.shortHold[id];if(p&&num(p.q)>0&&macro().instruments[id])ids.add(id);});
+      if(!ids.size)return false;
+      const session=sessionFn()||{};
+      return num(state.marketHaltTicks)>0||!!state.marketResumePending||session.trading===false||session.continuous===false;
     }
     function liquidateToMaintenance(){
-      ensure();if(num(state.marketHaltTicks)>0||state.marketResumePending)return [];
+      ensure();const session=sessionFn()||{};if(num(state.marketHaltTicks)>0||state.marketResumePending||session.trading===false||session.continuous===false)return [];
       const closed=[];
       Object.values(macro().instruments).forEach(a=>{
         const id=a.id,h=state.hold&&state.hold[id],sh=state.shortHold&&state.shortHold[id],mh=state.marginHold&&state.marginHold[id];
