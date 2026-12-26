@@ -7618,8 +7618,10 @@ function listDeferredNewMarketCompany(row,eventDate){
 }
 
 function historicalCoverageSchedule(){
+ // Spread deferred historical companies across the full 2015-2026 timeline:
+ // one company about every 52 days, rather than a rapid 18-day rollout.
  return DEFERRED_HISTORICAL_SEED.map((row,index)=>{
-  const date=new Date(Date.UTC(2015,1,1+index*18)).toISOString().slice(0,10);
+  const date=new Date(Date.UTC(2015,1,1+index*52)).toISOString().slice(0,10);
   return {date,row,entryMode:DEFERRED_NEW_LISTING_TICKERS.has(row[1])?'new-listing':'historical-coverage'};
  });
 }
