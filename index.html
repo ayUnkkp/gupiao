@@ -600,29 +600,11 @@ const seed=[
  ['Occidental Petroleum','OXY','能源',0],
  ['Exelon','EXC','公用事业',0],
  ['Sempra','SRE','公用事业',0],
- ['Dominion Energy','D','公用事业',0],
+ ['Dominion Resources','D','公用事业',0],
  ['Crown Castle','CCI','房地产',0],
  ['Public Storage','PSA','房地产',0],
  ['Welltower','WELL','房地产',0]
-,
- ['Crown Castle','CCI','房地产',0],
- ['Public Storage','PSA','房地产',0],
- ['Dominion Resources','D','公用事业',0],
- ['Illinois Tool Works','ITW','工业',0],
- ['Mondelēz International','MDLZ','消费',0],
- ['Cigna','CI','医疗',0],
- ['Exelon','EXC','公用事业',0],
- ['ACE Limited','ACE','金融',0],
- ['CVS Health','CVS','医疗',0],
- ['The Estée Lauder Companies','EL','消费',0],
- ['TJX Companies','TJX','零售',0],
- ['Micron Technology','MU','半导体',0],
- ['Palo Alto Networks','PANW','科技',0],
- ['ServiceNow','NOW','科技',0],
- ['American International Group','AIG','金融',0],
- ['Citigroup','C','金融',0],
- ['U.S. Bancorp','USB','金融',0],
- ['PNC Financial Services','PNC','金融',0]];
+,];
 
 // Yahoo Finance auto_adjust=True monthly close history (split/dividend adjusted; total-return basis), available through 2014-12.
 // Missing months remain absent; no pre-IPO or unavailable observations are fabricated.
@@ -981,13 +963,13 @@ function applyIndustryFinanceProfile(x,base){
 }
 
 // One-time reset for the 2015 historical universe. Back up first; never delete the live save unless the backup was written successfully.
-const MARKET_SIM_RESET_VERSION=8;
+const MARKET_SIM_RESET_VERSION=9;
 const marketSimResetVersion=Number(localStorage.getItem('marketSimResetVersion')||0);
 let forceFreshMarketStart=marketSimResetVersion<MARKET_SIM_RESET_VERSION;
 if(forceFreshMarketStart){
  const priorMarketSave=localStorage.getItem('marketSim');
  if(priorMarketSave){
-  let backupKey='marketSim_backup_pre_history_v8',suffix=1;
+  let backupKey='marketSim_backup_pre_history_v9',suffix=1;
   while(localStorage.getItem(backupKey)){suffix++;backupKey='marketSim_backup_pre_history_v8_'+suffix;}
   try{
    localStorage.setItem(backupKey,priorMarketSave);
