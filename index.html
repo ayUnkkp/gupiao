@@ -1897,44 +1897,44 @@ function initStockChart(x){
     x.candles=x.history.map((close,i)=>{const open=i?x.history[i-1]:close*(1-.001);const wick=close*.002*(.35+((i*7+x.id*3)%9)/10);return {open,high:Math.max(open,close)+wick,low:Math.min(open,close)-wick,close};});
   }
 }
+function marketHomeQuote(x){
+ const phase=marketSessionInfo().phase;
+ const regular=['opening-auction','continuous','closing-auction'].includes(phase);
+ const daily=Array.isArray(x.dailyHistory)?x.dailyHistory.map(Number).filter(v=>Number.isFinite(v)&&v>0):[];
+ const frozen=typeof isCompanyPriceFrozen==='function'&&isCompanyPriceFrozen(x);
+ const close=Math.max(0,Number(x.lastRegularClose)||daily[daily.length-1]||Number(x.dayOpen)||Number(x.price)||0);
+ const price=frozen?Math.max(0,Number(x.price)||0):(regular?Math.max(0,Number(x.price)||0):close);
+ const reference=regular
+  ?(Number(x.lastRegularClose)||daily[daily.length-1]||Number(x.dayOpen)||price)
+  :(Number(x.previousRegularClose)||(daily.length>1?daily[daily.length-2]:daily[daily.length-1])||Number(x.dayOpen)||price);
+ const change=(price/Math.max(.01,reference)-1)*100;
+ return {price,reference,change,regular,phase};
+}
 function sparkline(x){
-  const session=marketSessionInfo(),phase=session.phase;
-  const extended=phase==='premarket'||phase==='afterhours';
-  const tape=phase==='premarket'?x.premarketTape:phase==='afterhours'?x.afterhoursTape:null;
-  let points=[];
-  if(extended&&Array.isArray(tape)&&tape.length){
-   const anchor=Math.max(.01,Number(x.lastRegularClose)||Number(x.dayOpen)||Number(x.price)||.01);
-   const length=Math.max(1,Number(EXTENDED_SESSION_TICKS[phase])||82);
-   points.push({price:anchor,progress:0});
-   tape.forEach(v=>{
-    const price=Number(v&&v.price),tick=Number(v&&v.tick);
-    if(Number.isFinite(price)&&price>0)points.push({price,progress:Math.max(0,Math.min(1,tick/length))});
-   });
-   const current=Number(x.price),progress=Math.max(0,Math.min(1,(Number(s.sessionTicks)||0)/length));
-   if(Number.isFinite(current)&&current>0&&(!points.length||Math.abs(current-points[points.length-1].price)>1e-9||progress>points[points.length-1].progress))points.push({price:current,progress});
-  }else{
-   const a=Array.isArray(x.dayHistory)?x.dayHistory.map(Number).filter(v=>Number.isFinite(v)&&v>0):[];
-   if(a.length){
-    const denom=phase==='regular'||phase==='continuous'||phase==='opening-auction'||phase==='closing-auction'?273:Math.max(1,a.length-1);
-    points=a.map((price,i)=>({price,progress:Math.min(1,i/denom)}));
-   }
-   const current=Number(x.price);
-   if(Number.isFinite(current)&&current>0&&(!points.length||Math.abs(current-points[points.length-1].price)>1e-9)){
-    const progress=phase==='regular'||phase==='continuous'||phase==='opening-auction'||phase==='closing-auction'?Math.min(1,(Number(s.dayTicks)||0)/273):1;
-    points.push({price:current,progress});
-   }
-  }
-  if(!points.length)points=[{price:Number(x.price)||.01,progress:0}];
-  const a=points.map(v=>v.price),mn=Math.min(...a),mx=Math.max(...a),raw=mx-mn;
-  const pad=Math.max(raw*.16,(Math.max(...a)||1)*.0015),low=mn-pad,span=(mx+pad)-low||1;
-  const pts=points.map(v=>{
-   const px=1+v.progress*86,py=26-((v.price-low)/span)*22;
-   return px.toFixed(1)+','+py.toFixed(1);
-  }).join(' ');
-  const reference=extended?(Number(x.lastRegularClose)||Number(x.dayOpen)||x.price):(Number(x.dayOpen)||x.price);
-  const positive=(Number(x.price)||0)>=reference;
-  return '<svg class="spark" viewBox="0 0 90 30" aria-label="当前交易时段价格走势"><line x1="1" y1="27" x2="87" y2="27" stroke="#edf0f3"/><polyline points="'+pts+'" fill="none" stroke="'+(positive?'#d83252':'#079b69')+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+ const quote=marketHomeQuote(x),phase=quote.phase;
+ let points=[];
+ const a=Array.isArray(x.dayHistory)?x.dayHistory.map(Number).filter(v=>Number.isFinite(v)&&v>0):[];
+ if(a.length){
+  const denom=quote.regular?273:Math.max(1,a.length-1);
+  points=a.map((price,i)=>({price,progress:Math.min(1,i/denom)}));
  }
+ // 首页只保留最近一个正常交易日的分时路径；休市期间绝不把盘前、盘后或隔夜报价接到这条线上。
+ if(quote.regular){
+  const current=Number(x.price);
+  if(Number.isFinite(current)&&current>0&&(!points.length||Math.abs(current-points[points.length-1].price)>1e-9)){
+   points.push({price:current,progress:Math.min(1,(Number(s.dayTicks)||0)/273)});
+  }
+ }
+ if(!points.length)points=[{price:quote.price||.01,progress:0}];
+ const values=points.map(v=>v.price),mn=Math.min(...values),mx=Math.max(...values),raw=mx-mn;
+ const pad=Math.max(raw*.16,(Math.max(...values)||1)*.0015),low=mn-pad,span=(mx+pad)-low||1;
+ const pts=points.map(v=>{
+  const px=1+v.progress*86,py=26-((v.price-low)/span)*22;
+  return px.toFixed(1)+','+py.toFixed(1);
+ }).join(' ');
+ const positive=quote.change>=0;
+ return '<svg class="spark" viewBox="0 0 90 30" aria-label="最近正常交易日价格走势"><line x1="1" y1="27" x2="87" y2="27" stroke="#edf0f3"/><polyline points="'+pts+'" fill="none" stroke="'+(positive?'#d83252':'#079b69')+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+}
  function intradayVolumeSvg(volumes,prices){
  const raw=Array.isArray(volumes)&&volumes.length?volumes:[0],p=Array.isArray(prices)?prices:[];
  const w=780,h=148,padL=48,padR=8,padT=10,padB=24,grouped=[];
@@ -2774,9 +2774,7 @@ function render(){
  const phaseLength=session.extended?(EXTENDED_SESSION_TICKS[session.phase]||1):273;
  const sessionProgress=session.trading?' · 阶段进度 '+Math.min(100,Math.round(phaseTick/phaseLength*100))+'%':'';
  $('clock').textContent='模拟第 '+s.day+' 日 · '+session.label+sessionProgress+' · 每 2.2 秒刷新'+regimeLabel+((s.marketHaltTicks||0)>0?' · 全市场暂停 '+s.marketHaltTicks+' 次刷新':'')+(s.bankrupt?' · 账户破产 / 交易冻结':'');
- $('stocks').innerHTML=s.stocks.filter(x=>(x.name+x.ticker+x.sector).toLowerCase().includes($('search').value.toLowerCase())).map(x=>{const sessionPhase=marketSessionInfo().phase;
- const reference=['afterhours','midnight','overnight','weekend','premarket'].includes(sessionPhase)?(Number(x.lastRegularClose)||Number(x.dayOpen)||x.price):(Number(x.dayOpen)||x.price);
- let c=(x.price/Math.max(.01,reference)-1)*100,trend=c>=0?'up':'down';return '<tr onclick="pick('+x.id+')"><td><b class="market-stock-name">'+x.name+'</b><div class="market-stock-meta">'+x.ticker+' · '+x.sector+(companyCorporateLabel(x)?' · '+companyCorporateLabel(x):'')+'</div></td><td><div class="market-price-cell">'+sparkline(x)+'<b class="market-price '+trend+'">'+fmt(x.price)+'</b></div></td><td class="market-change"><span class="change-pill '+trend+'">'+(c>=0?'+':'')+c.toFixed(2)+'%</span></td></tr>'}).join('');
+ $('stocks').innerHTML=s.stocks.filter(x=>(x.name+x.ticker+x.sector).toLowerCase().includes($('search').value.toLowerCase())).map(x=>{const quote=marketHomeQuote(x),c=quote.change,trend=c>=0?'up':'down';return '<tr onclick="pick('+x.id+')"><td><b class="market-stock-name">'+x.name+'</b><div class="market-stock-meta">'+x.ticker+' · '+x.sector+(companyCorporateLabel(x)?' · '+companyCorporateLabel(x):'')+'</div></td><td><div class="market-price-cell">'+sparkline(x)+'<b class="market-price '+trend+'">'+fmt(quote.price)+'</b></div></td><td class="market-change"><span class="change-pill '+trend+'">'+(c>=0?'+':'')+c.toFixed(2)+'%</span></td></tr>'}).join('');
  let rows=[];
  s.stocks.forEach(x=>{
   let a=s.hold[x.id],sh=s.shortHold[x.id],mp=s.marginHold[x.id];
@@ -5265,7 +5263,9 @@ function finishRegularSession(){
  captureDailyLeaderboard(closedDay);settleBusinessDay(closedDay);generateDailyCompanyNews(closedDay);chargeMarginInterest();
  s.stocks.forEach(x=>{
   updateCompanyRealizedVolatility(x,closedDay);updateStockMarketBehaviorDaily(x,closedDay);finalizeDailyKline(x,closedDay);
-  if(!Array.isArray(x.dailyHistory))x.dailyHistory=[];x.dailyHistory.push(x.price);if(x.dailyHistory.length>1500)x.dailyHistory.shift();
+  if(!Array.isArray(x.dailyHistory))x.dailyHistory=[];
+  x.previousRegularClose=Math.max(.01,Number(x.dailyHistory[x.dailyHistory.length-1])||Number(x.lastRegularClose)||Number(x.dayOpen)||Number(x.prev)||Number(x.price)||.01);
+  x.dailyHistory.push(x.price);if(x.dailyHistory.length>1500)x.dailyHistory.shift();
   if(!Array.isArray(x.longHistory))x.longHistory=[];x.longHistory.push(x.price);if(x.longHistory.length>1500)x.longHistory.shift();
   const playerVolume=Math.max(0,Number(x.volumeToday)||0);
   const riskProfile=companyRiskProfiles[x.sector]||companyRiskProfiles['工业'];
