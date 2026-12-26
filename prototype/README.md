@@ -9,6 +9,7 @@
 - `macro-market-host-ui.js`：可嵌入主站的 UI 组件；仅依赖 `MacroMarketCore` adapter，不依赖演示状态。
 - `macro-market-core.js`：UMD 核心模块。浏览器全局为 `MacroMarketCore`，Node 测试可通过 `require`。
 - `MACRO-MARKET-INTEGRATION.md`：对照正式 `index.html` 核对后的字段契约、挂接位置、账户聚合和测试要求。
+- `apply-macro-market-patch.js`：严格校验锚点的主站补丁应用器；只接收并返回 HTML 字符串，不会自行写文件、提交或部署。
 
 ## 已对照的正式模拟器接口
 
@@ -39,11 +40,11 @@
 - `onMarketTick()` 有模拟日期/交易日/tick 幂等键。
 - `onMarketClose(day)` 按交易日幂等。
 - 波动率将盘中 5 分钟级回报与隔夜 gap 分开采样。
-- 主站休市和市场熔断时不更新宏观资产标记；即时交易只允许连续交易阶段。
+- 盘前/盘后继续跟随主站指数与个股更新报价，隔夜/周末休市不伪造价格变动；即时交易只允许连续交易阶段，保证金处置可在主站可交易阶段执行。
 
 ## 自测
 
-`MacroMarketCore.createAdapter({state: fixture}).selfTest()` 当前包含 21 项自检，覆盖主站 session、universe 缓存、宽基/行业跟踪、债券利率响应、共用账户、保证金、VIX 风险反馈、重复 tick/close、隔夜波动与熔断保护。
+`MacroMarketCore.createAdapter({state: fixture}).selfTest()` 当前包含 24 项自检，覆盖主站 session、universe 缓存、宽基/行业跟踪、债券利率响应、共用账户、保证金、VIX 风险反馈、重复 tick/close、隔夜波动与熔断保护。
 
 ## 尚未接入 / 尚不能宣称
 
