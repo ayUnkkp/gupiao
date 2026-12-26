@@ -975,7 +975,7 @@ if(forceFreshMarketStart){
  const priorMarketSave=localStorage.getItem('marketSim');
  if(priorMarketSave){
   let backupKey='marketSim_backup_pre_history_v11',suffix=1;
-  while(localStorage.getItem(backupKey)){suffix++;backupKey='marketSim_backup_pre_history_v10_'+suffix;}
+  while(localStorage.getItem(backupKey)){suffix++;backupKey='marketSim_backup_pre_history_v11_'+suffix;}
   try{
    localStorage.setItem(backupKey,priorMarketSave);
    localStorage.removeItem('marketSim');
