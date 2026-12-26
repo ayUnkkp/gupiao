@@ -12,21 +12,25 @@
 #marketStocksTable th:nth-child(1),#marketStocksTable td:nth-child(1){width:33%}
 #marketStocksTable th:nth-child(2),#marketStocksTable td:nth-child(2){width:45%}
 #marketStocksTable th:nth-child(3),#marketStocksTable td:nth-child(3){width:22%}
+#marketStocksTable th:nth-child(2){text-align:center}
 #marketStocksTable .market-price-cell{display:grid;grid-template-columns:minmax(0,1fr) 84px;align-items:center;column-gap:8px;width:100%;min-width:0;white-space:nowrap}
-#marketStocksTable .market-price-cell .spark{width:100%;max-width:112px;height:32px;display:block;min-width:0}
-#marketStocksTable .market-price{display:block;width:84px;min-width:84px;text-align:right;font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#marketStocksTable .market-spark-slot{grid-column:1;display:flex;align-items:center;justify-content:center;width:100%;height:32px;min-width:0;overflow:hidden}
+#marketStocksTable .market-spark-slot .spark{width:100%;max-width:112px;height:32px;display:block;min-width:0;flex:1}
+#marketStocksTable .spark-placeholder{display:block;width:100%;height:1px;border-bottom:1px solid #edf0f3}
+#marketStocksTable .market-price{grid-column:2;justify-self:end;display:block;width:84px;min-width:84px;text-align:right;font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.2px}
 .market-price.up{color:#d83252}.market-price.down{color:#079b69}
 .market-change{white-space:nowrap}
 #marketStocksTable .change-pill{display:block;width:100%;min-width:0;box-sizing:border-box;padding:10px 5px;border-radius:5px;text-align:center;font-size:15px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
 .change-pill.up{background:#d83252;color:#fff}.change-pill.down{background:#079b69;color:#fff}
 @media(max-width:760px){
  .market-table th,.market-table td{padding:10px 8px}
- #marketStocksTable th:nth-child(1),#marketStocksTable td:nth-child(1){width:32%}
- #marketStocksTable th:nth-child(2),#marketStocksTable td:nth-child(2){width:46%}
+ #marketStocksTable th:nth-child(1),#marketStocksTable td:nth-child(1){width:34%}
+ #marketStocksTable th:nth-child(2),#marketStocksTable td:nth-child(2){width:44%}
  #marketStocksTable th:nth-child(3),#marketStocksTable td:nth-child(3){width:22%}
- #marketStocksTable .market-price-cell{grid-template-columns:minmax(0,1fr) 76px;column-gap:5px}
- #marketStocksTable .market-price-cell .spark{height:28px}
- #marketStocksTable .market-price{width:76px;min-width:76px;font-size:14px}
+ #marketStocksTable .market-price-cell{grid-template-columns:minmax(0,1fr) 80px;column-gap:5px}
+ #marketStocksTable .market-spark-slot{height:28px}
+ #marketStocksTable .market-spark-slot .spark{height:28px}
+ #marketStocksTable .market-price{width:80px;min-width:80px;font-size:14px}
  #marketStocksTable .change-pill{padding:9px 3px;font-size:13px}
 }
 .detail-overlay{position:fixed;inset:0;background:#fff;z-index:120;display:none;align-items:stretch;justify-content:center;padding:0;overflow:auto}
@@ -3438,7 +3442,7 @@ function render(){
  const simClock=simulationClock();
  $('clock').textContent=simClock.label+' · 模拟第 '+s.day+' 个交易日 · '+session.label+sessionProgress+' · 每 2.2 秒刷新'+regimeLabel+((s.marketHaltTicks||0)>0?' · 全市场暂停 '+s.marketHaltTicks+' 次刷新':'')+(s.bankrupt?' · 账户破产 / 交易冻结':'');
  renderIndustryDirectory();
- $('stocks').innerHTML=s.stocks.filter(x=>(x.name+x.ticker+x.sector+(x.industrySubsector||'')).toLowerCase().includes($('search').value.toLowerCase())).map(x=>{const quote=marketHomeQuote(x),c=quote.change,trend=Number.isFinite(c)&&c>=0?'up':'down',changeLabel=quote.regular?((c>=0?'+':'')+c.toFixed(2)+'%'):'—';return '<tr onclick="pick('+x.id+')"><td><b class="market-stock-name">'+x.name+'</b><div class="market-stock-meta">'+x.ticker+' · '+x.sector+' / '+(x.industrySubsector||'综合业务')+(companyCorporateLabel(x)?' · '+companyCorporateLabel(x):'')+'</div></td><td><div class="market-price-cell">'+sparkline(x)+'<b class="market-price '+trend+'">'+fmt(quote.price)+'</b></div></td><td class="market-change"><span class="change-pill '+(quote.regular?trend:'muted')+'">'+changeLabel+'</span></td></tr>'}).join('');
+ $('stocks').innerHTML=s.stocks.filter(x=>(x.name+x.ticker+x.sector+(x.industrySubsector||'')).toLowerCase().includes($('search').value.toLowerCase())).map(x=>{const quote=marketHomeQuote(x),c=quote.change,trend=Number.isFinite(c)&&c>=0?'up':'down',changeLabel=quote.regular?((c>=0?'+':'')+c.toFixed(2)+'%'):'—';return '<tr onclick="pick('+x.id+')"><td><b class="market-stock-name">'+x.name+'</b><div class="market-stock-meta">'+x.ticker+' · '+x.sector+' / '+(x.industrySubsector||'综合业务')+(companyCorporateLabel(x)?' · '+companyCorporateLabel(x):'')+'</div></td><td class="market-trend-cell"><div class="market-price-cell"><span class="market-spark-slot">'+(sparkline(x)||'<span class="spark-placeholder" aria-hidden="true"></span>')+'</span><b class="market-price '+trend+'">'+fmt(quote.price)+'</b></div></td><td class="market-change"><span class="change-pill '+(quote.regular?trend:'muted')+'">'+changeLabel+'</span></td></tr>'}).join('');
  let rows=[];
  s.stocks.forEach(x=>{
   let a=s.hold[x.id],sh=s.shortHold[x.id],mp=s.marginHold[x.id];
