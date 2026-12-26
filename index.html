@@ -7837,10 +7837,7 @@ $('leverage').onchange=()=>{estimate();investorRenderResearch(s.stocks[chosen])}
   const bankPanel=document.querySelector('[data-page-panel="bank"]');
   if(bankPanel&&bankPanel.classList.contains('active'))bankRender();
  };
- setInterval(tick,2200);+price.toFixed(2)+'。公司成立时间为 '+(event.foundedDate||'未记录')+'。上市后的每日价格、成交量与经营轨迹由模拟引擎生成；该公司没有上市前的公开股票价格。','中性消息');
- pushEvent('公司与证券生命周期','',event.name+'（'+event.ticker+'）完成首次公开上市','模拟日历到达该公司真实 IPO 日期。股票从本次公开上市开始进入可交易池，上市前不生成股价历史。');
- return true;
-}
+ setInterval(tick,2200);
 function applyHistoricalCompanyMilestone(event){
  const state=historicalThemeState();
  if(!Array.isArray(state.seenCompanyMilestones))state.seenCompanyMilestones=[];
