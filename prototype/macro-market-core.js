@@ -127,20 +127,23 @@
       const bps=num(a.spreadBps,10)*stress,half=num(a.price)*bps/20000;
       return {id:a.id,ticker:a.ticker,name:a.name,price:num(a.price),bid:Math.max(.0001,num(a.price)-half),ask:num(a.price)+half,spreadBps:bps,tradable:!!a.tradable,kind:a.kind};
     }
-    function updateVix(indexReturn){
-      const m=macro(),e=econ();
-      if(Number.isFinite(indexReturn)&&Math.abs(indexReturn)>1e-12){
-        m.marketReturns.push(log(1+indexReturn));
-        const max=273*20;if(m.marketReturns.length>max)m.marketReturns.splice(0,m.marketReturns.length-max);
-      }else if(Number.isFinite(indexReturn))m.marketReturns.push(0);
-      const n=m.marketReturns.length;
-      let realized=19;
-      if(n>12){
-        const sample=m.marketReturns.slice(-Math.min(n,273*5));
-        const mean=sample.reduce((a,b)=>a+b,0)/sample.length;
-        const variance=sample.reduce((a,b)=>a+(b-mean)*(b-mean),0)/Math.max(1,sample.length-1);
-        realized=clamp(Math.sqrt(variance)*Math.sqrt(252*273)*100,5,140);
+    function updateVix(indexReturn,isNewDay){
+      const m=macro();
+      if(Number.isFinite(indexReturn)){
+        const sample=log(1+indexReturn);
+        const target=isNewDay?m.overnightReturns:m.intradayReturns;
+        target.push(sample);
+        const max=isNewDay?20:273*5;if(target.length>max)target.splice(0,target.length-max);
       }
+      const intraday=m.intradayReturns.slice(-273*5),gaps=m.overnightReturns.slice(-20);
+      let intradayVariance=0,gapVariance=0;
+      if(intraday.length>12){
+        const mean=intraday.reduce((a,b)=>a+b,0)/intraday.length;
+        intradayVariance=intraday.reduce((a,b)=>a+(b-mean)*(b-mean),0)/Math.max(1,intraday.length-1);
+      }
+      if(gaps.length)gapVariance=gaps.reduce((a,b)=>a+b*b,0)/gaps.length;
+      const annualVariance=intradayVariance*252*273+gapVariance*252;
+      const realized=clamp(Math.sqrt(Math.max(0,annualVariance))*100,5,140);
       m.realizedVol=realized;
       const target=clamp(10+realized*.62+marketStress(),8,90);
       const vix=clamp(num(m.lastVix,19)*.92+target*.08,8,90);
