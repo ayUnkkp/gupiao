@@ -371,7 +371,7 @@ html{scroll-behavior:auto}
           <button class="btn" data-range="year" onclick="setChartRange('year')">一年</button>
           <button class="btn" data-range="all" onclick="setChartRange('all')">历史</button>
         </div>
-        <div class="chart-session-tabs" role="group" aria-label="当日交易时段">
+        <div id="chartSessionControls" class="chart-session-tabs" role="group" aria-label="当日交易时段">
           <button class="btn active" data-chart-session="auto" onclick="setChartSession('auto')">当前时段</button>
           <button class="btn" data-chart-session="premarket" onclick="setChartSession('premarket')">盘前</button>
           <button class="btn" data-chart-session="regular" onclick="setChartSession('regular')">盘中</button>
@@ -2049,6 +2049,8 @@ function renderDetailStats(x,change){
 }
 function updateDetail(){
  const x=s.stocks[chosen],session=marketSessionInfo();
+ const sessionControls=$('chartSessionControls');
+ if(sessionControls)sessionControls.style.display=chartRange==='day'?'flex':'none';
  const extendedReference=session.extended||!session.trading;
  const reference=extendedReference?(Number(x.lastRegularClose)||Number(x.dayOpen)||x.price):(Number(x.dayOpen)||x.price);
  const change=(x.price/Math.max(.01,reference)-1)*100;
