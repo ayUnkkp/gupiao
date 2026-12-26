@@ -2587,8 +2587,8 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
   // Regular trading uses its fixed 273-tick session clock. Extended/overnight
   // tapes are plotted across their own recorded observations, not another
   // session's tick budget (overnight spans multiple sub-sessions).
-  const sessionTicks=chartSessionView==='regular'?273:(chartSessionView==='overnight'?Math.max(1,arr.length-1):(Number(EXTENDED_SESSION_TICKS&&EXTENDED_SESSION_TICKS[chartSessionView])||82));
-  const hasDatePositions=range==='all'&&Array.isArray(axisPositionsOverride)&&axisPositionsOverride.length===arr.length;
+  const sessionTicks=chartSessionView==='regular'?273:(chartSessionView==='overnight'?224:(Number(EXTENDED_SESSION_TICKS&&EXTENDED_SESSION_TICKS[chartSessionView])||82));
+  const hasDatePositions=(range==='all'||range==='day')&&Array.isArray(axisPositionsOverride)&&axisPositionsOverride.length===arr.length;
   const position=hasDatePositions?financeClamp(Number(axisPositionsOverride[i])||0,0,1):(range==='day'?Math.min(1,i/Math.max(1,sessionTicks)):offset+(1-offset)*i/Math.max(1,arr.length-1));
   if(hasDatePositions&&isIPO&&i===0)ipoOffset=position;
   const group=Array.isArray(axisSegmentsOverride)&&axisSegmentsOverride.length===arr.length?Number(axisSegmentsOverride[i])||0:0;
@@ -3006,17 +3006,26 @@ function updateDetail(){
   const statusNames={premarket:'盘前',regular:'盘中',afterhours:'盘后',overnight:'夜盘 / 隔夜'};
   selectedChartSessionLabel=statusNames[selected]||'盘中';
   const anchor=Math.max(.01,Number(x.lastRegularClose)||Number(x.dayOpen)||Number(x.price)||.01);
+  let selectedAxisPositions=null;
   if(selected==='premarket'){
    const tape=(Array.isArray(x.premarketTape)?x.premarketTape:[]).filter(v=>Number(v.day)===Number(s.day));
    chartValues=[anchor,...tape.map(v=>Number(v.price)).filter(v=>Number.isFinite(v)&&v>0)];
+   selectedAxisPositions=[0,...tape.map(v=>financeClamp((Number(v.tick)+1)/82,0,1))].slice(0,chartValues.length);
    chartBase=anchor;
   }else if(selected==='afterhours'){
    const tape=(Array.isArray(x.afterhoursTape)?x.afterhoursTape:[]).filter(v=>Number(v.day)===Number(s.day));
    chartValues=[anchor,...tape.map(v=>Number(v.price)).filter(v=>Number.isFinite(v)&&v>0)];
+   selectedAxisPositions=[0,...tape.map(v=>financeClamp((Number(v.tick)+1)/82,0,1))].slice(0,chartValues.length);
    chartBase=anchor;
   }else if(selected==='overnight'){
    const tape=(Array.isArray(x.overnightTape)?x.overnightTape:[]).filter(v=>Number(v.day)===Number(s.day));
    chartValues=[anchor,...tape.map(v=>Number(v.price)).filter(v=>Number.isFinite(v)&&v>0)];
+   selectedAxisPositions=[0,...tape.map(v=>{
+    const segment=Number(v.segment)||0,phase=v.phase;
+    const base=phase==='midnight'?82:(segment===1?142:0);
+    const length=phase==='midnight'?60:82;
+    return financeClamp((base+Number(v.tick)+1)/224,0,1);
+   })].slice(0,chartValues.length);
    chartBase=anchor;
   }else{
    // Regular-session replay is a frozen tape. Never append x.price here:
@@ -3063,7 +3072,7 @@ function updateDetail(){
  }
  document.querySelectorAll('.chart-range-tabs [data-range]').forEach(el=>el.classList.toggle('active',el.dataset.range===chartRange));
  updateDetailTrade();
- const ipoCapacity=chartRange==='month'?30:chartRange==='year'?252:chartValues.length;$('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange,undefined,sessionSeries,isIndependentIPO(x)?ipoCapacity:chartValues.length,isIndependentIPO(x),chartDateLabels,chartDatePositions,chartDateSegments);
+ const ipoCapacity=chartRange==='month'?30:chartRange==='year'?252:chartValues.length;$('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange,undefined,sessionSeries,isIndependentIPO(x)?ipoCapacity:chartValues.length,isIndependentIPO(x),chartDateLabels,selectedAxisPositions||chartDatePositions,chartDateSegments);
  const volume=$('intradayVolumeChart');
  if(volume){if(chartRange==='day'){const vols=Array.isArray(x.dayVolumeHistory)?x.dayVolumeHistory.slice(-chartValues.length):[],playerVols=Array.isArray(x.dayPlayerVolumeHistory)?x.dayPlayerVolumeHistory.slice(-chartValues.length):[],vwap=Array.isArray(x.dayVwapHistory)?x.dayVwapHistory.slice(-chartValues.length):[];$('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange,vwap,null,chartValues.length,isIndependentIPO(x));volume.style.display='block';volume.innerHTML=intradayVolumeSvg(vols,chartValues,playerVols)}else{volume.style.display='none';volume.innerHTML=''}}
  renderKlineChart(x);renderCommunity(x);renderStockNews(x);
