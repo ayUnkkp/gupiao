@@ -1063,7 +1063,7 @@ if(!Number.isFinite(Number(s.calendarDay)))s.calendarDay=deriveCalendarDayForTra
 {
  const calendarDate=new Date(Date.UTC(2015,0,1)+(Number(s.calendarDay)||0)*86400000);
  const calendarWeekday=calendarDate.getUTCDay();
- // Keep the weekday index aligned with the simulated calendar, including legacy saves.
+ // Rebuild this field even when an old save contains a finite but stale weekday index.
  s.weekdayIndex=calendarWeekday===0||calendarWeekday===6?4:calendarWeekday-1;
 }
 if(!Number.isFinite(Number(s.weekendDay)))s.weekendDay=0;
@@ -7095,8 +7095,21 @@ function tickRegularSession(){
 }
 function tick(){
  updateHistoricalTimeline();
- const phaseBefore=s.sessionPhase||'regular';
- const sessionDate=simulationClock().date;
+ let phaseBefore=s.sessionPhase||'regular';
+ let sessionDate=simulationClock().date;
+ const calendarWeekday=new Date(sessionDate+'T00:00:00Z').getUTCDay();
+ // Recover legacy saves that reached Saturday/Sunday while still in an overnight phase.
+ // Weekend clock uses Friday as its base date, then weekendDay selects Saturday or Sunday.
+ if((calendarWeekday===6||calendarWeekday===0)&&phaseBefore!=='weekend'){
+  const actualDate=new Date(sessionDate+'T00:00:00Z');
+  const baseDate=Date.UTC(2015,0,1);
+  s.calendarDay=Math.max(0,Math.round((actualDate.getTime()-baseDate)/86400000)-1);
+  s.weekdayIndex=4;
+  s.weekendDay=calendarWeekday===6?0:1;
+  setMarketSession('weekend');
+  phaseBefore='weekend';
+  sessionDate=simulationClock().date;
+ }
  if(['premarket','regular','afterhours'].includes(phaseBefore)&&isEquityMarketClosedDate(sessionDate)){
   skipToNextEquitySession(sessionDate);
   save(true);render();return;
