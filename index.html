@@ -1059,8 +1059,13 @@ if(!hasExistingMarketSave){s.calendarDay=0;s.weekdayIndex=3;s.sessionPhase='prem
 if(s.marketModelVersion!==2){s.marketDayPath=null;s.marketDayPathDay=0;s.marketModelVersion=2;}
 if(!['regular','premarket','afterhours','midnight','overnight','weekend'].includes(s.sessionPhase))s.sessionPhase='regular';
 if(!Number.isFinite(Number(s.sessionTicks)))s.sessionTicks=0;
-if(!Number.isFinite(Number(s.weekdayIndex)))s.weekdayIndex=(Math.max(1,Number(s.day)||1)-1)%5;
-if(!Number.isFinite(Number(s.calendarDay)))s.calendarDay=Math.floor((Math.max(1,Number(s.day)||1)-1)/5)*7+((Math.max(1,Number(s.day)||1)-1)%5);
+if(!Number.isFinite(Number(s.calendarDay)))s.calendarDay=deriveCalendarDayForTradingDay(s.day);
+{
+ const calendarDate=new Date(Date.UTC(2015,0,1)+(Number(s.calendarDay)||0)*86400000);
+ const calendarWeekday=calendarDate.getUTCDay();
+ // Keep the weekday index aligned with the simulated calendar, including legacy saves.
+ s.weekdayIndex=calendarWeekday===0||calendarWeekday===6?4:calendarWeekday-1;
+}
 if(!Number.isFinite(Number(s.weekendDay)))s.weekendDay=0;
 if(!Number.isFinite(Number(s.overnightSegment)))s.overnightSegment=0;
 if(!Number.isFinite(Number(s.pendingOvernightIndexLogReturn)))s.pendingOvernightIndexLogReturn=0;
@@ -3278,6 +3283,16 @@ function estimatedClosingBidPrice(x){
 }
 function marketSessionInfo(){
  const phase=s.sessionPhase||'regular';
+ const calendarDate=simulationClock().date;
+ const calendarDay=new Date(calendarDate+'T00:00:00Z').getUTCDay();
+ if(calendarDay===0||calendarDay===6){
+  const name=calendarDay===6?'周六':'周日';
+  return {phase:'weekend',label:name+' · 周末休市（新闻与风险积累）',continuous:false,auction:false,trading:false,extended:false,weekday:name,calendarClosed:true};
+ }
+ if(usEquityMarketHoliday(calendarDate)){
+  const name=['星期日','星期一','星期二','星期三','星期四','星期五','星期六'][calendarDay];
+  return {phase:'holiday',label:calendarDate+' · '+name+' · 交易所节假日休市',continuous:false,auction:false,trading:false,extended:false,weekday:name,calendarClosed:true};
+ }
  const weekdayNames=['周一','周二','周三','周四','周五'];
  const weekday=weekdayNames[Math.max(0,Math.min(4,Number(s.weekdayIndex)||0))];
  const tick=Math.max(0,Math.min(272,Number(s.dayTicks)||0));
@@ -3667,8 +3682,10 @@ function trade(executionPrice,silent){
  const gross=q*fillPrice,f=fee(gross),leverage=Math.max(1,Math.min(10,Number($('leverage').value)||1));
  const availableCash=portfolioSnapshot().availableCash;
  if(s.bankrupt)return fail('账户已破产，交易权限已冻结。');
+ const session=marketSessionInfo();
+ if(!session.trading||session.calendarClosed)return fail('当前处于'+session.label+'，市场休市，无法成交。');
  if((s.marketHaltTicks||0)>0||s.marketResumePending)return fail('全市场熔断或重新开市撮合阶段，暂时无法交易。');
- if(['market','stopMarket','trailingStopMarket'].includes(activeOrderExecutionType)&&!marketSessionInfo().continuous)return fail('集合竞价阶段仅允许限价撮合，市价单暂不可执行。');
+ if(['market','stopMarket','trailingStopMarket'].includes(activeOrderExecutionType)&&!session.continuous)return fail('集合竞价阶段仅允许限价撮合，市价单暂不可执行。');
  if((x.haltTicks||0)>0||x.luldResumePending)return fail('该股票处于动态价格带暂停或重新开市撮合阶段，暂时无法交易。');
  if(!q||q<1||!Number.isFinite(fillPrice)||fillPrice<=0)return fail('请输入有效整股数量和价格。');
  const preTradeResearch=(side==='buy'||side==='short')?investorResearch(x,side,q,leverage):null;
@@ -6745,10 +6762,29 @@ function usEquityMarketHoliday(dateText){
  holidays.add('2025-01-09');
  return weekday!==0&&weekday!==6&&holidays.has(dateText);
 }
+function isEquityMarketClosedDate(dateText){
+ const date=new Date(dateText+'T00:00:00Z');
+ if(!Number.isFinite(date.getTime()))return true;
+ const weekday=date.getUTCDay();
+ return weekday===0||weekday===6||usEquityMarketHoliday(dateText);
+}
+function deriveCalendarDayForTradingDay(dayNumber){
+ const base=Date.UTC(2015,0,1);
+ const target=Math.max(1,Math.floor(Number(dayNumber)||1));
+ const date=new Date(base);
+ // The first simulated session begins at the first open exchange date after the 2015-01-01 anchor.
+ while(isEquityMarketClosedDate(date.toISOString().slice(0,10)))date.setUTCDate(date.getUTCDate()+1);
+ let completed=1;
+ while(completed<target){
+  date.setUTCDate(date.getUTCDate()+1);
+  if(!isEquityMarketClosedDate(date.toISOString().slice(0,10)))completed++;
+ }
+ return Math.max(0,Math.round((date.getTime()-base)/86400000));
+}
 function skipToNextEquitySession(holidayDate){
  const base=Date.UTC(2015,0,1),next=new Date(holidayDate+'T00:00:00Z');
  do{next.setUTCDate(next.getUTCDate()+1);}
- while(next.getUTCDay()===0||next.getUTCDay()===6||usEquityMarketHoliday(next.toISOString().slice(0,10)));
+ while(isEquityMarketClosedDate(next.toISOString().slice(0,10)));
  s.calendarDay=Math.max(0,Math.round((next.getTime()-base)/86400000));
  s.weekdayIndex=(next.getUTCDay()+6)%7;
  s.marketDayPath=null;s.dayTicks=0;
@@ -6758,7 +6794,7 @@ function skipToNextEquitySession(holidayDate){
 
 function beginRegularSession(){
  const sessionDate=simulationClock().date;
- if(usEquityMarketHoliday(sessionDate)){skipToNextEquitySession(sessionDate);return;}
+ if(isEquityMarketClosedDate(sessionDate)){skipToNextEquitySession(sessionDate);return;}
  setMarketSession('regular');s.dayTicks=0;s.indexDayOpen=Math.max(1,Number(s.index)||1);
  s.marketCircuitLevel=0;s.marketResumePending=false;s.marketDayPath=null;prepareMarketDayPath();
  s.stocks.forEach(x=>{
@@ -6855,7 +6891,7 @@ function recordExtendedSessionQuote(x,phase){
  if(x[key].length>90)x[key]=x[key].slice(-90);
 }
 function tickTradableExtendedSession(phase){
- if(phase==='premarket'&&usEquityMarketHoliday(simulationClock().date)){skipToNextEquitySession(simulationClock().date);return;}
+ if(isEquityMarketClosedDate(simulationClock().date)){skipToNextEquitySession(simulationClock().date);return;}
  if((Number(s.marketHaltTicks)||0)>0){
   s.marketHaltTicks=Math.max(0,Number(s.marketHaltTicks)-1);
   if(!s.marketHaltTicks)s.marketResumePending=true;
@@ -7061,7 +7097,7 @@ function tick(){
  updateHistoricalTimeline();
  const phaseBefore=s.sessionPhase||'regular';
  const sessionDate=simulationClock().date;
- if(['premarket','regular','afterhours'].includes(phaseBefore)&&usEquityMarketHoliday(sessionDate)){
+ if(['premarket','regular','afterhours'].includes(phaseBefore)&&isEquityMarketClosedDate(sessionDate)){
   skipToNextEquitySession(sessionDate);
   save(true);render();return;
  }
