@@ -5345,7 +5345,7 @@ function generateFutureIPOCompanyEvents(dayNumber){
  const due=[];
  eligible.forEach(x=>{
   const meta=x.ipoMeta,rule=futureIPOProductRule(x);
-  if(!Number(meta.nextCompanyMilestoneDay)){meta.nextCompanyMilestoneDay=day+Math.floor(futureIPORandomBetween(rule.cadence)*(.55+Math.random()*.45));return;}
+  if(!Number(meta.nextCompanyMilestoneDay)){meta.nextCompanyMilestoneDay=day+Math.floor(futureIPORandomBetween(rule.cadence)*(.35+Math.random()*.40));return;}
   if(day>=Number(meta.nextCompanyMilestoneDay))due.push(x);
  });
  for(let i=due.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[due[i],due[j]]=[due[j],due[i]];}
