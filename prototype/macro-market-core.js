@@ -123,6 +123,7 @@
       const vix=num(macro().instruments.MM_VIX&&macro().instruments.MM_VIX.price,19);
       const fear=clamp((vix-18)/32,0,1.25);
       return {vix,fear,riskAppetiteSignal:-fear,
+        marketIndexDrift:clamp(-fear*.0000035,-.0000044,0),
         volatilityMultiplier:clamp(1+fear*.24,1,1.30),
         spreadMultiplier:clamp(1+fear*.45,1,1.48),
         depthMultiplier:clamp(1-fear*.22,.72,1),
@@ -414,7 +415,7 @@
       fixture.economy.marketConfidence=15;fixture.economy.creditSpread=4.5;fixture.economy.bankStress=75;fixture.economy.supplyChainPressure=85;
       fixture.globalCrisis={active:{severity:.9}};fixture.dayTicks++;a.onMarketTick();
       const risk=a.riskTransmission();
-      const riskFeedbackFinite=Number.isFinite(risk.volatilityMultiplier+risk.spreadMultiplier+risk.depthMultiplier+risk.riskAppetiteSignal)&&risk.volatilityMultiplier>1&&risk.spreadMultiplier>1&&risk.depthMultiplier<1&&risk.riskAppetiteSignal<0;
+      const riskFeedbackFinite=Number.isFinite(risk.volatilityMultiplier+risk.spreadMultiplier+risk.depthMultiplier+risk.riskAppetiteSignal+risk.marketIndexDrift)&&risk.volatilityMultiplier>1&&risk.spreadMultiplier>1&&risk.depthMultiplier<1&&risk.riskAppetiteSignal<0&&risk.marketIndexDrift<0&&risk.marketIndexDrift>=-.0000044;
       const vixBeforeEnergy=risk.vix;fixture.economy.energyPriceIndex=220;fixture.dayTicks++;a.onMarketTick();const energyStressMovesVix=a.riskTransmission().vix>vixBeforeEnergy;
       const forced=a.liquidateToMaintenance();
       const macroLiquidationWorks=forced.length>=2&&!fixture.hold.MM_INDEX&&!fixture.shortHold.MM_VOL_ETP;
