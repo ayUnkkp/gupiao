@@ -2556,21 +2556,24 @@ function sparkline(x){
   const total=Math.max(0,Number(raw[first])||0)+(last>first?Math.max(0,Number(raw[last])||0):0);
   const player=Math.min(total,Math.max(0,Number(mine[first])||0)+(last>first?Math.max(0,Number(mine[last])||0):0));
   const p0=Number(p[first])||0,p1=Number(p[last])||p0;
-  grouped.push({volume:total,player,market:Math.max(0,total-player),up:p1>=p0});
+  grouped.push({volume:total,player,share:total>0?player/total:0,up:p1>=p0});
  }
  const max=Math.max(1,...grouped.map(v=>v.volume)),step=(w-padL-padR)/grouped.length,bw=Math.max(1.6,step*.82),plotH=h-padT-padB;
  const grid='<line x1="'+padL+'" y1="'+(h-padB)+'" x2="'+(w-padR)+'" y2="'+(h-padB)+'" stroke="#dfe4e9" stroke-width="1.2"/>';
  const bars=grouped.map((item,i)=>{
-  const x=padL+i*step+(step-bw)/2,barH=item.volume>0?Math.max(2,Math.sqrt(item.volume/max)*plotH):0,marketH=item.volume>0?barH*(item.market/item.volume):0,playerH=Math.max(0,barH-marketH);
-  const marketY=h-padB-marketH,playerY=h-padB-marketH-playerH,marketColor=item.up?'#d85b68':'#159568';
-  const marketRect=marketH>0?'<rect x="'+x.toFixed(2)+'" y="'+marketY.toFixed(2)+'" width="'+bw.toFixed(2)+'" height="'+marketH.toFixed(2)+'" fill="'+marketColor+'" opacity=".88" rx=".7"/>':'';
-  const playerRect=playerH>0?'<rect x="'+x.toFixed(2)+'" y="'+playerY.toFixed(2)+'" width="'+bw.toFixed(2)+'" height="'+playerH.toFixed(2)+'" fill="#5274c8" opacity=".96" rx=".7"/>':'';
-  const title='<title>其他市场成交 '+Math.round(item.market).toLocaleString('en-US')+' 股；你的成交 '+Math.round(item.player).toLocaleString('en-US')+' 股</title>';
-  return '<g>'+title+marketRect+playerRect+'</g>';
+  if(item.volume<=0)return '';
+  const x=padL+i*step+(step-bw)/2,barH=Math.max(2,Math.sqrt(item.volume/max)*plotH),baseY=h-padB;
+  const marketColor=item.up?'#d85b68':'#159568';
+  // Full column height is total market volume; blue inset marks the player's share of that same column.
+  const totalRect='<rect x="'+x.toFixed(2)+'" y="'+(baseY-barH).toFixed(2)+'" width="'+bw.toFixed(2)+'" height="'+barH.toFixed(2)+'" fill="'+marketColor+'" opacity=".9" rx=".7"/>';
+  const overlayW=Math.max(1,bw*.62),overlayX=x+(bw-overlayW)/2,overlayH=barH*item.share;
+  const playerOverlay=overlayH>0?'<rect x="'+overlayX.toFixed(2)+'" y="'+(baseY-overlayH).toFixed(2)+'" width="'+overlayW.toFixed(2)+'" height="'+overlayH.toFixed(2)+'" fill="#5274c8" opacity=".98" rx=".45"/>':'';
+  const title='<title>本柱总成交 '+Math.round(item.volume).toLocaleString('en-US')+' 股；你的订单占比 '+(item.share*100).toFixed(1)+'%</title>';
+  return '<g>'+title+totalRect+playerOverlay+'</g>';
  }).join('');
- const total=raw.reduce((sum,v)=>sum+Math.max(0,Number(v)||0),0),playerTotal=grouped.reduce((sum,v)=>sum+v.player,0);
+ const total=raw.reduce((sum,v)=>sum+Math.max(0,Number(v)||0),0);
  const compact=n=>n>=1e6?(n/1e6).toFixed(2)+'M':n>=1e3?(n/1e3).toFixed(1)+'K':Math.round(n).toLocaleString('en-US');
- return '<div class="detail-volume-caption">成交量 VOL：<b>'+compact(total)+' 股</b><span>红 / 绿：其他市场成交 · 蓝色：你的成交（'+compact(playerTotal)+' 股）</span></div><svg class="chart-svg detail-volume-svg" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="盘中成交量柱状图；蓝色部分为你的成交">'+grid+bars+'</svg>';
+ return '<div class="detail-volume-caption">成交量 VOL：<b>'+compact(total)+' 股</b><span>蓝色：你的订单占该柱总成交量的比例</span></div><svg class="chart-svg detail-volume-svg" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="盘中总成交量柱状图；蓝色部分表示玩家订单在各柱中的占比">'+grid+bars+'</svg>';
 }
 function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapacity,isIPO,axisLabelsOverride,axisPositionsOverride,axisSegmentsOverride){
  let low,high,labels,ipoOffset=0;
