@@ -1963,7 +1963,10 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
   const capacity=Math.max(arr.length,Number(historyCapacity)||arr.length);
   const offset=isIPO&&range!=='day'&&capacity>arr.length?(capacity-arr.length)/capacity:0;
   ipoOffset=offset;
-  const sessionTicks=chartSessionView==='regular'?273:(chartSessionView==='overnight'?232:(Number(EXTENDED_SESSION_TICKS&&EXTENDED_SESSION_TICKS[chartSessionView])||82));
+  // Regular trading uses its fixed 273-tick session clock. Extended/overnight
+  // tapes are plotted across their own recorded observations, not another
+  // session's tick budget (overnight spans multiple sub-sessions).
+  const sessionTicks=chartSessionView==='regular'?273:(chartSessionView==='overnight'?Math.max(1,arr.length-1):(Number(EXTENDED_SESSION_TICKS&&EXTENDED_SESSION_TICKS[chartSessionView])||82));
   points.push({value,x:range==='day'?Math.min(1,i/Math.max(1,sessionTicks)):offset+(1-offset)*i/Math.max(1,arr.length-1)});
  });
  if(!points.length)points=[{value:Number(dayOpen)||1,x:0}];
@@ -1987,8 +1990,6 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
   }else if(ipoOffset>0){
    labels=range==='month'?[['周期起点',0],['上市日',ipoOffset],['当前',1]]:range==='year'?[['周期起点',0],['上市日',ipoOffset],['当前',1]]:[['周期起点',0],['上市日',ipoOffset],['当前',1]];
   }else{
-   const total=validChartPrices(values).length;
-   const unit=range==='3d'?'交易日':range==='5d'?'交易日':range==='week'?'交易日':range==='month'?'交易日':range==='year'?'交易日':'历史位置';
    labels=range==='3d'?[['第1日',0],['第2日',.5],['当前',1]]
     :range==='5d'?[['第1日',0],['第2日',.25],['第3日',.5],['第4日',.75],['当前',1]]
     :range==='week'?[['第1日',0],['第2日',.25],['第4日',.5],['第6日',.75],['当前',1]]
