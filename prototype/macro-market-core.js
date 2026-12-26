@@ -379,7 +379,7 @@
         ],hold:{},shortHold:{},marginHold:{},trades:[],sectorCapitalRotation:{flows:{'科技':.4,'金融':-.2}}};
       let stockPoolScans=0;fixture.stocks=new Proxy(fixture.stocks,{get(target,key,receiver){if(key==='forEach')stockPoolScans++;return Reflect.get(target,key,receiver);}});
       const a=createAdapter({state:fixture,fee:g=>Math.max(.01,g*.0001),marketSession:()=>({phase:'continuous',trading:true,continuous:true})});
-      a.ensure();const scansAfterFirstEnsure=stockPoolScans;a.ensure();const universeCacheWorks=stockPoolScans===scansAfterFirstEnsure;a.onMarketTick();
+      a.ensure();const scansAfterFirstEnsure=stockPoolScans;a.ensure();const universeCacheWorks=stockPoolScans===scansAfterFirstEnsure;fixture.stocks.push({id:4,sector:'能源',price:30,sharesOutstanding:300000});a.ensure();const newSectorDiscovered=a.instruments().some(x=>x.sector==='能源');a.onMarketTick();
       const initialLongBond=a.quote('MM_UST20').price,initialShortBond=a.quote('MM_TBILL').price;
       const initialBondStable=Math.abs(initialLongBond/100-1)<.001;
       const broad0=a.quote('MM_INDEX').price,tech0=a.instruments().find(x=>x.sector==='科技').price;
@@ -413,7 +413,7 @@
       gapState.day=2;gapState.calendarDay=2;gapState.index*=.95;gapAdapter.onMarketTick();
       const gapVolatilitySeparated=gapState.macroMarket.overnightReturns.length===1&&gapState.macroMarket.intradayReturns.length===1&&gapState.macroMarket.realizedVol<120;
       gapState.marketHaltTicks=2;gapState.dayTicks++;const haltResult=gapAdapter.onMarketTick();const haltSafe=haltResult.skipped==='market-halt';
-      const checks={hostContinuousSessionAccepted:fixture.macroMarket.lastTickKey!==null,universeSyncIsCached:universeCacheWorks,
+      const checks={hostContinuousSessionAccepted:fixture.macroMarket.lastTickKey!==null,universeSyncIsCached:universeCacheWorks,newIPOAddsSectorInstrument:newSectorDiscovered,
         broadIndexFollowsHostIndex:broadLinked,sectorETFTracksHostStocks:sectorLinked,hostStocksAndIndexNotMutated:rootStateUnchanged,
         noInitialLongBondYieldJump:initialBondStable,bondRespondsToPolicyRate:bondRateLinked,usesHostCashAndPositionMaps:ledgerLinked,
         macroPositionsEnterPortfolioTotals:accountLinked,sectorRotationReadOnly:noDoubleCount,riskFeedbackChangesMarketRisk:riskFeedbackFinite,
