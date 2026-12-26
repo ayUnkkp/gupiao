@@ -2509,6 +2509,15 @@ function initStockChart(x){
   if(!Array.isArray(x.history)||!x.history.length)x.history=[start];
   if(!Array.isArray(x.candles)||!x.candles.length)x.candles=[{open:start,high:start,low:start,close:start}];
 }
+function previousRegularCloseReference(x,regularSession){
+ if(!x)return .01;
+ const daily=Array.isArray(x.dailyHistory)?x.dailyHistory.map(Number).filter(v=>Number.isFinite(v)&&v>0):[];
+ const stored=Number(x.previousRegularClose);
+ if(stored>0)return Math.max(.01,stored);
+ if(regularSession)return Math.max(.01,daily[daily.length-1]||Number(x.lastRegularClose)||Number(x.dayOpen)||Number(x.price)||.01);
+ if(daily.length>1)return Math.max(.01,daily[daily.length-2]);
+ return Math.max(.01,Number(x.lastRegularClose)||daily[daily.length-1]||Number(x.dayOpen)||Number(x.price)||.01);
+}
 function marketHomeQuote(x){
  const phase=marketSessionInfo().phase;
  const regular=['opening-auction','continuous','closing-auction'].includes(phase);
@@ -2517,7 +2526,7 @@ function marketHomeQuote(x){
  // Outside regular hours, keep the last official close and its completed-session
  // percentage change visible until the next regular session begins.
  const price=regular?Math.max(.01,Number(x.price)||close):close;
- const reference=Number(x.previousRegularClose)||(daily.length>1?daily[daily.length-2]:daily[daily.length-1])||Number(x.dayOpen)||price;
+ const reference=previousRegularCloseReference(x,regular);
  // Outside regular hours, keep the official last-close quote and its
  // regular-session percentage change, exactly as a conventional watchlist does.
  const change=(price/Math.max(.01,reference)-1)*100;
@@ -3023,17 +3032,16 @@ function updateDetail(){
  if(sessionControls)sessionControls.style.display=chartRange==='day'?'flex':'none';
  const extendedReference=session.extended||!session.trading;
  const lastRegularClose=Math.max(.01,Number(x.lastRegularClose)||Number(x.dayOpen)||Number(x.price)||.01);
- const previousRegularClose=Math.max(.01,Number(x.previousRegularClose)||Number(x.dailyHistory&&x.dailyHistory.length>1?x.dailyHistory[x.dailyHistory.length-2]:lastRegularClose)||lastRegularClose);
  // Outside the regular session, the quote screen is a snapshot of the last
  // completed regular session, matching the homepage. Indicative off-hours
  // prices remain available in the dedicated extended-session chart only.
  const displayPrice=extendedReference?lastRegularClose:Math.max(.01,Number(x.price)||lastRegularClose);
- const reference=extendedReference?previousRegularClose:(Number(x.dayOpen)||displayPrice);
+ const reference=previousRegularCloseReference(x,!extendedReference);
  const change=(displayPrice/Math.max(.01,reference)-1)*100;
  renderDetailStats(extendedReference?Object.assign({},x,{price:displayPrice}):x,change);renderOrderBook(x);renderCompanyFinance(x);
  $('detailName').textContent=x.name;$('detailTicker').textContent=x.ticker+' · '+x.sector+' / '+(x.industrySubsector||'综合业务');
  $('detailPrice').textContent=fmt(displayPrice);$('detailChange').textContent=(change>=0?'+':'')+change.toFixed(2)+'%';$('detailChange').className=change>=0?'green':'red';
- $('detailMeta').textContent=(extendedReference?'相对前一正常交易日收盘 ':'相对当日开盘 ')+(change>=0?'+':'')+change.toFixed(2)+'% · '+session.label;
+ $('detailMeta').textContent='相对前一正常交易日收盘 '+(change>=0?'+':'')+change.toFixed(2)+'% · '+session.label;
  const detailStatus=$('detailStatus');if(detailStatus&&extendedReference)detailStatus.textContent='';
  const ranges={day:{title:'盘中',hint:'盘中逐次报价 · 固定完整交易时段'},'5d':{title:'最近 5 日',hint:'最近 5 个交易日的分时走势'},'3d':{title:'最近 3 天',hint:'按交易日分段'},week:{title:'最近一周',hint:'按交易日分段'},month:{title:'最近一个月',hint:'按真实日期截取 · 历史月线 / 模拟日线'},year:{title:'最近一年',hint:'按真实日期截取 · 历史月线 / 模拟日线'},all:{title:'全部历史',hint:'从可用历史记录开始展示'}};
  let chartValues,chartBase=x.dayOpen||x.price,sessionSeries=null,chartDateLabels=null,chartDatePositions=null,chartDateSegments=null,chartMaSegments=null,selectedChartSessionLabel='盘中';
@@ -3574,7 +3582,7 @@ function captureDailyLeaderboard(closedDay){
  const rows=s.stocks.map(x=>({
   id:x.id,name:x.name,ticker:x.ticker,sector:x.sector,industrySubsector:x.industrySubsector||'综合业务',
   closePrice:Number(x.price)||0,
-  changePct:((Number(x.price)/(Number(x.dayOpen)||Number(x.price)||1))-1)*100
+  changePct:((Number(x.price)/previousRegularCloseReference(x,true))-1)*100
  })).filter(x=>Number.isFinite(x.changePct)&&x.closePrice>0);
  rows.sort((a,b)=>b.changePct-a.changePct);
  s.lastDayLeaderboard={day:closedDay,rows:rows.slice(0,100)};
@@ -6842,6 +6850,8 @@ function beginRegularSession(){
  setMarketSession('regular');s.dayTicks=0;s.indexDayOpen=Math.max(1,Number(s.index)||1);
  s.marketCircuitLevel=0;s.marketResumePending=false;s.marketDayPath=null;prepareMarketDayPath();
  s.stocks.forEach(x=>{
+  const daily=Array.isArray(x.dailyHistory)?x.dailyHistory.map(Number).filter(v=>Number.isFinite(v)&&v>0):[];
+  x.previousRegularClose=Math.max(.01,daily[daily.length-1]||Number(x.lastRegularClose)||Number(x.previousRegularClose)||Number(x.dayOpen)||Number(x.price)||.01);
   const open=Math.max(.01,Number(x.price)||.01);
   x.dayOpen=open;x.dayHistory=[open];x.dayVolumeHistory=[0];x.dayPlayerVolumeHistory=[0];x.dayVwapHistory=[open];
   x.volumeToday=0;x.playerVolumeToday=0;x.marketParticipantVolume=0;
