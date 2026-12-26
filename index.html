@@ -555,7 +555,7 @@ function compactMarketStateForStorage(){
  if(Array.isArray(s.trades)&&s.trades.length>160)s.trades=s.trades.slice(0,160);
  if(Array.isArray(s.orderHistory)&&s.orderHistory.length>100)s.orderHistory=s.orderHistory.slice(0,100);
  if(Array.isArray(s.pendingOrders)&&s.pendingOrders.length>200)s.pendingOrders=s.pendingOrders.slice(-200);
- ['news','marketNews','sectorNews'].forEach(k=>{const limit=k==='sectorNews'?180:360;if(Array.isArray(s[k])&&s[k].length>limit)s[k]=s[k].slice(0,limit)});
+ ['news','marketNews','sectorNews'].forEach(k=>{const limit=k==='sectorNews'?140:144;if(Array.isArray(s[k])&&s[k].length>limit)s[k]=s[k].slice(0,limit)});
 }
 function save(force){
  const now=Date.now(),urgent=force!==false;
@@ -2896,15 +2896,15 @@ function pushEvent(level,kind,title,detail){
   const scope=(kind==='macro'||kind==='black')?'market':'system';
   const clock=simulationClock();
   const item={level,kind,title,detail,time:clock.time,simDate:clock.date,simTime:clock.time,simTimestamp:clock.timestamp,ts:Date.now(),scope};
-  s.news.unshift(item);s.news=s.news.slice(0,300);
-  if(scope==='market'){s.marketNews.unshift(item);s.marketNews=s.marketNews.slice(0,360);}
+  s.news.unshift(item);s.news=s.news.slice(0,120);
+  if(scope==='market'){s.marketNews.unshift(item);s.marketNews=s.marketNews.slice(0,144);}
 }
 function pushSectorNews(sector,level,kind,title,detail,sentiment){
  const clock=simulationClock();
  const item={level,kind:kind||'sector',title,detail,time:clock.time,simDate:clock.date,simTime:clock.time,simTimestamp:clock.timestamp,ts:Date.now(),scope:'sector',sector,sentiment:classifyNewsSentiment(sentiment)};
- s.sectorNews.unshift(item);s.sectorNews=s.sectorNews.slice(0,180);
- s.marketNews.unshift(item);s.marketNews=s.marketNews.slice(0,360);
- s.news.unshift(item);s.news=s.news.slice(0,300);
+ s.sectorNews.unshift(item);s.sectorNews=s.sectorNews.slice(0,140);
+ s.marketNews.unshift(item);s.marketNews=s.marketNews.slice(0,144);
+ s.news.unshift(item);s.news=s.news.slice(0,120);
 }
 const companyIdentityOptions={
  '科技':{products:['企业云平台','开发者工具','数据分析系统','智能办公套件','网络安全服务','AI推理平台'],customers:['中型企业客户','跨国软件团队','云服务运营商','公共机构采购部门'],strengths:['订阅续费','算力效率','企业客户留存','软件交付速度'],risks:['云资源成本','客户预算收紧','产品迭代延期','数据合规审查']},
@@ -5872,6 +5872,7 @@ const HISTORICAL_LEGACY_THEMES={
 const HISTORICAL_MILESTONES=[
 {date:'2015-01-22',title:'欧洲央行宣布扩大资产购买计划',detail:'欧洲央行宣布扩大资产购买计划，计划自2015年3月起每月购买约600亿欧元公共和私人部门证券。该政策旨在压低长期收益率、改善融资条件；模拟市场将体现为利率敏感资产估值支持与银行息差压力并存。',market:.012,sectors:{'金融':-.006,'科技':.004,'建筑':.006},legacy:['qe']},
 {date:'2015-03-09',title:'欧洲央行资产购买计划开始执行',detail:'欧元体系开始执行扩大后的资产购买计划。宽松流动性对债券、银行融资和长期资产估值产生持续影响，但并不意味着实体经济需求立即同步恢复。',market:.008,sectors:{'金融':-.003,'建筑':.004}},
+{date:'2016-12-15',title:'美联储再次加息，联邦基金利率目标区间升至0.50%—0.75%',detail:'美联储将联邦基金利率目标区间上调至0.50%—0.75%，反映美国就业和经济活动改善。此后政策正常化仍将取决于通胀和增长数据。',policyRate:.625,market:-.004,sectors:{'金融':.002,'科技':-.002}},
 {date:'2015-12-17',title:'美联储近十年来首次加息',detail:'美国联邦基金利率目标区间上调至0.25%—0.50%，标志着金融危机后超低利率阶段开始转向正常化。美元融资成本和高估值资产折现率受到关注。',policyRate:.375,market:-.010,sectors:{'金融':.003,'科技':-.004,'建筑':-.004}},
 {date:'2016-06-23',title:'英国脱欧公投结果公布',detail:'英国公投决定退出欧盟。英镑和欧洲资产短期波动，银行、跨境贸易、金融服务和长期投资安排进入多年不确定期。',market:-.025,sectors:{'金融':-.018,'工业':-.006,'交通':-.004},macro:{confidence:-2,credit:.12},legacy:['brexit']},
 {date:'2017-03-29',title:'英国正式启动《里斯本条约》第50条程序',detail:'英国正式通知启动退出欧盟程序，脱欧谈判进入正式阶段。市场影响从短期汇率波动转向贸易规则、金融护照和企业迁址等中长期问题。',market:-.003,sectors:{'金融':-.004,'工业':-.002},legacy:['brexit']},
@@ -6048,7 +6049,7 @@ function renderHistoricalArchive(){
  const cards=months.slice().reverse().map(record=>{
   const events=HISTORICAL_MILESTONES.filter(x=>x.date.slice(0,7)===record.month&&x.date<=currentDate);
   const eventHtml=events.map(x=>'<div class="historical-milestone"><div class="historical-milestone-date">'+x.date+'</div><div class="historical-milestone-title">'+x.title+'</div><div class="historical-milestone-detail">'+x.detail+'</div></div>').join('');
-  return '<article class="historical-month-card"><div class="historical-month-head"><span class="historical-month-date">'+record.month+'</span><span class="historical-cycle-tag">'+record.cycle+'</span></div><div class="historical-month-title">'+record.title+'</div><div class="historical-month-detail">'+record.detail+'</div>'+eventHtml+'</article>';
+  return '<article class="historical-month-card"><div class="historical-month-head"><span class="historical-month-date">'+record.month+'</span><span class="historical-cycle-tag">'+record.cycle+' · 月度背景</span></div><div class="historical-month-title">'+record.title+'</div><div class="historical-month-detail">'+record.detail+'</div>'+eventHtml+'</article>';
  }).join('');
  list.innerHTML=cards||'<div class="muted small">该年份尚未进入模拟时间，历史事件不会提前显示。</div>';
 }
