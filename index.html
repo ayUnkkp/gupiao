@@ -1958,18 +1958,45 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
  let low,high,labels,ipoOffset=0;
  let points=[];
  const multi=['3d','5d','week','month','year','all'].includes(range)&&Array.isArray(sessionSeries)&&sessionSeries.length>0;
- if(multi){const n=sessionSeries.length;sessionSeries.forEach((session,si)=>{const vals=validChartPrices(session.values);vals.forEach((value,i)=>{const progress=session.current?Math.min(1,i/273):(session.closeOnly&&vals.length===1?.985:i/Math.max(1,vals.length-1));points.push({value,x:(si+progress)/n,session:si,closeOnly:!!session.closeOnly})})})}
+ if(multi){const n=sessionSeries.length;sessionSeries.forEach((session,si)=>{const vals=validChartPrices(session.values);vals.forEach((value,i)=>{const progress=session.current?Math.min(1,i/273):(session.closeOnly&&vals.length===1?.985:i/Math.max(1,vals.length-1));points.push({value,x:(si+progress)/n,session:si,day:Number(session.day)||si+1,closeOnly:!!session.closeOnly})})})}
  else validChartPrices(values).forEach((value,i,arr)=>{
   const capacity=Math.max(arr.length,Number(historyCapacity)||arr.length);
   const offset=isIPO&&range!=='day'&&capacity>arr.length?(capacity-arr.length)/capacity:0;
   ipoOffset=offset;
-  const daySlots=chartSessionView==='regular'?273:(chartSessionView==='overnight'?232:82);points.push({value,x:range==='day'?Math.min(1,i/daySlots):offset+(1-offset)*i/Math.max(1,arr.length-1)});
+  const sessionTicks=chartSessionView==='regular'?273:(chartSessionView==='overnight'?232:(Number(EXTENDED_SESSION_TICKS&&EXTENDED_SESSION_TICKS[chartSessionView])||82));
+  points.push({value,x:range==='day'?Math.min(1,i/Math.max(1,sessionTicks)):offset+(1-offset)*i/Math.max(1,arr.length-1)});
  });
  if(!points.length)points=[{value:Number(dayOpen)||1,x:0}];
  const a=points.map(p=>p.value),w=780,h=620,padL=62,padR=12,padT=28,padB=68;
 
- if(range==='day'){const mn=Math.min(...a),mx=Math.max(...a),raw=mx-mn,pad=Math.max(raw*.16,dayOpen*.0015);low=Math.min(mn-pad,dayOpen-dayOpen*.0008);high=Math.max(mx+pad,dayOpen+dayOpen*.0008);const phaseLabels=chartSession==='premarket'?[['04:00',0],['05:20',.25],['06:45',.5],['08:05',.75],['09:25',1]]:chartSession==='afterhours'?[['16:00',0],['17:00',.25],['18:00',.5],['19:00',.75],['20:00',1]]:chartSession==='overnight'?[['20:00',0],['22:00',.25],['00:00',.5],['02:00',.75],['04:00',1]]:[['09:30',0],['10:30',.25],['12:00',.5],['14:00',.75],['16:00',1]];labels=phaseLabels}
- else{const mn=Math.min(...a),mx=Math.max(...a),span=mx-mn||Math.max(1,mx*.02);low=mn-span*.12;high=mx+span*.12;labels=ipoOffset>0?(range==='month'?[['30个交易日前',0],['上市日',ipoOffset],['当前',1]]:range==='year'?[['252个交易日前',0],['上市日',ipoOffset],['当前',1]]:[['周期起点',0],['上市日',ipoOffset],['当前',1]]):range==='3d'?[['3日前',0],['2日前',.333],['昨日',.667],['当前',1]]:range==='5d'?[['5日前',0],['4日前',.25],['3日前',.5],['2日前',.75],['当前',1]]:range==='week'?[['7日前',0],['5日前',.286],['3日前',.571],['昨日',.857],['当前',1]]:range==='month'?[['约30日前',0],['3周前',.25],['2周前',.5],['1周前',.75],['当前',1]]:range==='year'?[['约1年前',0],['9个月前',.25],['6个月前',.5],['3个月前',.75],['当前',1]]:[['历史起点',0],['较早',.25],['中段',.5],['近期',.75],['当前',1]]}
+ if(range==='day'){const mn=Math.min(...a),mx=Math.max(...a),raw=mx-mn,pad=Math.max(raw*.16,dayOpen*.0015);low=Math.min(mn-pad,dayOpen-dayOpen*.0008);high=Math.max(mx+pad,dayOpen+dayOpen*.0008);
+  const phase=chartSessionView;
+  const phaseLabels=phase==='premarket'?[['04:00',0],['05:23',.25],['06:45',.5],['08:08',.75],['09:30',1]]
+   :phase==='afterhours'?[['16:00',0],['17:00',.25],['18:00',.5],['19:00',.75],['20:00',1]]
+   :phase==='overnight'?[['20:00',0],['22:00',.25],['00:00',.5],['02:00',.75],['04:00',1]]
+   :[['09:30',0],['11:08',.25],['12:45',.5],['14:23',.75],['16:00',1]];
+  labels=phaseLabels
+ }else{const mn=Math.min(...a),mx=Math.max(...a),span=mx-mn||Math.max(1,mx*.02);low=mn-span*.12;high=mx+span*.12;
+  if(multi&&sessionSeries.length){
+   const n=sessionSeries.length,used=new Set();
+   labels=[0,.25,.5,.75,1].map((fraction,idx)=>{
+    const si=Math.min(n-1,Math.round(fraction*(n-1))),session=sessionSeries[si],day=Number(session.day)||si+1;
+    const label=idx===4?'当前':('第'+day+'交易日');
+    return [label,fraction];
+   }).filter(([label])=>{if(used.has(label))return false;used.add(label);return true});
+  }else if(ipoOffset>0){
+   labels=range==='month'?[['周期起点',0],['上市日',ipoOffset],['当前',1]]:range==='year'?[['周期起点',0],['上市日',ipoOffset],['当前',1]]:[['周期起点',0],['上市日',ipoOffset],['当前',1]];
+  }else{
+   const total=validChartPrices(values).length;
+   const unit=range==='3d'?'交易日':range==='5d'?'交易日':range==='week'?'交易日':range==='month'?'交易日':range==='year'?'交易日':'历史位置';
+   labels=range==='3d'?[['第1日',0],['第2日',.5],['当前',1]]
+    :range==='5d'?[['第1日',0],['第2日',.25],['第3日',.5],['第4日',.75],['当前',1]]
+    :range==='week'?[['第1日',0],['第2日',.25],['第4日',.5],['第6日',.75],['当前',1]]
+    :range==='month'?[['月初',0],['第1周',.25],['第2周',.5],['第3周',.75],['当前',1]]
+    :range==='year'?[['年初',0],['第1季度',.25],['第2季度',.5],['第3季度',.75],['当前',1]]
+    :[['历史起点',0],['较早',.25],['中段',.5],['近期',.75],['当前',1]];
+  }
+ }
  const span=high-low||1,x=t=>padL+t*(w-padL-padR),y=v=>h-padB-Math.max(0,Math.min(1,(v-low)/span))*(h-padT-padB),xAt=i=>x(points[i].x);
  const grid=[0,1,2,3,4].map(i=>{const gy=padT+i*(h-padT-padB)/4,val=high-i*span/4;return '<line x1="'+padL+'" y1="'+gy+'" x2="'+(w-padR)+'" y2="'+gy+'" stroke="#e8edf1" stroke-width="1.1"/><text x="2" y="'+(gy+4)+'" class="chart-axis detail-chart-axis">'+fmt(val)+'</text>'}).join('');
  const ticks=labels.map(([t,v])=>'<text x="'+x(v)+'" y="'+(h-20)+'" text-anchor="middle" class="chart-axis detail-chart-axis">'+t+'</text>').join('');
