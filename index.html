@@ -514,7 +514,15 @@ const companyRiskProfiles={
  '交通':{beta:1.05,vol:.24,turnover:.014}
 };
 
-const hasExistingMarketSave=!!localStorage.marketSim;
+// One-time global reset for the 2015 historical replay launch. Every browser applies this migration once.
+const MARKET_SIM_RESET_VERSION=3;
+const marketSimResetVersion=Number(localStorage.getItem('marketSimResetVersion')||0);
+const forceFreshMarketStart=marketSimResetVersion<MARKET_SIM_RESET_VERSION;
+if(forceFreshMarketStart){
+ localStorage.removeItem('marketSim');
+ localStorage.setItem('marketSimResetVersion',String(MARKET_SIM_RESET_VERSION));
+}
+const hasExistingMarketSave=!forceFreshMarketStart&&!!localStorage.marketSim;
 let s=JSON.parse(localStorage.marketSim||'null')||{cash:100000,stocks:seed.map((x,i)=>({id:i,name:x[0],ticker:x[1],sector:x[2],price:x[3],prev:x[3],history:[x[3]]})),hold:{},trades:[],news:[],index:1000,day:1};
 if(!hasExistingMarketSave){s.calendarDay=0;s.weekdayIndex=3;s.sessionPhase='premarket';s.sessionTicks=0;s.overnightSegment=0;s.weekendDay=0;}
 if(s.marketModelVersion!==2){s.marketDayPath=null;s.marketDayPathDay=0;s.marketModelVersion=2;}
