@@ -152,7 +152,11 @@ function render(){
  ['市场指数',fmt(d.marketIndex),signed(d.marketIndexChange),''],
  ['政策利率',d.policyRate.toFixed(2)+'%','无风险利率锚',''],
  ['通胀率',d.inflation.toFixed(2)+'%','目标 '+d.targetInflation.toFixed(1)+'%',''],
- ['模拟波动率',d.vix.toFixed(1),d.vix>25?'风险偏高':'市场风险水平',d.vix>25?'down':'']
+ ['模拟波动率',d.vix.toFixed(1),d.vix>25?'风险偏高':'市场风险水平',d.vix>25?'down':''],
+ ['GDP 增速',d.gdpGrowth.toFixed(2)+'%','模拟宏观增长',d.gdpGrowth<0?'down':''],
+ ['失业率',d.unemployment.toFixed(2)+'%','劳动力市场',d.unemployment>7?'down':''],
+ ['信用利差',d.creditSpread.toFixed(2)+'%','企业融资风险',d.creditSpread>2?'down':''],
+ ['银行压力',d.bankStress.toFixed(1)+'/100','金融稳定压力',d.bankStress>35?'down':'']
  ].map(x=>'<div class="card metric"><label>'+x[0]+'</label><div class="value">'+x[1]+'</div><div class="delta '+x[3]+'">'+x[2]+'</div></div>').join('');
  $('assetRows').innerHTML=assets.map(a=>'<tr data-asset="'+a.id+'"><td><span class="asset">'+a.name+'</span><span class="ticker">'+a.ticker+'</span></td><td>'+fmt(a.price)+'</td><td class="'+(a.change>=0?'up':'down')+'">'+signed(a.change)+'</td><td><span class="pill">'+a.kind+(a.tradable?'':' · 观察')+'</span></td></tr>').join('');
  $('tradeAsset').innerHTML=assets.filter(a=>a.tradable).map(a=>'<option value="'+a.id+'">'+a.ticker+' · '+a.name+'</option>').join('');
