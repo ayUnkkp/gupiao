@@ -7599,7 +7599,7 @@ function listDeferredNewMarketCompany(row,eventDate){
  x.posts=createStarterPosts(x);
  // Earlier milestones remain in the company's news archive but do not produce pre-listing stock prices.
  if(Array.isArray(HISTORICAL_COMPANY_MILESTONES)){
-  HISTORICAL_COMPANY_MILESTONES.filter(event=>event.ticker===ticker&&event.date<currentDate).forEach(event=>{
+  getShiftedHistoricalCompanyMilestones().filter(event=>event.ticker===ticker&&event.date<currentDate).forEach(event=>{
    const stamp=Date.parse(event.date+'T09:30:00Z');
    x.news.push({level:event.eventType||'历史档案',kind:'historical-company',title:event.title,detail:event.detail,
     sentiment:'中性消息',time:'09:30',simDate:event.date,simTime:'09:30',simTimestamp:stamp,ts:stamp,
@@ -7626,6 +7626,32 @@ function historicalCoverageSchedule(){
  });
 }
 const HISTORICAL_MARKET_EXPANSION_EVENTS=historicalCoverageSchedule();
+
+// Shift each deferred company's complete recorded milestone timeline so its
+// earliest available company event lands on its scheduled market-entry date.
+// All later milestones retain their original spacing and order.
+const DEFERRED_COMPANY_EVENT_SHIFT_DAYS=(()=>{
+ const firstEventByTicker=new Map();
+ HISTORICAL_COMPANY_MILESTONES.forEach(event=>{
+  const prior=firstEventByTicker.get(event.ticker);
+  if(!prior||event.date<prior)firstEventByTicker.set(event.ticker,event.date);
+ });
+ const shifts={};
+ HISTORICAL_MARKET_EXPANSION_EVENTS.forEach(item=>{
+  const ticker=item.row&&item.row[1],first=firstEventByTicker.get(ticker);
+  if(!ticker||!first)return;
+  shifts[ticker]=Math.round((Date.parse(item.date+'T00:00:00Z')-Date.parse(first+'T00:00:00Z'))/86400000);
+ });
+ return shifts;
+})();
+function getShiftedHistoricalCompanyMilestones(){
+ return HISTORICAL_COMPANY_MILESTONES.map(event=>{
+  const shift=Number(DEFERRED_COMPANY_EVENT_SHIFT_DAYS[event.ticker])||0;
+  if(!shift)return event;
+  const shifted=new Date(Date.parse(event.date+'T00:00:00Z')+shift*86400000).toISOString().slice(0,10);
+  return Object.assign({},event,{date:shifted,originalDate:event.date,delayedTimeline:true});
+ });
+}
 function listHistoricalCoverageCompany(row,eventDate){
  if(!row||!row[1]||s.stocks.some(x=>x.ticker===row[1]||normalizeStockIdentity(x.name)===normalizeStockIdentity(row[0])))return false;
  if(s.stocks.length>=220)return false;
@@ -7655,7 +7681,7 @@ function listHistoricalCoverageCompany(row,eventDate){
  x.posts=createStarterPosts(x);
  // Earlier company milestones are shown as archived news only; they are not replayed as new price shocks.
  if(Array.isArray(HISTORICAL_COMPANY_MILESTONES)){
-  HISTORICAL_COMPANY_MILESTONES.filter(event=>event.ticker===ticker&&event.date<eventDate).forEach(event=>{
+  getShiftedHistoricalCompanyMilestones().filter(event=>event.ticker===ticker&&event.date<eventDate).forEach(event=>{
    const stamp=Date.parse(event.date+'T09:30:00Z');
    x.news.push({level:event.eventType||'历史档案',kind:'historical-company',title:event.title,detail:event.detail,sentiment:'中性消息',time:'09:30',simDate:event.date,simTime:'09:30',simTimestamp:stamp,ts:stamp,scope:'company',companyId:x.id,companyName:x.name,ticker:x.ticker,sector:x.sector});
   });
@@ -7698,10 +7724,11 @@ function updateHistoricalTimeline(){
   });
   HISTORICAL_IPO_EVENTS.forEach(event=>{if(event.date===date)listHistoricalIPOCompany(event)});
   HISTORICAL_MILESTONES.forEach(event=>{if(event.date===date)applyHistoricalMilestone(event)});
-  HISTORICAL_COMPANY_MILESTONES.forEach(event=>{if(event.date===date)applyHistoricalCompanyMilestone(event)});
  }else if(date>='2027-01-01'){
   updateFutureSimulationScenario(month);
  }
+ // Deferred company milestones follow their shifted timeline, including dates after 2026.
+ getShiftedHistoricalCompanyMilestones().forEach(event=>{if(event.date===date)applyHistoricalCompanyMilestone(event)});
 }
 const FUTURE_SECTOR_CYCLE_TEMPLATES=[
  {id:'ai_infrastructure',name:'AI基础设施与算力投资',detail:'数据中心、加速芯片、网络设备和供电系统的资本开支正在扩张；订单增长与估值集中度、投资回报率风险并存。',duration:[8,18],sectors:{'半导体':.012,'科技':.008,'能源':.004,'工业':.003}},
