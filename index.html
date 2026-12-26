@@ -2430,19 +2430,14 @@ function initStockChart(x){
 function marketHomeQuote(x){
  const phase=marketSessionInfo().phase;
  const regular=['opening-auction','continuous','closing-auction'].includes(phase);
- const extended=phase==='premarket'||phase==='afterhours';
- const closed=['midnight','overnight','weekend'].includes(phase);
  const daily=Array.isArray(x.dailyHistory)?x.dailyHistory.map(Number).filter(v=>Number.isFinite(v)&&v>0):[];
- const frozen=typeof isCompanyPriceFrozen==='function'&&isCompanyPriceFrozen(x);
  const close=Math.max(.01,Number(x.lastRegularClose)||daily[daily.length-1]||Number(x.dayOpen)||Number(x.price)||.01);
- const tape=closed&&Array.isArray(x.overnightTape)?x.overnightTape:[];
- const overnightQuote=tape.length?Number(tape[tape.length-1].price):NaN;
- // Extended-hours quotes move live; overnight quotes are indicative and do not rewrite the regular-session close.
- const livePrice=regular||extended?Number(x.price):closed&&Number.isFinite(overnightQuote)&&overnightQuote>0?overnightQuote:close;
- const price=frozen?Math.max(.01,Number(x.price)||close):Math.max(.01,livePrice||close);
- const reference=Number(x.lastRegularClose)||daily[daily.length-1]||Number(x.previousRegularClose)||Number(x.dayOpen)||price;
- const change=(price/Math.max(.01,reference)-1)*100;
- return {price,reference,change,regular,phase,indicative:extended||closed};
+ // The homepage is a regular-session board: outside the regular session it shows
+ // the last official close and suppresses percentage moves. Extended quotes live in the detail view.
+ const price=regular?Math.max(.01,Number(x.price)||close):close;
+ const reference=Number(x.previousRegularClose)||(daily.length>1?daily[daily.length-2]:daily[daily.length-1])||Number(x.dayOpen)||price;
+ const change=regular?(price/Math.max(.01,reference)-1)*100:NaN;
+ return {price,reference,change,regular,phase,indicative:!regular};
 }
 function sparkline(x){
  const quote=marketHomeQuote(x),phase=quote.phase,day=Math.max(1,Number(s.day)||1);
@@ -2935,15 +2930,15 @@ function updateDetail(){
   selectedChartSessionLabel=statusNames[selected]||'盘中';
   const anchor=Math.max(.01,Number(x.lastRegularClose)||Number(x.dayOpen)||Number(x.price)||.01);
   if(selected==='premarket'){
-   const tape=Array.isArray(x.premarketTape)?x.premarketTape:[];
+   const tape=(Array.isArray(x.premarketTape)?x.premarketTape:[]).filter(v=>Number(v.day)===Number(s.day));
    chartValues=[anchor,...tape.map(v=>Number(v.price)).filter(v=>Number.isFinite(v)&&v>0)];
    chartBase=anchor;
   }else if(selected==='afterhours'){
-   const tape=Array.isArray(x.afterhoursTape)?x.afterhoursTape:[];
+   const tape=(Array.isArray(x.afterhoursTape)?x.afterhoursTape:[]).filter(v=>Number(v.day)===Number(s.day));
    chartValues=[anchor,...tape.map(v=>Number(v.price)).filter(v=>Number.isFinite(v)&&v>0)];
    chartBase=anchor;
   }else if(selected==='overnight'){
-   const tape=Array.isArray(x.overnightTape)?x.overnightTape:[];
+   const tape=(Array.isArray(x.overnightTape)?x.overnightTape:[]).filter(v=>Number(v.day)===Number(s.day));
    chartValues=[anchor,...tape.map(v=>Number(v.price)).filter(v=>Number.isFinite(v)&&v>0)];
    chartBase=anchor;
   }else{
@@ -3405,7 +3400,7 @@ function render(){
  const simClock=simulationClock();
  $('clock').textContent=simClock.label+' · 模拟第 '+s.day+' 个交易日 · '+session.label+sessionProgress+' · 每 2.2 秒刷新'+regimeLabel+((s.marketHaltTicks||0)>0?' · 全市场暂停 '+s.marketHaltTicks+' 次刷新':'')+(s.bankrupt?' · 账户破产 / 交易冻结':'');
  renderIndustryDirectory();
- $('stocks').innerHTML=s.stocks.filter(x=>(x.name+x.ticker+x.sector+(x.industrySubsector||'')).toLowerCase().includes($('search').value.toLowerCase())).map(x=>{const quote=marketHomeQuote(x),c=quote.change,trend=c>=0?'up':'down';return '<tr onclick="pick('+x.id+')"><td><b class="market-stock-name">'+x.name+'</b><div class="market-stock-meta">'+x.ticker+' · '+x.sector+' / '+(x.industrySubsector||'综合业务')+(companyCorporateLabel(x)?' · '+companyCorporateLabel(x):'')+'</div></td><td><div class="market-price-cell">'+sparkline(x)+'<b class="market-price '+trend+'">'+fmt(quote.price)+'</b></div></td><td class="market-change"><span class="change-pill '+trend+'">'+(c>=0?'+':'')+c.toFixed(2)+'%</span></td></tr>'}).join('');
+ $('stocks').innerHTML=s.stocks.filter(x=>(x.name+x.ticker+x.sector+(x.industrySubsector||'')).toLowerCase().includes($('search').value.toLowerCase())).map(x=>{const quote=marketHomeQuote(x),c=quote.change,trend=Number.isFinite(c)&&c>=0?'up':'down',changeLabel=quote.regular?((c>=0?'+':'')+c.toFixed(2)+'%'):'—';return '<tr onclick="pick('+x.id+')"><td><b class="market-stock-name">'+x.name+'</b><div class="market-stock-meta">'+x.ticker+' · '+x.sector+' / '+(x.industrySubsector||'综合业务')+(companyCorporateLabel(x)?' · '+companyCorporateLabel(x):'')+'</div></td><td><div class="market-price-cell">'+sparkline(x)+'<b class="market-price '+trend+'">'+fmt(quote.price)+'</b></div></td><td class="market-change"><span class="change-pill '+(quote.regular?trend:'muted')+'">'+changeLabel+'</span></td></tr>'}).join('');
  let rows=[];
  s.stocks.forEach(x=>{
   let a=s.hold[x.id],sh=s.shortHold[x.id],mp=s.marginHold[x.id];
