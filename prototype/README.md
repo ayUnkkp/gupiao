@@ -21,7 +21,7 @@
 - `s.cash`、`s.hold`、`s.shortHold`、`s.marginHold`、`s.trades`：统一账户、持仓、杠杆/空头及交易记录。
 - `simulationClock()` 和 `marketSessionInfo()`：主站自己的时间和交易阶段。
 
-核心适配器通过 `MacroMarketCore.createAdapter({state:s, fee, clock:simulationClock, marketSession:marketSessionInfo})` 使用这些字段；宏观资产状态只保存在 `s.macroMarket` 命名空间，不复制第二份宏观经济状态或玩家现金。
+核心适配器通过 `MacroMarketCore.createAdapter({state:s, fee, clock:simulationClock, marketSession:marketSessionInfo, isPriceFrozen:isCompanyPriceFrozen})` 使用这些字段；宏观资产状态只保存在 `s.macroMarket` 命名空间，不复制第二份宏观经济状态或玩家现金。
 
 ## 当前联动链
 
@@ -40,7 +40,7 @@
 - `onMarketTick()` 有模拟日期/交易日/tick 幂等键。
 - `onMarketClose(day)` 按交易日幂等。
 - 波动率将盘中 5 分钟级回报与隔夜 gap 分开采样。
-- 盘前/盘后继续跟随主站指数与个股更新报价，隔夜/周末休市不伪造价格变动；即时交易只允许连续交易阶段，保证金处置可在主站可交易阶段执行。
+- 盘前/盘后继续跟随主站指数与个股更新报价；隔夜、周末、交易所假日和熔断休市不伪造价格变动；即时交易只允许连续交易阶段，保证金处置遵循主站可交易阶段。
 
 ## 自测
 
@@ -48,7 +48,8 @@
 
 ## 尚未接入 / 尚不能宣称
 
-- 根目录正式 `index.html` 尚未修改；主站不会显示新资产 UI。
+- 根目录正式 `index.html` 尚未修改；主站不会显示新资产 UI。自动补丁器已对最新主分支进行 dry-run（main 最新提交 `3b8d3ef5d8a97d8e025a3385b067a8b4c83134a0`），锚点全部唯一、内联脚本语法通过、重复应用会被拒绝。
+- 现有旧存档没有历史 `s.index` 收盘序列，因此不能凭空回填 ETF 从 2015 年开始的真实历史走势；旧存档从接入日建立新资产历史。全新从 2015 年开始的模拟则会从第一天逐日累积这些资产历史。
 - 本地 demo 仍是独立演示经济状态，不是主站的历史回放。
 - 当前不是交易所级订单簿 / ETF 申赎模型，也不是真实 VIX 期货或期权。
 - 主站接线之后还必须做浏览器级账户、订单、强平、持久化、历史回放、盘前/盘后/周末和市场熔断回归测试。自测通过不等于主站合并后零 bug。
