@@ -5909,6 +5909,7 @@ const HISTORICAL_MILESTONES=[
 {date:'2026-09-17',title:'美联储将利率目标区间上调至3.75%—4.00%',detail:'美联储上调政策利率，反映通胀与金融条件风险重新进入政策权衡。市场重新评估高能源成本、AI资本开支和长期债券收益率的影响。',policyRate:3.875,market:-.012,sectors:{'金融':.003,'科技':-.006,'建筑':-.006,'工业':-.003},macro:{credit:.10}},
 {date:'2026-12-10',title:'美联储再次加息，利率目标区间升至4.00%—4.25%',detail:'美联储将联邦基金利率目标区间提高至4.00%—4.25%。能源价格压力、公共债务和AI投资回报的不确定性使2027年增长与通胀前景更加复杂。',policyRate:4.125,market:-.014,sectors:{'金融':.004,'科技':-.008,'半导体':-.006,'建筑':-.007,'工业':-.003},macro:{credit:.12,confidence:-2}}
 ];
+HISTORICAL_MILESTONES.sort((a,b)=>a.date.localeCompare(b.date));
 const HISTORICAL_MONTH_RECORDS=Object.keys(HISTORICAL_MONTHLY_NOTES).sort().flatMap(year=>{
  return HISTORICAL_MONTHLY_NOTES[year].map((item,index)=>{
   const month=year+'-'+String(index+1).padStart(2,'0'),parts=item.split('|'),profile=HISTORICAL_YEAR_PROFILES[Number(year)];
@@ -6007,6 +6008,16 @@ function applyHistoricalMilestone(event){
 }
 function updateHistoricalTimeline(){
  const clock=simulationClock(),date=clock.date,month=date.slice(0,7),state=historicalThemeState();
+ // Existing saves may already be partway through the historical period. Align the
+ // starting policy-rate proxy to the last known Fed milestone without replaying past shocks.
+ if(!state.bootstrapDone){
+  state.bootstrapDone=true;
+  if(date>='2015-01-01'&&date<='2026-12-31'){
+   const pastPolicy=HISTORICAL_MILESTONES.filter(x=>Number.isFinite(Number(x.policyRate))&&x.date<=date).slice(-1)[0];
+   if(pastPolicy){s.economy.policyRate=Number(pastPolicy.policyRate);s.economy.lastPolicyChangeDay=Number(s.day)||1;s.economy.historicalStartRateApplied=true;}
+   else if(month==='2015-01'){s.economy.policyRate=.125;s.economy.lastPolicyChangeDay=Number(s.day)||1;s.economy.historicalStartRateApplied=true;}
+  }
+ }
  if(state.lastMonth!==month){
   if(date>='2015-01-01'&&date<='2026-12-31')applyHistoricalMonthlyBackdrop(month);
   else{
