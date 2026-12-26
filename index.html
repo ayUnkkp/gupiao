@@ -4653,6 +4653,7 @@ function ensureSectorAttentionSystem(){
   state.momentum=financeClamp(Number(state.momentum)||0,-20,30);
   if(!Array.isArray(state.followUps))state.followUps=[];
   if(!Array.isArray(state.recentHeadlines))state.recentHeadlines=[];
+  state.effectKey=state.effectKey||'';
   state.phase=state.phase||'平静';
   state.driver=state.driver||'';
   state.lastNewsDay=Number(state.lastNewsDay)||0;
@@ -4688,7 +4689,9 @@ function chooseSectorScenario(sector){
  if(!choices.length)return null;
  const state=s.sectorAttention[sector];
  const related=state&&state.driver?choices.filter(e=>e[2]===state.driver):[];
- const pool=state&&state.heat>=28&&related.length>1&&Math.random()<.58?related:choices;
+ const familyRelated=state&&state.effectKey?choices.filter(e=>sectorEffectFamily(inferSectorEffectKey(e))===sectorEffectFamily(state.effectKey)):[];
+ const thematic=related.length>1?related:familyRelated;
+ const pool=state&&state.heat>=28&&thematic.length>1&&Math.random()<.58?thematic:choices;
  return pool[Math.floor(Math.random()*pool.length)];
 }
 function inferSectorEffectKey(event){
@@ -4702,6 +4705,16 @@ function inferSectorEffectKey(event){
  if(/融资|贷款|账期|回款/.test(title))return 'credit_tight';
  if(/监管|医保|合规|审查/.test(title))return 'regulatory_cost';
  return 'demand_mixed';
+}
+function sectorEffectFamily(key){
+ if(/^demand_/.test(key)||key==='innovation')return 'demand';
+ if(/^cost_/.test(key)||key==='pricing_pressure')return 'cost';
+ if(/^inventory_/.test(key))return 'inventory';
+ if(key==='capex_orders')return 'capacity';
+ if(key==='credit_tight')return 'credit';
+ if(key==='regulatory_cost'||key==='policy_support')return 'policy';
+ if(key==='capacity_disruption')return 'supply';
+ return key||'other';
 }
 const genericSectorImpactProfiles={
  demand_up:{price:.008,demand:.020,growth:.0010},
@@ -4805,6 +4818,10 @@ function scheduleSectorFollowUps(sector,event){
  if(!state||state.followUps.length>=4||Math.random()>.68)return;
  const group=event[2]||'';
  let candidates=choices.map((e,index)=>({e,index})).filter(v=>v.e!==event&&v.e[0]!==event[0]&&group&&v.e[2]===group);
+ if(!candidates.length){
+  const family=sectorEffectFamily(inferSectorEffectKey(event));
+  candidates=choices.map((e,index)=>({e,index})).filter(v=>v.e!==event&&v.e[0]!==event[0]&&sectorEffectFamily(inferSectorEffectKey(v.e))===family);
+ }
  if(!candidates.length)return;
  const count=state.heat>=58&&Math.random()<.20?2:1;
  for(let i=0;i<count&&candidates.length&&state.followUps.length<4;i++){
@@ -4825,6 +4842,7 @@ function publishSectorNewsEvent(sector,event,options){
  state.momentum=financeClamp(state.momentum+(opts.followUp?2.2:5.5),-20,30);
  state.lastNewsDay=day;
  state.driver=event[2]||effectKey;
+ state.effectKey=effectKey;
  state.startedDay=state.startedDay||day;
  state.phase=sectorAttentionPhase(state,day);
  state.recentHeadlines.unshift(event[0]);state.recentHeadlines=state.recentHeadlines.slice(0,12);
