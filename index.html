@@ -5855,6 +5855,37 @@ const HISTORICAL_YEAR_PROFILES={
 2025:{cycle:'贸易摩擦与AI扩散',targets:{gdp:2.8,inflation:3.1,unemployment:4.4,credit:1.5,supply:27,energy:106,confidence:49},marketBias:-.004,sectors:{'半导体':-.004,'科技':.008,'工业':-.012,'汽车':-.014,'消费':-.008,'能源':.003},legacy:['ai_capex','trade','tariff']},
 2026:{cycle:'AI投资与能源地缘风险并存',targets:{gdp:2.9,inflation:3.8,unemployment:4.4,credit:1.6,supply:29,energy:132,confidence:50},marketBias:-.006,sectors:{'科技':.012,'半导体':.016,'能源':.025,'工业':-.006,'交通':-.014,'消费':-.004},legacy:['ai_capex','trade','tariff','energy_security']}
 };
+
+const HISTORICAL_MONTH_OVERRIDES={
+ '2015-03':{cycle:'欧元区QE启动',marketBias:.004,sectors:{'建筑':.006,'金融':-.003,'科技':.003},legacy:['qe']},
+ '2016-06':{cycle:'英国脱欧冲击',marketBias:-.020,macro:{confidence:-3,credit:.12},sectors:{'金融':-.018,'工业':-.006,'交通':-.004},legacy:['brexit']},
+ '2017-12':{cycle:'同步扩张与税改预期',marketBias:.009,macro:{growth:.12,confidence:2},sectors:{'金融':.003,'工业':.005,'科技':.006}},
+ '2018-03':{cycle:'贸易摩擦升级',marketBias:-.018,macro:{growth:-.10,supply:3,confidence:-2},sectors:{'半导体':-.014,'工业':-.010,'汽车':-.009,'科技':-.006},legacy:['trade']},
+ '2018-12':{cycle:'紧缩后段与增长放缓',marketBias:-.014,macro:{growth:-.12,credit:.12,confidence:-2},sectors:{'科技':-.006,'建筑':-.008,'汽车':-.005}},
+ '2019-08':{cycle:'美联储政策转向',marketBias:.006,macro:{confidence:2,credit:-.08},sectors:{'科技':.004,'建筑':.005,'金融':-.002},legacy:['rate_pivot']},
+ '2019-09':{cycle:'能源供应风险与美元流动性压力',marketBias:-.006,macro:{inflation:.10,energy:8,confidence:-1},sectors:{'能源':.018,'交通':-.007,'工业':-.003}},
+ '2020-03':{cycle:'疫情衰退与紧急宽松',marketBias:-.035,macro:{growth:-.70,inflation:-.35,unemployment:.65,credit:.62,supply:14,energy:-14,confidence:-12,health:22},sectors:{'医疗':.030,'电商':.022,'科技':.008,'交通':-.040,'零售':-.022,'能源':-.020,'工业':-.018},legacy:['pandemic','supply']},
+ '2020-11':{cycle:'疫苗与再开放交易',marketBias:.022,macro:{growth:.18,confidence:4,health:-4},sectors:{'交通':.022,'能源':.014,'零售':.012,'医疗':.004,'电商':-.006}},
+ '2021-03':{cycle:'财政刺激与再通胀',marketBias:.010,macro:{growth:.28,inflation:.32,confidence:2},sectors:{'工业':.008,'消费':.007,'能源':.005,'半导体':.006}},
+ '2021-09':{cycle:'供应链瓶颈与能源紧张',marketBias:-.006,macro:{inflation:.24,supply:8,energy:9,confidence:-2},sectors:{'半导体':.012,'汽车':-.012,'工业':-.008,'能源':.008},legacy:['supply']},
+ '2022-02':{cycle:'战争与能源供给冲击',marketBias:-.022,macro:{growth:-.30,inflation:.48,credit:.12,supply:10,energy:16,confidence:-3},sectors:{'能源':.030,'农业':.014,'交通':-.014,'工业':-.009,'消费':-.006},legacy:['war_energy','energy_security']},
+ '2022-06':{cycle:'能源冲击与快速紧缩',marketBias:-.018,macro:{growth:-.12,inflation:.38,credit:.18,supply:5,energy:14,confidence:-2},sectors:{'能源':.020,'交通':-.012,'工业':-.008,'建筑':-.007,'科技':-.005},legacy:['rate_tightening','war_energy']},
+ '2022-09':{cycle:'欧洲能源危机与全球紧缩',marketBias:-.016,macro:{growth:-.14,inflation:.22,credit:.16,supply:4,energy:10,confidence:-2},sectors:{'能源':.014,'工业':-.012,'交通':-.008,'建筑':-.006}},
+ '2023-03':{cycle:'银行业风险与信贷收缩',marketBias:-.016,macro:{growth:-.08,credit:.48,confidence:-3},sectors:{'金融':-.020,'建筑':-.008,'科技':-.005},legacy:['rate_tightening']},
+ '2023-11':{cycle:'红海航运风险与供应链扰动',marketBias:-.008,macro:{inflation:.10,supply:4,energy:3},sectors:{'交通':-.014,'工业':-.006,'零售':-.004,'能源':.004},legacy:['redsea']},
+ '2024-08':{cycle:'日元套利交易平仓与全球波动',marketBias:-.014,macro:{confidence:-2,credit:.08},sectors:{'金融':-.007,'科技':-.008,'工业':-.005}},
+ '2024-09':{cycle:'美联储启动降息与软着陆预期',marketBias:.010,macro:{confidence:2,credit:-.05},sectors:{'科技':.006,'建筑':.006,'工业':.003},legacy:['rate_pivot']},
+ '2025-01':{cycle:'低成本AI模型冲击算力估值',marketBias:-.008,macro:{confidence:-1},sectors:{'半导体':-.018,'科技':-.010,'能源':-.003},legacy:['ai_capex']},
+ '2025-04':{cycle:'广泛关税冲击与贸易不确定性',marketBias:-.025,macro:{growth:-.18,inflation:.22,credit:.10,supply:7,confidence:-4},sectors:{'工业':-.015,'汽车':-.018,'半导体':-.012,'消费':-.010,'零售':-.008},legacy:['tariff','trade']},
+ '2025-05':{cycle:'关税暂缓与市场反弹',marketBias:.018,macro:{growth:.08,supply:-2,confidence:2},sectors:{'工业':.008,'汽车':.010,'半导体':.009,'消费':.006},legacy:['tariff']},
+ '2025-06':{cycle:'中东能源风险溢价上升',marketBias:-.010,macro:{inflation:.12,energy:8,supply:2,confidence:-1},sectors:{'能源':.022,'交通':-.010,'工业':-.005},legacy:['energy_security']},
+ '2026-02':{cycle:'中东战争与霍尔木兹海峡冲击',marketBias:-.026,macro:{growth:-.16,inflation:.36,credit:.10,supply:12,energy:18,confidence:-5},sectors:{'能源':.036,'交通':-.022,'工业':-.010,'农业':-.008,'消费':-.004},legacy:['energy_security']},
+ '2026-04':{cycle:'临时停火与风险溢价部分回落',marketBias:.010,macro:{inflation:-.10,supply:-3,energy:-5,confidence:2},sectors:{'能源':-.012,'交通':.008,'工业':.005}},
+ '2026-06':{cycle:'阶段性外交安排与脆弱缓和',marketBias:.006,macro:{inflation:-.06,supply:-2,energy:-3,confidence:1},sectors:{'能源':-.008,'交通':.006,'工业':.004}},
+ '2026-07':{cycle:'停火破裂与能源风险重新上升',marketBias:-.018,macro:{growth:-.10,inflation:.20,supply:7,energy:10,confidence:-3},sectors:{'能源':.025,'交通':-.014,'工业':-.008,'农业':-.005},legacy:['energy_security']},
+ '2026-08':{cycle:'谅解安排失效与持续供应风险',marketBias:-.010,macro:{growth:-.05,inflation:.10,supply:4,energy:5,confidence:-2},sectors:{'能源':.014,'交通':-.008,'工业':-.005},legacy:['energy_security']}
+};
+
 const HISTORICAL_LEGACY_THEMES={
  qe:{decay:.965,market:.001,sectors:{'科技':.002,'半导体':.001,'建筑':.001,'金融':-.0005},macro:{credit:-.003}},
  brexit:{decay:.975,market:-.0005,sectors:{'金融':-.002,'工业':-.0005,'交通':-.0005},macro:{confidence:-.2}},
@@ -5939,7 +5970,8 @@ HISTORICAL_MILESTONES.sort((a,b)=>a.date.localeCompare(b.date));
 const HISTORICAL_MONTH_RECORDS=Object.keys(HISTORICAL_MONTHLY_NOTES).sort().flatMap(year=>{
  return HISTORICAL_MONTHLY_NOTES[year].map((item,index)=>{
   const month=year+'-'+String(index+1).padStart(2,'0'),parts=item.split('|'),profile=HISTORICAL_YEAR_PROFILES[Number(year)];
-  return {month,title:parts[0],detail:parts[1],cycle:profile.cycle,profile};
+  const override=HISTORICAL_MONTH_OVERRIDES[month]||{};
+  return {month,title:parts[0],detail:parts[1],cycle:override.cycle||profile.cycle,profile,override};
  });
 });
 function historicalTimelineActive(){
@@ -5977,26 +6009,29 @@ function decayHistoricalLegacy(){
 function applyHistoricalMonthlyBackdrop(month){
  const record=HISTORICAL_MONTH_RECORDS.find(x=>x.month===month);
  if(!record)return false;
- const profile=record.profile,e=s.economy||{},state=historicalThemeState();
+ const profile=record.profile,override=HISTORICAL_MONTH_OVERRIDES[month]||{},macroOverride=override.macro||{},e=s.economy||{},state=historicalThemeState();
  decayHistoricalLegacy();
- (profile.legacy||[]).forEach(id=>{state.legacy[id]=Math.min(1,(Number(state.legacy[id])||0)+.075)});
+ (profile.legacy||[]).concat(override.legacy||[]).forEach(id=>{state.legacy[id]=Math.min(1,(Number(state.legacy[id])||0)+.075)});
  const legacyMacro={growth:0,inflation:0,credit:0,supply:0,energy:0,health:0};
  Object.keys(state.legacy).forEach(id=>{
   const theme=HISTORICAL_LEGACY_THEMES[id];if(!theme||!theme.macro)return;
   Object.keys(legacyMacro).forEach(k=>legacyMacro[k]+=(Number(state.legacy[id])||0)*(Number(theme.macro[k])||0));
  });
+ const sectorBias=Object.assign({},profile.sectors);
+ Object.keys(override.sectors||{}).forEach(sector=>{sectorBias[sector]=(Number(sectorBias[sector])||0)+(Number(override.sectors[sector])||0)});
  s.historicalBackdrop={
-  month,cycle:profile.cycle,marketBias:profile.marketBias,
-  sectorBias:Object.assign({},profile.sectors),
+  month,cycle:override.cycle||profile.cycle,
+  marketBias:(Number(profile.marketBias)||0)+(Number(override.marketBias)||0),
+  sectorBias,
   targets:{
-   gdp:financeClamp(profile.targets.gdp+legacyMacro.growth,-8,10),
-   inflation:financeClamp(profile.targets.inflation+legacyMacro.inflation,-1.5,18),
-   unemployment:financeClamp(profile.targets.unemployment,1.5,25),
-   credit:financeClamp(profile.targets.credit+legacyMacro.credit,.4,10),
-   supply:financeClamp(profile.targets.supply+legacyMacro.supply,0,100),
-   energy:financeClamp(profile.targets.energy*(1+legacyMacro.energy/100),35,400),
-   confidence:financeClamp(profile.targets.confidence,0,100),
-   health:financeClamp(5+legacyMacro.health,0,100)
+   gdp:financeClamp(profile.targets.gdp+legacyMacro.growth+(Number(macroOverride.growth)||0),-8,10),
+   inflation:financeClamp(profile.targets.inflation+legacyMacro.inflation+(Number(macroOverride.inflation)||0),-1.5,18),
+   unemployment:financeClamp(profile.targets.unemployment+(Number(macroOverride.unemployment)||0),1.5,25),
+   credit:financeClamp(profile.targets.credit+legacyMacro.credit+(Number(macroOverride.credit)||0),.4,10),
+   supply:financeClamp(profile.targets.supply+legacyMacro.supply+(Number(macroOverride.supply)||0),0,100),
+   energy:financeClamp(profile.targets.energy*(1+(legacyMacro.energy+(Number(macroOverride.energy)||0))/100),35,400),
+   confidence:financeClamp(profile.targets.confidence+(Number(macroOverride.confidence)||0),0,100),
+   health:financeClamp(5+legacyMacro.health+(Number(macroOverride.health)||0),0,100)
   }
  };
  if(!e.historicalStartRateApplied&&month==='2015-01'){
