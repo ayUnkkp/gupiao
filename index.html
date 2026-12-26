@@ -6105,6 +6105,9 @@ function updateHistoricalTimeline(){
  }
  if(date>='2015-01-01'&&date<='2026-12-31'){
   HISTORICAL_MILESTONES.forEach(event=>{if(event.date===date)applyHistoricalMilestone(event)});
+ }else if(date>='2027-01-01'){
+  // Bootstrap new future-scenario state for older saves already beyond 2026.
+  updateFutureSimulationScenario(month);
  }
 }
 const FUTURE_SECTOR_CYCLE_TEMPLATES=[
@@ -6143,9 +6146,9 @@ function futureSimulationState(){
   };
  }
  const f=s.futureSimulation;
- f.politicalRisk=financeClamp(Number(f.politicalRisk)||28,0,100);
- f.geopoliticalRisk=financeClamp(Number(f.geopoliticalRisk)||25,0,100);
- f.tradeRisk=financeClamp(Number(f.tradeRisk)||26,0,100);
+ f.politicalRisk=financeClamp(Number.isFinite(Number(f.politicalRisk))?Number(f.politicalRisk):28,0,100);
+ f.geopoliticalRisk=financeClamp(Number.isFinite(Number(f.geopoliticalRisk))?Number(f.geopoliticalRisk):25,0,100);
+ f.tradeRisk=financeClamp(Number.isFinite(Number(f.tradeRisk))?Number(f.tradeRisk):26,0,100);
  if(!Array.isArray(f.activeSectorCycles))f.activeSectorCycles=[];
  return f;
 }
