@@ -2453,12 +2453,10 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
  const multi=dateSeries||(['3d','5d','week','month','year','all'].includes(range)&&Array.isArray(sessionSeries)&&sessionSeries.length>0);
  if(dateSeries){
   const times=values._timestamps.map(Number),segments=Array.isArray(values._segments)?values._segments:[];
-  const minTime=Math.min(...times),maxTime=Math.max(...times);
-  validChartPrices(values).forEach((value,i)=>{
-   const rawIndex=values.findIndex((v,j)=>j>=i&&Number(v)===value);
-   const index=rawIndex>=0?rawIndex:i;
-   const t=Number(times[index]);
-   if(!Number.isFinite(t))return;
+  const finiteTimes=times.filter(Number.isFinite),minTime=Math.min(...finiteTimes),maxTime=Math.max(...finiteTimes);
+  values.forEach((rawValue,index)=>{
+   const value=Number(rawValue),t=Number(times[index]);
+   if(!Number.isFinite(value)||value<=0||!Number.isFinite(t))return;
    points.push({value,x:maxTime>minTime?(t-minTime)/(maxTime-minTime):1,session:index,group:Number(segments[index])||0,day:index+1,closeOnly:false,dateSeries:true});
   });
  }else if(multi){const n=sessionSeries.length;sessionSeries.forEach((session,si)=>{const vals=validChartPrices(session.values);vals.forEach((value,i)=>{const progress=session.current?Math.min(1,i/273):(session.closeOnly&&vals.length===1?.985:i/Math.max(1,vals.length-1));points.push({value,x:(si+progress)/n,session:si,group:Number(session.segment)||0,day:Number(session.day)||si+1,closeOnly:!!session.closeOnly})})})}
@@ -2817,20 +2815,41 @@ function updateDetail(){
  }else{
   const ipo=isIndependentIPO(x);
   if(chartRange==='all'){
-   const points=[];
+   const points=[];let segment=0,lastPreOrdinal=null;
    if(!ipo){
     const pre=PRE_2015_MONTHLY_PRICES[x.ticker]||[];
-    pre.forEach(v=>{if(v&&Number(v[1])>0)points.push({date:String(v[0]),price:Number(v[1])});});
+    pre.forEach(v=>{
+     if(!v||!(Number(v[1])>0))return;
+     const ordinal=historicalMonthOrdinal(String(v[0]));
+     if(lastPreOrdinal!==null&&Number.isFinite(ordinal)&&ordinal>lastPreOrdinal+1)segment++;
+     points.push({date:String(v[0]),price:Number(v[1]),segment});
+     if(Number.isFinite(ordinal))lastPreOrdinal=ordinal;
+    });
    }
    const simulated=ipo?valid(x.dailyHistory):valid(x.longHistory);
    const startDay=ipo?Math.max(1,Number(x.ipoMeta&&x.ipoMeta.listedDay)||1):Math.max(1,Number(x.longHistoryStartDay)||1);
    const simDates=(Array.isArray(s.simulatedDayDates)?s.simulatedDayDates:[]).slice(startDay-1,startDay-1+simulated.length);
-   simulated.forEach((price,i)=>points.push({date:simDates[i]||('交易日 '+(startDay+i)),price}));
+   simulated.forEach((price,i)=>points.push({date:simDates[i]||('交易日 '+(startDay+i)),price,segment}));
    const currentDate=simulationClock().date;
-   if(points.length&&points[points.length-1].date!==currentDate&&currentDate>'2015-01-01')points.push({date:currentDate,price:Number(x.price)||points[points.length-1].price});
-   if(!points.length)points.push({date:currentDate,price:Number(x.price)||chartBase});
+   if(points.length&&points[points.length-1].date!==currentDate&&currentDate>'2015-01-01')points.push({date:currentDate,price:Number(x.price)||points[points.length-1].price,segment});
+   if(!points.length)points.push({date:currentDate,price:Number(x.price)||chartBase,segment:0});
    chartValues=points.map(v=>v.price);
-   chartDateLabels=[0,.25,.5,.75,1].map(f=>{const i=Math.min(points.length-1,Math.round((points.length-1)*f));return [points[i].date,i/Math.max(1,points.length-1)]});
+   const timestampForDate=value=>{
+    const d=String(value||'').match(/^(\\d{4})-(\\d{2})(?:-(\\d{2}))?$/);
+    if(!d)return NaN;
+    const day=d[3]?Number(d[3]):0;
+    return day?Date.UTC(Number(d[1]),Number(d[2])-1,day):Date.UTC(Number(d[1]),Number(d[2]),0);
+   };
+   chartValues._timestamps=points.map(v=>timestampForDate(v.date));
+   chartValues._segments=points.map(v=>Number(v.segment)||0);
+   const finiteTimes=chartValues._timestamps.filter(Number.isFinite),minTime=Math.min(...finiteTimes),maxTime=Math.max(...finiteTimes);
+   chartDateLabels=[0,.25,.5,.75,1].map(f=>{
+    const target=minTime+(maxTime-minTime)*f;
+    let best=0,bestGap=Infinity;
+    chartValues._timestamps.forEach((time,i)=>{const gap=Math.abs(time-target);if(Number.isFinite(gap)&&gap<bestGap){best=i;bestGap=gap}});
+    const date=points[best].date;
+    return [date,maxTime>minTime?(chartValues._timestamps[best]-minTime)/(maxTime-minTime):1];
+   });
    chartBase=chartValues[0]||x.price;
   }else{
    const history=ipo?valid(x.dailyHistory):valid(x.longHistory);
