@@ -446,12 +446,14 @@
       indexFixture.stocks[1].corporate={status:'acquired'};indexFixture.stocks[1].price=.01;indexFixture.stocks[0].price=110;indexFixture.dayTicks++;
       indexAdapter.onMarketTick();
       const frozenConstituentExcluded=Math.abs(indexAdapter.instruments().find(x=>x.sector==='科技').price/initialIndustry-1-.10)<1e-8;
+      indexFixture.stocks[0].corporate={status:'liquidated'};indexFixture.dayTicks++;indexAdapter.onMarketTick();
+      const emptySectorBasketDisabled=indexAdapter.instruments().find(x=>x.sector==='科技').tradable===false;
       const gapState={cash:10000,index:1000,day:1,calendarDay:1,dayTicks:0,sessionPhase:'regular',economy:Object.assign({},DEFAULT_ECONOMY),stocks:[],hold:{},shortHold:{},marginHold:{},trades:[]};
       const gapAdapter=createAdapter({state:gapState,marketSession:()=>({phase:'continuous',trading:true,continuous:true})});gapAdapter.ensure();gapAdapter.onMarketTick();
       gapState.day=2;gapState.calendarDay=2;gapState.index*=.95;gapAdapter.onMarketTick();
       const gapVolatilitySeparated=gapState.macroMarket.overnightReturns.length===1&&gapState.macroMarket.intradayReturns.length===1&&gapState.macroMarket.realizedVol<120;
       gapState.marketHaltTicks=2;gapState.dayTicks++;const haltResult=gapAdapter.onMarketTick();const haltSafe=haltResult.skipped==='market-halt';
-      const checks={hostContinuousSessionAccepted:fixture.macroMarket.lastTickKey!==null,frozenAcquisitionExcludedFromSectorETF:frozenConstituentExcluded,universeSyncIsCached:universeCacheWorks,newIPOAddsSectorInstrument:newSectorDiscovered,
+      const checks={hostContinuousSessionAccepted:fixture.macroMarket.lastTickKey!==null,frozenAcquisitionExcludedFromSectorETF:frozenConstituentExcluded,emptySectorBasketDisabled,universeSyncIsCached:universeCacheWorks,newIPOAddsSectorInstrument:newSectorDiscovered,
         broadIndexFollowsHostIndex:broadLinked,sectorETFTracksHostStocks:sectorLinked,hostStocksAndIndexNotMutated:rootStateUnchanged,
         noInitialLongBondYieldJump:initialBondStable,bondRespondsToPolicyRate:bondRateLinked,yieldCurveCanInvert:yieldCurveInversionWorks,usesHostCashAndPositionMaps:ledgerLinked,
         macroPositionsEnterPortfolioTotals:accountLinked,macroPositionCostBasisAndPnl:positionCostBasisLinked,sectorRotationReadOnly:noDoubleCount,riskFeedbackChangesMarketRisk:riskFeedbackFinite,energyShockRaisesMarketRisk:energyStressMovesVix,
