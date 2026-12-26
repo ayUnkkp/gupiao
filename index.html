@@ -1057,7 +1057,7 @@ if(!Array.isArray(s.deferredHistoricalTickers))s.deferredHistoricalTickers=DEFER
 if(!Array.isArray(s.simulatedDayDates))s.simulatedDayDates=[];
 if(!hasExistingMarketSave){s.calendarDay=0;s.weekdayIndex=3;s.sessionPhase='premarket';s.sessionTicks=0;s.overnightSegment=0;s.weekendDay=0;s.simulatedDayDates=[];}
 if(s.marketModelVersion!==2){s.marketDayPath=null;s.marketDayPathDay=0;s.marketModelVersion=2;}
-if(!['regular','premarket','afterhours','midnight','overnight','weekend'].includes(s.sessionPhase))s.sessionPhase='regular';
+if(!['regular','premarket','afterhours','midnight','overnight','weekend','holiday'].includes(s.sessionPhase))s.sessionPhase='regular';
 if(!Number.isFinite(Number(s.sessionTicks)))s.sessionTicks=0;
 if(!Number.isFinite(Number(s.calendarDay)))s.calendarDay=deriveCalendarDayForTradingDay(s.day);
 {
@@ -1084,7 +1084,7 @@ function simulationClock(){
  else if(phase==='afterhours'){start=960;duration=240;}
  else if(phase==='midnight'){start=0;duration=30;}
  else if(phase==='overnight'){if(Number(s.overnightSegment)===0){start=1200;duration=240;}else{start=30;duration=210;}}
- else if(phase==='weekend'){start=0;duration=1440;}
+ else if(phase==='weekend'||phase==='holiday'){start=0;duration=1440;}
  const count=phase==='regular'?273:(EXTENDED_SESSION_TICKS[phase]||1);
  const total=Math.max(0,Math.min(1439,Math.floor(start+duration*Math.min(1,ticks/count))));
  const hh=Math.floor(total/60),mm=total%60;
@@ -3289,9 +3289,9 @@ function marketSessionInfo(){
   const name=calendarDay===6?'周六':'周日';
   return {phase:'weekend',label:name+' · 周末休市（新闻与风险积累）',continuous:false,auction:false,trading:false,extended:false,weekday:name,calendarClosed:true};
  }
- if(usEquityMarketHoliday(calendarDate)){
+ if(usEquityMarketHoliday(calendarDate)||phase==='holiday'){
   const name=['星期日','星期一','星期二','星期三','星期四','星期五','星期六'][calendarDay];
-  return {phase:'holiday',label:calendarDate+' · '+name+' · 交易所节假日休市',continuous:false,auction:false,trading:false,extended:false,weekday:name,calendarClosed:true};
+  return {phase:'holiday',label:calendarDate+' · '+name+' · 交易所节假日休市（新闻与风险积累）',continuous:false,auction:false,trading:false,extended:false,weekday:name,calendarClosed:true};
  }
  const weekdayNames=['周一','周二','周三','周四','周五'];
  const weekday=weekdayNames[Math.max(0,Math.min(4,Number(s.weekdayIndex)||0))];
@@ -6694,7 +6694,7 @@ function simulateMarketParticipants(x){
  }
  return {flowDrift,vwapDrift,liquidityImpact,volume:tickVolume,retailNet,institutionalNet,shortPct:x.shortInterestShares/floatShares,squeezeRisk,normalizedFlow:Math.abs(normalized),relativeVolume,vwapGap,spreadBps,depthRatio,liquidityStress,cashFlowSignal};
 }
-const EXTENDED_SESSION_TICKS={premarket:82,afterhours:82,midnight:60,overnight:82,weekend:90};
+const EXTENDED_SESSION_TICKS={premarket:82,afterhours:82,midnight:60,overnight:82,weekend:90,holiday:90};
 function setMarketSession(phase){s.sessionPhase=phase;s.sessionTicks=0;}
 function applyPendingOvernightMoves(){
  const indexLog=financeClamp(Number(s.pendingOvernightIndexLogReturn)||0,-4.6,4.0);
@@ -6767,6 +6767,50 @@ function isEquityMarketClosedDate(dateText){
  if(!Number.isFinite(date.getTime()))return true;
  const weekday=date.getUTCDay();
  return weekday===0||weekday===6||usEquityMarketHoliday(dateText);
+}
+function enterCalendarClosure(dateText){
+ const date=new Date(dateText+'T00:00:00Z');
+ if(!Number.isFinite(date.getTime()))throw new Error('Invalid simulated closure date: '+dateText);
+ const base=Date.UTC(2015,0,1),weekday=date.getUTCDay();
+ if(weekday===0||weekday===6){
+  const friday=new Date(date);
+  friday.setUTCDate(friday.getUTCDate()-(weekday===6?1:2));
+  s.calendarDay=Math.max(0,Math.round((friday.getTime()-base)/86400000));
+  s.weekdayIndex=4;
+  s.weekendDay=weekday===6?0:1;
+  setMarketSession('weekend');
+  pushEvent('周末休市','', '模拟市场进入'+(weekday===6?'周六':'周日'),
+   '周末继续休市。全球新闻、政策变化和公司公告仍会累积，股票不进行成交。');
+ }else{
+  s.calendarDay=Math.max(0,Math.round((date.getTime()-base)/86400000));
+  s.weekdayIndex=weekday-1;
+  s.weekendDay=0;
+  setMarketSession('holiday');
+  pushEvent('交易所休市','macro',dateText+' 美国股票市场节假日休市',
+   '交易所全天休市。新闻、宏观风险、行业事件和公司事件继续运行，待结算的价格影响将在下一次开市时反映。');
+ }
+}
+function beginNextPremarketOnDate(dateText){
+ const base=Date.UTC(2015,0,1),date=new Date(dateText+'T00:00:00Z');
+ s.calendarDay=Math.max(0,Math.round((date.getTime()-base)/86400000));
+ s.weekdayIndex=(date.getUTCDay()+6)%7;
+ s.weekendDay=0;
+ s.day=(Number(s.day)||1)+1;
+ s.stocks.forEach(x=>{x.premarketTape=[];x.overnightTape=[];});
+ setMarketSession('premarket');applyPendingOvernightMoves();
+ s.marketCircuitLevel=0;s.marketHaltTicks=0;s.marketResumePending=false;s.marketDayPath=null;
+ pushEvent('盘前交易','', '模拟市场进入第 '+s.day+' 个交易日盘前阶段',
+  '休市期间累积的信息开始反映在盘前指示性报价中。正式日K开盘价将在正常交易开始时确定。');
+}
+function advanceCalendarAfterClosedDay(){
+ const next=new Date(simulationClock().date+'T00:00:00Z');
+ next.setUTCDate(next.getUTCDate()+1);
+ const nextDate=next.toISOString().slice(0,10);
+ if(isEquityMarketClosedDate(nextDate)){
+  enterCalendarClosure(nextDate);
+  return;
+ }
+ beginNextPremarketOnDate(nextDate);
 }
 function deriveCalendarDayForTradingDay(dayNumber){
  const base=Date.UTC(2015,0,1);
@@ -6939,7 +6983,8 @@ function tickTradableExtendedSession(phase){
  }
 }
 function tickClosedMarketSession(phase){
- const weekend=phase==='weekend',timeFactor=weekend?1.35:.82;
+ const closedCalendarDay=phase==='weekend'||phase==='holiday';
+ const timeFactor=closedCalendarDay?1.35:.82;
  s.stocks.forEach(x=>{if(!Array.isArray(x.overnightTape))x.overnightTape=[];});
 
  const marketShock=standardNormalShock()*(.195/Math.sqrt(240*273))*timeFactor;
@@ -6953,10 +6998,9 @@ function tickClosedMarketSession(phase){
   const crisis=crisisSectorDriftPerTick(x.sector)*timeFactor;
   x.pendingOvernightLogReturn=(Number(x.pendingOvernightLogReturn)||0)+beta*marketShock+idio+macro+crisis;
  });
- rollDeferredOffHoursEvents(weekend?.18:.14);
- // Weekend risk may accumulate in pendingOvernightLogReturn, but a closed
- // equity market must not publish indicative price ticks or move the chart.
- if(!weekend)s.stocks.forEach(x=>{
+ rollDeferredOffHoursEvents(closedCalendarDay?.18:.14);
+ // Weekends and exchange holidays accumulate risk without publishing executable prices or chart ticks.
+ if(!closedCalendarDay)s.stocks.forEach(x=>{
   const implied=Math.max(.01,(Number(x.price)||.01)*Math.exp(financeClamp(Number(x.pendingOvernightLogReturn)||0,-4.6,4.0)));
   x.overnightTape.push({day:Number(s.day)||1,tick:Number(s.sessionTicks)||0,phase,segment:Number(s.overnightSegment)||0,weekendDay:Number(s.weekendDay)||0,price:implied});
   if(x.overnightTape.length>420)x.overnightTape=x.overnightTape.slice(-420);
@@ -6989,7 +7033,9 @@ function tickClosedMarketSession(phase){
     s.weekendDay=1;setMarketSession('weekend');
     pushEvent('周末休市','', '模拟市场进入周日',
      '周末第二个自然日继续休市。隔夜事件与宏观风险继续积累，尚未形成新的正常交易日K线。');
-   }else{s.weekendDay=0;beginNextPremarket(true);}
+   }else{advanceCalendarAfterClosedDay();}
+  }else if(phase==='holiday'){
+   advanceCalendarAfterClosedDay();
   }
  }
 }
@@ -7118,8 +7164,8 @@ function tick(){
   sessionDate=simulationClock().date;
  }
  if(['premarket','regular','afterhours'].includes(phaseBefore)&&isEquityMarketClosedDate(sessionDate)){
-  skipToNextEquitySession(sessionDate);
-  save(true);render();return;
+  enterCalendarClosure(sessionDate);
+  phaseBefore=s.sessionPhase||'holiday';
  }
  if(phaseBefore==='regular')tickRegularSession();
  else if(phaseBefore==='premarket'||phaseBefore==='afterhours')tickTradableExtendedSession(phaseBefore);
