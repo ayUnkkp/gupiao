@@ -2905,12 +2905,19 @@ function updateDetail(){
  const sessionControls=$('chartSessionControls');
  if(sessionControls)sessionControls.style.display=chartRange==='day'?'flex':'none';
  const extendedReference=session.extended||!session.trading;
- const reference=extendedReference?(Number(x.lastRegularClose)||Number(x.dayOpen)||x.price):(Number(x.dayOpen)||x.price);
- const change=(x.price/Math.max(.01,reference)-1)*100;
- renderDetailStats(x,change);renderOrderBook(x);renderCompanyFinance(x);
+ const lastRegularClose=Math.max(.01,Number(x.lastRegularClose)||Number(x.dayOpen)||Number(x.price)||.01);
+ const previousRegularClose=Math.max(.01,Number(x.previousRegularClose)||Number(x.dailyHistory&&x.dailyHistory.length>1?x.dailyHistory[x.dailyHistory.length-2]:lastRegularClose)||lastRegularClose);
+ // Outside the regular session, the quote screen is a snapshot of the last
+ // completed regular session, matching the homepage. Indicative off-hours
+ // prices remain available in the dedicated extended-session chart only.
+ const displayPrice=extendedReference?lastRegularClose:Math.max(.01,Number(x.price)||lastRegularClose);
+ const reference=extendedReference?previousRegularClose:(Number(x.dayOpen)||displayPrice);
+ const change=(displayPrice/Math.max(.01,reference)-1)*100;
+ renderDetailStats(extendedReference?Object.assign({},x,{price:displayPrice}):x,change);renderOrderBook(x);renderCompanyFinance(x);
  $('detailName').textContent=x.name;$('detailTicker').textContent=x.ticker+' · '+x.sector+' / '+(x.industrySubsector||'综合业务');
- $('detailPrice').textContent=fmt(x.price);$('detailChange').textContent=(change>=0?'+':'')+change.toFixed(2)+'%';$('detailChange').className=change>=0?'green':'red';
- $('detailMeta').textContent=(extendedReference?'相对最近正常收盘价 ':'相对当日开盘价 ')+(change>=0?'+':'')+change.toFixed(2)+'% · '+(extendedReference?'扩展时段指示性报价':'正常交易报价')+' · '+session.label;
+ $('detailPrice').textContent=fmt(displayPrice);$('detailChange').textContent=(change>=0?'+':'')+change.toFixed(2)+'%';$('detailChange').className=change>=0?'green':'red';
+ $('detailMeta').textContent=(extendedReference?'相对前一正常交易日收盘 ':'相对当日开盘 ')+(change>=0?'+':'')+change.toFixed(2)+'% · '+(extendedReference?'最近正常交易时段结束状态':'正常交易实时状态')+' · '+session.label;
+ const detailStatus=$('detailStatus');if(detailStatus&&extendedReference)detailStatus.textContent='最近正常交易已结束';
  const ranges={day:{title:'盘中',hint:'盘中逐次报价 · 固定完整交易时段'},'5d':{title:'最近 5 日',hint:'最近 5 个交易日的分时走势'},'3d':{title:'最近 3 天',hint:'按交易日分段'},week:{title:'最近一周',hint:'按交易日分段'},month:{title:'最近一个月',hint:'每日收盘价 · 最多 30 个交易日'},year:{title:'最近一年',hint:'每日收盘价 · 最多 252 个交易日'},all:{title:'全部历史',hint:'从可用历史记录开始展示'}};
  let chartValues,chartBase=x.dayOpen||x.price,sessionSeries=null,chartDateLabels=null,chartDatePositions=null,chartDateSegments=null,selectedChartSessionLabel='盘中';
  const pre2015Series=!isIndependentIPO(x)?(PRE_2015_MONTHLY_PRICES[x.ticker]||[]):[];
