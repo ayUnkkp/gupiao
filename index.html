@@ -304,7 +304,7 @@ html{scroll-behavior:auto}
  <button type="button" data-page="leaderboard" aria-pressed="false">排行榜</button>
  <button type="button" data-page="account" aria-pressed="false">我的账户</button>
 </nav>
-<section class="tab-page active" id="page-overview" data-page-panel="overview"><div class="panel" id="market-section" style="margin:0 0 14px"><div class="head">市场重大消息 <span class="small">宏观事件 / 行业动态 / 重大公司事项</span></div><div class="market-news-groups"><section class="market-news-group"><div class="market-news-group-title"><b>全球宏观与系统性事件</b><span class="small muted">利率 · 通胀 · 危机 · 政策</span></div><div id="macroNewsList" class="market-news-list"><div class="muted small">暂无重大宏观事件。</div></div></section><section class="market-news-group"><div class="market-news-group-title"><b>行业与板块新闻</b><span class="small muted">供需 · 技术 · 产业链 · 监管</span></div><div id="sectorNewsList" class="market-news-list"><div class="muted small">暂无行业新闻。</div></div></section><section class="market-news-group"><div class="market-news-group-title"><b>重大上市公司事项</b><span class="small muted">只展示可能明显影响股价的事件</span></div><div id="companyMajorNewsList" class="market-news-list"><div class="muted small">暂无重大公司事项。普通经营简报不会出现在这里。</div></div></section></div></div><section class="hero" id="overview"><div class="muted">模拟账户净资产</div><h1 id="equity">$100,000.00</h1><div class="muted">全部行情同步更新 · 本地保存 · 非真实证券交易</div></section><div id="accountStatus" class="account-status"></div><div class="metrics"><div class="card"><div class="muted">可用现金</div><div class="big" id="cash">$100,000</div></div><div class="card"><div class="muted">多空仓位规模</div><div class="big" id="value">$0</div></div><div class="card"><div class="muted">杠杆借款</div><div class="big" id="marginDebt">$0</div></div><div class="card"><div class="muted">总盈亏</div><div class="big" id="pnl">$0</div></div><div class="card"><div class="muted">市场指数</div><div class="big" id="index">1000.00</div></div></div>
+<section class="tab-page active" id="page-overview" data-page-panel="overview"><div class="panel" id="market-section" style="margin:0 0 14px"><div class="head">市场重大消息 <span class="small">宏观事件 / 行业动态 / 重大公司事项</span></div><div class="market-news-groups"><section class="market-news-group"><div class="market-news-group-title"><b>全球宏观与系统性事件</b><span class="small muted">利率 · 通胀 · 危机 · 政策</span></div><div id="macroNewsList" class="market-news-list"><div class="muted small">暂无重大宏观事件。</div></div></section><section class="market-news-group"><div class="market-news-group-title"><b>行业与板块新闻</b><span class="small muted">供需 · 技术 · 产业链 · 监管</span></div><div id="sectorNewsList" class="market-news-list"><div class="muted small">暂无行业新闻。</div></div></section><section class="market-news-group"><div class="market-news-group-title"><b>重大上市公司事项</b><span class="small muted">公告与重大经营事项</span></div><div id="companyMajorNewsList" class="market-news-list"><div class="muted small">暂无重大公司事项。普通经营简报不会出现在这里。</div></div></section></div></div><section class="hero" id="overview"><div class="muted">模拟账户净资产</div><h1 id="equity">$100,000.00</h1><div class="muted">全部行情同步更新 · 本地保存 · 非真实证券交易</div></section><div id="accountStatus" class="account-status"></div><div class="metrics"><div class="card"><div class="muted">可用现金</div><div class="big" id="cash">$100,000</div></div><div class="card"><div class="muted">多空仓位规模</div><div class="big" id="value">$0</div></div><div class="card"><div class="muted">杠杆借款</div><div class="big" id="marginDebt">$0</div></div><div class="card"><div class="muted">总盈亏</div><div class="big" id="pnl">$0</div></div><div class="card"><div class="muted">市场指数</div><div class="big" id="index">1000.00</div></div></div>
 </section><section class="tab-page" id="page-bank" data-page-panel="bank"><div class="panel" id="bank-section" style="margin:14px 0">
  <div class="head">宏观经济与银行系统 <span class="small" id="bankCycleLabel">经济周期监测 · 本地模拟</span></div>
  <div class="pad">
@@ -2261,13 +2261,18 @@ function ensureLongHistory(x){
 }
 function setChartRange(range){chartRange=range;if(range!=='day')chartSession='auto';updateDetail()}
 function setChartSession(session){chartSession=session;chartRange='day';updateDetail()}
+function newsDetailForDisplay(n,scope){
+ if(scope==='market'||scope==='sector')return '';
+ const parts=String(n&&n.detail||'').match(/[^。！？]+[。！？]?/g)||[];
+ return parts.filter(part=>!/股价|市场反应|市场方向|行情方向|影响幅度|直接影响估计|板块涨跌|利好出尽|利空出尽|预计.{0,8}(上涨|下跌)|正向消息|负面消息|偏多消息|偏空消息/.test(part)).join('');
+}
 function renderStockNews(x){
  const el=$('stockNews');if(!el)return;
  const own=(Array.isArray(x.news)?x.news:[]).map(n=>({...n,feedScope:'company'}));
  const sector=(Array.isArray(s.sectorNews)?s.sectorNews:[]).filter(n=>n.sector===x.sector).map(n=>({...n,feedScope:'sector'}));
  const items=[...own,...sector].sort((a,b)=>(Number(b.simTimestamp)||Number(b.ts)||0)-(Number(a.simTimestamp)||Number(a.ts)||0)).slice(0,24);
  const scope=$('stockNewsScope');if(scope)scope.textContent=x.sector+'板块 · 本公司公告';
- el.innerHTML=items.map(n=>'<div class="news"><span class="event-tag '+(n.kind||'')+'">'+(n.feedScope==='sector'?'行业消息':(n.level||'公司公告'))+'</span>'+(n.sentiment?'<span class="event-tag">'+n.sentiment+'</span>':'')+'<b>'+n.title+'</b><div class="small">'+n.detail+'</div><div class="small muted">'+(n.simDate?(n.simDate+' '+(n.simTime||n.time||'')):'旧版本记录 · 未保存模拟日期')+(n.simDay?' · 模拟第 '+n.simDay+' 日':'')+'</div></div>').join('')||'<div class="muted small" style="padding:8px 0">这家公司及所属板块暂时没有新公告。</div>';
+ el.innerHTML=items.map(n=>{const detail=newsDetailForDisplay(n,n.feedScope);return '<div class="news"><span class="event-tag '+(n.kind||'')+'">'+(n.feedScope==='sector'?'行业消息':(n.level||'公司公告'))+'</span><b>'+n.title+'</b>'+(detail?'<div class="small">'+detail+'</div>':'')+'<div class="small muted">'+(n.simDate?(n.simDate+' '+(n.simTime||n.time||'')):'旧版本记录 · 未保存模拟日期')+(n.simDay?' · 模拟第 '+n.simDay+' 日':'')+'</div></div>'}).join('')||'<div class="muted small" style="padding:8px 0">这家公司及所属板块暂时没有新公告。</div>';
 }
 function renderDetailStats(x,change){
  const shares=Math.max(1,Number(x.sharesOutstanding)||1);
@@ -2752,8 +2757,8 @@ function renderMarketNews(){
  const macroEl=$('macroNewsList'),sectorEl=$('sectorNewsList'),companyEl=$('companyMajorNewsList');
  if(!macroEl&&!sectorEl&&!companyEl)return;
  const renderItems=(items,empty,tagLabel)=>items.map(n=>{
-  const sentiment=n.sentiment||'',label=typeof tagLabel==='function'?tagLabel(n):tagLabel;
-  return '<article class="market-news-item"><div><span class="event-tag '+(n.kind||'macro')+'">'+label+'</span>'+(n.sector?'<span class="event-tag">'+n.sector+'</span>':'')+(sentiment?'<span class="market-news-sentiment">'+sentiment+'</span>':'')+'</div><div class="market-news-title">'+n.title+'</div><div class="market-news-detail">'+n.detail+'</div><div class="market-news-meta">'+(n.simDate?(n.simDate+' '+(n.simTime||n.time||'')):'旧版本记录 · 未保存模拟日期')+(n.simDay?' · 模拟第 '+n.simDay+' 日':'')+'</div></article>';
+  const label=typeof tagLabel==='function'?tagLabel(n):tagLabel,detail=newsDetailForDisplay(n,n.scope);
+  return '<article class="market-news-item"><div><span class="event-tag '+(n.kind||'macro')+'">'+label+'</span>'+(n.sector?'<span class="event-tag">'+n.sector+'</span>':'')+'</div><div class="market-news-title">'+n.title+'</div>'+(detail?'<div class="market-news-detail">'+detail+'</div>':'')+'<div class="market-news-meta">'+(n.simDate?(n.simDate+' '+(n.simTime||n.time||'')):'旧版本记录 · 未保存模拟日期')+(n.simDay?' · 模拟第 '+n.simDay+' 日':'')+'</div></article>';
  }).join('')||'<div class="muted small" style="padding:12px 0">'+empty+'</div>';
  const market=Array.isArray(s.marketNews)?s.marketNews:[];
  const macro=market.filter(n=>n.scope==='market'||(!n.scope&&!n.companyId&&(n.kind==='macro'||n.kind==='black'))).sort((a,b)=>(Number(b.simTimestamp)||Number(b.ts)||0)-(Number(a.simTimestamp)||Number(a.ts)||0)).slice(0,14);
@@ -2772,7 +2777,6 @@ function renderMarketNews(){
  if(sectorEl)sectorEl.innerHTML=renderItems(sector,'暂无行业新闻。板块供需、技术、政策或产业链变化出现后会显示在这里。','行业消息');
  if(companyEl)companyEl.innerHTML=renderItems(majorCompanies,'暂无重大公司事项。普通经营简报、日常订单和客服消息会自动过滤。',n=>'重大公司事项 · '+(n.ticker||n.companyName||'上市公司'));
 }
-
 function captureDailyLeaderboard(closedDay){
  const rows=s.stocks.map(x=>({
   id:x.id,name:x.name,ticker:x.ticker,sector:x.sector,
@@ -6106,7 +6110,7 @@ function updateHistoricalTimeline(){
   if(date>='2015-01-01'&&date<='2026-12-31')applyHistoricalMonthlyBackdrop(month);
   else{
    decayHistoricalLegacy();
-   s.historicalBackdrop={month,cycle:'自由模拟',marketBias:0,sectorBias:{},targets:null};
+   s.historicalBackdrop={month,cycle:'常规运行',marketBias:0,sectorBias:{},targets:null};
    state.lastMonth=month;
    updateFutureSimulationScenario(month);
   }
