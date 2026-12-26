@@ -978,13 +978,13 @@ function applyIndustryFinanceProfile(x,base){
 }
 
 // One-time reset for the 2015 historical universe. Back up first; never delete the live save unless the backup was written successfully.
-const MARKET_SIM_RESET_VERSION=14;
+const MARKET_SIM_RESET_VERSION=15;
 const marketSimResetVersion=Number(localStorage.getItem('marketSimResetVersion')||0);
 let forceFreshMarketStart=marketSimResetVersion<MARKET_SIM_RESET_VERSION;
 if(forceFreshMarketStart){
  const priorMarketSave=localStorage.getItem('marketSim');
  if(priorMarketSave){
-  let backupKey='marketSim_backup_pre_history_v14',suffix=1;
+  let backupKey='marketSim_backup_pre_history_v15',suffix=1;
   while(localStorage.getItem(backupKey)){suffix++;backupKey='marketSim_backup_pre_history_v14_'+suffix;}
   try{
    localStorage.setItem(backupKey,priorMarketSave);
@@ -6776,7 +6776,7 @@ HISTORICAL_MILESTONES.push(
 );
 const HISTORICAL_IPO_EVENTS=[
  {date:'2015-05-21',name:'Shopify',ticker:'SHOP',sector:'科技',price:17,foundedDate:'2006-06-02',exchange:'NYSE',product:'电商建站、商户运营与支付工具',edge:'商户工作流、应用生态与跨境履约',risk:'商户流失、获客成本与电商周期'},
- {date:'2015-11-19',name:'Block（原 Square）',ticker:'SQ',sector:'金融',price:9,foundedDate:'2009-02-01',exchange:'NYSE',product:'商户支付、金融服务与卖家生态',edge:'支付网络、商户工具与生态交叉销售',risk:'支付竞争、信用损失与监管'},
+ {date:'2015-11-19',name:'Square',ticker:'SQ',sector:'金融',price:9,foundedDate:'2009-02-01',exchange:'NYSE',product:'商户支付、金融服务与卖家生态',edge:'支付网络、商户工具与生态交叉销售',risk:'支付竞争、信用损失与监管'},
  {date:'2015-11-19',name:'Match Group',ticker:'MTCH',sector:'传媒',price:12,foundedDate:'2009-01-01',exchange:'NASDAQ',product:'线上交友与订阅社区服务',edge:'用户网络、品牌组合与订阅收入',risk:'用户获取成本、订阅留存与隐私监管'},
  {date:'2016-06-23',name:'Twilio',ticker:'TWLO',sector:'科技',price:15,foundedDate:'2008-07-01',exchange:'NYSE',product:'云通信 API 与企业消息服务',edge:'开发者集成、通信网络与企业工作流',risk:'云厂商竞争、客户集中与价格压力'},
  {date:'2017-03-02',name:'Snap',ticker:'SNAP',sector:'传媒',price:17,foundedDate:'2011-09-01',exchange:'NYSE',product:'社交相机、短视频与数字广告',edge:'年轻用户、相机产品与广告工具',risk:'广告周期、平台竞争与用户增长'},
@@ -6992,7 +6992,9 @@ const HISTORICAL_COMPANY_MILESTONES=[
  {date:'2025-07-29',ticker:'UNP',title:'Union Pacific 与 Norfolk Southern 签署跨大陆铁路合并协议',detail:'Union Pacific 与 Norfolk Southern 宣布达成现金加股票合并协议，计划连接超过50,000英里的铁路线路。交易仍需股东和监管机构批准，尚未完成。',tier:'major',move:.014,operating:{label:'跨大陆铁路合并规划与监管准备',duration:240,sgaPct:.012,capexPct:.010}},
  {date:'2025-12-19',ticker:'UNP',title:'Union Pacific 与 Norfolk Southern 向 STB 提交合并申请',detail:'两家公司向美国地面运输委员会提交合并申请，说明拟议交易的竞争、公共利益、运营效率及网络整合安排。交易仍处于审查程序，未获最终批准。',tier:'major',move:.008,operating:{label:'铁路合并监管申请与资料准备',duration:240,sgaPct:.010,capexPct:.008}},
  {date:'2026-08-18',ticker:'UNP',title:'STB 启动审查 Union Pacific 与 Norfolk Southern 合并申请',detail:'美国地面运输委员会采纳修订合并申请的程序时间表，并将审查程序从暂缓状态恢复；该决定启动审查流程，并不代表交易已获批准。',tier:'major',move:.006,operating:{label:'铁路合并监管审查阶段',duration:240,sgaPct:.008,capexPct:.004}},
-
+,
+ {date:'2021-12-10',ticker:'SQ',title:'Square, Inc. 法定名称变更为 Block, Inc.',detail:'公司法定名称自2021年12月10日起由 Square, Inc. 变更为 Block, Inc.；Square 品牌继续用于商户业务，股票代码当时仍为 SQ。',tier:'routine',move:0,operating:{label:'公司名称与品牌架构调整',duration:30},newName:'Block'},
+ {date:'2025-01-21',ticker:'SQ',title:'Block 股票代码由 SQ 更改为 XYZ',detail:'Block, Inc. 的 A 类普通股自2025年1月21日起在纽约证券交易所使用 XYZ 代码交易，原 SQ 代码停止使用。',tier:'routine',move:0,operating:{label:'股票交易代码变更',duration:20},newTicker:'XYZ'}
 ];
 function applyHistoricalCompanyMilestone(event){
  const state=historicalThemeState();
