@@ -7757,7 +7757,7 @@ s.stocks.forEach(x=>{ensureIndustryClassification(x);ensureCompanyCorporate(x);e
 
 ensureBankSystem();
 updateHistoricalTimeline();
-$('historicalArchiveYear').onchange=renderHistoricalArchive;
+const historicalArchiveYearSelect=$('historicalArchiveYear');if(historicalArchiveYearSelect)historicalArchiveYearSelect.onchange=renderHistoricalArchive;
 $('bankDepositBtn').onclick=bankDepositCash;
 $('bankWithdrawBtn').onclick=bankWithdrawCash;
 $('bankOpenTermBtn').onclick=bankOpenTermDeposit;
