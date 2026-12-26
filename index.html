@@ -7692,7 +7692,7 @@ function bankDailySettlement(dayNumber){
     l.installmentDueBalance=0;l.paymentsMade=(Number(l.paymentsMade)||0)+1;
     l.status='正常';l.overdueReported=false;
    }else l.status='逾期';
-   bankLedger('自动月供',-autoPaid,'贷款 #'+l.id+' 第 '+(Number(l.paymentsMade)||0+1)+' 期月供；利息 '+fmt(interestPaid)+'，本金 '+fmt(principalPaid)+(l.installmentDueBalance>.005?'；剩余欠款 '+fmt(l.installmentDueBalance):'；本期已结清')+'。');
+   bankLedger('自动月供',-autoPaid,'贷款 #'+l.id+' 第 '+((Number(l.paymentsMade)||0)+1)+' 期月供；利息 '+fmt(interestPaid)+'，本金 '+fmt(principalPaid)+(l.installmentDueBalance>.005?'；剩余欠款 '+fmt(l.installmentDueBalance):'；本期已结清')+'。');
    bankShowEvent('贷款自动扣款','贷款 #'+l.id+' 自动扣款 '+fmt(autoPaid)+'；'+(l.installmentDueBalance>.005?'现金不足，剩余 '+fmt(l.installmentDueBalance)+' 已逾期。':'本期月供已结清。'));
   }
   if(l.installmentDueBalance>.005&&!l.overdueReported){
