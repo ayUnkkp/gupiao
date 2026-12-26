@@ -55,11 +55,16 @@ processPendingOrders();
 checkMarginAndLiquidate();
 ```
 
-之后、`s.dayTicks++` 之前，加入：
+更准确的挂接位置是：**在 `processPendingOrders()` 之后、`checkMarginAndLiquidate()` 之前**，插入：
 
 ```js
+enforceDailyMarketControls();
+processPendingOrders();
 if(macroMarketBridge) macroMarketBridge.onMarketTick();
+checkMarginAndLiquidate();
 ```
+
+必须先标记本 tick 的 ETF 市值，再计算账户保证金；否则保证金检查会使用上一 tick 的 ETF 价格，产生一拍滞后的净值。
 
 这样宽基 ETF 读取本 tick 最终的 `s.index`，行业 ETF 读取本 tick 最终的全部个股价格。该同步函数具有 tick 幂等键，重复调用同一 tick 不会重复记收益。
 
@@ -122,16 +127,20 @@ macroMarketBridge ? macroMarketBridge.riskTransmission().volatilityMultiplier : 
 
 ```js
 function shortLiabilityTotal(){
-  // 保留现有个股空头合计
-  return stockShortLiability + (macroMarketBridge ? macroMarketBridge.shortLiability() : 0);
+  return s.stocks.reduce((sum,x)=>{
+    const p=s.shortHold&&s.shortHold[x.id];
+    return sum+(p&&p.q>0?p.q*x.price:0);
+  },0) + (macroMarketBridge ? macroMarketBridge.shortLiability() : 0);
 }
 function requiredShortMargin(){
-  // 保留现有个股空头保证金
-  return stockShortMargin + (macroMarketBridge ? macroMarketBridge.shortMargin() : 0);
+  return s.stocks.reduce((sum,x)=>{
+    const p=s.shortHold&&s.shortHold[x.id];
+    return sum+(p&&p.q>0?p.q*x.price*.5:0);
+  },0) + (macroMarketBridge ? macroMarketBridge.shortMargin() : 0);
 }
 ```
 
-上面 `stockShortLiability` / `stockShortMargin` 指当前函数原本的个股 reduce 结果；合并时只在原 return 表达式上加模块项，不要复制或重写个股计算逻辑。
+这是当前主站已核对的两个函数体，合并时只追加宏观资产项。
 
 ### 账户净值
 
@@ -150,19 +159,24 @@ if(macroMarketBridge){
 
 ### 强制平仓
 
-在 `checkMarginAndLiquidate()` 的个股强平循环之后、计算 `lockedExposure` 之前：
+在 `checkMarginAndLiquidate()` 的两个个股强平循环之后、计算 `lockedExposure` 之前：
 
 ```js
 if(macroMarketBridge){
   closed.push(...macroMarketBridge.liquidateToMaintenance());
 }
+const lockedExposure=Object.keys(s.marginHold||{}).some(id=>{
+  const h=s.hold[id],x=s.stocks.find(v=>String(v.id)===String(id));
+  return h&&h.q>0&&isLocked(x);
+})||
+Object.keys(s.shortHold||{}).some(id=>{
+  const h=s.shortHold[id],x=s.stocks.find(v=>String(v.id)===String(id));
+  return h&&h.q>0&&isLocked(x);
+})||
+(macroMarketBridge&&macroMarketBridge.hasLockedExposure());
 ```
 
-在原 `lockedExposure` 结果上增加：
-
-```js
-|| (macroMarketBridge && macroMarketBridge.hasLockedExposure())
-```
+这里要**替换**原有的 `const lockedExposure=...` 声明，不要保留两个同名常量。
 
 模块强平会更新 `s.cash`、`s.hold`、`s.shortHold`、`s.marginHold`，并写入 `s.trades`。主站 `chargeMarginInterest()` 已通过 `totalMarginDebt()` 和 `shortLiabilityTotal()` 计息；只要上面扩展空头负债，宏观空头利息也会计入，不需要第二个利息引擎。
 
