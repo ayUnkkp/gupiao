@@ -38,7 +38,7 @@
     function macro(){
       if(!state.macroMarket||typeof state.macroMarket!=='object'||Number(state.macroMarket.version)!==VERSION){
         const old=state.macroMarket&&typeof state.macroMarket==='object'?state.macroMarket:{};
-        state.macroMarket=Object.assign({version:VERSION,instruments:{},stockMarks:{},marketReturns:[],intradayReturns:[],overnightReturns:[],lastMarketDay:null,lastTickKey:null,lastIndexMark:null,lastVix:19,lastYields:null,lastCloseDay:0,turnover:0,realizedVol:19},old,{version:VERSION});
+        state.macroMarket=Object.assign({version:VERSION,instruments:{},stockMarks:{},marketReturns:[],intradayReturns:[],overnightReturns:[],lastMarketDay:null,lastTickKey:null,lastIndexMark:null,lastVix:19,lastYields:null,lastCloseDay:0,turnover:0,realizedVol:19,universeSyncKey:''},old,{version:VERSION});
       }
       const m=state.macroMarket;
       m.instruments=safeMap(m.instruments);m.stockMarks=safeMap(m.stockMarks);
@@ -46,6 +46,7 @@
       if(!Array.isArray(m.intradayReturns))m.intradayReturns=[];
       if(!Array.isArray(m.overnightReturns))m.overnightReturns=[];
       if(m.lastMarketDay===undefined)m.lastMarketDay=null;
+      if(typeof m.universeSyncKey!=='string')m.universeSyncKey='';
       return m;
     }
     function sectorNames(){
@@ -69,19 +70,23 @@
     }
     function ensure(){
       econ();
-      const m=macro();
-      BASE_ASSETS.forEach(createInstrument);
-      sectorNames().forEach(sector=>{
-        const id='MM_SECTOR_'+sectorToken(sector);
-        createInstrument({id,ticker:'SEC-'+sectorToken(sector).slice(1,8).toUpperCase(),name:sector+' 行业 ETF',kind:'行业指数',class:'sector-etf',sector,seed:100,tradable:true,spreadBps:12});
-      });
+      const m=macro(),stocks=Array.isArray(state.stocks)?state.stocks:[];
+      const syncKey=[stocks.length,num(state.marketUniverseVersion,0)].join('|');
+      if(m.universeSyncKey!==syncKey){
+        BASE_ASSETS.forEach(createInstrument);
+        sectorNames().forEach(sector=>{
+          const id='MM_SECTOR_'+sectorToken(sector);
+          createInstrument({id,ticker:'SEC-'+sectorToken(sector).slice(1,8).toUpperCase(),name:sector+' 行业 ETF',kind:'行业指数',class:'sector-etf',sector,seed:100,tradable:true,spreadBps:12});
+        });
+        stocks.forEach(x=>{
+          if(!x||x.id===undefined)return;
+          const id=String(x.id),price=Math.max(.01,num(x.price,.01));
+          if(!Number.isFinite(Number(m.stockMarks[id])))m.stockMarks[id]=price;
+        });
+        m.universeSyncKey=syncKey;
+      }
       const currentIndex=Math.max(.01,num(state.index,1000));
       if(!Number.isFinite(Number(m.lastIndexMark))||Number(m.lastIndexMark)<=0)m.lastIndexMark=currentIndex;
-      (Array.isArray(state.stocks)?state.stocks:[]).forEach(x=>{
-        if(!x||x.id===undefined)return;
-        const id=String(x.id),price=Math.max(.01,num(x.price,.01));
-        if(!Number.isFinite(Number(m.stockMarks[id])))m.stockMarks[id]=price;
-      });
       if(!Number.isFinite(Number(m.lastVix))||m.lastVix<=0)m.lastVix=19;
       if(!m.lastYields)m.lastYields=yieldCurve();
       return m;
@@ -103,7 +108,8 @@
     }
     function curveValue(curve,key){const x=curve.find(v=>v.key===key);return x?num(x.yield):num(econ().policyRate);}
     function riskTransmission(){
-      ensure();
+      const existing=state.macroMarket;
+      if(!existing||Number(existing.version)!==VERSION||!existing.instruments||!existing.instruments.MM_VIX)ensure();
       const vix=num(macro().instruments.MM_VIX&&macro().instruments.MM_VIX.price,19);
       const fear=clamp((vix-18)/32,0,1.25);
       return {vix,fear,riskAppetiteSignal:-fear,
