@@ -1657,8 +1657,13 @@ function generateDailyCompanyNews(dayNumber){
   ensureCompanyIdentity(x);
   const id=Math.abs(Number(x.id)||1);
   const topics=status==='restructuring'?restructuringTopics:dailyTopics;
-  const topicIndex=(id*7+day*3+Math.floor(Math.random()*topics.length))%topics.length;
-  [topicIndex].forEach(topicIndex=>{
+  const bulletinCount=status==='restructuring'?1:2;
+  const chosenTopics=[];
+  while(chosenTopics.length<bulletinCount){
+   const candidate=Math.floor(Math.random()*topics.length);
+   if(!chosenTopics.includes(candidate))chosenTopics.push(candidate);
+  }
+  chosenTopics.forEach(topicIndex=>{
    const topic=topics[topicIndex],identity=x.identity;
    const actor=companyEventActor(x,topic.headline);
    const title=x.name+'：'+topic.headline;
@@ -4563,7 +4568,7 @@ function rollMarketEvent(eventScale,allowCircuit){
  }
  // Annual expected event counts. Low-value routine chatter is deliberately reduced;
  // company catalysts, sector news and macro releases receive more room.
- const rates=[['innovation',4],['ipo',18],['viral',12],['macro',60],['sector',360],['limit',6],['circuit',.12],['historical',.12],['black',.10],['tail',.24],['sporadic',96],['major',72],['earnings',240],['routine',240],['ordinary',120]];
+ const rates=[['innovation',4],['ipo',18],['viral',12],['macro',60],['sector',360],['limit',6],['circuit',.12],['historical',.12],['black',.10],['tail',.24],['sporadic',96],['major',72],['earnings',240],['routine',360],['ordinary',240]];
  let draw=Math.random();
  const systemicRisk=s.globalCrisis?Math.max(10,...Object.values(s.globalCrisis.risk||{}).map(v=>Number(v)||0)):18;
  const systemicCrisisAnnualRate=financeClamp(.025+systemicRisk*.0014,.03,.18);
