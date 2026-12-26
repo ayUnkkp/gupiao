@@ -84,7 +84,7 @@ function simulateTradingDay(){
  for(let t=0;t<ticks;t++){
   state.sessionPhase='regular';state.dayTicks=t;
   const risk=adapter.riskTransmission();
-  const marketLog=dailyMean/ticks+dailySigma/Math.sqrt(ticks)*normal()+getMarketDrift()+risk.riskAppetiteSignal*.00000045;
+  const marketLog=dailyMean/ticks+dailySigma/Math.sqrt(ticks)*normal()+getMarketDrift()+risk.marketIndexDrift;
   state.index=Math.max(250,state.index*Math.exp(marketLog));
   state.stocks.forEach(x=>{
    const sectorFlow=Number(state.sectorCapitalRotation.flows[x.sector])||0;
