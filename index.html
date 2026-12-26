@@ -337,7 +337,7 @@ html{scroll-behavior:auto}
     <div class="small muted">固定利率在合同期内锁定；浮动利率随央行与信贷环境变化。</div>
     <div class="bank-grid2" style="margin-top:8px">
      <div><label>贷款金额</label><input id="bankLoanAmount" type="number" min="100" step="100" value="10000"></div>
-     <div><label>贷款期限</label><select id="bankLoanTerm"><option value="60">60 日</option><option value="120" selected>120 日</option><option value="240">240 日</option><option value="480">480 日</option></select></div>
+     <div><label>贷款期限</label><select id="bankLoanTerm"><option value="60">3 个月（60 模拟交易日）</option><option value="120" selected>6 个月（120 模拟交易日）</option><option value="240">12 个月（240 模拟交易日）</option><option value="480">24 个月（480 模拟交易日）</option></select></div>
      <div><label>利率类型</label><select id="bankLoanRateType"><option value="fixed">固定利率</option><option value="floating">浮动利率</option></select></div>
      <div><label>当前报价（年化）</label><div class="bank-balance" style="font-size:18px;margin:7px 0" id="bankLoanQuote">—</div></div>
     </div>
@@ -355,7 +355,7 @@ html{scroll-behavior:auto}
    <div><b style="font-size:13px">银行风险与存款保障</b><div class="bank-note" id="bankRiskNarrative">银行风险会影响授信和利差；模拟存款保障上限为 $250,000，超过保障部分在极端银行处置中可能受损。</div></div>
   </div>
   <div class="bank-list" id="bankLedger"><div class="muted small">暂无银行流水</div></div>
-  <div class="bank-note">模拟规则：每年 240 个交易日。活期每日按浮动年利率计息；定期锁定开立时利率，到期自动转入活期；提前支取将没收已累计利息并收取本金 1% 费用。个人贷款按日计息，先偿还应计利息、再偿还本金；逾期后利率上浮。名义收益不等于实际收益，通胀可能侵蚀购买力。</div>
+  <div class="bank-note">模拟规则：每年 240 个交易日。活期每日按浮动年利率计息；定期锁定开立时利率，到期自动转入活期；提前支取将没收已累计利息并收取本金 1% 费用。个人贷款按日计息，每 20 个模拟交易日自动扣一次月供（每年 240 个交易日，即每月 20 日）；月供先偿利息再偿本金，交易现金不足会形成逾期并继续尝试扣款，逾期利率上浮。名义收益不等于实际收益，通胀可能侵蚀购买力。</div>
  </div>
 </div>
 
@@ -7664,13 +7664,48 @@ function bankDailySettlement(dayNumber){
  });
  b.timeDeposits=stillActive;
  s.bank.loans.forEach(l=>{
-  const overdue=dayNumber>Number(l.maturityDay);
+  const overdue=dayNumber>Number(l.maturityDay)||Number(l.installmentDueBalance)>.005;
   const rate=l.type==='fixed'?Number(l.rate):bankRates().floating;
   l.currentRate=rate+(overdue?2.5:0);
   const interest=Number(l.principal)*l.currentRate/100/240;
   l.interestAccrued+=interest;b.interestExpensePending+=interest;l.daysElapsed=(Number(l.daysElapsed)||0)+1;
-  if(overdue&&!l.overdueReported){l.overdueReported=true;l.status='逾期';bankShowEvent('个人贷款逾期','贷款 '+l.id+' 已超过合同到期日，年利率上浮 2.50 个百分点。请尽快偿还。');}
+  if(dayNumber>=Number(l.nextPaymentDay||Infinity)){
+   const remainingPeriods=Math.max(1,Number(l.paymentPeriods||1)-Number(l.paymentsMade||0));
+   const baseRate=(l.type==='fixed'?Number(l.rate):bankRates().floating)/1200;
+   const principalNow=Math.max(0,Number(l.principal)||0);
+   l.monthlyPayment=baseRate>0?principalNow*baseRate/(1-Math.pow(1+baseRate,-remainingPeriods)):principalNow/remainingPeriods;
+   l.installmentDueBalance=(Number(l.installmentDueBalance)||0)+l.monthlyPayment;
+   l.nextPaymentDay=Number(l.nextPaymentDay)+20;
+  }
+  const due=Number(l.installmentDueBalance)||0,available=Math.max(0,Number(s.cash)||0);
+  const autoPaid=Math.min(due,available);
+  if(autoPaid>.005){
+   const interestPaid=Math.min(autoPaid,Math.max(0,Number(l.interestAccrued)||0));
+   const principalPaid=Math.min(Math.max(0,autoPaid-interestPaid),Math.max(0,Number(l.principal)||0));
+   l.interestAccrued=Math.max(0,(Number(l.interestAccrued)||0)-interestPaid);
+   l.principal=Math.max(0,(Number(l.principal)||0)-principalPaid);
+   l.installmentDueBalance=Math.max(0,due-autoPaid);
+   s.cash-=autoPaid;b.cashReserves+=autoPaid;
+   b.retailLoanBook=Math.max(0,b.retailLoanBook-principalPaid);
+   b.loanInterestReceivable=Math.max(0,b.loanInterestReceivable-interestPaid);
+   if(l.installmentDueBalance<=.005){
+    l.installmentDueBalance=0;l.paymentsMade=(Number(l.paymentsMade)||0)+1;
+    l.status='正常';l.overdueReported=false;
+   }else l.status='逾期';
+   bankLedger('自动月供',-autoPaid,'贷款 #'+l.id+' 第 '+(Number(l.paymentsMade)||0+1)+' 期月供；利息 '+fmt(interestPaid)+'，本金 '+fmt(principalPaid)+(l.installmentDueBalance>.005?'；剩余欠款 '+fmt(l.installmentDueBalance):'；本期已结清')+'。');
+   bankShowEvent('贷款自动扣款','贷款 #'+l.id+' 自动扣款 '+fmt(autoPaid)+'；'+(l.installmentDueBalance>.005?'现金不足，剩余 '+fmt(l.installmentDueBalance)+' 已逾期。':'本期月供已结清。'));
+  }
+  if(l.installmentDueBalance>.005&&!l.overdueReported){
+   l.overdueReported=true;l.status='逾期';
+   bankShowEvent('贷款月供逾期','贷款 #'+l.id+' 未能足额支付本期月供，剩余 '+fmt(l.installmentDueBalance)+'；逾期利率上浮 2.50 个百分点。');
+  }
+  if(dayNumber>Number(l.maturityDay)&&l.principal+l.interestAccrued>.005&&!l.maturityReported){
+   l.maturityReported=true;l.status='到期未结清';
+   l.installmentDueBalance=Math.max(Number(l.installmentDueBalance)||0,Number(l.principal)+Number(l.interestAccrued));
+   bankShowEvent('贷款到期未结清','贷款 #'+l.id+' 已到期，尚欠 '+fmt(l.installmentDueBalance)+'，将继续计息并尝试自动扣款。');
+  }
  });
+ s.bank.loans=s.bank.loans.filter(l=>Number(l.principal)>.005||Number(l.interestAccrued)>.005||Number(l.installmentDueBalance)>.005);
  if(dayNumber%30===0){
   if(b.interestIncomePending>.01)bankLedger('存款利息',b.interestIncomePending,'活期与定期存款累计利息入账。');
   if(b.bankInterestIncomePending>.01)bankLedger('贷款利息收入',b.bankInterestIncomePending,'个人贷款与商业贷款累计应计利息收入。');
@@ -7734,7 +7769,9 @@ function bankApplyLoan(){
  if(currentDebt+amount>limit)return alert('申请金额超过当前可用授信额度 '+fmt(Math.max(0,limit-currentDebt))+'。经济下行、失业上升或银行风险增加时，授信额度会收紧。');
  const rate=bankLoanRate(type,days),id=s.bank.nextId++;
  if(!bankFundPersonalLoan(amount))return alert('银行当前可用流动性不足，无法发放该笔贷款。');
- s.bank.loans.push({id,type,principal:amount,rate,currentRate:rate,spread:0,days,maturityDay:s.day+days,openedDay:s.day,daysElapsed:0,interestAccrued:0,status:'正常'});
+ const paymentPeriods=Math.max(1,Math.ceil(days/20)),monthlyRate=rate/1200;
+ const monthlyPayment=monthlyRate>0?amount*monthlyRate/(1-Math.pow(1+monthlyRate,-paymentPeriods)):amount/paymentPeriods;
+ s.bank.loans.push({id,type,principal:amount,originalPrincipal:amount,rate,currentRate:rate,spread:0,days,maturityDay:s.day+days,openedDay:s.day,daysElapsed:0,interestAccrued:0,paymentPeriods,paymentsMade:0,monthlyPayment,installmentDueBalance:0,nextPaymentDay:s.day+20,status:'正常'});
  s.cash+=amount;
  bankLedger('贷款发放',amount,(type==='fixed'?'固定':'浮动')+'利率贷款 '+days+' 日，初始年利率 '+rate.toFixed(2)+'%。资金已转入证券交易现金。');
  bankShowEvent('个人贷款获批','银行发放 '+fmt(amount)+' 个人贷款，资金已进入证券交易现金。合同采用'+(type==='fixed'?'固定':'浮动')+'利率，期限 '+days+' 日。');
@@ -7790,7 +7827,7 @@ function bankRender(){
  const selector=$('bankBreakSelect'),oldValue=selector.value;
  selector.innerHTML='<option value="">选择定期存款</option>'+b.timeDeposits.map(d=>'<option value="'+d.id+'">#'+d.id+' · '+d.days+' 日 · '+fmt(d.principal)+'</option>').join('');
  if(b.timeDeposits.some(d=>String(d.id)===oldValue))selector.value=oldValue;
- $('bankLoanList').innerHTML=b.loans.length?b.loans.map(l=>'<div class="bank-row"><div><b>#'+l.id+' · '+(l.type==='fixed'?'固定利率':'浮动利率')+' · '+(l.status||'正常')+'</b><div class="small">年利率 '+(Number(l.currentRate)||Number(l.rate)).toFixed(2)+'% · 到期第 '+l.maturityDay+' 日</div></div><div class="right"><b>'+fmt(l.principal+l.interestAccrued)+'</b><div class="small">本金 '+fmt(l.principal)+' · 应计息 '+fmt(l.interestAccrued)+'</div></div></div>').join(''):'<div class="muted small">当前没有未偿还贷款</div>';
+ $('bankLoanList').innerHTML=b.loans.length?b.loans.map(l=>'<div class="bank-row"><div><b>#'+l.id+' · '+(l.type==='fixed'?'固定利率':'浮动利率')+' · '+(l.status||'正常')+'</b><div class="small">年利率 '+(Number(l.currentRate)||Number(l.rate)).toFixed(2)+'% · 月供 '+fmt(l.monthlyPayment||0)+' · 下次扣款第 '+(l.nextPaymentDay||l.maturityDay)+' 日</div><div class="small">已还 '+(l.paymentsMade||0)+' / '+(l.paymentPeriods||1)+' 期 · 待付 '+fmt(l.installmentDueBalance||0)+'</div></div><div class="right"><b>'+fmt(l.principal+l.interestAccrued+(l.installmentDueBalance||0))+'</b><div class="small">本金 '+fmt(l.principal)+' · 应计息 '+fmt(l.interestAccrued)+'</div></div></div>').join(''):'<div class="muted small">当前没有未偿还贷款</div>';
  $('bankEconomyNarrative').textContent='经济周期：'+cycle+'。周期判断同时考虑 GDP、工业生产、实际收入、就业、信用利差和市场信心，并要求信号持续一段时间。央行根据通胀和经济状况逐步调整政策利率；信贷利差、能源价格、供应链压力与财政刺激会继续传导至企业成本、订单和估值。';
  const institution=bankInstitutionSnapshot();
  $('bankRiskNarrative').textContent='银行压力指数 '+e.bankStress.toFixed(1)+'/100；资本充足率 '+institution.capitalAdequacyRatio.toFixed(2)+'%；流动性覆盖率 '+institution.liquidityCoverageRatio.toFixed(0)+'%。模拟银行资产 '+fmt(institution.totalAssets)+'、负债 '+fmt(institution.totalLiabilities)+'、资本 '+fmt(institution.equity)+'；存款保障上限 '+fmt(b.insuranceLimit)+'。处置可采用购买与承接或受保存款支付；贷款逾期后利率额外上浮 2.5 个百分点。';
