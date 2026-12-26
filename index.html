@@ -508,7 +508,7 @@ function simulationClock(){
  const date=new Date(base+offset*86400000),pad=n=>String(n).padStart(2,'0');
  const dateText=date.getUTCFullYear()+'-'+pad(date.getUTCMonth()+1)+'-'+pad(date.getUTCDate());
  const weekdays=['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
- const ticks=Math.max(0,Number(s.sessionTicks)||0);
+ const ticks=Math.max(0,Number(phase==='regular'?s.dayTicks:s.sessionTicks)||0);
  let start=0,duration=1;
  if(phase==='premarket'){start=240;duration=325;}
  else if(phase==='regular'){start=565;duration=395;}
