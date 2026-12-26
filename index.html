@@ -69,6 +69,16 @@
 .historical-milestone-date{font-size:10px;font-weight:700;color:#53708b}
 .historical-milestone-title{font-size:11px;font-weight:700;margin:2px 0}
 .historical-milestone-detail{font-size:10px;line-height:1.5;color:#788593}
+.future-scenario-panel{border:1px solid #dfe7ef;border-radius:10px;padding:12px 14px;margin:0 0 12px;background:#fbfcfe}
+.future-scenario-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;font-size:13px}
+.future-scenario-heading span{font-size:11px;color:#7b8794}
+.future-scenario-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.future-scenario-grid>div{background:#f2f5f8;border-radius:8px;padding:8px;min-width:0}
+.future-scenario-grid span{display:block;color:#7b8794;font-size:10px}
+.future-scenario-grid b{display:block;font-size:15px;margin-top:3px}
+.future-scenario-themes{font-size:11px;color:#536273;margin:9px 0}
+@media(max-width:600px){.future-scenario-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 
 .market-news-groups{display:grid;grid-template-columns:1fr;gap:12px;padding:12px}
 .market-news-group{min-width:0;border:1px solid var(--line,#e5e7eb);border-radius:12px;overflow:hidden;background:var(--card,#fff)}
@@ -300,6 +310,7 @@ html{scroll-behavior:auto}
  <div class="pad">
   <div class="bank-metrics" id="macroStats"></div>
   <div id="crisisDashboard" aria-live="polite" style="margin:0 0 12px"></div>
+  <div id="futureScenarioDashboard" aria-live="polite" style="display:none"></div>
   <div class="bank-columns">
    <div class="bank-box">
     <h3>个人银行账户</h3>
@@ -5660,7 +5671,8 @@ function bankMacroMarketDriftPerTick(){
  const e=s.economy||{},backdrop=s.historicalBackdrop||{};
  const daily=(Number(e.gdpGrowth||2)-2)*.000105-(Number(e.inflation||2)-2)*.000052-(Number(e.policyRate||3)-3)*.000045;
  const monthlyBias=(Number(backdrop.marketBias)||0)+historicalLegacyMarketBias();
- return daily/273+monthlyBias/(20*273);
+ const futureBias=historicalTimelineActive()?0:futureCycleMarketBias()+futurePoliticsMarketBias();
+ return daily/273+(monthlyBias+futureBias)/(20*273);
 }
 function bankMacroSectorDriftPerTick(sector){
  const e=s.economy||{},growth=(Number(e.gdpGrowth||2)-2)*.000095*bankSectorDemandSensitivity(sector);
@@ -5668,7 +5680,8 @@ function bankMacroSectorDriftPerTick(sector){
  const duration=['科技','半导体','传媒'].includes(sector)?1.35:['公用事业','水务','能源'].includes(sector)?.72:1;
  const rates=(Number(e.policyRate||3)-3)*.000052*duration;
  const backdrop=s.historicalBackdrop||{},monthlySectorBias=(Number(backdrop.sectorBias&&backdrop.sectorBias[sector])||0)+historicalLegacySectorBias(sector);
- return (growth-inflation-rates)/273+monthlySectorBias/(20*273);
+ const futureBias=historicalTimelineActive()?0:futureSectorCycleBias(sector)+futurePoliticsSectorBias(sector);
+ return (growth-inflation-rates)/273+(monthlySectorBias+futureBias)/(20*273);
 }
 
 const HISTORICAL_MONTHLY_NOTES={
@@ -5963,13 +5976,13 @@ HISTORICAL_MILESTONES.push(
 {date:'2026-02-28',title:'中东战争爆发，霍尔木兹海峡商业航运受到严重干扰',detail:'中东冲突升级并迅速冲击海湾能源贸易，霍尔木兹海峡航运量骤降。能源价格、船舶保险、运输成本和全球供应链开始计入显著地缘风险溢价。模拟市场将主要冲击传导至能源、交通、工业、农业、化工和通胀预期。',market:-.055,sectors:{'能源':.055,'交通':-.030,'工业':-.014,'农业':-.010,'消费':-.006,'金融':-.006},macro:{growth:-.18,inflation:.42,credit:.12,supply:15,energy:22,confidence:-6},legacy:['energy_security']},
 {date:'2026-04-08',title:'美国与伊朗达成临时停火安排',detail:'临时停火降低最急迫的地区升级风险，但霍尔木兹海峡运输恢复、能源设施安全和后续外交安排仍存在不确定性。市场对能源风险溢价进行部分回调，而不会立即恢复到冲突前水平。',market:.020,sectors:{'能源':-.018,'交通':.010,'工业':.006,'农业':.004},macro:{inflation:-.12,supply:-4,energy:-5,confidence:2}},
 {date:'2026-06-17',title:'美国与伊朗签署阶段性谅解备忘录',detail:'双方签署谅解备忘录，为缓和冲突和恢复商业航运建立框架，但相关条款仍需落实。市场短暂降低能源供应中断风险，航运、保险和进口企业仍保留风险缓冲。',market:.014,sectors:{'能源':-.012,'交通':.009,'工业':.006,'农业':.003},macro:{inflation:-.08,supply:-2,energy:-4,confidence:2}},
-{date:'2026-07-07',title:'停火安排破裂，地区冲突与商业航运风险重新升高',detail:'7月上旬军事行动恢复，商业船舶遇袭和海上安全风险再度升高，能源出口、海运保险和运输路线面临新的不确定性。供应冲击重新传导至油气、化工、航空、工业和食品成本。',market:-.032,sectors:{'能源':.042,'交通':-.020,'工业':-.012,'农业':-.008,'消费':-.004},macro:{growth:-.12,inflation:.25,credit:.08,supply:9,energy:12,confidence:-4},legacy:['energy_security']},
+{date:'2026-07-08',title:'停火安排破裂，地区冲突与商业航运风险重新升高',detail:'7月上旬军事行动恢复，商业船舶遇袭和海上安全风险再度升高，能源出口、海运保险和运输路线面临新的不确定性。供应冲击重新传导至油气、化工、航空、工业和食品成本。',market:-.032,sectors:{'能源':.042,'交通':-.020,'工业':-.012,'农业':-.008,'消费':-.004},macro:{growth:-.12,inflation:.25,credit:.08,supply:9,energy:12,confidence:-4},legacy:['energy_security']},
 {date:'2026-08-17',title:'6月谅解安排到期，停火框架未能落实',detail:'6月谅解安排未能落实并于8月17日到期，地区冲突和航运安全风险继续存在。市场将供应中断从短期事件重新视为可能持续的能源与贸易风险。',market:-.014,sectors:{'能源':.020,'交通':-.010,'工业':-.006,'农业':-.005},macro:{growth:-.06,inflation:.12,credit:.08,supply:5,energy:6,confidence:-2},legacy:['energy_security']}
 );
 HISTORICAL_MILESTONES.sort((a,b)=>a.date.localeCompare(b.date));
 const HISTORICAL_MONTH_RECORDS=Object.keys(HISTORICAL_MONTHLY_NOTES).sort().flatMap(year=>{
  return HISTORICAL_MONTHLY_NOTES[year].map((item,index)=>{
-  const month=year+'-'+String(index+1).padStart(2,'0'),parts=item.split('|'),profile=HISTORICAL_YEAR_PROFILES[Number(year)];
+  const month=year+'-'+String(index+1).padStart(2,'0'),parts=Array.isArray(item)?item:String(item).split('|'),profile=HISTORICAL_YEAR_PROFILES[Number(year)];
   const override=HISTORICAL_MONTH_OVERRIDES[month]||{};
   return {month,title:parts[0],detail:parts[1],cycle:override.cycle||profile.cycle,profile,override};
  });
@@ -6087,12 +6100,176 @@ function updateHistoricalTimeline(){
    decayHistoricalLegacy();
    s.historicalBackdrop={month,cycle:'自由模拟',marketBias:0,sectorBias:{},targets:null};
    state.lastMonth=month;
+   updateFutureSimulationScenario(month);
   }
  }
  if(date>='2015-01-01'&&date<='2026-12-31'){
   HISTORICAL_MILESTONES.forEach(event=>{if(event.date===date)applyHistoricalMilestone(event)});
  }
 }
+const FUTURE_SECTOR_CYCLE_TEMPLATES=[
+ {id:'ai_infrastructure',name:'AI基础设施与算力投资',detail:'数据中心、加速芯片、网络设备和供电系统的资本开支正在扩张；订单增长与估值集中度、投资回报率风险并存。',duration:[8,18],sectors:{'半导体':.012,'科技':.008,'能源':.004,'工业':.003}},
+ {id:'industrial_restock',name:'制造业补库与资本开支',detail:'库存周期从去化转向补库，工业设备、物流、零部件和部分半导体订单随产能利用率变化。',duration:[6,14],sectors:{'工业':.011,'交通':.006,'半导体':.005,'能源':.003}},
+ {id:'energy_cycle',name:'能源供需与转型投资',detail:'传统能源供给纪律、可再生能源、电网和储能投资共同影响能源价格与资本开支，生产商和用能企业表现分化。',duration:[7,16],sectors:{'能源':.011,'工业':.005,'汽车':.004,'交通':-.003}},
+ {id:'consumer_cycle',name:'居民消费与零售库存周期',detail:'就业、实际收入、信贷可得性和家庭储蓄影响可选消费；零售商根据库存周转调整促销和采购。',duration:[6,15],sectors:{'消费':.009,'零售':.010,'电商':.007,'传媒':.003}},
+ {id:'credit_cycle',name:'信贷扩张与融资条件',detail:'信用利差、银行授信和再融资条件影响金融、建筑及高杠杆企业，资金成本变化存在滞后效应。',duration:[8,20],sectors:{'金融':.009,'建筑':.008,'工业':.004,'消费':.003}},
+ {id:'health_innovation',name:'医疗创新与药品商业化',detail:'临床数据、监管审批、医保支付和生产能力共同驱动医疗创新；研发成功与商业化兑现之间存在时间差。',duration:[7,17],sectors:{'医疗':.013,'科技':.003,'工业':.002}},
+ {id:'commodity_cycle',name:'大宗商品与原材料周期',detail:'资源供给纪律、库存、天气和基础设施需求推动能源、农业与工业原料价格循环，成本端向下游传导。',duration:[8,18],sectors:{'能源':.010,'农业':.008,'工业':.005,'交通':-.003,'消费':-.002}},
+ {id:'defensive_rotation',name:'防御板块与风险偏好轮动',detail:'当增长和信用不确定性上升时，资金可能转向现金流更稳定的行业；风险偏好恢复后，周期板块可能重新占优。',duration:[5,12],sectors:{'医疗':.008,'水务':.008,'消费':.004,'工业':-.005,'汽车':-.004}}
+];
+const FUTURE_POLICY_EVENTS=[
+ {title:'主要经济体贸易审查范围扩大',detail:'多个经济体重新审视关键商品原产地、出口许可和产业补贴规则。跨国企业开始调整采购路径，政策最终范围和豁免条款仍存在不确定性。',risk:{political:7,trade:11},market:-.009,macro:{growth:-.08,inflation:.12,credit:.05,supply:3,confidence:-1.5},sectors:{'半导体':-.014,'汽车':-.011,'工业':-.009,'消费':-.004}},
+ {title:'跨境贸易安排取得阶段性进展',detail:'部分经济体就工业品关税、关键材料供应和通关程序达成阶段性安排。企业可能降低部分采购成本，但协议执行与原产地要求仍需观察。',risk:{political:-5,trade:-10},market:.006,macro:{growth:.08,inflation:-.04,credit:-.03,supply:-2,confidence:1.2},sectors:{'工业':.008,'汽车':.007,'半导体':.006,'消费':.004}},
+ {title:'数字平台与人工智能监管规则推进',detail:'监管机构推进数据治理、平台竞争和人工智能风险管理规则。合规投入可能上升，但规则清晰也有助于企业规划长期产品与资本开支。',risk:{political:4,trade:2},market:-.004,macro:{growth:-.02,confidence:-.5},sectors:{'科技':-.010,'电商':-.009,'传媒':-.006,'半导体':-.003}},
+ {title:'公共基础设施与能源安全投资计划扩大',detail:'政府提出多年期电网、交通、供水和关键产业基础设施投资安排。项目执行、财政空间和招标进度决定实际订单释放速度。',risk:{political:-2},market:.005,macro:{growth:.13,inflation:.04,confidence:1},sectors:{'工业':.012,'建筑':.014,'能源':.008,'水务':.006,'交通':.005}},
+ {title:'选举与财政议程令政策预期分化',detail:'重要经济体进入政策议程密集期，税收、补贴、贸易和监管方案存在不同方向。企业暂缓部分不可逆投资，市场提高政策不确定性折价。',risk:{political:9,trade:3},market:-.006,macro:{growth:-.04,credit:.06,confidence:-1.2},sectors:{'金融':-.006,'工业':-.007,'科技':-.006,'汽车':-.005}}
+];
+const FUTURE_GEOPOLITICAL_EVENTS=[
+ {title:'关键航运通道风险溢价上升',detail:'地区安全局势令部分航线绕行、保险报价和交付时间上升。能源进口商、运输企业和库存密集型制造商开始调整采购与库存计划。',risk:{geopolitical:12},market:-.014,macro:{growth:-.09,inflation:.20,credit:.06,supply:6,energy:12,confidence:-2},sectors:{'能源':.022,'交通':-.018,'工业':-.009,'农业':-.006,'消费':-.004}},
+ {title:'关键矿产与先进零部件出口限制收紧',detail:'部分关键材料和先进零部件增加许可、审查或配额要求。替代供应商和本地化产能可能受益，但短期生产成本与交付不确定性上升。',risk:{geopolitical:8,trade:8},market:-.010,macro:{growth:-.05,inflation:.10,supply:5,confidence:-1},sectors:{'半导体':-.018,'汽车':-.010,'工业':-.008,'能源':.004}},
+ {title:'外交安排降低部分地区冲突风险',detail:'相关方恢复沟通并建立阶段性降温安排，能源运输与商业保险的尾部风险溢价有所回落。长期政治和安全问题仍未完全解决。',risk:{geopolitical:-11},market:.008,macro:{growth:.04,inflation:-.07,supply:-3,energy:-5,confidence:1.5},sectors:{'能源':-.012,'交通':.009,'工业':.005,'农业':.003}},
+ {title:'原材料产区局势影响全球大宗商品供应',detail:'主要资源产区的政策与安全不确定性影响部分矿产、农产品或能源出口安排。替代产地、库存缓冲和长期采购合同决定不同企业的承受能力。',risk:{geopolitical:8},market:-.007,macro:{growth:-.04,inflation:.13,supply:4,energy:7,confidence:-1},sectors:{'能源':.012,'农业':.009,'工业':-.008,'交通':-.004,'消费':-.003}}
+];
+function futureSimulationState(){
+ if(!s.futureSimulation||typeof s.futureSimulation!=='object'){
+  const legacy=historicalThemeState().legacy||{};
+  s.futureSimulation={
+   version:1,lastMonth:'',
+   politicalRisk:financeClamp(28+(Number(legacy.trade)||0)*8+(Number(legacy.tariff)||0)*10+(Number(legacy.brexit)||0)*4,10,75),
+   geopoliticalRisk:financeClamp(25+(Number(legacy.energy_security)||0)*12+(Number(legacy.war_energy)||0)*9+(Number(legacy.redsea)||0)*5,10,80),
+   tradeRisk:financeClamp(26+(Number(legacy.trade)||0)*10+(Number(legacy.tariff)||0)*12,10,80),
+   lastCycle:String(s.economy&&s.economy.cycle||'moderate'),
+   activeSectorCycles:[],lastElectionWindow:'',lastPolicyEventMonth:'',lastGeopoliticalEventMonth:''
+  };
+ }
+ const f=s.futureSimulation;
+ f.politicalRisk=financeClamp(Number(f.politicalRisk)||28,0,100);
+ f.geopoliticalRisk=financeClamp(Number(f.geopoliticalRisk)||25,0,100);
+ f.tradeRisk=financeClamp(Number(f.tradeRisk)||26,0,100);
+ if(!Array.isArray(f.activeSectorCycles))f.activeSectorCycles=[];
+ return f;
+}
+function futureCycleLabel(cycle){
+ return ({expansion:'扩张',moderate:'温和增长',slowdown:'放缓',recession:'衰退',recovery:'复苏'})[cycle]||'温和增长';
+}
+function futureCycleGdpAnchor(){
+ const cycle=String(s.economy&&s.economy.cycle||'moderate');
+ return ({expansion:3.05,moderate:2.1,slowdown:.65,recession:-1.55,recovery:1.75})[cycle]||2.1;
+}
+function futureCycleMarketBias(){
+ const cycle=String(s.economy&&s.economy.cycle||'moderate');
+ return ({expansion:.0035,moderate:.0005,slowdown:-.003,recession:-.008,recovery:.0045})[cycle]||0;
+}
+function futureCycleSectorBias(sector){
+ const cycle=String(s.economy&&s.economy.cycle||'moderate');
+ const cyclical=['工业','汽车','半导体','建筑','交通','电商'];
+ const defensive=['医疗','水务','消费'];
+ if(cycle==='expansion')return cyclical.includes(sector)?.0035:0;
+ if(cycle==='recovery')return cyclical.includes(sector)?.0045:0;
+ if(cycle==='slowdown')return cyclical.includes(sector)?-.0025:(defensive.includes(sector)?.001:0);
+ if(cycle==='recession')return cyclical.includes(sector)?-.005:(defensive.includes(sector)?.002:0);
+ return 0;
+}
+function futureCycleMarketBiasAndPolitics(){return futureCycleMarketBias()+futurePoliticsMarketBias()}
+function futureCycleSectorBiasAndPolitics(sector){return futureCycleSectorBias(sector)+futurePoliticsSectorBias(sector)}
+function futurePoliticsMarketBias(){
+ const f=s.futureSimulation;if(!f)return 0;
+ return -Math.max(-20,Number(f.politicalRisk||30)-30)*.000035
+        -Math.max(-20,Number(f.geopoliticalRisk||25)-28)*.000045
+        -Math.max(-20,Number(f.tradeRisk||26)-30)*.000035;
+}
+function futurePoliticsSectorBias(sector){
+ const f=s.futureSimulation;if(!f)return 0;
+ const geo=Number(f.geopoliticalRisk)||0,trade=Number(f.tradeRisk)||0;
+ let bias=0;
+ if(sector==='能源')bias+=Math.max(0,geo-28)*.00016;
+ if(['交通','工业','农业'].includes(sector))bias-=Math.max(0,geo-28)*.000055;
+ if(['半导体','汽车','工业'].includes(sector))bias-=Math.max(0,trade-30)*.000065;
+ return financeClamp(bias,-.008,.008);
+}
+function futureSectorCycleBias(sector){
+ const f=s.futureSimulation;if(!f||!Array.isArray(f.activeSectorCycles))return 0;
+ return f.activeSectorCycles.reduce((total,cycle)=>total+(Number(cycle.sectors&&cycle.sectors[sector])||0)*(Number(cycle.direction)||1)*(Number(cycle.intensity)||1),0);
+}
+function applyFutureScenarioEvent(event,category){
+ const f=futureSimulationState(),e=s.economy||{},macro=event.macro||{},risk=event.risk||{};
+ f.politicalRisk=financeClamp(f.politicalRisk+(Number(risk.political)||0),0,100);
+ f.geopoliticalRisk=financeClamp(f.geopoliticalRisk+(Number(risk.geopolitical)||0),0,100);
+ f.tradeRisk=financeClamp(f.tradeRisk+(Number(risk.trade)||0),0,100);
+ e.gdpGrowth=financeClamp((Number(e.gdpGrowth)||2)+(Number(macro.growth)||0),-8,10);
+ e.inflation=financeClamp((Number(e.inflation)||2)+(Number(macro.inflation)||0),-1.5,18);
+ e.unemployment=financeClamp((Number(e.unemployment)||5)+(Number(macro.unemployment)||0),1.5,25);
+ e.creditSpread=financeClamp((Number(e.creditSpread)||1)+(Number(macro.credit)||0),.4,10);
+ e.supplyChainPressure=financeClamp((Number(e.supplyChainPressure)||12)+(Number(macro.supply)||0),0,100);
+ e.energyPriceIndex=financeClamp((Number(e.energyPriceIndex)||100)*(1+(Number(macro.energy)||0)/100),35,400);
+ e.marketConfidence=financeClamp((Number(e.marketConfidence)||60)+(Number(macro.confidence)||0),0,100);
+ if(Number(event.market))queueEventPricePath(s,'marketPriceShocks',Number(event.market),'policy');
+ Object.keys(event.sectors||{}).forEach(sector=>{
+  const move=Number(event.sectors[sector])||0;if(!move)return;
+  s.stocks.filter(x=>x.sector===sector&&!isCompanyPriceFrozen(x)).forEach(x=>queueEventPricePath(x,'eventPriceShocks',move,'policy'));
+  pushSectorNews(sector,'模拟行业影响','sector',sector+'板块：'+event.title,
+   event.detail+' 当前模型估计的方向性行业冲击约 '+signedPct(move)+'，实际分化仍取决于企业收入结构、库存、合同和资产负债表。',
+   move>0?'正向消息':move<0?'负面消息':'中性消息');
+ });
+ pushEvent('自由模拟 · '+category,'macro','模拟情景：'+event.title,
+  event.detail+' 本事件属于2027年起的内置模拟情景，不对应已发生的真实新闻。风险指标、宏观变量和行业价格路径会按设定逐步传导。');
+}
+function startFutureSectorCycle(month){
+ const f=futureSimulationState(),available=FUTURE_SECTOR_CYCLE_TEMPLATES.filter(t=>!f.activeSectorCycles.some(x=>x.id===t.id));
+ if(!available.length||f.activeSectorCycles.length>=2)return false;
+ const template=available[Math.floor(Math.random()*available.length)],direction=Math.random()<.58?1:-1;
+ const duration=template.duration[0]+Math.floor(Math.random()*(template.duration[1]-template.duration[0]+1));
+ const cycle={id:template.id,label:template.name+(direction>0?' · 扩张阶段':' · 消化阶段'),detail:template.detail,direction,intensity:.65+Math.random()*.55,remainingMonths:duration,totalMonths:duration,sectors:template.sectors};
+ f.activeSectorCycles.push(cycle);
+ pushEvent('模拟行业周期','macro',cycle.label+'启动',cycle.detail+' 模拟持续时间约 '+duration+' 个月；相关行业的订单、估值和资本开支会逐渐反映这一阶段，方向并非保证收益。');
+ return true;
+}
+function updateFutureSimulationScenario(month){
+ const f=futureSimulationState(),e=s.economy||{};
+ if(f.lastMonth===month)return;
+ const previousCycle=f.lastCycle||String(e.cycle||'moderate');
+ const legacy=historicalThemeState().legacy||{};
+ f.politicalRisk=financeClamp(f.politicalRisk+(34-f.politicalRisk)*.045+(Number(legacy.trade)||0)*.25+(Math.random()-.5)*2.8,0,100);
+ f.geopoliticalRisk=financeClamp(f.geopoliticalRisk+(30-f.geopoliticalRisk)*.035+(Number(legacy.energy_security)||0)*.35+(Math.random()-.5)*3.2,0,100);
+ f.tradeRisk=financeClamp(f.tradeRisk+(32-f.tradeRisk)*.05+(Number(legacy.tariff)||0)*.30+(Number(legacy.trade)||0)*.22+(Math.random()-.5)*2.4,0,100);
+ f.activeSectorCycles=f.activeSectorCycles.map(x=>({...x,remainingMonths:Math.max(0,(Number(x.remainingMonths)||0)-1)})).filter(x=>x.remainingMonths>0);
+ const currentCycle=String(e.cycle||'moderate');
+ if(currentCycle!==previousCycle){
+  pushEvent('经济周期转段','macro','经济周期转入'+futureCycleLabel(currentCycle),
+   '模型根据GDP、就业、工业生产、实际收入、信用利差和市场信心的持续变化，将经济阶段从“'+futureCycleLabel(previousCycle)+'”调整为“'+futureCycleLabel(currentCycle)+'”。历史遗留风险和政策反应仍会影响后续路径。');
+ }
+ f.lastCycle=currentCycle;
+ if(f.activeSectorCycles.length<2&&Math.random()<.20)startFutureSectorCycle(month);
+ const year=Number(month.slice(0,4)),monthNumber=Number(month.slice(5,7));
+ if(year>=2028&&year%4===0&&monthNumber===10&&f.lastElectionWindow!==String(year)){
+  f.lastElectionWindow=String(year);
+  applyFutureScenarioEvent({title:'美国总统选举周期令政策预期分化（模拟）',detail:'未来选举年的政策辩论令税收、贸易、产业补贴、能源和监管路径成为市场关注变量。不同结果尚未确定，企业可能暂缓部分投资或调整库存。',risk:{political:7,trade:3},market:-.004,macro:{growth:-.025,confidence:-.8},sectors:{'工业':-.004,'金融':-.003,'科技':-.003,'能源':-.002}},'政治事件');
+ }else if(Math.random()<.065){
+  const event=FUTURE_POLICY_EVENTS[Math.floor(Math.random()*FUTURE_POLICY_EVENTS.length)];
+  applyFutureScenarioEvent(event,'政治与政策事件');f.lastPolicyEventMonth=month;
+ }
+ if(Math.random()<.05){
+  const event=FUTURE_GEOPOLITICAL_EVENTS[Math.floor(Math.random()*FUTURE_GEOPOLITICAL_EVENTS.length)];
+  applyFutureScenarioEvent(event,'地缘政治事件');f.lastGeopoliticalEventMonth=month;
+ }
+ f.lastMonth=month;
+}
+function renderFutureScenarioDashboard(){
+ const el=$('futureScenarioDashboard');
+ if(!el)return;
+ const date=simulationClock().date;
+ if(date<'2027-01-01'||!s.futureSimulation){el.style.display='none';return;}
+ const f=s.futureSimulation,cycles=(f.activeSectorCycles||[]).map(x=>x.label+'（剩余 '+x.remainingMonths+' 个月）');
+ el.style.display='block';
+ el.innerHTML='<div class="future-scenario-panel"><div class="future-scenario-heading"><b>2027+ 自由模拟引擎</b><span>内置周期与随机情景</span></div><div class="future-scenario-grid">'+
+ '<div><span>经济周期</span><b>'+futureCycleLabel(s.economy&&s.economy.cycle)+'</b></div>'+
+ '<div><span>政治风险</span><b>'+Math.round(f.politicalRisk)+'/100</b></div>'+
+ '<div><span>地缘风险</span><b>'+Math.round(f.geopoliticalRisk)+'/100</b></div>'+
+ '<div><span>贸易政策风险</span><b>'+Math.round(f.tradeRisk)+'/100</b></div></div>'+
+ '<div class="future-scenario-themes"><span>行业周期：</span>'+(cycles.length?cycles.join('；'):'当前没有突出的单一行业主题，市场由宏观周期和随机事件主导。')+'</div>'+
+ '<div class="small muted">2015—2026 历史事件遗留影响仍按主题衰减，并继续传导至利率、供需、融资和行业风险。</div></div>';
+}
+
 function applyHistoricalDailyMacro(){
  if(!historicalTimelineActive())return;
  const target=s.historicalBackdrop&&s.historicalBackdrop.targets,e=s.economy;
@@ -6472,7 +6649,7 @@ function bankDailySettlement(dayNumber){
  const priorIndustrial=Number(e.industrialProductionIndex)||100,priorIncome=Number(e.realIncomeIndex)||100;
  e.inflation=financeClamp(e.inflation+(2-e.inflation)*.003+(e.gdpGrowth-2)*.0012+noise*.055,-1.5,18);
  const activeCrisis=s.globalCrisis&&s.globalCrisis.active;
- const gdpAnchor=activeCrisis?({acute:.45,recession:.25,stabilization:1.0,recovery:1.75}[activeCrisis.phase]||1.0):2.1;
+ const gdpAnchor=activeCrisis?({acute:.45,recession:.25,stabilization:1.0,recovery:1.75}[activeCrisis.phase]||1.0):(historicalTimelineActive()?2.1:futureCycleGdpAnchor());
  e.gdpGrowth=financeClamp(e.gdpGrowth+(gdpAnchor-e.gdpGrowth)*.004-(e.policyRate-2.8)*.00065+(60-(e.marketConfidence||60))*.0003+(Math.random()-.5)*.075+(Number(e.fiscalImpulse)||0)*.002,-8,10);
  const crisisUnemploymentLift=activeCrisis?({acute:.16,recession:.55,stabilization:.42,recovery:.18}[activeCrisis.phase]||0):0;
  const unemploymentTarget=financeClamp(5.35-(e.gdpGrowth-2)*.13+crisisUnemploymentLift,2.2,20);
@@ -6639,6 +6816,7 @@ function bankRender(){
  if(!$('macroStats')||!s.bank)return;
  const e=s.economy,b=s.bank,r=bankRates(),cycle={expansion:'扩张',slowdown:'放缓',recession:'衰退',recovery:'复苏',moderate:'温和增长'}[e.cycle]||'温和增长';
  renderCrisisDashboard();
+ renderFutureScenarioDashboard();
  const stats=[
   ['央行政策利率',e.policyRate.toFixed(2)+'%'],
   ['通货膨胀',e.inflation.toFixed(2)+'%'],
