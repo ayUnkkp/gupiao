@@ -6857,8 +6857,6 @@ const HISTORICAL_COMPANY_MILESTONES=[
  {date:'2024-04-02',ticker:'GE',title:'GE Vernova 分拆完成，GE Aerospace 成为独立核心业务',detail:'GE 完成 GE Vernova 分拆，原公司以 GE Aerospace 为核心继续上市交易。',tier:'major',move:.008,operating:{label:'业务组合拆分后运营调整',duration:120,sgaPct:-.004}},
  {date:'2024-05-03',ticker:'XOM',title:'ExxonMobil 完成收购 Pioneer Natural Resources',detail:'ExxonMobil 完成对 Pioneer Natural Resources 的全股票收购，扩大 Permian 盆地资产组合。',tier:'major',move:.014,operating:{label:'Pioneer 资产整合与产量规划',duration:200,capexPct:.012,demandPct:.008}},
  {date:'2021-01-15',ticker:'COP',title:'ConocoPhillips 完成收购 Concho Resources',detail:'ConocoPhillips 完成对 Concho Resources 的全股票交易收购，扩大美国页岩油气资产组合。',tier:'major',move:.012,operating:{label:'Concho 资产与运营整合',duration:160,capexPct:.008,demandPct:.008}},
- {date:'2020-12-08',ticker:'AVGO',title:'Broadcom 完成收购 VMware',detail:'Broadcom 完成对 VMware 的收购，企业基础设施软件业务纳入集团。',tier:'major',move:.010,operating:{label:'VMware 并购与软件业务整合',duration:200,recurringRevenueDelta:.010,sgaPct:.010}},
- {date:'2022-01-03',ticker:'SPGI',title:'S&P Global 完成收购 IHS Markit',detail:'S&P Global 完成对 IHS Markit 的收购，整合评级、指数、市场数据与行业信息业务。',tier:'major',move:.010,operating:{label:'IHS Markit 数据业务整合',duration:180,recurringRevenueDelta:.010,sgaPct:.008}},
  {date:'2020-03-16',ticker:'WMT',title:'Walmart 调整疫情期间门店与供应链运营安排',detail:'Walmart 调整门店运营时间、库存补充和员工安全措施，以应对公共卫生时期的需求结构变化。',tier:'major',move:.012,operating:{label:'疫情期间供应链与门店运营调整',duration:150,demandPct:.018,cogsRateDelta:.012}},
  {date:'2020-03-16',ticker:'COST',title:'Costco 应对公共卫生时期的集中采购需求',detail:'Costco 调整门店限购、补货和会员服务安排，以应对短期集中采购。',tier:'sporadic',move:.008,operating:{label:'门店补货与会员服务调整',duration:90,demandPct:.012,cogsRateDelta:.008}},
  {date:'2020-03-13',ticker:'UPS',title:'UPS 调整全球配送网络应对跨境物流变化',detail:'UPS 调整航线、包裹分拣和运力配置，以应对跨境运输与电商需求变化。',tier:'sporadic',move:.006,operating:{label:'全球物流网络调整',duration:120,demandPct:.010,capexPct:.006}},
@@ -6884,7 +6882,6 @@ const HISTORICAL_COMPANY_MILESTONES=[
  {date:'2021-01-12',ticker:'V',title:'Visa 与 Plaid 终止收购协议',detail:'Visa 与 Plaid 同意终止收购协议，交易在美国司法部提起反垄断诉讼后未能继续推进。',tier:'major',move:-0.008,operating:{label:'Plaid 交易终止与支付数据战略调整',duration:90,demandPct:.006,growthDelta:.0003}},
  {date:'2022-04-08',ticker:'T',title:'AT&T 完成 WarnerMedia 与 Discovery 的交易',detail:'AT&T 完成 WarnerMedia 与 Discovery 的业务组合交易，Warner Bros. Discovery 开始独立运营，AT&T 进一步聚焦通信业务。',tier:'major',move:0.01,operating:{label:'媒体业务分拆后的通信业务聚焦',duration:180,demandPct:.006,growthDelta:.0003}},
  {date:'2018-10-31',ticker:'LIN',title:'Linde 与 Praxair 完成业务合并',detail:'Linde 与 Praxair 完成业务合并，工业气体业务的全球规模和区域组合扩大。',tier:'major',move:0.012,operating:{label:'Praxair 合并整合',duration:180,demandPct:.006,growthDelta:.0003}},
- {date:'2022-02-01',ticker:'EXC',title:'Exelon 完成与 Constellation Energy 的业务分拆',detail:'Exelon 完成发电业务分拆，Constellation Energy 开始独立经营，Exelon 专注于受监管输配电业务。',tier:'major',move:0.008,operating:{label:'发电业务分拆与运营聚焦',duration:120,demandPct:.006,growthDelta:.0003}},
  {date:'2022-06-08',ticker:'ORCL',title:'Oracle 完成收购 Cerner',detail:'Oracle 完成收购医疗信息系统企业 Cerner，扩大医院信息系统和医疗云服务业务。',tier:'major',move:0.01,operating:{label:'Cerner 医疗软件整合',duration:180,demandPct:.006,growthDelta:.0003}},
  {date:'2023-12-18',ticker:'ADBE',title:'Adobe 与 Figma 同意终止收购协议',detail:'Adobe 与 Figma 同意终止此前宣布的收购协议，双方继续独立经营。',tier:'major',move:0.008,operating:{label:'Figma 交易终止与资源重新配置',duration:90,demandPct:.006,growthDelta:.0003}},
  {date:'2023-11-22',ticker:'AVGO',title:'Broadcom 完成收购 VMware',detail:'Broadcom 完成对 VMware 的收购，企业软件业务组合与整合任务发生重大变化。',tier:'major',move:0.012,operating:{label:'VMware 并购整合',duration:180,demandPct:.006,growthDelta:.0003}},
@@ -6937,7 +6934,7 @@ function applyHistoricalCompanyMilestone(event){
  }
  pushStockNews(x,'公司历史事件','historical-company',event.title,event.detail,'中性消息');
  if(event.newName)x.name=String(event.newName);
- if(event.newTicker)x.ticker=String(event.newTicker);
+ if(event.newTicker){x.companyHistoryTicker=x.companyHistoryTicker||event.ticker;x.ticker=String(event.newTicker);}
  if(event.renameTo){
   x.companyHistoryTicker=x.companyHistoryTicker||event.ticker;
   if(event.renameTo.name)x.name=event.renameTo.name;
