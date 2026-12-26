@@ -1007,7 +1007,7 @@ const hasExistingMarketSave=!forceFreshMarketStart&&!!localStorage.marketSim;
 let s=JSON.parse(localStorage.marketSim||'null')||{cash:100000,stocks:seed.map((x,i)=>({id:i,name:x[0],ticker:x[1],sector:x[2],price:x[3],prev:x[3],history:[x[3]],dayOpen:x[3],longHistory:[],dailyHistory:[],longHistoryDates:[],dailyHistoryDates:[],longHistoryStartDay:1,dailyHistoryStartDay:1,foundedDate:(COMPANY_HISTORY_META[x[1]]||{}).foundedDate||null,ipoDate:(COMPANY_HISTORY_META[x[1]]||{}).ipoDate||null,historicalDataStart:(HISTORICAL_STOCK_MAP[x[1]]||{}).dataStart||null})),hold:{},trades:[],news:[],index:1000,day:1,simulatedDayDates:[]};
 if(!Array.isArray(s.stocks))s.stocks=[];
 function normalizeStockIdentity(value){
- return String(value||'').normalize('NFKC').toLocaleLowerCase().replace(/[\\s._-]+/g,'').trim();
+ return String(value||'').normalize('NFKC').toLocaleLowerCase().replace(/\s/g,'').replace(/[._-]/g,'').trim();
 }
 function dedupeSavedStockRecords(){
  const seenTickers=new Set(),seenNames=new Set(),kept=[];
