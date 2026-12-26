@@ -164,7 +164,7 @@
       const target=clamp(10+realized*.62+marketStress(),8,90);
       const vix=clamp(num(m.lastVix,19)*.92+target*.08,8,90);
       const item=m.instruments.MM_VIX;
-      item.prev=item.price;item.price=vix;item.change=(item.price/Math.max(.01,item.prev)-1)*100;item.lastReturn=item.price/Math.max(.01,item.prev)-1;
+      item.prev=item.price;item.price=vix;item.change=(item.price/Math.max(.01,num(item.prevClose,item.price))-1)*100;item.lastReturn=item.price/Math.max(.01,item.prev)-1;
       m.lastVix=vix;
       return vix;
     }
@@ -179,7 +179,7 @@
         const convexity=.5*spec.convexity*deltaYield*deltaYield;
         const annualCarry=Math.max(0,spec.yield)/100/(252*273);
         const logReturn=clamp(-spec.duration*deltaYield+convexity+annualCarry,-.20,.20);
-        a.prev=a.price;a.price=Math.max(.01,a.price*Math.exp(logReturn));a.lastReturn=a.price/Math.max(.01,a.prev)-1;a.change=a.lastReturn*100;
+        a.prev=a.price;a.price=Math.max(.01,a.price*Math.exp(logReturn));a.lastReturn=a.price/Math.max(.01,a.prev)-1;a.change=(a.price/Math.max(.01,num(a.prevClose,a.price))-1)*100;
       });
     }
     function onMarketTick(){
@@ -216,7 +216,7 @@
       const vol=m.instruments.MM_VOL_ETP,prevVix=Math.max(1,num(m.lastVixBeforeTick,vix));
       const vixLog=log(vix/prevVix),annualCarry=.15+Math.max(0,25-vix)*.008;
       vol.prev=vol.price;vol.price=Math.max(.01,vol.price*Math.exp(clamp(vixLog*.70-annualCarry/(252*273),-.16,.16)));
-      vol.lastReturn=vol.price/Math.max(.01,vol.prev)-1;vol.change=(vol.price/Math.max(.01,vol.prevClose)-1)*100;
+      vol.lastReturn=vol.price/Math.max(.01,vol.prev)-1;vol.change=(vol.price/Math.max(.01,num(vol.prevClose,vol.price))-1)*100;
       const curve=yieldCurve();
       updateBondAssets(curve);
       m.lastYields=Object.fromEntries(curve.map(v=>[v.key,v.yield]));
