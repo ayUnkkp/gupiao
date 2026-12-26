@@ -977,27 +977,53 @@ function applyIndustryFinanceProfile(x,base){
  return p;
 }
 
-// One-time reset for the 2015 historical universe. Back up first; never delete the live save unless the backup was written successfully.
-const MARKET_SIM_RESET_VERSION=15;
+// One-time clean reset of the local simulation to the original 2015 universe.
+// The complete prior market save is backed up before removal; static historical price data remains in this file.
+const MARKET_SIM_RESET_VERSION=16;
 const marketSimResetVersion=Number(localStorage.getItem('marketSimResetVersion')||0);
 let forceFreshMarketStart=marketSimResetVersion<MARKET_SIM_RESET_VERSION;
 if(forceFreshMarketStart){
  const priorMarketSave=localStorage.getItem('marketSim');
  if(priorMarketSave){
-  let backupKey='marketSim_backup_pre_history_v15',suffix=1;
-  while(localStorage.getItem(backupKey)){suffix++;backupKey='marketSim_backup_pre_history_v15_'+suffix;}
+  let backupKey='marketSim_backup_2015_clean_reset_v16',suffix=1;
+  while(localStorage.getItem(backupKey)){suffix++;backupKey='marketSim_backup_2015_clean_reset_v16_'+suffix;}
   try{
-   localStorage.setItem(backupKey,priorMarketSave);
+   try{
+    localStorage.setItem(backupKey,priorMarketSave);
+   }catch(firstBackupError){
+    // If old backup copies consume the quota, rotate them out and retry.
+    Object.keys(localStorage).filter(key=>key.indexOf('marketSim_backup_')===0).forEach(key=>localStorage.removeItem(key));
+    localStorage.setItem(backupKey,priorMarketSave);
+   }
    localStorage.removeItem('marketSim');
   }catch(backupError){
    forceFreshMarketStart=false;
-   console.warn('2015历史市场重置未执行：旧存档备份失败，原存档保持不变。',backupError);
+   console.warn('2015市场重置未执行：旧存档备份失败，原存档保持不变。',backupError);
   }
  }
  if(forceFreshMarketStart)localStorage.setItem('marketSimResetVersion',String(MARKET_SIM_RESET_VERSION));
 }
 const hasExistingMarketSave=!forceFreshMarketStart&&!!localStorage.marketSim;
 let s=JSON.parse(localStorage.marketSim||'null')||{cash:100000,stocks:seed.map((x,i)=>({id:i,name:x[0],ticker:x[1],sector:x[2],price:x[3],prev:x[3],history:[x[3]],dayOpen:x[3],longHistory:[],dailyHistory:[],longHistoryDates:[],dailyHistoryDates:[],longHistoryStartDay:1,dailyHistoryStartDay:1,foundedDate:(COMPANY_HISTORY_META[x[1]]||{}).foundedDate||null,ipoDate:(COMPANY_HISTORY_META[x[1]]||{}).ipoDate||null,historicalDataStart:(HISTORICAL_STOCK_MAP[x[1]]||{}).dataStart||null})),hold:{},trades:[],news:[],index:1000,day:1,simulatedDayDates:[]};
+if(!Array.isArray(s.stocks))s.stocks=[];
+function normalizeStockIdentity(value){
+ return String(value||'').normalize('NFKC').toLocaleLowerCase().replace(/[\\s._-]+/g,'').trim();
+}
+function dedupeSavedStockRecords(){
+ const seenTickers=new Set(),seenNames=new Set(),kept=[];
+ let removed=0;
+ s.stocks.forEach(x=>{
+  if(!x||typeof x!=='object'){removed++;return;}
+  const ticker=normalizeStockIdentity(x.ticker),name=normalizeStockIdentity(x.name);
+  if((ticker&&seenTickers.has(ticker))||(name&&seenNames.has(name))){removed++;return;}
+  if(ticker)seenTickers.add(ticker);
+  if(name)seenNames.add(name);
+  kept.push(x);
+ });
+ s.stocks=kept;
+ return removed;
+}
+const startupDuplicateStockCount=dedupeSavedStockRecords();
 if(!Array.isArray(s.simulatedDayDates))s.simulatedDayDates=[];
 if(!hasExistingMarketSave){s.calendarDay=0;s.weekdayIndex=3;s.sessionPhase='premarket';s.sessionTicks=0;s.overnightSegment=0;s.weekendDay=0;s.simulatedDayDates=[];}
 if(s.marketModelVersion!==2){s.marketDayPath=null;s.marketDayPathDay=0;s.marketModelVersion=2;}
