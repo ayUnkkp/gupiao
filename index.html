@@ -3638,7 +3638,7 @@ function render(){
  const phaseLength=session.extended?(EXTENDED_SESSION_TICKS[session.phase]||1):273;
  const sessionProgress=session.trading?' · 阶段进度 '+Math.min(100,Math.round(phaseTick/phaseLength*100))+'%':'';
  const simClock=simulationClock();
- $('clock').textContent=simClock.label+' · 模拟第 '+s.day+' 个交易日 · '+session.label+sessionProgress+' · 每 2.2 秒刷新'+regimeLabel+((s.marketHaltTicks||0)>0?' · 全市场暂停 '+s.marketHaltTicks+' 次刷新':'')+(s.bankrupt?' · 账户破产 / 交易冻结':'');
+ $('clock').textContent=simClock.label+' · 模拟第 '+s.day+' 个交易日 · '+session.label+sessionProgress+' · 每 '+(session.trading?'2.2':'1.1')+' 秒刷新'+regimeLabel+((s.marketHaltTicks||0)>0?' · 全市场暂停 '+s.marketHaltTicks+' 次刷新':'')+(s.bankrupt?' · 账户破产 / 交易冻结':'');
  renderIndustryDirectory();
  $('stocks').innerHTML=s.stocks.filter(x=>(x.name+x.ticker+x.sector+(x.industrySubsector||'')).toLowerCase().includes($('search').value.toLowerCase())).map(x=>{const quote=marketHomeQuote(x),c=quote.change,trend=Number.isFinite(c)&&c>=0?'up':'down',changeLabel=(c>=0?'+':'')+c.toFixed(2)+'%';return '<tr onclick="pick('+x.id+')"><td><b class="market-stock-name">'+x.name+'</b><div class="market-stock-meta">'+x.ticker+' · '+x.sector+' / '+(x.industrySubsector||'综合业务')+(companyCorporateLabel(x)?' · '+companyCorporateLabel(x):'')+'</div></td><td class="market-trend-cell"><div class="market-price-cell"><span class="market-spark-slot">'+sparkline(x)+'</span><b class="market-price '+trend+'">'+fmt(quote.price)+'</b></div></td><td class="market-change"><span class="change-pill '+trend+'">'+changeLabel+'</span></td></tr>'}).join('');
  let rows=[];
@@ -8751,4 +8751,13 @@ $('leverage').onchange=()=>{estimate();investorRenderResearch(s.stocks[chosen])}
   const bankPanel=document.querySelector('[data-page-panel="bank"]');
   if(bankPanel&&bankPanel.classList.contains('active'))bankRender();
  };
- setInterval(tick,2200);</script></body></html>
+ const MARKET_OPEN_TICK_MS=2200;
+ const MARKET_CLOSED_TICK_MS=1100;
+ function scheduleMarketTick(){
+  const delay=marketSessionInfo().trading?MARKET_OPEN_TICK_MS:MARKET_CLOSED_TICK_MS;
+  window.setTimeout(()=>{
+   try{tick();}
+   finally{scheduleMarketTick();}
+  },delay);
+ }
+ scheduleMarketTick();</script></body></html>
