@@ -102,6 +102,16 @@
       ];
     }
     function curveValue(curve,key){const x=curve.find(v=>v.key===key);return x?num(x.yield):num(econ().policyRate);}
+    function riskTransmission(){
+      ensure();
+      const vix=num(macro().instruments.MM_VIX&&macro().instruments.MM_VIX.price,19);
+      const fear=clamp((vix-18)/32,0,1.25);
+      return {vix,fear,riskAppetiteSignal:-fear,
+        volatilityMultiplier:clamp(1+fear*.24,1,1.30),
+        spreadMultiplier:clamp(1+fear*.45,1,1.48),
+        depthMultiplier:clamp(1-fear*.22,.72,1),
+        institutionalRiskBudgetMultiplier:clamp(1-fear*.20,.74,1)};
+    }
     function sectorWeights(stocks,sector,marks){
       const members=stocks.filter(x=>x&&String(x.sector||'')===sector&&num(x.price)>0);
       if(!members.length)return [];
@@ -124,7 +134,7 @@
     function quote(id){
       ensure();const a=macro().instruments[id];if(!a)return null;
       const e=econ(),stress=1+Math.max(0,35-num(e.marketConfidence,65))*.012+num(e.bankStress,7)*.002;
-      const bps=num(a.spreadBps,10)*stress,half=num(a.price)*bps/20000;
+      const risk=riskTransmission(),bps=num(a.spreadBps,10)*stress*risk.spreadMultiplier,half=num(a.price)*bps/20000;
       return {id:a.id,ticker:a.ticker,name:a.name,price:num(a.price),bid:Math.max(.0001,num(a.price)-half),ask:num(a.price)+half,spreadBps:bps,tradable:!!a.tradable,kind:a.kind};
     }
     function updateVix(indexReturn,isNewDay){
@@ -169,6 +179,7 @@
     function onMarketTick(){
       const m=ensure(),session=sessionFn()||{};
       if(session.trading===false)return {skipped:'non-trading-session'};
+      if(num(state.marketHaltTicks)>0||state.marketResumePending)return {skipped:'market-halt'};
       if(session.phase&&!['regular','continuous','opening-auction','closing-auction'].includes(session.phase))return {skipped:'non-regular-session'};
       const key=[num(state.day,1),num(state.calendarDay,0),String(state.sessionPhase||'regular'),num(state.dayTicks,0)].join('|');
       if(m.lastTickKey===key)return {skipped:'duplicate-tick'};
@@ -244,7 +255,7 @@
         policyRate:num(e.policyRate),inflation:num(e.inflation),targetInflation:num(e.targetInflation,2),gdpGrowth:num(e.gdpGrowth),unemployment:num(e.unemployment),
         creditSpread:num(e.creditSpread),bankStress:num(e.bankStress),marketConfidence:num(e.marketConfidence),supplyChainPressure:num(e.supplyChainPressure),
         vix:num(m.instruments.MM_VIX&&m.instruments.MM_VIX.price,19),realizedVol:num(m.realizedVol,19),cycle:String(e.cycle||'moderate'),
-        yieldCurve:curve,sectors,globalCrisis:state.globalCrisis&&state.globalCrisis.active?{id:state.globalCrisis.active.id,title:state.globalCrisis.active.title,phase:state.globalCrisis.active.phase,severity:num(state.globalCrisis.active.severity)}:null};
+        yieldCurve:curve,sectors,globalCrisis:state.globalCrisis&&state.globalCrisis.active?{id:state.globalCrisis.active.id,title:state.globalCrisis.active.title,phase:state.globalCrisis.active.phase,severity:num(state.globalCrisis.active.severity)}:null,riskTransmission:riskTransmission()};
     }
     function portfolioContributions(){
       ensure();let longValue=0,shortLiability=0,leveragedLongValue=0;
@@ -366,11 +377,12 @@
       const ledgerLinked=buy.ok&&short.ok&&fixture.cash!==cashBefore&&fixture.hold.MM_INDEX.q===10&&fixture.shortHold.MM_VOL_ETP.q===5;
       const totals=a.portfolioContributions();
       const noDoubleCount=a.dashboard().sectors.find(x=>x.sector==='科技').flow===.4;
+      const risk=a.riskTransmission();const riskFeedbackFinite=Number.isFinite(risk.volatilityMultiplier+risk.spreadMultiplier+risk.depthMultiplier+risk.riskAppetiteSignal)&&risk.volatilityMultiplier>=1&&risk.spreadMultiplier>=1&&risk.depthMultiplier<=1;
       const duplicateKey=fixture.dayTicks;const beforeDup=a.quote('MM_INDEX').price;a.onMarketTick();const duplicateSafe=a.quote('MM_INDEX').price===beforeDup;
-      const checks={broadIndexFollowsHostIndex:broadLinked,sectorETFTracksHostStocks:sectorLinked,bondRespondsToPolicyRate:bondRateLinked,usesHostCashAndPositionMaps:ledgerLinked,sectorRotationReadOnly:noDoubleCount,portfolioContributionsFinite:Number.isFinite(totals.longValue+totals.shortLiability+totals.maintenance),duplicateTickIsIdempotent:duplicateSafe};
+      const checks={broadIndexFollowsHostIndex:broadLinked,sectorETFTracksHostStocks:sectorLinked,bondRespondsToPolicyRate:bondRateLinked,usesHostCashAndPositionMaps:ledgerLinked,sectorRotationReadOnly:noDoubleCount,riskFeedbackSignalsFinite:riskFeedbackFinite,portfolioContributionsFinite:Number.isFinite(totals.longValue+totals.shortLiability+totals.maintenance),duplicateTickIsIdempotent:duplicateSafe};
       return {ok:Object.values(checks).every(Boolean),checks};
     }
-    return {version:VERSION,ensure,onMarketTick,onMarketClose,onMacroEvent,yieldCurve,instruments,quote,dashboard,portfolioContributions,positionRows,executeOrder,shortLiability,shortMargin,hasLockedExposure,liquidateToMaintenance,selfTest};
+    return {version:VERSION,ensure,onMarketTick,onMarketClose,onMacroEvent,yieldCurve,instruments,quote,dashboard,riskTransmission,portfolioContributions,positionRows,executeOrder,shortLiability,shortMargin,hasLockedExposure,liquidateToMaintenance,selfTest};
   }
   return {VERSION,createAdapter};
 });
