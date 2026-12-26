@@ -304,13 +304,13 @@ html{scroll-behavior:auto}
  <button type="button" data-page="leaderboard" aria-pressed="false">排行榜</button>
  <button type="button" data-page="account" aria-pressed="false">我的账户</button>
 </nav>
-<section class="tab-page active" id="page-overview" data-page-panel="overview"><div class="panel" id="market-section" style="margin:0 0 14px"><div class="head">市场重大消息 <span class="small">宏观事件 / 行业动态 / 重大公司事项</span></div><div class="market-news-groups"><section class="market-news-group"><div class="market-news-group-title"><b>全球宏观与系统性事件</b><span class="small muted">利率 · 通胀 · 危机 · 政策</span></div><div id="macroNewsList" class="market-news-list"><div class="muted small">暂无重大宏观事件。</div></div></section><section class="market-news-group"><div class="market-news-group-title"><b>行业与板块新闻</b><span class="small muted">供需 · 技术 · 产业链 · 监管</span></div><div id="sectorNewsList" class="market-news-list"><div class="muted small">暂无行业新闻。</div></div></section><section class="market-news-group"><div class="market-news-group-title"><b>重大上市公司事项</b><span class="small muted">只展示可能明显影响股价的事件</span></div><div id="companyMajorNewsList" class="market-news-list"><div class="muted small">暂无重大公司事项。普通经营简报不会出现在这里。</div></div></section><section class="market-news-group" id="historicalArchiveSection"><div class="market-news-group-title"><b>历史宏观时间轴 · 2015—2026</b><label class="historical-archive-filter">年份 <select id="historicalArchiveYear" aria-label="选择历史年份"></select></label></div><div id="historicalArchiveList" class="historical-archive-list"><div class="muted small">历史事件载入中。</div></div></section></div></div><section class="hero" id="overview"><div class="muted">模拟账户净资产</div><h1 id="equity">$100,000.00</h1><div class="muted">全部行情同步更新 · 本地保存 · 非真实证券交易</div></section><div id="accountStatus" class="account-status"></div><div class="metrics"><div class="card"><div class="muted">可用现金</div><div class="big" id="cash">$100,000</div></div><div class="card"><div class="muted">多空仓位规模</div><div class="big" id="value">$0</div></div><div class="card"><div class="muted">杠杆借款</div><div class="big" id="marginDebt">$0</div></div><div class="card"><div class="muted">总盈亏</div><div class="big" id="pnl">$0</div></div><div class="card"><div class="muted">市场指数</div><div class="big" id="index">1000.00</div></div></div>
+<section class="tab-page active" id="page-overview" data-page-panel="overview"><div class="panel" id="market-section" style="margin:0 0 14px"><div class="head">市场重大消息 <span class="small">宏观事件 / 行业动态 / 重大公司事项</span></div><div class="market-news-groups"><section class="market-news-group"><div class="market-news-group-title"><b>全球宏观与系统性事件</b><span class="small muted">利率 · 通胀 · 危机 · 政策</span></div><div id="macroNewsList" class="market-news-list"><div class="muted small">暂无重大宏观事件。</div></div></section><section class="market-news-group"><div class="market-news-group-title"><b>行业与板块新闻</b><span class="small muted">供需 · 技术 · 产业链 · 监管</span></div><div id="sectorNewsList" class="market-news-list"><div class="muted small">暂无行业新闻。</div></div></section><section class="market-news-group"><div class="market-news-group-title"><b>重大上市公司事项</b><span class="small muted">只展示可能明显影响股价的事件</span></div><div id="companyMajorNewsList" class="market-news-list"><div class="muted small">暂无重大公司事项。普通经营简报不会出现在这里。</div></div></section></div></div><section class="hero" id="overview"><div class="muted">模拟账户净资产</div><h1 id="equity">$100,000.00</h1><div class="muted">全部行情同步更新 · 本地保存 · 非真实证券交易</div></section><div id="accountStatus" class="account-status"></div><div class="metrics"><div class="card"><div class="muted">可用现金</div><div class="big" id="cash">$100,000</div></div><div class="card"><div class="muted">多空仓位规模</div><div class="big" id="value">$0</div></div><div class="card"><div class="muted">杠杆借款</div><div class="big" id="marginDebt">$0</div></div><div class="card"><div class="muted">总盈亏</div><div class="big" id="pnl">$0</div></div><div class="card"><div class="muted">市场指数</div><div class="big" id="index">1000.00</div></div></div>
 </section><section class="tab-page" id="page-bank" data-page-panel="bank"><div class="panel" id="bank-section" style="margin:14px 0">
  <div class="head">宏观经济与银行系统 <span class="small" id="bankCycleLabel">经济周期监测 · 本地模拟</span></div>
  <div class="pad">
   <div class="bank-metrics" id="macroStats"></div>
   <div id="crisisDashboard" aria-live="polite" style="margin:0 0 12px"></div>
-  <div id="futureScenarioDashboard" aria-live="polite" style="display:none"></div>
+  
   <div class="bank-columns">
    <div class="bank-box">
     <h3>个人银行账户</h3>
@@ -2829,7 +2829,7 @@ function render(){
  const phaseLength=session.extended?(EXTENDED_SESSION_TICKS[session.phase]||1):273;
  const sessionProgress=session.trading?' · 阶段进度 '+Math.min(100,Math.round(phaseTick/phaseLength*100))+'%':'';
  const simClock=simulationClock();
- $('clock').textContent=simClock.label+(simClock.date<='2026-12-31'?' · 历史回放':' · 自由模拟')+' · 模拟第 '+s.day+' 个交易日 · '+session.label+sessionProgress+' · 每 2.2 秒刷新'+regimeLabel+((s.marketHaltTicks||0)>0?' · 全市场暂停 '+s.marketHaltTicks+' 次刷新':'')+(s.bankrupt?' · 账户破产 / 交易冻结':'');
+ $('clock').textContent=simClock.label+' · 模拟第 '+s.day+' 个交易日 · '+session.label+sessionProgress+' · 每 2.2 秒刷新'+regimeLabel+((s.marketHaltTicks||0)>0?' · 全市场暂停 '+s.marketHaltTicks+' 次刷新':'')+(s.bankrupt?' · 账户破产 / 交易冻结':'');
  $('stocks').innerHTML=s.stocks.filter(x=>(x.name+x.ticker+x.sector).toLowerCase().includes($('search').value.toLowerCase())).map(x=>{const quote=marketHomeQuote(x),c=quote.change,trend=c>=0?'up':'down';return '<tr onclick="pick('+x.id+')"><td><b class="market-stock-name">'+x.name+'</b><div class="market-stock-meta">'+x.ticker+' · '+x.sector+(companyCorporateLabel(x)?' · '+companyCorporateLabel(x):'')+'</div></td><td><div class="market-price-cell">'+sparkline(x)+'<b class="market-price '+trend+'">'+fmt(quote.price)+'</b></div></td><td class="market-change"><span class="change-pill '+trend+'">'+(c>=0?'+':'')+c.toFixed(2)+'%</span></td></tr>'}).join('');
  let rows=[];
  s.stocks.forEach(x=>{
@@ -6059,7 +6059,7 @@ function applyHistoricalMonthlyBackdrop(month){
   e.policyRate=.125;e.lastPolicyChangeDay=Number(s.day)||1;e.historicalStartRateApplied=true;
  }
  state.lastMonth=month;
- pushEvent('历史月度背景','macro',record.month+' · '+record.title,record.detail+' 本月历史经济周期：'+profile.cycle+'。该条目记录当时的宏观背景；市场指数和行业反应由模拟器根据风险、利率、供需与企业敏感度计算，并非逐点复制真实指数涨跌。');
+ pushEvent('宏观新闻','macro',record.title,'');
  return true;
 }
 function applyHistoricalMilestone(event){
@@ -6088,7 +6088,7 @@ function applyHistoricalMilestone(event){
   s.stocks.filter(x=>x.sector===sector&&!isCompanyPriceFrozen(x)).forEach(x=>queueEventPricePath(x,'eventPriceShocks',move,'historical'));
  });
  (event.legacy||[]).forEach(id=>{state.legacy[id]=Math.min(1,(Number(state.legacy[id])||0)+.24)});
- pushEvent('历史重大事件','macro',event.title,event.detail+' 模拟传导：市场指数、相关行业、通胀、供应链、融资成本和信心按各自敏感度调整；冲击将分阶段传导并逐步衰减，不代表复刻真实市场的精确单日收益。');
+ pushEvent('宏观新闻','macro',event.title,'');
 }
 function updateHistoricalTimeline(){
  const clock=simulationClock(),date=clock.date,month=date.slice(0,7),state=historicalThemeState();
