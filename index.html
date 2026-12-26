@@ -2430,30 +2430,42 @@ function initStockChart(x){
 function marketHomeQuote(x){
  const phase=marketSessionInfo().phase;
  const regular=['opening-auction','continuous','closing-auction'].includes(phase);
+ const extended=phase==='premarket'||phase==='afterhours';
+ const closed=['midnight','overnight','weekend'].includes(phase);
  const daily=Array.isArray(x.dailyHistory)?x.dailyHistory.map(Number).filter(v=>Number.isFinite(v)&&v>0):[];
  const frozen=typeof isCompanyPriceFrozen==='function'&&isCompanyPriceFrozen(x);
- const close=Math.max(0,Number(x.lastRegularClose)||daily[daily.length-1]||Number(x.dayOpen)||Number(x.price)||0);
- const price=frozen?Math.max(0,Number(x.price)||0):(regular?Math.max(0,Number(x.price)||0):close);
- const reference=regular
-  ?(Number(x.lastRegularClose)||daily[daily.length-1]||Number(x.dayOpen)||price)
-  :(Number(x.previousRegularClose)||(daily.length>1?daily[daily.length-2]:daily[daily.length-1])||Number(x.dayOpen)||price);
+ const close=Math.max(.01,Number(x.lastRegularClose)||daily[daily.length-1]||Number(x.dayOpen)||Number(x.price)||.01);
+ const tape=closed&&Array.isArray(x.overnightTape)?x.overnightTape:[];
+ const overnightQuote=tape.length?Number(tape[tape.length-1].price):NaN;
+ // Extended-hours quotes move live; overnight quotes are indicative and do not rewrite the regular-session close.
+ const livePrice=regular||extended?Number(x.price):closed&&Number.isFinite(overnightQuote)&&overnightQuote>0?overnightQuote:close;
+ const price=frozen?Math.max(.01,Number(x.price)||close):Math.max(.01,livePrice||close);
+ const reference=Number(x.lastRegularClose)||daily[daily.length-1]||Number(x.previousRegularClose)||Number(x.dayOpen)||price;
  const change=(price/Math.max(.01,reference)-1)*100;
- return {price,reference,change,regular,phase};
+ return {price,reference,change,regular,phase,indicative:extended||closed};
 }
 function sparkline(x){
  const quote=marketHomeQuote(x),phase=quote.phase;
  let points=[];
- const a=Array.isArray(x.dayHistory)?x.dayHistory.map(Number).filter(v=>Number.isFinite(v)&&v>0):[];
- if(a.length){
-  const denom=quote.regular?273:Math.max(1,a.length-1);
-  points=a.map((price,i)=>({price,progress:Math.min(1,i/denom)}));
- }
- // 首页只保留最近一个正常交易日的分时路径；休市期间绝不把盘前、盘后或隔夜报价接到这条线上。
+ const validTape=(items)=>Array.isArray(items)?items.filter(v=>Number.isFinite(Number(v&&v.price))&&Number(v.price)>0).slice(-90):[];
+ const asPoints=(items)=>items.map((v,i)=>({price:Number(v.price),progress:items.length>1?i/(items.length-1):0}));
  if(quote.regular){
+  const a=Array.isArray(x.dayHistory)?x.dayHistory.map(Number).filter(v=>Number.isFinite(v)&&v>0):[];
+  points=a.map((price,i)=>({price,progress:Math.min(1,i/273)}));
   const current=Number(x.price);
   if(Number.isFinite(current)&&current>0&&(!points.length||Math.abs(current-points[points.length-1].price)>1e-9)){
    points.push({price:current,progress:Math.min(1,(Number(s.dayTicks)||0)/273)});
   }
+ }else if(phase==='premarket'){
+  points=asPoints(validTape(x.premarketTape));
+ }else if(phase==='afterhours'){
+  points=asPoints(validTape(x.afterhoursTape));
+ }else if(['midnight','overnight','weekend'].includes(phase)){
+  points=asPoints(validTape(x.overnightTape));
+ }
+ if(!points.length){
+  const history=Array.isArray(x.dayHistory)?x.dayHistory.map(Number).filter(v=>Number.isFinite(v)&&v>0):[];
+  points=history.slice(-90).map((price,i,arr)=>({price,progress:arr.length>1?i/(arr.length-1):0}));
  }
  if(!points.length)points=[{price:quote.price||.01,progress:0}];
  const values=points.map(v=>v.price),mn=Math.min(...values),mx=Math.max(...values),raw=mx-mn;
@@ -2463,7 +2475,8 @@ function sparkline(x){
   return px.toFixed(1)+','+py.toFixed(1);
  }).join(' ');
  const positive=quote.change>=0;
- return '<svg class="spark" viewBox="0 0 90 30" aria-label="最近正常交易日价格走势"><line x1="1" y1="27" x2="87" y2="27" stroke="#edf0f3"/><polyline points="'+pts+'" fill="none" stroke="'+(positive?'#d83252':'#079b69')+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+ const label=quote.indicative?'当前扩展时段 / 隔夜指示性价格走势':'最近正常交易日价格走势';
+ return '<svg class="spark" viewBox="0 0 90 30" aria-label="'+label+'"><line x1="1" y1="27" x2="87" y2="27" stroke="#edf0f3"/><polyline points="'+pts+'" fill="none" stroke="'+(positive?'#d83252':'#079b69')+'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 }
  function intradayVolumeSvg(volumes,prices){
  const raw=Array.isArray(volumes)&&volumes.length?volumes:[0],p=Array.isArray(prices)?prices:[];
@@ -2725,8 +2738,10 @@ function ensureLongHistory(x){
 function setChartRange(range){chartRange=range;if(range!=='day')chartSession='auto';updateDetail()}
 function setChartSession(session){chartSession=session;chartRange='day';updateDetail()}
 function newsDetailForDisplay(n,scope){
- if(scope==='market'||scope==='sector')return '';
  const parts=String(n&&n.detail||'').match(/[^。！？]+[。！？]?/g)||[];
+ // Macro and sector headlines need their explanatory text in the overview feed.
+ if(scope==='market'||scope==='sector')return parts.join('');
+ // Keep company-feed wording focused on the reported facts, not embedded price-direction estimates.
  return parts.filter(part=>!/股价|市场反应|市场方向|行情方向|影响幅度|直接影响估计|板块涨跌|利好出尽|利空出尽|预计.{0,8}(上涨|下跌)|正向消息|负面消息|偏多消息|偏空消息/.test(part)).join('');
 }
 function renderStockNews(x){
