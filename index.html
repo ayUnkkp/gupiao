@@ -2815,7 +2815,7 @@ function render(){
  renderMarketNews();renderDailyLeaderboard();
  if(activeMainPage==='investor')investorRenderDashboard();
  if(activeMainPage==='market')investorRenderResearch(s.stocks[chosen]);
- renderHistoricalArchive();
+ renderHistoricalArchive();renderFutureScenarioDashboard();
  const regimeLabel=s.marketRegime&&s.marketRegime.remainingTicks>0?(s.marketRegime.type==='bull'?' · 牛市趋势 '+Math.ceil(s.marketRegime.remainingTicks/273)+' 日':' · 熊市趋势 '+Math.ceil(s.marketRegime.remainingTicks/273)+' 日'):'';const session=marketSessionInfo();
  const phaseTick=session.extended?(Number(s.sessionTicks)||0):(Number(s.dayTicks)||0);
  const phaseLength=session.extended?(EXTENDED_SESSION_TICKS[session.phase]||1):273;
@@ -6254,6 +6254,12 @@ function updateFutureSimulationScenario(month){
  }
  f.lastMonth=month;
 }
+function futureLegacySummary(){
+ const legacy=historicalThemeState().legacy||{};
+ const labels={qe:'量化宽松与低利率',brexit:'脱欧与欧洲贸易规则',trade:'全球贸易摩擦',rate_pivot:'货币政策转向',pandemic:'疫情后的消费与劳动力变化',supply:'供应链重组',war_energy:'战争能源冲击',rate_tightening:'高利率与再融资压力',ai_capex:'AI资本开支周期',redsea:'红海航运风险',tariff:'关税与产业保护',energy_security:'能源安全风险'};
+ const active=Object.keys(legacy).filter(id=>(Number(legacy[id])||0)>.025).sort((a,b)=>(Number(legacy[b])||0)-(Number(legacy[a])||0)).slice(0,5);
+ return active.length?active.map(id=>(labels[id]||id)+' '+Math.round((Number(legacy[id])||0)*100)+'%').join(' · '):'较强的历史遗留冲击已大体衰减，当前以新周期为主。';
+}
 function renderFutureScenarioDashboard(){
  const el=$('futureScenarioDashboard');
  if(!el)return;
@@ -6267,7 +6273,8 @@ function renderFutureScenarioDashboard(){
  '<div><span>地缘风险</span><b>'+Math.round(f.geopoliticalRisk)+'/100</b></div>'+
  '<div><span>贸易政策风险</span><b>'+Math.round(f.tradeRisk)+'/100</b></div></div>'+
  '<div class="future-scenario-themes"><span>行业周期：</span>'+(cycles.length?cycles.join('；'):'当前没有突出的单一行业主题，市场由宏观周期和随机事件主导。')+'</div>'+
- '<div class="small muted">2015—2026 历史事件遗留影响仍按主题衰减，并继续传导至利率、供需、融资和行业风险。</div></div>';
+ '<div class="future-scenario-themes"><span>历史遗留：</span>'+futureLegacySummary()+'</div>'+
+ '<div class="small muted">政治、地缘与贸易风险按月变化；周期主题影响行业订单、成本和资本开支，随机事件只提供冲击，不保证市场方向。</div></div>';
 }
 
 function applyHistoricalDailyMacro(){
