@@ -555,7 +555,7 @@ function compactMarketStateForStorage(){
  if(Array.isArray(s.trades)&&s.trades.length>160)s.trades=s.trades.slice(0,160);
  if(Array.isArray(s.orderHistory)&&s.orderHistory.length>100)s.orderHistory=s.orderHistory.slice(0,100);
  if(Array.isArray(s.pendingOrders)&&s.pendingOrders.length>200)s.pendingOrders=s.pendingOrders.slice(-200);
- ['news','marketNews','sectorNews'].forEach(k=>{if(Array.isArray(s[k])&&s[k].length>(k==='sectorNews'?100:70))s[k]=s[k].slice(0,k==='sectorNews'?100:70)});
+ ['news','marketNews','sectorNews'].forEach(k=>{const limit=k==='sectorNews'?180:360;if(Array.isArray(s[k])&&s[k].length>limit)s[k]=s[k].slice(0,limit)});
 }
 function save(force){
  const now=Date.now(),urgent=force!==false;
@@ -2737,7 +2737,7 @@ function renderMarketNews(){
   return '<article class="market-news-item"><div><span class="event-tag '+(n.kind||'macro')+'">'+label+'</span>'+(n.sector?'<span class="event-tag">'+n.sector+'</span>':'')+(sentiment?'<span class="market-news-sentiment">'+sentiment+'</span>':'')+'</div><div class="market-news-title">'+n.title+'</div><div class="market-news-detail">'+n.detail+'</div><div class="market-news-meta">'+(n.simDate?(n.simDate+' '+(n.simTime||n.time||'')):'旧版本记录 · 未保存模拟日期')+(n.simDay?' · 模拟第 '+n.simDay+' 日':'')+'</div></article>';
  }).join('')||'<div class="muted small" style="padding:12px 0">'+empty+'</div>';
  const market=Array.isArray(s.marketNews)?s.marketNews:[];
- const macro=market.filter(n=>n.scope==='market'||(!n.scope&&!n.companyId&&(n.kind==='macro'||n.kind==='black'))).sort((a,b)=>(Number(b.simTimestamp)||Number(b.ts)||0)-(Number(a.simTimestamp)||Number(a.ts)||0)).slice(0,8);
+ const macro=market.filter(n=>n.scope==='market'||(!n.scope&&!n.companyId&&(n.kind==='macro'||n.kind==='black'))).sort((a,b)=>(Number(b.simTimestamp)||Number(b.ts)||0)-(Number(a.simTimestamp)||Number(a.ts)||0)).slice(0,14);
  const sector=(Array.isArray(s.sectorNews)?s.sectorNews:market.filter(n=>n.scope==='sector')).sort((a,b)=>(Number(b.simTimestamp)||Number(b.ts)||0)-(Number(a.simTimestamp)||Number(a.ts)||0)).slice(0,10);
  const companies=[];
  s.stocks.forEach(x=>(Array.isArray(x.news)?x.news:[]).forEach(n=>{
@@ -2804,12 +2804,13 @@ function render(){
  renderMarketNews();renderDailyLeaderboard();
  if(activeMainPage==='investor')investorRenderDashboard();
  if(activeMainPage==='market')investorRenderResearch(s.stocks[chosen]);
+ renderHistoricalArchive();
  const regimeLabel=s.marketRegime&&s.marketRegime.remainingTicks>0?(s.marketRegime.type==='bull'?' · 牛市趋势 '+Math.ceil(s.marketRegime.remainingTicks/273)+' 日':' · 熊市趋势 '+Math.ceil(s.marketRegime.remainingTicks/273)+' 日'):'';const session=marketSessionInfo();
  const phaseTick=session.extended?(Number(s.sessionTicks)||0):(Number(s.dayTicks)||0);
  const phaseLength=session.extended?(EXTENDED_SESSION_TICKS[session.phase]||1):273;
  const sessionProgress=session.trading?' · 阶段进度 '+Math.min(100,Math.round(phaseTick/phaseLength*100))+'%':'';
  const simClock=simulationClock();
- $('clock').textContent=simClock.label+' · 模拟第 '+s.day+' 个交易日 · '+session.label+sessionProgress+' · 每 2.2 秒刷新'+regimeLabel+((s.marketHaltTicks||0)>0?' · 全市场暂停 '+s.marketHaltTicks+' 次刷新':'')+(s.bankrupt?' · 账户破产 / 交易冻结':'');
+ $('clock').textContent=simClock.label+(simClock.date<='2026-12-31'?' · 历史回放':' · 自由模拟')+' · 模拟第 '+s.day+' 个交易日 · '+session.label+sessionProgress+' · 每 2.2 秒刷新'+regimeLabel+((s.marketHaltTicks||0)>0?' · 全市场暂停 '+s.marketHaltTicks+' 次刷新':'')+(s.bankrupt?' · 账户破产 / 交易冻结':'');
  $('stocks').innerHTML=s.stocks.filter(x=>(x.name+x.ticker+x.sector).toLowerCase().includes($('search').value.toLowerCase())).map(x=>{const quote=marketHomeQuote(x),c=quote.change,trend=c>=0?'up':'down';return '<tr onclick="pick('+x.id+')"><td><b class="market-stock-name">'+x.name+'</b><div class="market-stock-meta">'+x.ticker+' · '+x.sector+(companyCorporateLabel(x)?' · '+companyCorporateLabel(x):'')+'</div></td><td><div class="market-price-cell">'+sparkline(x)+'<b class="market-price '+trend+'">'+fmt(quote.price)+'</b></div></td><td class="market-change"><span class="change-pill '+trend+'">'+(c>=0?'+':'')+c.toFixed(2)+'%</span></td></tr>'}).join('');
  let rows=[];
  s.stocks.forEach(x=>{
@@ -2895,15 +2896,15 @@ function pushEvent(level,kind,title,detail){
   const scope=(kind==='macro'||kind==='black')?'market':'system';
   const clock=simulationClock();
   const item={level,kind,title,detail,time:clock.time,simDate:clock.date,simTime:clock.time,simTimestamp:clock.timestamp,ts:Date.now(),scope};
-  s.news.unshift(item);s.news=s.news.slice(0,40);
-  if(scope==='market'){s.marketNews.unshift(item);s.marketNews=s.marketNews.slice(0,60);}
+  s.news.unshift(item);s.news=s.news.slice(0,300);
+  if(scope==='market'){s.marketNews.unshift(item);s.marketNews=s.marketNews.slice(0,360);}
 }
 function pushSectorNews(sector,level,kind,title,detail,sentiment){
  const clock=simulationClock();
  const item={level,kind:kind||'sector',title,detail,time:clock.time,simDate:clock.date,simTime:clock.time,simTimestamp:clock.timestamp,ts:Date.now(),scope:'sector',sector,sentiment:classifyNewsSentiment(sentiment)};
- s.sectorNews.unshift(item);s.sectorNews=s.sectorNews.slice(0,120);
- s.marketNews.unshift(item);s.marketNews=s.marketNews.slice(0,60);
- s.news.unshift(item);s.news=s.news.slice(0,80);
+ s.sectorNews.unshift(item);s.sectorNews=s.sectorNews.slice(0,180);
+ s.marketNews.unshift(item);s.marketNews=s.marketNews.slice(0,360);
+ s.news.unshift(item);s.news=s.news.slice(0,300);
 }
 const companyIdentityOptions={
  '科技':{products:['企业云平台','开发者工具','数据分析系统','智能办公套件','网络安全服务','AI推理平台'],customers:['中型企业客户','跨国软件团队','云服务运营商','公共机构采购部门'],strengths:['订阅续费','算力效率','企业客户留存','软件交付速度'],risks:['云资源成本','客户预算收紧','产品迭代延期','数据合规审查']},
@@ -5074,13 +5075,15 @@ function rollMarketEvent(eventScale,allowCircuit){
  }
  // Annual expected event counts. Low-value routine chatter is deliberately reduced;
  // company catalysts, sector news and macro releases receive more room.
- const rates=[['innovation',4],['ipo',18],['viral',12],['macro',60],['sector',240],['limit',6],['circuit',.12],['historical',.12],['black',.10],['tail',.24],['sporadic',96],['major',72],['earnings',240],['routine',360],['ordinary',240]];
+ const inHistoricalEra=historicalTimelineActive();
+ const rates=[['innovation',4],['ipo',18],['viral',12],['macro',60],['sector',240],['limit',6],['circuit',.12],['historical',inHistoricalEra?0:.12],['black',inHistoricalEra?0:.10],['tail',.24],['sporadic',96],['major',72],['earnings',240],['routine',360],['ordinary',240]];
  let draw=Math.random();
  const systemicRisk=s.globalCrisis?Math.max(10,...Object.values(s.globalCrisis.risk||{}).map(v=>Number(v)||0)):18;
  const systemicCrisisAnnualRate=financeClamp(.025+systemicRisk*.0014,.03,.18);
  for(const [kind,annualCount] of rates){
   if(kind==='circuit'&&allowCircuit===false)continue;
-  const p=eventChancePerSimYear(kind==='black'?systemicCrisisAnnualRate:annualCount)*scale;
+  const eventCount=kind==='black'&&!inHistoricalEra?systemicCrisisAnnualRate:annualCount;
+  const p=eventChancePerSimYear(eventCount)*scale;
   if(draw>=p){draw-=p;continue}
   if(kind==='innovation'){startEraBreakthrough();return}
   if(kind==='ipo'){listNewCompany();return}
@@ -5538,10 +5541,12 @@ function tickRegularSession(){
  if(s.dayTicks>=273)finishRegularSession();
 }
 function tick(){
+ updateHistoricalTimeline();
  const phaseBefore=s.sessionPhase||'regular';
  if(phaseBefore==='regular')tickRegularSession();
  else if(phaseBefore==='premarket'||phaseBefore==='afterhours')tickTradableExtendedSession(phaseBefore);
  else tickClosedMarketSession(phaseBefore);
+ updateHistoricalTimeline();
  const phaseAfter=s.sessionPhase||'regular';
  // Persist the complete market state immediately when the simulated session changes.
  if(phaseAfter!==phaseBefore)save(true);
@@ -5652,16 +5657,18 @@ function bankSectorDemandSensitivity(sector){
  return map[sector]||.95;
 }
 function bankMacroMarketDriftPerTick(){
- const e=s.economy||{};
+ const e=s.economy||{},backdrop=s.historicalBackdrop||{};
  const daily=(Number(e.gdpGrowth||2)-2)*.000105-(Number(e.inflation||2)-2)*.000052-(Number(e.policyRate||3)-3)*.000045;
- return daily/273;
+ const monthlyBias=(Number(backdrop.marketBias)||0)+historicalLegacyMarketBias();
+ return daily/273+monthlyBias/(20*273);
 }
 function bankMacroSectorDriftPerTick(sector){
  const e=s.economy||{},growth=(Number(e.gdpGrowth||2)-2)*.000095*bankSectorDemandSensitivity(sector);
  const inflation=(Number(e.inflation||2)-2)*.000043;
  const duration=['科技','半导体','传媒'].includes(sector)?1.35:['公用事业','水务','能源'].includes(sector)?.72:1;
  const rates=(Number(e.policyRate||3)-3)*.000052*duration;
- return (growth-inflation-rates)/273;
+ const backdrop=s.historicalBackdrop||{},monthlySectorBias=(Number(backdrop.sectorBias&&backdrop.sectorBias[sector])||0)+historicalLegacySectorBias(sector);
+ return (growth-inflation-rates)/273+monthlySectorBias/(20*273);
 }
 
 const HISTORICAL_MONTHLY_NOTES={
@@ -6414,7 +6421,7 @@ function bankDailySettlement(dayNumber){
  e.marketConfidence=financeClamp(e.marketConfidence+(confidenceTarget-e.marketConfidence)*.025+(Math.random()-.5)*.10,0,100);
  e.fiscalImpulse=financeClamp((Number(e.fiscalImpulse)||0)*.995,0,4);
  e.publicDebtRatio=financeClamp((Number(e.publicDebtRatio)||98)+Math.max(0,e.fiscalImpulse)*.00045+(e.gdpGrowth<0?.0005:-.0002),20,220);
- if(dayNumber-(Number(e.lastPolicyChangeDay)||0)>=30){
+ if(!historicalTimelineActive()&&dayNumber-(Number(e.lastPolicyChangeDay)||0)>=30){
   const target=financeClamp(2.6+(e.inflation-2)*.72+(e.gdpGrowth-2)*.28+(5.2-e.unemployment)*.12,.05,12);
   const old=e.policyRate,delta=financeClamp(target-old,-.25,.25);
   if(Math.abs(delta)>.001){
@@ -6423,6 +6430,7 @@ function bankDailySettlement(dayNumber){
    bankShowEvent('央行调整政策利率', '央行将政策利率由 '+old.toFixed(2)+'% 调整至 '+e.policyRate.toFixed(2)+'%。本次决策综合考虑通胀 '+e.inflation.toFixed(2)+'%、经济增长 '+e.gdpGrowth.toFixed(2)+'% 与失业率 '+e.unemployment.toFixed(2)+'%。商业银行存贷款报价将逐步重新定价。');
   }
  }
+ applyHistoricalDailyMacro();
  bankUpdateCycle();
  bankSocialProgress(dayNumber);
  const rates=bankRates();
@@ -6595,6 +6603,8 @@ seed.forEach(v=>{if(!knownTickers.has(v[1])){const id=s.stocks.reduce((m,x)=>Mat
 s.stocks.forEach(x=>{ensureCompanyCorporate(x);ensureCompanyFinance(x);ensureCompanyMarketProfile(x);ensureCompanyValuation(x);initStockChart(x);if(!Number.isFinite(x.dayOpen))x.dayOpen=x.price;if(!Array.isArray(x.dayHistory))x.dayHistory=[Number(x.dayOpen)||Number(x.price)||.01];ensureLongHistory(x);ensureIntradaySessions(x);ensureDayFlowHistory(x);if(Array.isArray(x.longHistory)&&x.longHistory.length>1500)x.longHistory=x.longHistory.slice(-1500);if(Array.isArray(x.dailyHistory)&&x.dailyHistory.length>1500)x.dailyHistory=x.dailyHistory.slice(-1500);if(!Array.isArray(x.news))x.news=[];x.news=x.news.filter(n=>!['macro','extreme','black'].includes(n.kind));if(!Array.isArray(x.posts)||!x.posts.length)x.posts=createStarterPosts(x);else migrateBlandStarterPosts(x);});
 
 ensureBankSystem();
+updateHistoricalTimeline();
+$('historicalArchiveYear').onchange=renderHistoricalArchive;
 $('bankDepositBtn').onclick=bankDepositCash;
 $('bankWithdrawBtn').onclick=bankWithdrawCash;
 $('bankOpenTermBtn').onclick=bankOpenTermDeposit;
