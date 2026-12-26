@@ -6966,7 +6966,14 @@ function tickClosedMarketSession(phase){
  const duration=EXTENDED_SESSION_TICKS[phase];
  if(s.sessionTicks>=duration){
   if(phase==='midnight'){
-   s.overnightSegment=1;setMarketSession('overnight');
+   // Friday's midnight settlement ends at 00:30 Saturday: enter the weekend directly.
+   if(Number(s.weekdayIndex)===4){
+    s.weekendDay=0;setMarketSession('weekend');
+    pushEvent('周末休市','', '模拟市场进入周六',
+     '周五交易日及午夜结算结束。周六和周日全天休市，不再运行周末凌晨隔夜报价阶段。');
+   }else{
+    s.overnightSegment=1;setMarketSession('overnight');
+   }
   }else if(phase==='overnight'&&Number(s.overnightSegment)!==1){
    s.overnightSegment=1;setMarketSession('midnight');
    pushEvent('午夜结算','macro','市场进入午夜结算窗口',
