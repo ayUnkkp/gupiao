@@ -1783,7 +1783,7 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
  if(!points.length)points=[{value:Number(dayOpen)||1,x:0}];
  const a=points.map(p=>p.value),w=780,h=620,padL=62,padR=12,padT=28,padB=68;
 
- if(range==='day'){const mn=Math.min(...a),mx=Math.max(...a),raw=mx-mn,pad=Math.max(raw*.16,dayOpen*.0015);low=Math.min(mn-pad,dayOpen-dayOpen*.0008);high=Math.max(mx+pad,dayOpen+dayOpen*.0008);labels=[['09:30',0],['10:30',.25],['12:00',.5],['14:00',.75],['16:00',1]]}
+ if(range==='day'){const mn=Math.min(...a),mx=Math.max(...a),raw=mx-mn,pad=Math.max(raw*.16,dayOpen*.0015);low=Math.min(mn-pad,dayOpen-dayOpen*.0008);high=Math.max(mx+pad,dayOpen+dayOpen*.0008);const phaseLabels=chartSession==='premarket'?[['04:00',0],['05:20',.25],['06:45',.5],['08:05',.75],['09:25',1]]:chartSession==='afterhours'?[['16:00',0],['17:00',.25],['18:00',.5],['19:00',.75],['20:00',1]]:chartSession==='overnight'?[['20:00',0],['22:00',.25],['00:00',.5],['02:00',.75],['04:00',1]]:[['09:30',0],['10:30',.25],['12:00',.5],['14:00',.75],['16:00',1]];labels=phaseLabels}
  else{const mn=Math.min(...a),mx=Math.max(...a),span=mx-mn||Math.max(1,mx*.02);low=mn-span*.12;high=mx+span*.12;labels=ipoOffset>0?(range==='month'?[['30个交易日前',0],['上市日',ipoOffset],['当前',1]]:range==='year'?[['252个交易日前',0],['上市日',ipoOffset],['当前',1]]:[['周期起点',0],['上市日',ipoOffset],['当前',1]]):range==='3d'?[['3日前',0],['2日前',.333],['昨日',.667],['当前',1]]:range==='5d'?[['5日前',0],['4日前',.25],['3日前',.5],['2日前',.75],['当前',1]]:range==='week'?[['7日前',0],['5日前',.286],['3日前',.571],['昨日',.857],['当前',1]]:range==='month'?[['约30日前',0],['3周前',.25],['2周前',.5],['1周前',.75],['当前',1]]:range==='year'?[['约1年前',0],['9个月前',.25],['6个月前',.5],['3个月前',.75],['当前',1]]:[['历史起点',0],['较早',.25],['中段',.5],['近期',.75],['当前',1]]}
  const span=high-low||1,x=t=>padL+t*(w-padL-padR),y=v=>h-padB-Math.max(0,Math.min(1,(v-low)/span))*(h-padT-padB),xAt=i=>x(points[i].x);
  const grid=[0,1,2,3,4].map(i=>{const gy=padT+i*(h-padT-padB)/4,val=high-i*span/4;return '<line x1="'+padL+'" y1="'+gy+'" x2="'+(w-padR)+'" y2="'+gy+'" stroke="#e8edf1" stroke-width="1.1"/><text x="2" y="'+(gy+4)+'" class="chart-axis detail-chart-axis">'+fmt(val)+'</text>'}).join('');
@@ -2090,6 +2090,37 @@ function updateDetail(){
   });
   chartValues=sessionSeries.flatMap(v=>v.values);
   chartBase=chartValues[0]||x.price;
+ }
+ if(chartRange==='day'){
+  const phase=session.phase;
+  const autoSession=phase==='premarket'?'premarket':(phase==='afterhours'?'afterhours':(['midnight','overnight','weekend'].includes(phase)?'overnight':'regular'));
+  const selected=chartSession==='auto'?autoSession:chartSession;
+  const statusNames={premarket:'盘前',regular:'盘中',afterhours:'盘后',overnight:'夜盘 / 隔夜'};
+  const anchor=Math.max(.01,Number(x.lastRegularClose)||Number(x.dayOpen)||Number(x.price)||.01);
+  if(selected==='premarket'){
+   const tape=Array.isArray(x.premarketTape)?x.premarketTape:[];
+   chartValues=[anchor,...tape.map(v=>Number(v.price)).filter(v=>Number.isFinite(v)&&v>0)];
+   chartBase=anchor;
+  }else if(selected==='afterhours'){
+   const tape=Array.isArray(x.afterhoursTape)?x.afterhoursTape:[];
+   chartValues=[anchor,...tape.map(v=>Number(v.price)).filter(v=>Number.isFinite(v)&&v>0)];
+   chartBase=anchor;
+  }else if(selected==='overnight'){
+   const tape=Array.isArray(x.overnightTape)?x.overnightTape:[];
+   chartValues=[anchor,...tape.map(v=>Number(v.price)).filter(v=>Number.isFinite(v)&&v>0)];
+   chartBase=anchor;
+  }else{
+   chartValues=valid(x.dayHistory);
+   if(!chartValues.length)chartValues=[Number(x.dayOpen)||Number(x.price)||chartBase];
+   if(Number.isFinite(Number(x.price))&&Math.abs(Number(x.price)-chartValues[chartValues.length-1])>1e-9)chartValues.push(Number(x.price));
+   chartBase=Number(x.dayOpen)||chartValues[0];
+  }
+  $('chartSessionStatus').textContent='当前市场：'+session.label+' · 图表：'+statusNames[selected];
+  document.querySelectorAll('[data-chart-session]').forEach(el=>el.classList.toggle('active',el.dataset.chartSession===chartSession));
+  $('lineChartHint').textContent=(selected==='regular'?'正常交易逐次报价':selected==='premarket'?'盘前指示性报价':selected==='afterhours'?'盘后指示性报价':'休市期间隔夜参考价格路径')+' · '+(selected===autoSession?'自动跟随当前时段':'手动选择时段');
+ }else{
+  $('chartSessionStatus').textContent='当前市场：'+session.label+' · 长周期视图';
+  document.querySelectorAll('[data-chart-session]').forEach(el=>el.classList.toggle('active',el.dataset.chartSession==='auto'));
  }
  $('lineChartTitle').textContent='价格走势 · '+ranges[chartRange].title;
  $('lineChartHint').textContent=sessionSeries?'展示 '+sessionSeries.length+' 个交易日 · 每日含盘中价格路径 · 收盘点与其他周期共用同一价格锚点':ranges[chartRange].hint;
@@ -4565,7 +4596,7 @@ function beginNextPremarket(afterWeekend){
  if(afterWeekend){s.weekdayIndex=0;s.calendarDay=(Number(s.calendarDay)||0)+3;}
  else{s.weekdayIndex=(Math.max(0,Number(s.weekdayIndex)||0)+1)%5;s.calendarDay=(Number(s.calendarDay)||0)+1;}
  s.day=(Number(s.day)||1)+1;
- s.stocks.forEach(x=>{x.premarketTape=[];});
+ s.stocks.forEach(x=>{x.premarketTape=[];x.overnightTape=[];});
  setMarketSession('premarket');applyPendingOvernightMoves();
  s.marketCircuitLevel=0;s.marketHaltTicks=0;s.marketResumePending=false;s.marketDayPath=null;
  pushEvent('盘前交易','', '模拟市场进入第 '+s.day+' 个交易日盘前阶段',
@@ -4684,6 +4715,8 @@ function tickTradableExtendedSession(phase){
 }
 function tickClosedMarketSession(phase){
  const weekend=phase==='weekend',timeFactor=weekend?1.35:.82;
+ s.stocks.forEach(x=>{if(!Array.isArray(x.overnightTape))x.overnightTape=[];});
+
  const marketShock=standardNormalShock()*(.195/Math.sqrt(240*273))*timeFactor;
  s.pendingOvernightIndexLogReturn=(Number(s.pendingOvernightIndexLogReturn)||0)+marketShock;
  s.stocks.forEach(x=>{
@@ -4696,6 +4729,11 @@ function tickClosedMarketSession(phase){
   x.pendingOvernightLogReturn=(Number(x.pendingOvernightLogReturn)||0)+beta*marketShock+idio+macro+crisis;
  });
  rollDeferredOffHoursEvents(weekend?.18:.14);
+ s.stocks.forEach(x=>{
+  const implied=Math.max(.01,(Number(x.price)||.01)*Math.exp(financeClamp(Number(x.pendingOvernightLogReturn)||0,-4.6,4.0)));
+  x.overnightTape.push({day:Number(s.day)||1,tick:Number(s.sessionTicks)||0,price:implied});
+  if(x.overnightTape.length>400)x.overnightTape=x.overnightTape.slice(-400);
+ });
  if(Number(s.sessionTicks)%12===0)rollCommunityPost();
  s.sessionTicks=(Number(s.sessionTicks)||0)+1;
  const duration=EXTENDED_SESSION_TICKS[phase];
