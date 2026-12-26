@@ -741,10 +741,10 @@ function chargeMarginInterest(){
 }
 
 function emptyFinancePeriod(){
- return {days:0,revenue:0,cogs:0,grossProfit:0,payroll:0,research:0,sga:0,depreciation:0,operatingProfit:0,interest:0,tax:0,netIncome:0,collections:0,supplierPayments:0,operatingCashFlow:0,capex:0,financingCashFlow:0,orders:0,oneOffExpenses:0};
+ return {days:0,revenue:0,cogs:0,grossProfit:0,payroll:0,research:0,sga:0,depreciation:0,operatingProfit:0,ebitda:0,interest:0,tax:0,netIncome:0,collections:0,supplierPayments:0,operatingCashFlow:0,capex:0,freeCashFlow:0,financingCashFlow:0,orders:0,oneOffExpenses:0};
 }
 function financeAdd(a,b){
- ['days','revenue','cogs','grossProfit','payroll','research','sga','depreciation','operatingProfit','interest','tax','netIncome','collections','supplierPayments','operatingCashFlow','capex','financingCashFlow','orders','oneOffExpenses'].forEach(k=>a[k]=(a[k]||0)+(b[k]||0));
+ ['days','revenue','cogs','grossProfit','payroll','research','sga','depreciation','operatingProfit','ebitda','interest','tax','netIncome','collections','supplierPayments','operatingCashFlow','capex','freeCashFlow','financingCashFlow','orders','oneOffExpenses'].forEach(k=>a[k]=(a[k]||0)+(b[k]||0));
 }
 
 function ensureCompanyMarketProfile(x){
@@ -1424,8 +1424,10 @@ function settleCompanyFinanceDay(x,dayNumber){
  const previousEquity=b.equity;
  const dailyRevenueBase=f.annualRevenue/240;
  const operating=activeOperatingEffects(f,dayNumber);
- const demandNoise=(Math.random()-.5)*.012;
+ const model=f.businessModel||businessModelProfiles.manufacturer;
+ const demandNoise=(Math.random()-.5)*.012*(1-(Number(model.recurring)||0)*.48);
  f.demandIndex=financeClamp(f.demandIndex+(1-f.demandIndex)*.12+demandNoise,.82,1.22);
+ const modelDemandFactor=financeClamp(1+(Number(f.customerRetention||model.retention)-.88)*.075+(Number(model.recurring)||0)*.018,.92,1.07);
  const inflationPct=Number(s.economy&&s.economy.inflation)||2;f.annualRevenue*=1+financeClamp((f.growthRate+inflationPct/100)/240,-.001,.0012);
  const economy=s.economy||{},gdpGrowth=Number(economy.gdpGrowth)||2,social=Number(economy.socialDevelopment)||100,confidence=Number(economy.marketConfidence)||65;
  const discretionary={科技:.9,半导体:.55,工业:.8,汽车:1.55,能源:.45,医疗:.45,金融:.7,消费:1.45,零售:1.5,电商:1.25,传媒:1.35,农业:.65,水务:.35,建筑:1.2,交通:1.0}[f.sector]||.85;
@@ -1436,18 +1438,18 @@ function settleCompanyFinanceDay(x,dayNumber){
  const laborExposure={工业:.9,汽车:1.0,零售:1.0,交通:1.2,建筑:1.1,医疗:.85}[f.sector]||.35;
  const healthLabor=financeClamp(1-Math.max(0,healthPressure-5)*.00018*laborExposure,.90,1);
  const macroDemand=financeClamp((1+(gdpGrowth-2)*.0035*bankSectorDemandSensitivity(f.sector)+(social-100)*.00012)*confidenceDemand*incomeDemand*healthDemand*healthLabor,.82,1.22);
- const revenue=Math.max(0,dailyRevenueBase*f.demandIndex*financeClamp(1+operating.demandPct,.68,1.35)*macroDemand);
+ const revenue=Math.max(0,dailyRevenueBase*f.demandIndex*financeClamp(1+operating.demandPct,.68,1.35)*macroDemand*modelDemandFactor);
  const macroInflation=Number(economy.inflation)||2,productivity=Number(economy.productivityIndex)||100;
  const baseCogsRate=1-f.grossMargin+operating.cogsRateDelta+(macroInflation-2)*.0008-(productivity-100)*.00005;
  const supplySensitivity={科技:.65,半导体:1.35,工业:1.15,汽车:1.25,能源:.6,医疗:.8,金融:.2,消费:.9,零售:.85,电商:1.0,传媒:.28,农业:1.2,水务:.8,建筑:1.05,交通:1.1}[f.sector]||.85;
- const supplyCost=Math.max(0,(Number(economy.supplyChainPressure)||12)-12)*.00034*supplySensitivity;
+ const supplyCost=Math.max(0,(Number(economy.supplyChainPressure)||12)-12)*.00034*supplySensitivity*(Number(model.supplySensitivity)||1);
  const energyShare={科技:.06,半导体:.09,工业:.17,汽车:.18,能源:.11,医疗:.055,金融:.015,消费:.12,零售:.08,电商:.07,传媒:.025,农业:.16,水务:.12,建筑:.18,交通:.27}[f.sector]||.1;
  const foodShare={消费:.13,零售:.07,农业:.08,电商:.035,交通:.015}[f.sector]||.01;
- const energyCost=(Number(economy.energyPriceIndex||100)/100-1)*Math.max(0,1-f.grossMargin)*energyShare;
+ const energyCost=(Number(economy.energyPriceIndex||100)/100-1)*Math.max(0,1-f.grossMargin)*energyShare*(Number(model.energy)||1);
  const foodCost=(Number(economy.foodPriceIndex||100)/100-1)*Math.max(0,1-f.grossMargin)*foodShare;
  const cogsRate=financeClamp(baseCogsRate+supplyCost+energyCost+foodCost,.05,.94);
  const cogs=revenue*cogsRate;
- const payroll=f.employees*f.averageSalary/240*financeClamp(1+operating.payrollPct,.65,1.65);
+ const payroll=f.employees*f.averageSalary/240*financeClamp(1+operating.payrollPct,.65,1.65)*(Number(model.labor)||1);
  const research=revenue*f.researchRate;
  const sga=revenue*f.sgaRate*financeClamp(1+operating.sgaPct,.6,1.8);
  const depreciation=f.annualRevenue*f.depreciationRate/240;
@@ -1469,10 +1471,11 @@ function settleCompanyFinanceDay(x,dayNumber){
  const stockAdjustment=financeClamp((targetInventory-b.inventory)*.06,-b.inventory*.04,targetInventory*.04);
  const purchases=Math.max(0,cogs+stockAdjustment);
  const supplierPayments=purchases*f.supplierPayRatio+b.payables/Math.max(1,f.payableDays);
- const capex=f.annualRevenue*f.capexRate/240*financeClamp(1+operating.capexPct,.4,2.8);
+ const capex=f.annualRevenue*f.capexRate/240*financeClamp(1+operating.capexPct*(Number(model.capexResponse)||1),.4,2.8);
  const operatingCashFlow=collections-supplierPayments-payroll-research-sga-interest-tax-creditLoss-oneOffExpense;
- let cashBeforeFinancing=b.cash+operatingCashFlow-capex;
- const minCash=dailyRevenueBase*14;
+ const freeCashFlow=operatingCashFlow-capex,ebitda=operatingProfit+depreciation;
+ let cashBeforeFinancing=b.cash+freeCashFlow;
+ const minCash=dailyRevenueBase*(Number(model.reserve)||24);
  const creditLimit=f.annualRevenue*f.maxDebtRevenue;
  let debtDraw=0,debtRepayment=0;
  if(cashBeforeFinancing<minCash&&b.debt<creditLimit){
@@ -1492,16 +1495,23 @@ function settleCompanyFinanceDay(x,dayNumber){
  b.liabilities=b.debt+b.payables;
  b.equity=b.assets-b.liabilities;
  const financingCashFlow=debtDraw-debtRepayment;
- const row={days:1,revenue,cogs,grossProfit:revenue-cogs,payroll,research,sga,depreciation,operatingProfit,interest,tax,netIncome,collections,supplierPayments,operatingCashFlow,capex,financingCashFlow,orders:revenue*(1.015+(Math.random()-.5)*.04),oneOffExpenses:oneOffExpense};
+ const cashConversion=netIncome>Math.max(1,revenue*.0001)?operatingCashFlow/netIncome:null;
+ const cashRunwayDays=(Number(b.cash)||0)/Math.max(1,payroll+sga+research+interest);
+ const row={days:1,revenue,cogs,grossProfit:revenue-cogs,payroll,research,sga,depreciation,operatingProfit,ebitda,interest,tax,netIncome,collections,supplierPayments,operatingCashFlow,capex,freeCashFlow,financingCashFlow,orders:revenue*(1.015+(Math.random()-.5)*.04)*(1+(1-(Number(f.customerRetention)||.85))*.12),oneOffExpenses:oneOffExpense};
  financeAdd(f.period,row);financeAdd(f.ytd,row);
  f.daysSettled++;
  f.lastSettledDay=dayNumber;
- f.lastDaily={day:dayNumber,revenue,netIncome,operatingCashFlow,cash:b.cash,debt:b.debt,employees:f.employees};
+ f.lastDaily={day:dayNumber,revenue,netIncome,operatingCashFlow,capex,freeCashFlow,ebitda,cashConversion,cashRunwayDays,cash:b.cash,debt:b.debt,employees:f.employees};
+ f.cashConversionRatio=netIncome>Math.max(1,revenue*.0001)?financeClamp(operatingCashFlow/netIncome,-2,3):null;
+ f.freeCashFlowMargin=revenue>0?freeCashFlow/revenue:0;
+ f.netWorkingCapital=(Number(b.receivables)||0)+(Number(b.inventory)||0)-(Number(b.payables)||0);
+ f.cashRunwayDays=cashRunwayDays;
  const balanceError=b.assets-b.liabilities-b.equity;
  f.lastBalanceCheck=b.equity-(previousEquity+netIncome);
  const creditStress=b.cash<dailyRevenueBase*5&&b.debt>=creditLimit*.95;
- if(b.cash<0||b.equity<0||creditStress)f.distressDays++;else f.distressDays=Math.max(0,f.distressDays-1);
- f.journal.unshift({day:dayNumber,revenue,cogs,payroll,research,sga,interest,tax,capex,netIncome,oneOffExpenses:oneOffExpense,cash:b.cash,debt:b.debt});
+ const cashFlowStress=freeCashFlow<0&&cashRunwayDays<18;
+ if(b.cash<0||b.equity<0||creditStress||cashFlowStress)f.distressDays++;else f.distressDays=Math.max(0,f.distressDays-1);
+ f.journal.unshift({day:dayNumber,revenue,cogs,payroll,research,sga,interest,tax,capex,netIncome,operatingCashFlow,freeCashFlow,ebitda,cashConversion,oneOffExpenses:oneOffExpense,cash:b.cash,debt:b.debt});
  if(f.journal.length>90)f.journal.length=90;
  if(f.daysSettled>=f.nextQuarterAt){
   const consensus=ensureEarningsConsensus(x);
@@ -1514,8 +1524,8 @@ function settleCompanyFinanceDay(x,dayNumber){
   f.lastQuarter=q;f.period=emptyFinancePeriod();f.nextQuarterAt+=60;x.earningsConsensus=null;
   const profitText=q.netIncome>=0?'实现净利润 '+fmt(q.netIncome):'录得净亏损 '+fmt(Math.abs(q.netIncome));
   const growthText=q.revenueGrowth===null?'这是公司建立财务账本后的首份模拟季度报告。':'营业收入较上一模拟季度'+(q.revenueGrowth>=0?'增长 ':'下降 ')+Math.abs(q.revenueGrowth*100).toFixed(1)+'%。';
-  const surpriseText='市场预期收入 '+fmt(q.expectedRevenue)+'，实际收入'+(q.revenueSurprisePct>=0?'高于':'低于')+'预期 '+Math.abs(q.revenueSurprisePct*100).toFixed(1)+'%；预期 EPS '+fmt(q.expectedEPS)+'，实际 EPS '+fmt(q.eps)+'，'+q.surpriseLabel+'。';
-  const narrative='第 '+q.quarter+' 期模拟财报：营业收入 '+fmt(q.revenue)+'，营业成本 '+fmt(q.cogs)+'，毛利润 '+fmt(q.grossProfit)+'，'+profitText+'。经营活动现金流 '+fmt(q.operatingCashFlow)+'，资本开支 '+fmt(q.capex)+'。'+growthText+surpriseText+'期末现金 '+fmt(b.cash)+'，有息债务 '+fmt(b.debt)+'。市场预期差由财报前模型估计值与实际结果比较生成。所有数字来自本地企业经营模拟账本。';
+  const surpriseText='市场预期收入 '+fmt(q.expectedRevenue)+'，实际收入'+(q.revenueSurprisePct>=0?'高于':'低于')+'预期 '+Math.abs(q.revenueSurprisePct*100).toFixed(1)+'%；预期 EPS '+fmt(q.expectedEPS)+'，实际 EPS '+fmt(q.eps)+'，'+q.surpriseLabel+'。'+(q.marketReactionReason||'');
+  const narrative='第 '+q.quarter+' 期模拟财报：营业收入 '+fmt(q.revenue)+'，营业成本 '+fmt(q.cogs)+'，毛利润 '+fmt(q.grossProfit)+'，'+profitText+'。经营活动现金流 '+fmt(q.operatingCashFlow)+'，资本开支 '+fmt(q.capex)+'，自由现金流 '+fmt(q.freeCashFlow)+'。'+growthText+surpriseText+'期末现金 '+fmt(b.cash)+'，有息债务 '+fmt(b.debt)+'。市场预期差由财报前模型估计值与实际结果比较生成。所有数字来自本地企业经营模拟账本。';
   const reportSentiment=q.surpriseScore>.025?'正向消息':q.surpriseScore<-.025?'负面消息':'中性消息';
   applyEarningsSurpriseReaction(x,q);
   pushStockNews(x,'季度财报','earnings',x.name+'：发布第 '+q.quarter+' 期模拟财务报告',narrative,reportSentiment);
