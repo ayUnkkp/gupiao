@@ -425,6 +425,14 @@
       const closeIdempotent=close1.updated&&fixture.macroMarket.instruments.MM_INDEX.history.length===historyLength;
       fixture.day++;fixture.calendarDay++;fixture.dayTicks=0;fixture.index*=.95;a.onMarketTick();
       const overnight=m=>m.overnightReturns.length===1&&m.intradayReturns.length===3&&m.realizedVol<120;
+      const extState={cash:10000,index:1000,day:1,calendarDay:1,dayTicks:273,sessionTicks:1,sessionPhase:'afterhours',economy:Object.assign({},DEFAULT_ECONOMY),stocks:[{id:9,sector:'科技',price:100,sharesOutstanding:100000}],hold:{},shortHold:{MM_VOL_ETP:{q:4,avg:100}},marginHold:{},trades:[]};
+      const extAdapter=createAdapter({state:extState,marketSession:()=>({phase:'afterhours',trading:true,continuous:false})});
+      extAdapter.ensure();const extBroad0=extAdapter.quote('MM_INDEX').price;extState.index*=1.02;extState.sessionTicks++;
+      const extTick=extAdapter.onMarketTick(),afterhoursTracksHost=extTick.updated&&Math.abs(extAdapter.quote('MM_INDEX').price/extBroad0-1-.02)<1e-8;
+      const afterhoursMarketOrderBlocked=!extAdapter.executeOrder({id:'MM_INDEX',side:'buy',quantity:1}).ok;
+      const afterhoursExposureNotLocked=!extAdapter.hasLockedExposure();
+      const afterhoursLiquidation=extAdapter.liquidateToMaintenance();
+      const afterhoursMarginCanClose=afterhoursLiquidation.length===1&&!extState.shortHold.MM_VOL_ETP;
       const gapState={cash:10000,index:1000,day:1,calendarDay:1,dayTicks:0,sessionPhase:'regular',economy:Object.assign({},DEFAULT_ECONOMY),stocks:[],hold:{},shortHold:{},marginHold:{},trades:[]};
       const gapAdapter=createAdapter({state:gapState,marketSession:()=>({phase:'continuous',trading:true,continuous:true})});gapAdapter.ensure();gapAdapter.onMarketTick();
       gapState.day=2;gapState.calendarDay=2;gapState.index*=.95;gapAdapter.onMarketTick();
@@ -435,7 +443,7 @@
         noInitialLongBondYieldJump:initialBondStable,bondRespondsToPolicyRate:bondRateLinked,yieldCurveCanInvert:yieldCurveInversionWorks,usesHostCashAndPositionMaps:ledgerLinked,
         macroPositionsEnterPortfolioTotals:accountLinked,macroPositionCostBasisAndPnl:positionCostBasisLinked,sectorRotationReadOnly:noDoubleCount,riskFeedbackChangesMarketRisk:riskFeedbackFinite,energyShockRaisesMarketRisk:energyStressMovesVix,
         macroMarginLiquidationAvailable:macroLiquidationWorks,macroLiquidationWritesLedger:macroLiquidationLedger,duplicateTickIsIdempotent:duplicateSafe,duplicateCloseIsIdempotent:closeIdempotent,
-        overnightGapVolatilitySeparated:gapVolatilitySeparated,marketHaltPausesMarks:haltSafe};
+        overnightGapVolatilitySeparated:gapVolatilitySeparated,marketHaltPausesMarks:haltSafe,afterhoursQuotesFollowHost:afterhoursTracksHost,afterhoursMarketOrdersRemainBlocked:afterhoursMarketOrderBlocked,afterhoursMarginLiquidationAvailable:afterhoursExposureNotLocked&&afterhoursMarginCanClose};
       return {ok:Object.values(checks).every(Boolean),checks};
     }
     return {version:VERSION,ensure,onMarketTick,onMarketClose,onMacroEvent,yieldCurve,instruments,quote,dashboard,riskTransmission,portfolioContributions,positionRows,executeOrder,shortLiability,shortMargin,hasLockedExposure,liquidateToMaintenance,selfTest};
