@@ -166,6 +166,7 @@ function render(){
  $('news').innerHTML=events.slice(0,7).map(n=>'<div class="news"><strong>'+n.title+'</strong><p>'+n.body+'</p></div>').join('');
  $('sectors').innerHTML=d.sectors.map(s=>'<div class="sector-row"><b>'+s.sector+'</b><div class="bar"><i style="width:'+Math.max(4,Math.abs(s.flow)*100)+'%;background:'+(s.flow>=0?'#159568':'#d84d59')+'"></i></div><b class="'+(s.flow>=0?'up':'down')+'">'+(s.flow>=0?'+':'')+(s.flow*100).toFixed(0)+' flow</b></div>').join('');
  $('curve').innerHTML=d.yieldCurve.map(y=>'<div class="yieldpoint"><small>'+y.label+'</small><b>'+y.yield.toFixed(2)+'%</b></div>').join('');
+ $('riskLink').innerHTML=[['风险偏好',d.riskTransmission.riskAppetiteSignal<-.15?'偏防御':'中性 / 偏积极',d.riskTransmission.riskAppetiteSignal<-.15?'down':''],['波动率系数',d.riskTransmission.volatilityMultiplier.toFixed(2)+'×',''],['报价差系数',d.riskTransmission.spreadMultiplier.toFixed(2)+'×',''],['盘口深度系数',d.riskTransmission.depthMultiplier.toFixed(2)+'×','']].map(x=>'<div class="yieldpoint"><small>'+x[0]+'</small><b class="'+x[2]+'">'+x[1]+'</b></div>').join('');
  $('selfTestStatus').textContent='接口自检 '+(window.__macroSelfTest.ok?'通过':'有失败项');
  $('cash').textContent=fmt(state.cash);
  renderChart();
