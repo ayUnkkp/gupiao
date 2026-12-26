@@ -6879,7 +6879,6 @@ function finishRegularSession(){
  s.stocks.forEach(x=>{
   updateCompanyRealizedVolatility(x,closedDay);updateStockMarketBehaviorDaily(x,closedDay);finalizeDailyKline(x,closedDay);
   if(!Array.isArray(x.dailyHistory))x.dailyHistory=[];
-  x.previousRegularClose=Math.max(.01,Number(x.dailyHistory[x.dailyHistory.length-1])||Number(x.lastRegularClose)||Number(x.dayOpen)||Number(x.prev)||Number(x.price)||.01);
   x.dailyHistory.push(x.price);
   if(!Array.isArray(x.dailyHistoryDates))x.dailyHistoryDates=[];
   x.dailyHistoryDates.push(closedDate);
