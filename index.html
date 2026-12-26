@@ -920,18 +920,22 @@ function applyIndustryFinanceProfile(x,base){
  return p;
 }
 
-// One-time reset for the authentic 2015 market universe. Preserve the previous local save as a recoverable backup.
-const MARKET_SIM_RESET_VERSION=5;
+// One-time reset for the 2015 historical universe. Back up first; never delete the live save unless the backup was written successfully.
+const MARKET_SIM_RESET_VERSION=6;
 const marketSimResetVersion=Number(localStorage.getItem('marketSimResetVersion')||0);
 let forceFreshMarketStart=marketSimResetVersion<MARKET_SIM_RESET_VERSION;
 if(forceFreshMarketStart){
  const priorMarketSave=localStorage.getItem('marketSim');
  if(priorMarketSave){
-  localStorage.removeItem('marketSim');
-  let backupKey='marketSim_backup_pre_history_v5',suffix=1;
-  while(localStorage.getItem(backupKey)){suffix++;backupKey='marketSim_backup_pre_history_v5_'+suffix;}
-  try{localStorage.setItem(backupKey,priorMarketSave);}
-  catch(backupError){try{localStorage.setItem('marketSim',priorMarketSave);}catch(restoreError){}forceFreshMarketStart=false;console.warn('历史架构重置未执行：旧存档无法安全备份，已保留原存档。',backupError);}
+  let backupKey='marketSim_backup_pre_history_v6',suffix=1;
+  while(localStorage.getItem(backupKey)){suffix++;backupKey='marketSim_backup_pre_history_v6_'+suffix;}
+  try{
+   localStorage.setItem(backupKey,priorMarketSave);
+   localStorage.removeItem('marketSim');
+  }catch(backupError){
+   forceFreshMarketStart=false;
+   console.warn('2015历史市场重置未执行：旧存档备份失败，原存档保持不变。',backupError);
+  }
  }
  if(forceFreshMarketStart)localStorage.setItem('marketSimResetVersion',String(MARKET_SIM_RESET_VERSION));
 }
@@ -2445,7 +2449,7 @@ function sparkline(x){
  const compactTotal=total>=1e6?(total/1e6).toFixed(2)+'M':total>=1e3?(total/1e3).toFixed(1)+'K':Math.round(total).toLocaleString('en-US');
  return '<div class="detail-volume-caption">成交量 VOL：<b>'+compactTotal+' 股</b><span>每柱合并 2 次报价</span></div><svg class="chart-svg detail-volume-svg" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="盘中成交量柱状图">'+grid+bars+'</svg>';
 }
-function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapacity,isIPO,axisLabelsOverride){
+function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapacity,isIPO,axisLabelsOverride,axisPositionsOverride,axisSegmentsOverride){
  let low,high,labels,ipoOffset=0;
  let points=[];
  const multi=['3d','5d','week','month','year','all'].includes(range)&&Array.isArray(sessionSeries)&&sessionSeries.length>0;
@@ -2458,7 +2462,11 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
   // tapes are plotted across their own recorded observations, not another
   // session's tick budget (overnight spans multiple sub-sessions).
   const sessionTicks=chartSessionView==='regular'?273:(chartSessionView==='overnight'?Math.max(1,arr.length-1):(Number(EXTENDED_SESSION_TICKS&&EXTENDED_SESSION_TICKS[chartSessionView])||82));
-  points.push({value,x:range==='day'?Math.min(1,i/Math.max(1,sessionTicks)):offset+(1-offset)*i/Math.max(1,arr.length-1)});
+  const hasDatePositions=range==='all'&&Array.isArray(axisPositionsOverride)&&axisPositionsOverride.length===arr.length;
+  const position=hasDatePositions?financeClamp(Number(axisPositionsOverride[i])||0,0,1):(range==='day'?Math.min(1,i/Math.max(1,sessionTicks)):offset+(1-offset)*i/Math.max(1,arr.length-1));
+  if(hasDatePositions&&isIPO&&i===0)ipoOffset=position;
+  const group=Array.isArray(axisSegmentsOverride)&&axisSegmentsOverride.length===arr.length?Number(axisSegmentsOverride[i])||0:0;
+  points.push({value,x:position,group});
  });
  if(!points.length)points=[{value:Number(dayOpen)||1,x:0}];
  const a=points.map(p=>p.value),w=780,h=620,padL=62,padR=12,padT=28,padB=68;
@@ -2495,11 +2503,12 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
  const grid=[0,1,2,3,4].map(i=>{const gy=padT+i*(h-padT-padB)/4,val=high-i*span/4;return '<line x1="'+padL+'" y1="'+gy+'" x2="'+(w-padR)+'" y2="'+gy+'" stroke="#e8edf1" stroke-width="1.1"/><text x="2" y="'+(gy+4)+'" class="chart-axis detail-chart-axis">'+fmt(val)+'</text>'}).join('');
  const ticks=labels.map(([t,v])=>'<text x="'+x(v)+'" y="'+(h-20)+'" text-anchor="middle" class="chart-axis detail-chart-axis">'+t+'</text>').join('');
  const xAxisTitle='<text x="'+((padL+w-padR)/2)+'" y="'+(h-3)+'" text-anchor="middle" class="chart-axis detail-chart-axis" font-weight="600">'+(range==='day'?'模拟交易时间':(range==='all'&&Array.isArray(axisLabelsOverride)?'真实历史月份 / 模拟日期':'模拟交易日'))+'</text>';
- const path=points.map((p,i)=>((i&&(!multi||p.session===points[i-1].session))?'L':'M')+x(p.x).toFixed(1)+' '+y(p.value).toFixed(1)).join(' ');
+ const path=points.map((p,i)=>((i&&(multi?p.session===points[i-1].session:p.group===points[i-1].group))?'L':'M')+x(p.x).toFixed(1)+' '+y(p.value).toFixed(1)).join(' ');
  const maWindow=multi?(range==='month'?24:range==='year'?48:range==='all'?48:12):(range==='day'?5:5);
  const ma=a.map((v,i)=>{
   let start=0;
   if(multi){start=i;while(start>0&&points[start-1].session===points[i].session)start--}
+  else if(range==='all'&&Array.isArray(axisSegmentsOverride)){start=i;while(start>0&&points[start-1].group===points[i].group)start--}
   if(i-start+1<maWindow)return null;
   let total=0;for(let k=i-maWindow+1;k<=i;k++)total+=a[k];
   return total/maWindow;
@@ -2507,13 +2516,13 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
  let maPath='';
  ma.forEach((v,i)=>{
   if(v===null)return;
-  const connected=i>0&&ma[i-1]!==null&&(!multi||points[i].session===points[i-1].session);
+  const connected=i>0&&ma[i-1]!==null&&(multi?points[i].session===points[i-1].session:(range!=='all'||points[i].group===points[i-1].group));
   maPath+=(connected?'L':'M')+xAt(i).toFixed(1)+' '+y(v).toFixed(1)+' ';
  });
  const vwap=range==='day'&&Array.isArray(vwapValues)&&vwapValues.length?vwapValues.slice(-a.length):[],orangePath=vwap.length===a.length?vwap.map((v,i)=>(i?'L':'M')+xAt(i).toFixed(1)+' '+y(Number(v)||a[i]).toFixed(1)).join(' '):maPath;
  const last=points.length-1,previousClose=Number(dayOpen)||a[0],refY=y(previousClose),ref=range==='day'?'<line x1="'+padL+'" y1="'+refY.toFixed(1)+'" x2="'+(w-padR)+'" y2="'+refY.toFixed(1)+'" stroke="#9aa3ad" stroke-width="1.7" stroke-dasharray="8 7"/>':'';
  const separators=multi?Array.from({length:sessionSeries.length-1},(_,i)=>'<line x1="'+x((i+1)/sessionSeries.length).toFixed(1)+'" y1="'+padT+'" x2="'+x((i+1)/sessionSeries.length).toFixed(1)+'" y2="'+(h-padB)+'" stroke="#aab4be" stroke-width="1" stroke-dasharray="3 5" opacity=".5"/>').join(''):'';
- const area=multi?'':path+' L'+xAt(last).toFixed(1)+' '+(h-padB)+' L'+xAt(0).toFixed(1)+' '+(h-padB)+' Z';
+ const area=(multi||(range==='all'&&Array.isArray(axisSegmentsOverride)))?'':path+' L'+xAt(last).toFixed(1)+' '+(h-padB)+' L'+xAt(0).toFixed(1)+' '+(h-padB)+' Z';
  const closeMarkers=multi?points.filter(p=>p.closeOnly).map(p=>'<circle cx="'+x(p.x).toFixed(1)+'" cy="'+y(p.value).toFixed(1)+'" r="5" fill="#2689df" stroke="#fff" stroke-width="1.5"/>').join(''):'';
  const ipoBlank=ipoOffset>0?'<rect x="'+padL+'" y="'+padT+'" width="'+Math.max(0,x(ipoOffset)-padL)+'" height="'+(h-padT-padB)+'" fill="#eef1f4" opacity=".78"/><text x="'+((padL+x(ipoOffset))/2).toFixed(1)+'" y="'+(padT+22)+'" text-anchor="middle" fill="#87919b" font-size="13">上市前 · 无交易数据</text><line x1="'+x(ipoOffset).toFixed(1)+'" y1="'+padT+'" x2="'+x(ipoOffset).toFixed(1)+'" y2="'+(h-padB)+'" stroke="#87919b" stroke-width="1.3" stroke-dasharray="4 4"/>':'';
  return '<svg class="chart-svg detail-price-svg" viewBox="0 0 '+w+' '+(h+14)+'" role="img" aria-label="股票价格走势图，横轴为模拟交易时间或交易日">'+ipoBlank+grid+separators+ref+ticks+xAxisTitle+(multi?'':'<path d="'+area+'" fill="#2689df" opacity=".055"/>')+'<path d="'+orangePath+'" fill="none" stroke="#e28a43" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="'+path+'" fill="none" stroke="#2689df" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'+closeMarkers+'<circle cx="'+xAt(last)+'" cy="'+y(a[last]).toFixed(1)+'" r="4.4" fill="#2689df"/></svg>';
@@ -2772,7 +2781,7 @@ function updateDetail(){
  $('detailPrice').textContent=fmt(x.price);$('detailChange').textContent=(change>=0?'+':'')+change.toFixed(2)+'%';$('detailChange').className=change>=0?'green':'red';
  $('detailMeta').textContent=(extendedReference?'相对最近正常收盘价 ':'相对当日开盘价 ')+(change>=0?'+':'')+change.toFixed(2)+'% · '+(extendedReference?'扩展时段指示性报价':'正常交易报价')+' · '+session.label;
  const ranges={day:{title:'盘中',hint:'盘中逐次报价 · 固定完整交易时段'},'5d':{title:'最近 5 日',hint:'最近 5 个交易日的分时走势'},'3d':{title:'最近 3 天',hint:'按交易日分段'},week:{title:'最近一周',hint:'按交易日分段'},month:{title:'最近一个月',hint:'每日收盘价 · 最多 30 个交易日'},year:{title:'最近一年',hint:'每日收盘价 · 最多 252 个交易日'},all:{title:'全部历史',hint:'从可用历史记录开始展示'}};
- let chartValues,chartBase=x.dayOpen||x.price,sessionSeries=null,chartDateLabels=null,selectedChartSessionLabel='盘中';
+ let chartValues,chartBase=x.dayOpen||x.price,sessionSeries=null,chartDateLabels=null,chartDatePositions=null,chartDateSegments=null,selectedChartSessionLabel='盘中';
  const valid=a=>(Array.isArray(a)?a:[]).map(Number).filter(v=>Number.isFinite(v)&&v>0);
  if(chartRange==='day'){
   chartValues=valid(x.dayHistory);
@@ -2801,7 +2810,35 @@ function updateDetail(){
    if(points.length&&points[points.length-1].date!==currentDate&&currentDate>'2015-01-01')points.push({date:currentDate,price:Number(x.price)||points[points.length-1].price});
    if(!points.length)points.push({date:currentDate,price:Number(x.price)||chartBase});
    chartValues=points.map(v=>v.price);
-   chartDateLabels=[0,.25,.5,.75,1].map(f=>{const i=Math.min(points.length-1,Math.round((points.length-1)*f));return [points[i].date,i/Math.max(1,points.length-1)]});
+   const dateOrdinal=value=>{
+    const parts=String(value||'').split('-').map(Number);
+    if(parts.length<2||!parts[0]||!parts[1]||parts[1]>12)return NaN;
+    return Date.UTC(parts[0],parts[1]-1,parts.length>2&&parts[2]>0?parts[2]:15)/86400000;
+   };
+   const parsedDates=points.map(v=>dateOrdinal(v.date));
+   const finiteDates=parsedDates.filter(Number.isFinite);
+   const firstDate=finiteDates.length?finiteDates[0]:dateOrdinal(currentDate);
+   const lastDate=finiteDates.length?finiteDates[finiteDates.length-1]:firstDate;
+   const startDate=ipo&&String(x.ipoDate||'')>='2015-01-01'?dateOrdinal('2015-01-01'):(x.ipoDate?Math.min(firstDate,dateOrdinal(x.ipoDate)):firstDate);
+   const endDate=Math.max(lastDate,dateOrdinal(currentDate)||lastDate);
+   const dateSpan=Math.max(1,endDate-startDate);
+   chartDatePositions=parsedDates.map(v=>Number.isFinite(v)?financeClamp((v-startDate)/dateSpan,0,1):0);
+   chartDateSegments=[];
+   let segment=0,previousDate=null;
+   parsedDates.forEach(v=>{
+    if(Number.isFinite(v)){
+     if(previousDate!==null&&v-previousDate>45)segment++;
+     previousDate=v;
+    }
+    chartDateSegments.push(segment);
+   });
+   chartDateLabels=[0,.25,.5,.75,1].map(f=>{
+    const target=startDate+dateSpan*f;
+    let nearest=0,gap=Infinity;
+    parsedDates.forEach((v,i)=>{if(!Number.isFinite(v))return;const distance=Math.abs(v-target);if(distance<gap){nearest=i;gap=distance;}});
+    const label=(f===0&&ipo&&String(x.ipoDate||'')>='2015-01-01')?'2015-01':(points[nearest]&&points[nearest].date||currentDate);
+    return [label,f];
+   });
    chartBase=chartValues[0]||x.price;
   }else{
    const history=ipo?valid(x.dailyHistory):valid(x.longHistory);
@@ -2883,7 +2920,7 @@ function updateDetail(){
  }
  document.querySelectorAll('.chart-range-tabs [data-range]').forEach(el=>el.classList.toggle('active',el.dataset.range===chartRange));
  updateDetailTrade();
- const ipoCapacity=chartRange==='month'?30:chartRange==='year'?252:chartValues.length;$('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange,undefined,sessionSeries,isIndependentIPO(x)?ipoCapacity:chartValues.length,isIndependentIPO(x),chartDateLabels);
+ const ipoCapacity=chartRange==='month'?30:chartRange==='year'?252:chartValues.length;$('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange,undefined,sessionSeries,isIndependentIPO(x)?ipoCapacity:chartValues.length,isIndependentIPO(x),chartDateLabels,chartDatePositions,chartDateSegments);
  const volume=$('intradayVolumeChart');
  if(volume){if(chartRange==='day'){const vols=Array.isArray(x.dayVolumeHistory)?x.dayVolumeHistory.slice(-chartValues.length):[],vwap=Array.isArray(x.dayVwapHistory)?x.dayVwapHistory.slice(-chartValues.length):[];$('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange,vwap,null,chartValues.length,isIndependentIPO(x));volume.style.display='block';volume.innerHTML=intradayVolumeSvg(vols,chartValues)}else{volume.style.display='none';volume.innerHTML=''}}
  renderKlineChart(x);renderCommunity(x);renderStockNews(x);
@@ -5129,7 +5166,8 @@ function triggerCompanyRoutineEvent(){
  const sentiment=e.bias>0?'正向消息':e.bias<0?'负面消息':'中性消息';
  const sourceMove=applyNewsMarketReaction(x,sentiment,.003,.012,3,8);
  const detail=buildCompanyNewsNarrative(x,e);
- registerOperatingEvent(x,e);
+ // Small operating events should also change the firm's own modelled operating ledger.
+ registerOperatingEvent(x,routineOperatingImpact(x,e));
  pushStockNews(x,'公司经营动态','routine',uniqueCompanyHeadline(x,e.headline),detail,sentiment);
  applyCompanyEventNetwork(x,e,sourceMove,'routine');
 }
@@ -6866,7 +6904,23 @@ const HISTORICAL_COMPANY_MILESTONES=[
  {date:'2022-09-12',ticker:'ORCL',title:'Oracle 完成收购 Cerner',detail:'Oracle 完成对医疗信息技术公司 Cerner 的收购，扩大医疗云与数据业务。',tier:'major',move:.010,operating:{label:'Cerner 医疗云整合',duration:180,recurringRevenueDelta:.008,sgaPct:.010}},
  {date:'2017-09-05',ticker:'ADBE',title:'Adobe 推进 Creative Cloud 与订阅产品体系升级',detail:'Adobe 更新 Creative Cloud 产品与订阅工具组合，继续扩大云端创意软件业务。',tier:'sporadic',move:.008,operating:{label:'Creative Cloud 订阅产品扩张',duration:120,recurringRevenueDelta:.010}},
  {date:'2017-09-19',ticker:'INTC',title:'Intel 公布数据中心与自动驾驶业务战略调整',detail:'Intel 更新数据中心、边缘计算和自动驾驶业务布局。',tier:'sporadic',move:.006,operating:{label:'数据中心与自动驾驶研发投入',duration:120,capexPct:.008}},
- {date:'2022-12-08',ticker:'GE',title:'GE 调整航空与能源业务组织结构',detail:'GE 为后续业务分拆与独立运营继续调整组织、资产和管理结构。',tier:'sporadic',move:.006,operating:{label:'业务分拆前运营准备',duration:120,sgaPct:-.004}}
+ {date:'2022-12-08',ticker:'GE',title:'GE 调整航空与能源业务组织结构',detail:'GE 为后续业务分拆与独立运营继续调整组织、资产和管理结构。',tier:'sporadic',move:.006,operating:{label:'业务分拆前运营准备',duration:120,sgaPct:-.004}},
+ {date:'2020-12-03',ticker:'INTU',title:'Intuit 完成收购 Credit Karma',detail:'Intuit 完成收购 Credit Karma，扩展个人金融服务、信用数据和消费者金融产品组合。',tier:'major',move:0.01,operating:{label:'Credit Karma 产品整合',duration:150,demandPct:.006,growthDelta:.0003}},
+ {date:'2020-10-30',ticker:'WM',title:'Waste Management 完成收购 Advanced Disposal',detail:'Waste Management 完成收购 Advanced Disposal，扩大固废收集、处理与回收业务覆盖范围。',tier:'major',move:0.01,operating:{label:'Advanced Disposal 运营整合',duration:150,demandPct:.006,growthDelta:.0003}},
+ {date:'2021-12-28',ticker:'AMT',title:'American Tower 完成收购 CoreSite',detail:'American Tower 完成收购数据中心运营商 CoreSite，扩展数据中心、互联和边缘计算基础设施组合。',tier:'major',move:0.012,operating:{label:'CoreSite 数据中心整合',duration:180,demandPct:.006,growthDelta:.0003}},
+ {date:'2021-11-01',ticker:'O',title:'Realty Income 完成与 VEREIT 的合并',detail:'Realty Income 完成与 VEREIT 的合并，扩大净租赁房地产资产组合和租户覆盖范围。',tier:'major',move:0.01,operating:{label:'VEREIT 物业组合整合',duration:180,demandPct:.006,growthDelta:.0003}},
+ {date:'2022-10-03',ticker:'PLD',title:'Prologis 完成收购 Duke Realty',detail:'Prologis 完成收购 Duke Realty，扩大其在美国主要物流市场的工业地产组合。',tier:'major',move:0.012,operating:{label:'Duke Realty 物流资产整合',duration:180,demandPct:.006,growthDelta:.0003}},
+ {date:'2018-12-20',ticker:'CI',title:'Cigna 完成与 Express Scripts 的合并',detail:'Cigna 完成与 Express Scripts 的合并，将健康保险、药品福利管理和医疗服务能力结合。',tier:'major',move:0.012,operating:{label:'Express Scripts 业务整合',duration:180,demandPct:.006,growthDelta:.0003}},
+ {date:'2022-06-08',ticker:'ORCL',title:'Oracle 完成收购 Cerner',detail:'Oracle 完成收购医疗信息系统企业 Cerner，扩大其在医院信息系统和医疗云服务领域的布局。',tier:'major',move:0.01,operating:{label:'Cerner 医疗软件整合',duration:180,demandPct:.006,growthDelta:.0003}},
+ {date:'2024-10-01',ticker:'BLK',title:'BlackRock 完成收购 Global Infrastructure Partners',detail:'BlackRock 完成收购 Global Infrastructure Partners，扩大基础设施投资、私募市场和实物资产管理业务。',tier:'major',move:0.012,operating:{label:'GIP 基础设施投资平台整合',duration:180,demandPct:.006,growthDelta:.0003}},
+ {date:'2021-01-12',ticker:'V',title:'Visa 与 Plaid 终止收购协议',detail:'Visa 与 Plaid 同意终止收购协议，交易在美国司法部提起反垄断诉讼后未能继续推进。',tier:'major',move:-0.008,operating:{label:'Plaid 交易终止与支付数据战略调整',duration:90,demandPct:.006,growthDelta:.0003}},
+ {date:'2022-04-08',ticker:'T',title:'AT&T 完成 WarnerMedia 与 Discovery 的交易',detail:'AT&T 完成 WarnerMedia 与 Discovery 的业务组合交易，Warner Bros. Discovery 开始独立运营，AT&T 进一步聚焦通信业务。',tier:'major',move:0.01,operating:{label:'媒体业务分拆后的通信业务聚焦',duration:180,demandPct:.006,growthDelta:.0003}},
+ {date:'2018-10-31',ticker:'LIN',title:'Linde 与 Praxair 完成业务合并',detail:'Linde 与 Praxair 完成业务合并，工业气体业务的全球规模和区域组合扩大。',tier:'major',move:0.012,operating:{label:'Praxair 合并整合',duration:180,demandPct:.006,growthDelta:.0003}},
+ {date:'2022-02-01',ticker:'EXC',title:'Exelon 完成与 Constellation Energy 的业务分拆',detail:'Exelon 完成发电业务分拆，Constellation Energy 开始独立经营，Exelon 专注于受监管输配电业务。',tier:'major',move:0.008,operating:{label:'发电业务分拆与运营聚焦',duration:120,demandPct:.006,growthDelta:.0003}},
+ {date:'2022-06-08',ticker:'ORCL',title:'Oracle 完成收购 Cerner',detail:'Oracle 完成收购医疗信息系统企业 Cerner，扩大医院信息系统和医疗云服务业务。',tier:'major',move:0.01,operating:{label:'Cerner 医疗软件整合',duration:180,demandPct:.006,growthDelta:.0003}},
+ {date:'2023-12-18',ticker:'ADBE',title:'Adobe 与 Figma 同意终止收购协议',detail:'Adobe 与 Figma 同意终止此前宣布的收购协议，双方继续独立经营。',tier:'major',move:0.008,operating:{label:'Figma 交易终止与资源重新配置',duration:90,demandPct:.006,growthDelta:.0003}},
+ {date:'2023-11-22',ticker:'AVGO',title:'Broadcom 完成收购 VMware',detail:'Broadcom 完成对 VMware 的收购，企业软件业务组合与整合任务发生重大变化。',tier:'major',move:0.012,operating:{label:'VMware 并购整合',duration:180,demandPct:.006,growthDelta:.0003}},
+ {date:'2022-02-28',ticker:'SPGI',title:'S&P Global 完成收购 IHS Markit',detail:'S&P Global 与 IHS Markit 完成合并，数据、指数、评级和市场信息服务业务组合扩大。',tier:'major',move:0.01,operating:{label:'IHS Markit 合并整合',duration:180,demandPct:.006,growthDelta:.0003}}
 ];
 HISTORICAL_COMPANY_MILESTONES.sort((a,b)=>a.date.localeCompare(b.date));
 function applyHistoricalCompanyMilestone(event){
