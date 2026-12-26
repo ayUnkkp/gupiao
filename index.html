@@ -6934,6 +6934,35 @@ function applyHistoricalMilestone(event){
  (event.legacy||[]).forEach(id=>{state.legacy[id]=Math.min(1,(Number(state.legacy[id])||0)+.24)});
  pushEvent('宏观新闻','macro',event.title,'');
 }
+function listHistoricalIPOCompany(event){
+ if(!event||!event.ticker||s.stocks.some(x=>x.ticker===event.ticker||x.name===event.name))return false;
+ if(s.stocks.length>=160)return false;
+ const price=Math.max(.01,Number(event.price)||10),id=s.stocks.reduce((m,x)=>Math.max(m,Number(x.id)||0),-1)+1;
+ const strength=82+Math.floor(Math.random()*14);
+ const marketCap=Math.max(500000000,Math.min(80000000000,price*100000000*(.25+Math.random()*1.25)));
+ const shares=Math.max(1000000,Math.floor(marketCap/price));
+ const x={
+  id,name:event.name,ticker:event.ticker,sector:event.sector,industrySubsector:'',
+  price,prev:price,dayOpen:price,history:[price],dayHistory:[price],dayVolumeHistory:[0],dayVwapHistory:[price],
+  longHistory:[],dailyHistory:[],dailyHistoryStartDay:Number(s.day)||1,longHistoryStartDay:Number(s.day)||1,
+  foundedDate:event.foundedDate||null,ipoDate:event.date,sharesOutstanding:shares,
+  news:[],posts:[],momentumTicks:0,momentumDirection:0,volumeToday:0,
+  ipoMeta:{market:'US',country:'United States',exchange:event.exchange||'NASDAQ',benchmark:event.sector,product:event.product,edge:event.edge,risk:event.risk,competitiveStrength:strength,competitiveTier:ipoStrengthTier(strength),listedDay:Number(s.day)||1,independent:true,historyModelVersion:1,companyOrigin:'real',ipoSignal:'historical',ipoDate:event.date,pricingType:event.pricingType||'public offering price',earliestIPOYear:Number(event.date.slice(0,4))},
+  corporate:{status:'listed'}
+ };
+ ensureIndustryClassification(x);ensureCompanyCorporate(x);ensureCompanyIdentity(x);ensureCompanyFinance(x);ensureCompanyMarketProfile(x);
+ x.fin.lastSettledDay=Math.max(0,(Number(s.day)||1)-1);
+ x.fin.marketShare=.001+Math.random()*.003;
+ x.fin.valuation=null;ensureCompanyValuation(x);
+ x.freeFloatPct=.16+Math.random()*.20;
+ x.posts=createStarterPosts(x);
+ s.stocks.push(x);
+ pushStockNews(x,'新股上市','ipo',event.name+'（'+event.ticker+'）正式上市',
+  event.name+'于 '+event.date+' 在 '+(event.exchange||'美国证券市场')+' 开始公开交易。参考发行价为 $'+price.toFixed(2)+'。公司成立时间为 '+(event.foundedDate||'未记录')+'。上市后的每日价格、成交量与经营轨迹由模拟引擎生成；该公司没有上市前的公开股价历史。','中性消息');
+ pushEvent('公司与证券生命周期','',event.name+'（'+event.ticker+'）完成首次公开上市','模拟日历到达该公司真实 IPO 日期。股票从本次公开上市开始进入可交易池，上市前不生成股价历史。');
+ return true;
+}
+
 function updateHistoricalTimeline(){
  const clock=simulationClock(),date=clock.date,month=date.slice(0,7),state=historicalThemeState();
  // Existing saves may already be partway through the historical period. Align the
@@ -6956,7 +6985,9 @@ function updateHistoricalTimeline(){
   }
  }
  if(date>='2015-01-01'&&date<='2026-12-31'){
+  HISTORICAL_IPO_EVENTS.forEach(event=>{if(event.date===date)listHistoricalIPOCompany(event)});
   HISTORICAL_MILESTONES.forEach(event=>{if(event.date===date)applyHistoricalMilestone(event)});
+  HISTORICAL_COMPANY_MILESTONES.forEach(event=>{if(event.date===date)applyHistoricalCompanyMilestone(event)});
  }else if(date>='2027-01-01'){
   // Bootstrap new future-scenario state for older saves already beyond 2026.
   updateFutureSimulationScenario(month);
