@@ -24,7 +24,12 @@
 
 ## 2. 加载顺序和初始化
 
-将 `macro-market-core.js` 放在主站内联模拟器脚本之前加载。等 `fee`、`simulationClock`、`marketSessionInfo` 和 `s` 都初始化后，在主站的 `ensureBankSystem();` 之后初始化桥接：
+将 `macro-market-core.js` 和可复用的 `macro-market-host-ui.js` 放在主站内联模拟器脚本之前加载：
+
+```html
+<script src="prototype/macro-market-core.js"></script>
+<script src="prototype/macro-market-host-ui.js"></script>
+```等 `fee`、`simulationClock`、`marketSessionInfo` 和 `s` 都初始化后，在主站的 `ensureBankSystem();` 之后初始化桥接：
 
 ```js
 let macroMarketBridge = null;
@@ -41,7 +46,16 @@ function ensureMacroMarketBridge(){
   return macroMarketBridge;
 }
 ensureMacroMarketBridge();
+
+let macroMarketUI = null;
+if(window.MacroMarketUI && $('macroMarketPanel')){
+  macroMarketUI = window.MacroMarketUI.mount($('macroMarketPanel'), macroMarketBridge, {
+    onChange:()=>{ save(true); render(); }
+  });
+}
 ```
+
+主站导航增加一个 `data-page="macro"` 项，并新增 `<section class="tab-page" id="page-macro" data-page-panel="macro"><div id="macroMarketPanel"></div></section>`。在 `switchMainPage()` 的允许列表加入 `macro`，并在进入该页时调用 `macroMarketUI.render()`；主站 `render()` 在 `activeMainPage==='macro'` 时也调用一次 `macroMarketUI.render()`。组件只负责显示与提交订单，不另建状态。
 
 不要复制 `s.economy` 到模块自己的第二份状态。不要再独立设置一个模拟日期。
 
@@ -227,6 +241,38 @@ Object.keys(s.shortHold||{}).some(id=>{
 
 模块强平会更新 `s.cash`、`s.hold`、`s.shortHold`、`s.marginHold`，并写入 `s.trades`。主站 `chargeMarginInterest()` 已通过 `totalMarginDebt()` 和 `shortLiabilityTotal()` 计息；只要上面扩展空头负债，宏观空头利息也会计入，不需要第二个利息引擎。
 
+### 持仓页、总浮盈与成交单位
+
+主站 `render()` 当前的 `positions` 行和 `total` 未实现盈亏都只遍历 `s.stocks`。如果只扩展 `portfolioSnapshot()`，宏观资产虽然进入净值，却会漏出持仓表和总浮盈。必须补上：
+
+1. 在 `render()` 的股票 PnL 循环之后，加：
+
+```js
+if(macroMarketBridge){
+  macroMarketBridge.positionRows().forEach(p=>{ total += p.unrealizedPnl; });
+}
+```
+
+2. 在 `render()` 生成完个股 `rows` 后、写入 `$('positions').innerHTML` 之前，把 `macroMarketBridge.positionRows()` 中的多头和空头分别追加到同一张持仓表。多头行读取 `longQty / longAvg / longValue / longPnl`，操作按钮调用 `macroPositionAction(id,'sell')`；空头行读取 `shortQty / shortAvg / shortLiability / shortPnl`，操作按钮调用 `macroPositionAction(id,'cover')`。
+
+```js
+function macroPositionAction(id,side){
+  if(!macroMarketBridge) return;
+  const p=macroMarketBridge.positionRows().find(v=>v.id===id);
+  if(!p) return;
+  const quantity=side==='sell'?p.longQty:p.shortQty;
+  if(!(quantity>0)) return;
+  const result=macroMarketBridge.executeOrder({instrumentId:id,side,quantity,leverage:1});
+  if(!result.ok){ s.marginNotice=result.error; render(); return; }
+  s.marginNotice='';
+  save(true); render();
+}
+```
+
+3. 主站成交记录把固定的 `股` 改为 `(t.unit||'股')`。宏观资产的订单与强平记录会写 `unit:'份'`，个股旧记录没有该字段时仍显示 `股`。
+
+`macro-market-host-ui.js` 是已经单独实现的可嵌入面板：资产列表、走势图、交易台、宏观指标、收益率曲线、VIX 风险传导、行业轮动和宏观仓位都从同一个 adapter 读取；订单执行通过 `executeOrder()` 进入主站账本。它不依赖独立演示页的临时状态。
+
 ## 7. 新闻和事件如何联动
 
 - 历史事件、宏观随机事件、央行决策仍由主站原有事件系统触发。
@@ -239,7 +285,7 @@ Object.keys(s.shortHold||{}).some(id=>{
 
 ## 8. 合并前必须通过的测试
 
-核心自测位于 `MacroMarketCore.createAdapter(...).selfTest()`。当前 16 项检查覆盖：
+核心自测位于 `MacroMarketCore.createAdapter(...).selfTest()`。当前 19 项检查覆盖：
 - 主站连续交易 session 状态兼容；
 - 宽基跟踪主站指数；
 - 行业 ETF 跟踪个股篮子；
