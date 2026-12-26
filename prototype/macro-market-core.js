@@ -200,8 +200,8 @@
       const m=ensure(),session=sessionFn()||{};
       if(session.trading===false)return {skipped:'non-trading-session'};
       if(num(state.marketHaltTicks)>0||state.marketResumePending)return {skipped:'market-halt'};
-      if(session.phase&&!['regular','continuous','opening-auction','closing-auction'].includes(session.phase))return {skipped:'non-regular-session'};
-      const key=[num(state.day,1),num(state.calendarDay,0),String(state.sessionPhase||'regular'),num(state.dayTicks,0)].join('|');
+      if(session.phase&&!['regular','continuous','opening-auction','closing-auction','premarket','afterhours'].includes(session.phase))return {skipped:'non-tradable-session'};
+      const key=[num(state.day,1),num(state.calendarDay,0),String(state.sessionPhase||session.phase||'regular'),num(state.dayTicks,0),num(state.sessionTicks,0)].join('|');
       if(m.lastTickKey===key)return {skipped:'duplicate-tick'};
       m.lastTickKey=key;
       const indexNow=Math.max(.01,num(state.index,1000)),indexPrev=Math.max(.01,num(m.lastIndexMark,indexNow));
@@ -352,10 +352,10 @@
       Object.keys(state.shortHold||{}).forEach(id=>{const p=state.shortHold[id];if(p&&num(p.q)>0&&macro().instruments[id])ids.add(id);});
       if(!ids.size)return false;
       const session=sessionFn()||{};
-      return num(state.marketHaltTicks)>0||!!state.marketResumePending||session.trading===false||session.continuous===false;
+      return num(state.marketHaltTicks)>0||!!state.marketResumePending||session.trading===false;
     }
     function liquidateToMaintenance(){
-      ensure();const session=sessionFn()||{};if(num(state.marketHaltTicks)>0||state.marketResumePending||session.trading===false||session.continuous===false)return [];
+      ensure();const session=sessionFn()||{};if(num(state.marketHaltTicks)>0||state.marketResumePending||session.trading===false)return [];
       const closed=[];
       Object.values(macro().instruments).forEach(a=>{
         const id=a.id,h=state.hold&&state.hold[id],sh=state.shortHold&&state.shortHold[id],mh=state.marginHold&&state.marginHold[id];
