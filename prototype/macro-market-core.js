@@ -222,7 +222,7 @@
       });
       Object.keys(grouped).forEach(sector=>{
         const a=ensureSectorInstrument(sector);a.tradable=true;
-        const rows=grouped[sector].map(r=>({prev:r.prev,price:r.price,weight:Math.max(1,r.prev*Math.max(1,num(r.x.sharesOutstanding,num(r.x.freeFloatShares,1))))}));
+        const rows=grouped[sector].map(r=>({prev:r.prev,price:r.price,weight:Math.max(1,r.prev*Math.max(1,num(r.x.freeFloatShares,num(r.x.sharesOutstanding,1))))}));
         const total=rows.reduce((sum,r)=>sum+r.weight,0);
         const ret=rows.reduce((sum,r)=>sum+(r.weight/Math.max(1,total))*(r.price/r.prev-1),0);
         a.prev=a.price;a.price=Math.max(.01,a.price*(1+ret));a.lastReturn=ret;a.change=(a.price/Math.max(.01,a.prevClose)-1)*100;
@@ -271,7 +271,7 @@
         const a=m.instruments['MM_SECTOR_'+sectorToken(sector)];
         const rotation=state.sectorCapitalRotation&&state.sectorCapitalRotation.flows;
         const members=(state.stocks||[]).filter(x=>isActiveConstituent(x)&&x.sector===sector);
-        return {sector,id:a&&a.id,price:a?num(a.price):null,change:a?num(a.change):0,flow:clamp(num(rotation&&rotation[sector]),-1,1),companies:members.length,marketCap:members.reduce((sum,x)=>sum+Math.max(0,num(x.price))*Math.max(0,num(x.sharesOutstanding)),0)};
+        return {sector,id:a&&a.id,price:a?num(a.price):null,change:a?num(a.change):0,flow:clamp(num(rotation&&rotation[sector]),-1,1),companies:members.length,marketCap:members.reduce((sum,x)=>sum+Math.max(0,num(x.price))*Math.max(0,num(x.freeFloatShares,num(x.sharesOutstanding,0))),0)};
       }).sort((a,b)=>b.flow-a.flow);
       return {version:VERSION,asOf:(clockFn()||{}).date||null,cash:num(state.cash),macroPortfolio:portfolioContributions(),marketIndex:num(state.index),marketIndexChange:instruments().find(a=>a.id==='MM_INDEX')?.change||0,
         policyRate:num(e.policyRate),inflation:num(e.inflation),targetInflation:num(e.targetInflation,2),gdpGrowth:num(e.gdpGrowth),unemployment:num(e.unemployment),
