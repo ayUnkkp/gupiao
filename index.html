@@ -2583,16 +2583,17 @@ function sparkline(x){
   const marketColor=item.up?'#d85b68':'#159568';
   // Full column height is total market volume; blue inset marks the player's share of that same column.
   const totalRect='<rect x="'+x.toFixed(2)+'" y="'+(baseY-barH).toFixed(2)+'" width="'+bw.toFixed(2)+'" height="'+barH.toFixed(2)+'" fill="'+marketColor+'" opacity=".9" rx=".7"/>';
-  // Keep the full bar height for total market volume. The blue overlay fills
-  // the bar horizontally, with its width exactly proportional to player share.
-  const overlayW=bw*item.share,overlayX=x,overlayH=barH;
-  const playerOverlay=overlayW>0?'<rect x="'+overlayX.toFixed(2)+'" y="'+(baseY-barH).toFixed(2)+'" width="'+overlayW.toFixed(2)+'" height="'+overlayH.toFixed(2)+'" fill="#5274c8" opacity=".98" rx=".45"/>':'';
+  // Stacked vertical bar: total volume sets the full height. Player trades
+  // occupy the upper blue segment; all other market volume stays below.
+  const playerH=barH*item.share,marketH=Math.max(0,barH-playerH);
+  const marketRect=marketH>0?'<rect x="'+x.toFixed(2)+'" y="'+(baseY-marketH).toFixed(2)+'" width="'+bw.toFixed(2)+'" height="'+marketH.toFixed(2)+'" fill="'+marketColor+'" opacity=".9" rx=".7"/>':'';
+  const playerRect=playerH>0?'<rect x="'+x.toFixed(2)+'" y="'+(baseY-barH).toFixed(2)+'" width="'+bw.toFixed(2)+'" height="'+playerH.toFixed(2)+'" fill="#5274c8" opacity=".98" rx=".7"/>':'';
   const title='<title>本柱总成交 '+Math.round(item.volume).toLocaleString('en-US')+' 股；你的订单占比 '+(item.share*100).toFixed(1)+'%</title>';
-  return '<g>'+title+totalRect+playerOverlay+'</g>';
+  return '<g>'+title+marketRect+playerRect+'</g>';
  }).join('');
  const total=raw.reduce((sum,v)=>sum+Math.max(0,Number(v)||0),0);
  const compact=n=>n>=1e6?(n/1e6).toFixed(2)+'M':n>=1e3?(n/1e3).toFixed(1)+'K':Math.round(n).toLocaleString('en-US');
- return '<div class="detail-volume-caption">成交量 VOL：<b>'+compact(total)+' 股</b><span>蓝色横向宽度：你的订单占该柱总成交量的比例</span></div><svg class="chart-svg detail-volume-svg" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="盘中总成交量柱状图；蓝色横向宽度表示玩家订单在各柱总成交量中的占比">'+grid+bars+'</svg>';
+ return '<div class="detail-volume-caption">成交量 VOL：<b>'+compact(total)+' 股</b><span>蓝色上段：你的订单；红色 / 绿色下段：其他市场成交</span></div><svg class="chart-svg detail-volume-svg" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="盘中总成交量柱状图；每根柱代表总成交量；上方蓝色为玩家订单，下方红色 / 绿色为其他市场成交">'+grid+bars+'</svg>';
 }
 function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapacity,isIPO,axisLabelsOverride,axisPositionsOverride,axisSegmentsOverride,maSegmentsOverride){
  let low,high,labels,ipoOffset=0;
