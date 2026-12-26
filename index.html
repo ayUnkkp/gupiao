@@ -6639,6 +6639,44 @@ HISTORICAL_MILESTONES.push(
 {date:'2026-07-08',title:'停火安排破裂，地区冲突与商业航运风险重新升高',detail:'7月上旬军事行动恢复，商业船舶遇袭和海上安全风险再度升高，能源出口、海运保险和运输路线面临新的不确定性。供应冲击重新传导至油气、化工、航空、工业和食品成本。',market:-.032,sectors:{'能源':.042,'交通':-.020,'工业':-.012,'农业':-.008,'消费':-.004},macro:{growth:-.12,inflation:.25,credit:.08,supply:9,energy:12,confidence:-4},legacy:['energy_security']},
 {date:'2026-08-17',title:'6月谅解安排到期，停火框架未能落实',detail:'6月谅解安排未能落实并于8月17日到期，地区冲突和航运安全风险继续存在。市场将供应中断从短期事件重新视为可能持续的能源与贸易风险。',market:-.014,sectors:{'能源':.020,'交通':-.010,'工业':-.006,'农业':-.005},macro:{growth:-.06,inflation:.12,credit:.08,supply:5,energy:6,confidence:-2},legacy:['energy_security']}
 );
+const HISTORICAL_IPO_EVENTS=[
+ {date:'2015-05-21',name:'Shopify',ticker:'SHOP',sector:'科技',price:17,foundedDate:'2006-06-02',exchange:'NYSE',product:'电商建站、商户运营与支付工具',edge:'商户工作流、应用生态与跨境履约',risk:'商户流失、获客成本与电商周期'},
+ {date:'2015-11-19',name:'Block（原 Square）',ticker:'SQ',sector:'金融',price:9,foundedDate:'2009-02-01',exchange:'NYSE',product:'商户支付、金融服务与卖家生态',edge:'支付网络、商户工具与生态交叉销售',risk:'支付竞争、信用损失与监管'},
+ {date:'2015-11-19',name:'Match Group',ticker:'MTCH',sector:'传媒',price:12,foundedDate:'2009-01-01',exchange:'NASDAQ',product:'线上交友与订阅社区服务',edge:'用户网络、品牌组合与订阅收入',risk:'用户获取成本、订阅留存与隐私监管'},
+ {date:'2016-06-23',name:'Twilio',ticker:'TWLO',sector:'科技',price:15,foundedDate:'2008-07-01',exchange:'NYSE',product:'云通信 API 与企业消息服务',edge:'开发者集成、通信网络与企业工作流',risk:'云厂商竞争、客户集中与价格压力'},
+ {date:'2017-03-02',name:'Snap',ticker:'SNAP',sector:'传媒',price:17,foundedDate:'2011-09-01',exchange:'NYSE',product:'社交相机、短视频与数字广告',edge:'年轻用户、相机产品与广告工具',risk:'广告周期、平台竞争与用户增长'},
+ {date:'2017-09-28',name:'Roku',ticker:'ROKU',sector:'传媒',price:14,foundedDate:'2002-10-01',exchange:'NASDAQ',product:'电视流媒体设备与广告平台',edge:'客厅分发入口、设备覆盖与广告库存',risk:'内容平台议价、硬件利润与广告周期'},
+ {date:'2018-03-23',name:'Dropbox',ticker:'DBX',sector:'科技',price:21,foundedDate:'2007-06-01',exchange:'NASDAQ',product:'云存储、协作与企业内容管理',edge:'跨设备同步、用户基础与团队协作',risk:'大型平台捆绑、订阅流失与云成本'},
+ {date:'2018-04-03',name:'Spotify',ticker:'SPOT',sector:'传媒',price:132,foundedDate:'2006-04-23',exchange:'NYSE',pricingType:'direct-listing reference price',product:'音乐流媒体与播客平台',edge:'全球用户规模、推荐系统与内容分发',risk:'版权成本、内容议价与订阅竞争'},
+ {date:'2019-03-29',name:'Lyft',ticker:'LYFT',sector:'交通',price:72,foundedDate:'2012-06-01',exchange:'NASDAQ',product:'网约车与城市出行服务',edge:'双边网络、司机供给与城市运营',risk:'司机成本、监管与价格竞争'},
+ {date:'2019-04-18',name:'Pinterest',ticker:'PINS',sector:'传媒',price:19,foundedDate:'2009-12-01',exchange:'NYSE',product:'视觉搜索、灵感收藏与广告平台',edge:'兴趣图谱、购物意图与视觉发现',risk:'广告周期、用户增长与平台竞争'},
+ {date:'2019-04-18',name:'Zoom',ticker:'ZM',sector:'科技',price:36,foundedDate:'2011-04-21',exchange:'NASDAQ',product:'视频会议与企业协作软件',edge:'产品易用性、企业部署与通信可靠性',risk:'增长正常化、平台捆绑与企业续费'},
+ {date:'2019-05-10',name:'Uber',ticker:'UBER',sector:'交通',price:45,foundedDate:'2009-03-01',exchange:'NYSE',product:'网约车、外卖与城市物流平台',edge:'双边网络、调度系统与全球城市覆盖',risk:'监管、司机成本与补贴竞争'},
+ {date:'2019-09-13',name:'Cloudflare',ticker:'NET',sector:'科技',price:15,foundedDate:'2009-07-01',exchange:'NYSE',product:'内容分发、网络安全与边缘云',edge:'全球边缘网络、开发者产品与安全服务',risk:'网络攻击责任、资本开支与云厂商竞争'},
+ {date:'2019-09-19',name:'Datadog',ticker:'DDOG',sector:'科技',price:27,foundedDate:'2010-01-01',exchange:'NASDAQ',product:'云基础设施监控、日志与应用性能分析',edge:'可观测性平台、数据整合与开发者工作流',risk:'云支出周期、客户集中与平台竞争'},
+ {date:'2019-09-26',name:'Peloton',ticker:'PTON',sector:'消费',price:29,foundedDate:'2012-01-01',exchange:'NASDAQ',product:'联网健身设备与订阅课程',edge:'硬件加订阅、内容社区与品牌',risk:'硬件库存、需求波动与售后成本'},
+ {date:'2020-09-16',name:'Snowflake',ticker:'SNOW',sector:'科技',price:120,foundedDate:'2012-07-01',exchange:'NYSE',product:'云数据仓库与数据平台',edge:'跨云数据架构、企业客户与生态合作',risk:'云消费优化、竞争与高估值'},
+ {date:'2020-09-30',name:'Palantir',ticker:'PLTR',sector:'科技',price:10,foundedDate:'2003-05-01',exchange:'NYSE',pricingType:'direct-listing reference price',product:'政府与企业数据分析平台',edge:'复杂数据整合、任务系统与长期合同',risk:'政府合同集中、项目周期与隐私监管'},
+ {date:'2020-12-09',name:'DoorDash',ticker:'DASH',sector:'电商',price:102,foundedDate:'2013-01-01',exchange:'NYSE',product:'餐饮外卖与本地配送平台',edge:'配送网络、商户覆盖与本地履约',risk:'配送成本、补贴竞争与监管'},
+ {date:'2020-12-10',name:'Airbnb',ticker:'ABNB',sector:'消费',price:68,foundedDate:'2008-08-01',exchange:'NASDAQ',product:'短租住宿与旅行体验平台',edge:'双边网络、房源覆盖与品牌认知',risk:'旅游周期、地方监管与房东留存'},
+ {date:'2021-03-10',name:'Roblox',ticker:'RBLX',sector:'传媒',price:45,foundedDate:'2004-01-01',exchange:'NYSE',pricingType:'direct-listing reference price',product:'用户创作游戏与虚拟社交平台',edge:'创作者生态、用户网络与虚拟经济',risk:'内容安全、年龄合规与用户支出波动'},
+ {date:'2021-04-14',name:'Coinbase',ticker:'COIN',sector:'金融',price:250,foundedDate:'2012-06-01',exchange:'NASDAQ',pricingType:'direct-listing reference price',product:'数字资产交易、托管与机构基础设施',edge:'合规托管、交易流动性与机构客户',risk:'数字资产周期、监管与交易量波动'},
+ {date:'2023-09-14',name:'Arm Holdings',ticker:'ARM',sector:'半导体',price:51,foundedDate:'1990-11-27',exchange:'NASDAQ',product:'CPU 架构授权与半导体 IP',edge:'低功耗架构、生态兼容与授权网络',risk:'客户自研、授权周期与地缘限制'},
+ {date:'2023-09-20',name:'Klaviyo',ticker:'KVYO',sector:'科技',price:30,foundedDate:'2012-01-01',exchange:'NYSE',product:'电商客户数据与营销自动化软件',edge:'客户数据、自动化工作流与电商集成',risk:'营销预算周期、平台依赖与竞争'},
+ {date:'2024-03-20',name:'Astera Labs',ticker:'ALAB',sector:'半导体',price:36,foundedDate:'2017-01-01',exchange:'NASDAQ',product:'数据中心连接与 AI 互连芯片',edge:'高速连接、云客户认证与产品组合',risk:'客户集中、供应链和半导体周期'},
+ {date:'2024-03-21',name:'Reddit',ticker:'RDDT',sector:'传媒',price:34,foundedDate:'2005-06-23',exchange:'NYSE',product:'社区讨论、内容授权与广告平台',edge:'垂直社区、用户内容与兴趣数据',risk:'内容治理、广告变现与平台信任'},
+ {date:'2024-04-25',name:'Rubrik',ticker:'RBRK',sector:'科技',price:32,foundedDate:'2014-01-01',exchange:'NYSE',product:'企业数据安全、备份与网络恢复',edge:'企业数据保护、订阅与安全工作流',risk:'竞争、客户集中和销售周期'},
+ {date:'2024-10-11',name:'Ceribell',ticker:'CBLL',sector:'医疗',price:17,foundedDate:'2014-01-01',exchange:'NASDAQ',product:'脑电监测与急诊神经诊断设备',edge:'临床工作流、设备部署与医疗渠道',risk:'医院采购周期、临床验证和报销政策'},
+ {date:'2025-03-28',name:'CoreWeave',ticker:'CRWV',sector:'科技',price:40,foundedDate:'2017-01-01',exchange:'NASDAQ',product:'GPU 云计算与 AI 基础设施',edge:'GPU 集群、数据中心运营与算力交付',risk:'资本开支、融资成本与客户集中'},
+ {date:'2025-06-05',name:'Circle Internet Group',ticker:'CRCL',sector:'金融',price:31,foundedDate:'2013-10-01',exchange:'NYSE',product:'稳定币与数字支付基础设施',edge:'储备管理、支付网络与合规能力',risk:'利率收入、监管与数字资产市场结构'},
+ {date:'2025-06-12',name:'Chime',ticker:'CHYM',sector:'金融',price:27,foundedDate:'2012-01-01',exchange:'NASDAQ',product:'移动银行与个人金融服务',edge:'数字客户关系、低成本运营与产品体验',risk:'银行合作方、监管和客户盈利能力'},
+ {date:'2025-07-31',name:'Figma',ticker:'FIG',sector:'科技',price:33,foundedDate:'2012-09-01',exchange:'NYSE',product:'协作设计、原型与产品开发工具',edge:'多人协作、设计系统与开发者生态',risk:'大型平台竞争、订阅留存与 AI 替代'},
+ {date:'2025-09-10',name:'Klarna',ticker:'KLAR',sector:'金融',price:40,foundedDate:'2005-01-01',exchange:'NYSE',product:'数字支付与先买后付服务',edge:'商户网络、消费者支付体验与风控',risk:'信贷损失、监管与资金成本'},
+ {date:'2025-09-11',name:'Figure Technology Solutions',ticker:'FIGR',sector:'金融',price:25,foundedDate:'2018-01-01',exchange:'NASDAQ',product:'数字资产金融服务与区块链基础设施',edge:'平台技术、信贷流程与金融机构合作',risk:'监管、信贷周期和技术执行'},
+ {date:'2025-09-17',name:'StubHub',ticker:'STUB',sector:'电商',price:23.5,foundedDate:'2000-01-01',exchange:'NYSE',product:'现场活动票务二级市场平台',edge:'票务流动性、品牌与跨境市场覆盖',risk:'票务监管、活动周期与消费者费用敏感度'}
+];
+HISTORICAL_IPO_EVENTS.sort((a,b)=>a.date.localeCompare(b.date));
+
 HISTORICAL_MILESTONES.sort((a,b)=>a.date.localeCompare(b.date));
 const HISTORICAL_MONTH_RECORDS=Object.keys(HISTORICAL_MONTHLY_NOTES).sort().flatMap(year=>{
  return HISTORICAL_MONTHLY_NOTES[year].map((item,index)=>{
