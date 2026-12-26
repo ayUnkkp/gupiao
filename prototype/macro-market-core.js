@@ -394,6 +394,7 @@
       const cashBefore=fixture.cash,buy=a.executeOrder({id:'MM_INDEX',side:'buy',quantity:10,leverage:2});
       const short=a.executeOrder({id:'MM_VOL_ETP',side:'short',quantity:5});
       const ledgerLinked=buy.ok&&short.ok&&fixture.cash!==cashBefore&&fixture.hold.MM_INDEX.q===10&&fixture.shortHold.MM_VOL_ETP.q===5;
+      const macroRowsBefore=a.positionRows();const positionCostBasisLinked=macroRowsBefore.some(p=>p.id==='MM_INDEX'&&p.longAvg>0&&Number.isFinite(p.unrealizedPnl));
       const totals=a.portfolioContributions();
       const accountLinked=totals.longValue>0&&totals.shortLiability>0&&totals.requiredShortMargin>0&&totals.leveragedLongValue>0&&fixture.marginHold.MM_INDEX.debt>0;
       const noDoubleCount=a.dashboard().sectors.find(x=>x.sector==='科技').flow===.4;
@@ -403,6 +404,7 @@
       const riskFeedbackFinite=Number.isFinite(risk.volatilityMultiplier+risk.spreadMultiplier+risk.depthMultiplier+risk.riskAppetiteSignal)&&risk.volatilityMultiplier>1&&risk.spreadMultiplier>1&&risk.depthMultiplier<1&&risk.riskAppetiteSignal<0;
       const forced=a.liquidateToMaintenance();
       const macroLiquidationWorks=forced.length>=2&&!fixture.hold.MM_INDEX&&!fixture.shortHold.MM_VOL_ETP;
+      const macroLiquidationLedger=fixture.trades.some(t=>t.unit==='份'&&t.side==='宏观资产保证金强平')&&fixture.trades.some(t=>t.unit==='份'&&t.side==='宏观资产强制回补');
       const duplicateDay=fixture.day,historyBefore=a.quote('MM_INDEX').price;a.onMarketTick();const duplicateSafe=a.quote('MM_INDEX').price===historyBefore;
       const close1=a.onMarketClose(duplicateDay),historyLength=fixture.macroMarket.instruments.MM_INDEX.history.length;a.onMarketClose(duplicateDay);
       const closeIdempotent=close1.updated&&fixture.macroMarket.instruments.MM_INDEX.history.length===historyLength;
@@ -416,8 +418,8 @@
       const checks={hostContinuousSessionAccepted:fixture.macroMarket.lastTickKey!==null,universeSyncIsCached:universeCacheWorks,newIPOAddsSectorInstrument:newSectorDiscovered,
         broadIndexFollowsHostIndex:broadLinked,sectorETFTracksHostStocks:sectorLinked,hostStocksAndIndexNotMutated:rootStateUnchanged,
         noInitialLongBondYieldJump:initialBondStable,bondRespondsToPolicyRate:bondRateLinked,usesHostCashAndPositionMaps:ledgerLinked,
-        macroPositionsEnterPortfolioTotals:accountLinked,sectorRotationReadOnly:noDoubleCount,riskFeedbackChangesMarketRisk:riskFeedbackFinite,
-        macroMarginLiquidationAvailable:macroLiquidationWorks,duplicateTickIsIdempotent:duplicateSafe,duplicateCloseIsIdempotent:closeIdempotent,
+        macroPositionsEnterPortfolioTotals:accountLinked,macroPositionCostBasisAndPnl:positionCostBasisLinked,sectorRotationReadOnly:noDoubleCount,riskFeedbackChangesMarketRisk:riskFeedbackFinite,
+        macroMarginLiquidationAvailable:macroLiquidationWorks,macroLiquidationWritesLedger:macroLiquidationLedger,duplicateTickIsIdempotent:duplicateSafe,duplicateCloseIsIdempotent:closeIdempotent,
         overnightGapVolatilitySeparated:gapVolatilitySeparated,marketHaltPausesMarks:haltSafe};
       return {ok:Object.values(checks).every(Boolean),checks};
     }
