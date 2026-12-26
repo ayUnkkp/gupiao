@@ -4954,6 +4954,99 @@ futureIPOCompanyAdditions.push(
 );
 futureIPOCompanyCatalog.push(...futureIPOCompanyAdditions);
 
+const FUTURE_IPO_SCALE_REFERENCE={
+ OPEN:{tier:'mega',valuation:1.25e12,revenue:50e9,employees:8500,floatPct:.075,cashRatio:.42,debtRatio:.12,growth:.22,profitMode:'heavy-investment',basis:'2026 annualized revenue estimate'},
+ DBRX:{tier:'mega',valuation:236e9,revenue:8e9,employees:10500,floatPct:.095,cashRatio:.30,debtRatio:.18,growth:.34,profitMode:'growth',basis:'2026 annualized revenue run-rate'},
+ STRP:{tier:'mega',valuation:205.65e9,employees:10000,floatPct:.10,cashRatio:.28,debtRatio:.16,growth:.22,profitMode:'profitable-growth',basis:'Revenue modeled from private valuation and payment-network scale'},
+ BYTD:{tier:'mega',valuation:548e9,revenue:200e9,employees:150000,floatPct:.09,cashRatio:.24,debtRatio:.20,growth:.20,profitMode:'profitable-growth',basis:'2025 reported revenue reference'},
+ SHEI:{tier:'large',valuation:45e9,revenue:41.9e9,employees:16000,floatPct:.16,cashRatio:.12,debtRatio:.22,growth:.12,profitMode:'profitable',basis:'2025 reported revenue reference'},
+ REVO:{tier:'large',valuation:109e9,revenue:6e9,employees:12000,floatPct:.12,cashRatio:.45,debtRatio:.22,growth:.30,profitMode:'profitable-growth',basis:'2025 reported revenue'},
+ WAYM:{tier:'large',valuation:126e9,revenue:1.2e9,employees:7000,floatPct:.11,cashRatio:.85,debtRatio:.12,growth:.38,profitMode:'heavy-investment',basis:'Revenue is a simulation estimate; private revenue not separately disclosed'},
+ CNVA:{tier:'large',valuation:27.5e9,revenue:3e9,employees:5000,floatPct:.14,cashRatio:.25,debtRatio:.08,growth:.24,profitMode:'profitable-growth',basis:'Revenue is a simulation estimate'},
+ ANDR:{tier:'large',valuation:121e9,revenue:2.4e9,employees:8500,floatPct:.12,cashRatio:.38,debtRatio:.16,growth:.42,profitMode:'heavy-investment',basis:'Revenue is a simulation estimate'},
+ FANT:{tier:'large',valuation:30e9,revenue:8e9,employees:22000,floatPct:.15,cashRatio:.10,debtRatio:.34,growth:.12,profitMode:'profitable-growth',basis:'Revenue is a simulation estimate'},
+ EPIC:{tier:'large',valuation:25e9,revenue:5e9,employees:4500,floatPct:.13,cashRatio:.40,debtRatio:.08,growth:.16,profitMode:'profitable-growth',basis:'Revenue is a simulation estimate'},
+ RAMP:{tier:'large',valuation:62e9,revenue:1.4e9,employees:3500,floatPct:.12,cashRatio:.32,debtRatio:.18,growth:.38,profitMode:'growth',basis:'Revenue is a simulation estimate'},
+ DISC:{tier:'mid',valuation:15e9,revenue:.8e9,employees:1800,floatPct:.18,cashRatio:.48,debtRatio:.08,growth:.18,profitMode:'profitable-growth',basis:'Revenue is a simulation estimate'},
+ KRAK:{tier:'mid',valuation:11e9,revenue:1.2e9,employees:4500,floatPct:.20,cashRatio:.65,debtRatio:.10,growth:.22,profitMode:'cyclical',basis:'Revenue is a simulation estimate; sensitive to digital-asset cycle'},
+ CRSO:{tier:'mid',valuation:13e9,revenue:2.3e9,employees:1800,floatPct:.18,cashRatio:.28,debtRatio:.52,growth:.55,profitMode:'heavy-investment',basis:'2026 revenue projection reported by media'},
+ RIPP:{tier:'mid',valuation:16.8e9,revenue:1e9,employees:5000,floatPct:.17,cashRatio:.30,debtRatio:.12,growth:.45,profitMode:'growth',basis:'2026 annualized revenue estimate'},
+ CATO:{tier:'growth',valuation:4.8e9,revenue:.415e9,employees:2300,floatPct:.20,cashRatio:.42,debtRatio:.08,growth:.42,profitMode:'profitable-growth',basis:'2026 ARR reported by company'},
+ VERK:{tier:'growth',valuation:5.8e9,revenue:.7e9,employees:3000,floatPct:.21,cashRatio:.26,debtRatio:.14,growth:.28,profitMode:'growth',basis:'2026 revenue estimate reported by media'},
+ OURA:{tier:'growth',valuation:10e9,revenue:1.5e9,employees:1800,floatPct:.20,cashRatio:.24,debtRatio:.08,growth:.32,profitMode:'profitable-growth',basis:'Revenue is a simulation estimate'},
+ FORM:{tier:'growth',valuation:5e9,revenue:.06e9,employees:900,floatPct:.22,cashRatio:1.10,debtRatio:.28,growth:.55,profitMode:'pre-commercial',basis:'Revenue is a simulation estimate; early commercial stage'},
+ CFSX:{tier:'growth',valuation:8e9,revenue:.035e9,employees:1100,floatPct:.20,cashRatio:1.25,debtRatio:.20,growth:.48,profitMode:'pre-commercial',basis:'Revenue is a simulation estimate; pre-commercial R&D stage'},
+ TPWR:{tier:'growth',valuation:7e9,revenue:.08e9,employees:1000,floatPct:.20,cashRatio:.95,debtRatio:.24,growth:.42,profitMode:'pre-commercial',basis:'Revenue is a simulation estimate; project development stage'},
+ HELI:{tier:'growth',valuation:5e9,revenue:.025e9,employees:650,floatPct:.22,cashRatio:1.30,debtRatio:.14,growth:.50,profitMode:'pre-commercial',basis:'Revenue is a simulation estimate; pre-commercial R&D stage'},
+ FERV:{tier:'growth',valuation:5e9,revenue:.11e9,employees:650,floatPct:.22,cashRatio:.75,debtRatio:.32,growth:.48,profitMode:'pre-commercial',basis:'Revenue is a simulation estimate; early project delivery stage'},
+ RELA:{tier:'growth',valuation:4.2e9,revenue:.18e9,employees:1500,floatPct:.22,cashRatio:.90,debtRatio:.30,growth:.40,profitMode:'pre-commercial',basis:'Revenue is a simulation estimate; early launch-service stage'},
+ SIER:{tier:'growth',valuation:5e9,revenue:.32e9,employees:1800,floatPct:.21,cashRatio:.70,debtRatio:.28,growth:.32,profitMode:'heavy-investment',basis:'Revenue is a simulation estimate; aerospace development stage'},
+ STOK:{tier:'growth',valuation:3.5e9,revenue:.045e9,employees:550,floatPct:.23,cashRatio:1.15,debtRatio:.16,growth:.48,profitMode:'pre-commercial',basis:'Revenue is a simulation estimate; pre-commercial launch stage'},
+ LMAT:{tier:'growth',valuation:4e9,revenue:.09e9,employees:700,floatPct:.22,cashRatio:.92,debtRatio:.12,growth:.45,profitMode:'pre-commercial',basis:'Revenue is a simulation estimate; early commercialization stage'},
+ ETCH:{tier:'growth',valuation:3e9,revenue:.025e9,employees:350,floatPct:.24,cashRatio:1.25,debtRatio:.08,growth:.55,profitMode:'pre-commercial',basis:'Revenue is a simulation estimate; pre-commercial chip development'}
+};
+const FUTURE_IPO_SCALE_BANDS={
+ mega:{valuation:[45e9,180e9],float:[.085,.13],cash:[.18,.38],debt:[.08,.24],growth:[.14,.28]},
+ large:{valuation:[12e9,65e9],float:[.11,.18],cash:[.16,.34],debt:[.08,.32],growth:[.12,.32]},
+ mid:{valuation:[3e9,18e9],float:[.14,.22],cash:[.18,.40],debt:[.10,.36],growth:[.16,.38]},
+ growth:{valuation:[.8e9,6e9],float:[.17,.25],cash:[.22,.55],debt:[.08,.38],growth:[.20,.48]},
+ early:{valuation:[.25e9,2.2e9],float:[.18,.28],cash:[.35,.90],debt:[.06,.30],growth:[.25,.60]}
+};
+function futureIPORandomBetween(pair){return Number(pair[0])+(Number(pair[1])-Number(pair[0]))*Math.random()}
+function futureIPORevenueMultiple(sector,subsector){
+ if(/AI模型|数据平台|企业软件|网络安全/.test(String(subsector||'')))return [8,17];
+ if(sector==='半导体')return [5,11];if(sector==='科技')return [7,15];if(sector==='金融')return [4,12];
+ if(sector==='医疗')return [4,10];if(sector==='电商'||sector==='零售')return [1.1,3.2];
+ if(sector==='消费')return [1.4,4.2];if(['能源','公用事业','水务'].includes(sector))return [2.2,6.5];
+ if(['工业','汽车','建筑','交通'].includes(sector))return [1.8,5.5];if(sector==='传媒')return [3.5,9];
+ return [2.5,7];
+}
+function futureIPOScaleProfile(candidate){
+ const ticker=String(candidate&&candidate[1]||''),sector=String(candidate&&candidate[2]||'科技');
+ const subsector=String(candidate&&candidate[9]||''),signal=String(candidate&&candidate[10]||'watch');
+ const explicit=FUTURE_IPO_SCALE_REFERENCE[ticker]||{};
+ let tier=explicit.tier;
+ if(!tier){
+  if(/核能|聚变|地热|长时储能|商业航天|航天飞机|火箭/.test(subsector+' '+candidate[4]))tier='early';
+  else if(signal==='filing')tier='large';
+  else if(signal==='probable')tier=Number(candidate[7])>=90?'mid':'growth';
+  else tier=Number(candidate[7])>=91?'mid':'growth';
+ }
+ const band=FUTURE_IPO_SCALE_BANDS[tier]||FUTURE_IPO_SCALE_BANDS.growth;
+ const referenceValuation=Number(explicit.valuation)||futureIPORandomBetween(band.valuation);
+ const listingValuation=referenceValuation*(.84+Math.random()*.17);
+ const annualRevenue=Number(explicit.revenue)||listingValuation/futureIPORandomBetween(futureIPORevenueMultiple(sector,subsector));
+ const productivity={科技:520000,半导体:430000,工业:310000,汽车:420000,能源:520000,医疗:280000,金融:480000,消费:360000,零售:210000,电商:300000,传媒:420000,农业:300000,水务:350000,建筑:260000,交通:240000,材料:360000,公用事业:620000,房地产:550000};
+ const estimatedEmployees=Math.max(50,Math.round(annualRevenue/(productivity[sector]||330000)));
+ const employees=Math.max(50,Number(explicit.employees)||Math.min(180000,estimatedEmployees));
+ return {tier,referenceValuation,listingValuation,annualRevenue,employees,growthRate:Number(explicit.growth)||futureIPORandomBetween(band.growth),freeFloatPct:Number(explicit.floatPct)||futureIPORandomBetween(band.float),cashToRevenue:Number(explicit.cashRatio)||futureIPORandomBetween(band.cash),debtToRevenue:Number(explicit.debtRatio)||futureIPORandomBetween(band.debt),price:Math.round((18+Math.random()*42)*100)/100,revenueBasis:explicit.basis||'Sector and company maturity estimate',profitMode:explicit.profitMode||'growth'};
+}
+function applyFutureIPOFinancialScale(x,scale){
+ ensureCompanyFinance(x);
+ const f=x.fin,b=f.balance,model=f.businessModel||businessModelProfiles.manufacturer,annual=Math.max(1000000,Number(scale.annualRevenue)||1);
+ f.annualRevenue=annual;f.initialMarketCap=Math.max(1,Number(x.price)*Number(x.sharesOutstanding));f.sharesOutstanding=Number(x.sharesOutstanding)||1;
+ f.employees=Math.max(1,Math.round(Number(scale.employees)||f.employees||1));
+ f.growthRate=financeClamp(Number(scale.growthRate)||f.growthRate,-.04,.65);
+ f.maxDebtRevenue=financeClamp(Number(scale.debtToRevenue)||.20,.05,1.8);
+ f.payrollRate=financeClamp(f.employees*Math.max(20000,Number(f.averageSalary)||65000)/annual,.005,.80);
+ if(scale.profitMode==='pre-commercial'){f.researchRate=Math.max(Number(f.researchRate)||0,.12);f.sgaRate=Math.max(Number(f.sgaRate)||0,.14);f.capexRate=Math.max(Number(f.capexRate)||0,.10)}
+ else if(scale.profitMode==='heavy-investment'){f.researchRate=Math.max(Number(f.researchRate)||0,.16);f.sgaRate=Math.max(Number(f.sgaRate)||0,.16);f.capexRate=Math.max(Number(f.capexRate)||0,.075)}
+ else if(scale.profitMode==='growth'){f.researchRate=Math.max(Number(f.researchRate)||0,.085);f.sgaRate=Math.max(Number(f.sgaRate)||0,.13)}
+ const cogs=annual*(1-financeClamp(Number(f.grossMargin)||.35,.08,.92));
+ const cash=annual*financeClamp(Number(scale.cashToRevenue)||.25,.04,1.8);
+ const receivables=annual/240*(Number(f.receivableDays)||35)*(1-financeClamp(Number(f.collectionRatio)||.78,.40,.995));
+ const inventory=cogs/240*Math.max(0,Number(f.inventoryDays)||0);
+ const fixedAssets=annual*.24*(Number(model.assets)||1);
+ const debt=annual*financeClamp(Number(scale.debtToRevenue)||.20,.02,1.8);
+ const payables=cogs/240*(Number(f.payableDays)||35);
+ b.cash=cash;b.receivables=receivables;b.inventory=inventory;b.fixedAssets=fixedAssets;b.debt=debt;b.payables=payables;
+ b.assets=b.cash+b.receivables+b.inventory+b.fixedAssets;b.liabilities=b.debt+b.payables;b.equity=b.assets-b.liabilities;
+ f.netWorkingCapital=b.cash+b.receivables+b.inventory-b.payables;f.initialMarketCap=Number(x.price)*Number(x.sharesOutstanding);
+ f.ipoScaleModelVersion=1;f.ipoRevenueBasis=scale.revenueBasis;f.ipoEmployeesAtListing=f.employees;f.ipoMarketCapAtListing=f.initialMarketCap;
+ f.valuation=null;ensureCompanyValuation(x);
+}
+
+
 function chooseFutureIPOCompany(available){
  available=available.filter((c,i,all)=>all.findIndex(z=>z[0]===c[0]||z[1]===c[1])===i);
  const weight={filing:3.2,probable:2.0,watch:.85};
@@ -5005,43 +5098,31 @@ function ipoStrengthTier(score){
 // Keep real, currently private-company candidates ahead of fictional listings.
  // Fictional IPOs are a distant-future expansion, not a 2027-era fallback.
 const VIRTUAL_IPO_START_YEAR=2040;
+
 function listNewCompany(){
  if(simulationClock().date<'2027-01-01'||s.stocks.length>=220)return;
  const currentYear=Number(simulationClock().date.slice(0,4))||2027;
  const available=futureIPOCompanyCatalog.filter(c=>(Number(c[11])||2027)<=currentYear&&!s.stocks.some(x=>x.name===c[0]||x.ticker===c[1]));
  let c;
- if(available.length){
-  c=chooseFutureIPOCompany(available);
- }else{
-  if(currentYear<VIRTUAL_IPO_START_YEAR)return;
-  c=createVirtualIPOCompanyRecord();
- }
+ if(available.length)c=chooseFutureIPOCompany(available);
+ else{if(currentYear<VIRTUAL_IPO_START_YEAR)return;c=createVirtualIPOCompanyRecord();}
  const [name,preferredTicker,sector,benchmark,product,edge,risk,baseStrength,companyOrigin,industrySubsector,ipoSignal,earliestYear]=c;
- const strength=Math.max(60,Math.min(99,baseStrength+Math.round((Math.random()-.5)*6)));
- const archetype=ipoStrengthTier(strength);
- const id=s.stocks.reduce((m,x)=>Math.max(m,Number(x.id)||0),-1)+1;
- const price=Math.round((10+Math.random()*45)*100)/100;
- const sizeAnchor=100000000*Math.pow(10,(strength-60)/40*2.15);
- const marketCap=Math.max(60000000,Math.min(40000000000,sizeAnchor*(.65+Math.random()*.70)));
- const shares=Math.max(1000000,Math.floor(marketCap/price));
- const ticker=makeTicker(preferredTicker);
+ const scale=futureIPOScaleProfile(c),strength=Math.max(60,Math.min(99,baseStrength+Math.round((Math.random()-.5)*6))),archetype=ipoStrengthTier(strength);
+ const id=s.stocks.reduce((m,x)=>Math.max(m,Number(x.id)||0),-1)+1,price=scale.price;
+ const marketCap=Math.max(50000000,scale.listingValuation),shares=Math.max(1000000,Math.floor(marketCap/price)),ticker=makeTicker(preferredTicker);
  const x={id,name,ticker,sector,industrySubsector:industrySubsector||'',price,prev:price,dayOpen:price,history:[price],dayHistory:[price],longHistory:[],dailyHistory:[],candles:[],news:[],posts:[],momentumTicks:0,momentumDirection:0,sharesOutstanding:shares,
-  ipoMeta:{market:'US',country:'United States',exchange:Math.random()<.58?'NASDAQ':'NYSE',benchmark,product,edge,risk,competitiveStrength:strength,competitiveTier:archetype,listedDay:s.day||1,independent:true,historyModelVersion:1,companyOrigin:companyOrigin||'virtual',ipoSignal:ipoSignal||'generated',earliestIPOYear:Number(earliestYear)||Number(simulationClock().date.slice(0,4))}};
+  ipoMeta:{market:'US',country:'United States',exchange:Math.random()<.58?'NASDAQ':'NYSE',benchmark,product,edge,risk,competitiveStrength:strength,competitiveTier:archetype,listedDay:s.day||1,independent:true,historyModelVersion:1,companyOrigin:companyOrigin||'virtual',ipoSignal:ipoSignal||'generated',earliestIPOYear:Number(earliestYear)||Number(simulationClock().date.slice(0,4)),scaleTier:scale.tier,referencePrivateValuation:scale.referenceValuation,listingValuation:scale.listingValuation,annualRevenueAtListing:scale.annualRevenue,employeesAtListing:scale.employees,revenueBasis:scale.revenueBasis,profitMode:scale.profitMode,productEventSequence:0}};
  ensureIndustryClassification(x);initStockChart(x);ensureLongHistory(x);ensureCompanyIdentity(x);ensureCompanyFinance(x);ensureCompanyCorporate(x);
- x.fin.lastSettledDay=s.day;
- x.fin.marketShare=.001+Math.random()*.0045;
- x.fin.growthRate=financeClamp(x.fin.growthRate+(strength-80)*.00035,-.06,.22);
- x.fin.researchRate=financeClamp(x.fin.researchRate*(.9+strength/850),.005,.3);
- x.fin.grossMargin=financeClamp(x.fin.grossMargin+(strength-80)*.00025,.06,.9);
- x.fin.technologyValueFactor=financeClamp(1+(strength-65)/40,1,8);
+ x.fin.lastSettledDay=s.day;x.fin.marketShare=financeClamp(.002+Math.random()*.025,.001,.06);x.fin.technologyValueFactor=financeClamp(1+(strength-65)/40,1,8);
  x.fin.ipoProfile={referenceSector:sector,competitiveStrength:strength,competitiveTier:archetype,profile:edge};
  x.identity.product=product;x.identity.strength=edge;x.identity.risk=risk;
+ x.freeFloatPct=scale.freeFloatPct;applyFutureIPOFinancialScale(x,scale);
  x.fin.valuation=null;ensureCompanyValuation(x);ensureCompanyMarketProfile(x);
- x.freeFloatPct=.18+Math.random()*.22;ensureCompanyMarketProfile(x);
  x.posts=createStarterPosts(x);s.stocks.push(x);
+ const floatShares=shares*x.freeFloatPct;
  pushStockNews(x,'新股上市','ipo',x.name+'（'+x.ticker+'）正式加入美股模拟市场',
-  '公司在美国模拟证券市场完成上市，所属板块为'+sector+'，细分行业为'+(x.industrySubsector||'综合业务')+'，业务方向为'+product+'。竞争力参考档位：'+archetype+'（内部能力指数 '+strength+'/100）；初始模拟市值约 '+fmt(marketCap)+'，初始流通股比例约 '+(x.freeFloatPct*100).toFixed(1)+'%。'+(companyOrigin==='real'?'该企业参考现实中的非上市公司候选；本次上市时间、发行估值和交易条件均为模拟设定。':'该企业为模拟系统生成的虚构公司。'),
-  '观察');
+  '公司在美国模拟证券市场完成上市，所属板块为'+sector+'，细分行业为'+(x.industrySubsector||'综合业务')+'，主营方向为'+product+'。本次模拟发行价为 $'+price.toFixed(2)+'，发行时参考市值约 '+fmt(marketCap)+'，总股本约 '+fmt(shares)+' 股，公众流通股约 '+fmt(floatShares)+' 股（'+(x.freeFloatPct*100).toFixed(1)+'%）。参考年度营业收入约 '+fmt(scale.annualRevenue)+'，员工规模约 '+scale.employees.toLocaleString('en-US')+' 人；收入依据：'+scale.revenueBasis+'。上市估值、发行定价和交易条件均为模拟设定；现实公司候选的后续型号与经营事件也由模拟系统生成。',
+  '中性消息');
 }
 
 function triggerViralShock(){
