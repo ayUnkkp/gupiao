@@ -124,7 +124,7 @@
       const existing=state.macroMarket;
       if(!existing||Number(existing.version)!==VERSION||!existing.instruments||!existing.instruments.MM_VIX)ensure();
       const vix=num(macro().instruments.MM_VIX&&macro().instruments.MM_VIX.price,19);
-      const fear=clamp((vix-18)/32,0,1.25);
+      const fear=clamp((vix-20)/32,0,1.25);
       return {vix,fear,riskAppetiteSignal:-fear,
         marketIndexDrift:clamp(-fear*.0000035,-.0000044,0),
         volatilityMultiplier:clamp(1+fear*.24,1,1.30),
@@ -176,7 +176,7 @@
       }
       if(gaps.length)gapVariance=gaps.reduce((a,b)=>a+b*b,0)/gaps.length;
       const annualVariance=intradayVariance*252*273+gapVariance*252;
-      const realized=clamp(Math.sqrt(Math.max(0,annualVariance))*100,5,140);
+      const realized=(intraday.length>12||gaps.length)?clamp(Math.sqrt(Math.max(0,annualVariance))*100,5,140):clamp(num(m.realizedVol,19),5,140);
       m.realizedVol=realized;
       const target=clamp(10+realized*.62+marketStress(),8,90);
       const vix=clamp(num(m.lastVix,19)*.92+target*.08,8,90);
@@ -224,8 +224,7 @@
         const a=ensureSectorInstrument(sector);a.tradable=true;
         const rows=grouped[sector].map(r=>({prev:r.prev,price:r.price,weight:Math.max(1,r.prev*Math.max(1,num(r.x.sharesOutstanding,num(r.x.freeFloatShares,1))))}));
         const total=rows.reduce((sum,r)=>sum+r.weight,0);
-        const weightedLog=rows.reduce((sum,r)=>sum+(r.weight/Math.max(1,total))*log(r.price/r.prev),0);
-        const ret=expReturn(weightedLog)-1;
+        const ret=rows.reduce((sum,r)=>sum+(r.weight/Math.max(1,total))*(r.price/r.prev-1),0);
         a.prev=a.price;a.price=Math.max(.01,a.price*(1+ret));a.lastReturn=ret;a.change=(a.price/Math.max(.01,a.prevClose)-1)*100;
       });
       stocks.forEach(x=>{if(x&&x.id!==undefined&&num(x.price)>0)m.stockMarks[String(x.id)]=Math.max(.01,num(x.price));});
@@ -397,8 +396,9 @@
       let stockPoolScans=0;fixture.stocks=new Proxy(fixture.stocks,{get(target,key,receiver){if(key==='forEach')stockPoolScans++;return Reflect.get(target,key,receiver);}});
       const a=createAdapter({state:fixture,fee:g=>Math.max(.01,g*.0001),marketSession:()=>({phase:'continuous',trading:true,continuous:true})});
       a.ensure();const scansAfterFirstEnsure=stockPoolScans;a.ensure();const universeCacheWorks=stockPoolScans===scansAfterFirstEnsure;fixture.stocks.push({id:4,sector:'能源',price:30,sharesOutstanding:300000});a.ensure();const newSectorDiscovered=a.instruments().some(x=>x.sector==='能源');a.onMarketTick();
-      const initialLongBond=a.quote('MM_UST20').price,initialShortBond=a.quote('MM_TBILL').price;
+      const initialLongBond=a.quote('MM_UST20').price,initialShortBond=a.quote('MM_TBILL').price,initialVix=a.quote('MM_VIX').price;
       const initialBondStable=Math.abs(initialLongBond/100-1)<.001;
+      const initialVixDoesNotArtificiallyDecay=Math.abs(a.dashboard().vix-initialVix)<.05;
       const broad0=a.quote('MM_INDEX').price,tech0=a.instruments().find(x=>x.sector==='科技').price;
       fixture.index*=.98;fixture.stocks[0].price*=1.05;fixture.stocks[1].price*=1.05;fixture.stocks[2].price*=.97;fixture.dayTicks++;
       a.onMarketTick();
@@ -455,7 +455,7 @@
       gapState.marketHaltTicks=2;gapState.dayTicks++;const haltResult=gapAdapter.onMarketTick();const haltSafe=haltResult.skipped==='market-halt';
       const checks={hostContinuousSessionAccepted:fixture.macroMarket.lastTickKey!==null,frozenAcquisitionExcludedFromSectorETF:frozenConstituentExcluded,emptySectorBasketDisabled,universeSyncIsCached:universeCacheWorks,newIPOAddsSectorInstrument:newSectorDiscovered,
         broadIndexFollowsHostIndex:broadLinked,sectorETFTracksHostStocks:sectorLinked,hostStocksAndIndexNotMutated:rootStateUnchanged,
-        noInitialLongBondYieldJump:initialBondStable,bondRespondsToPolicyRate:bondRateLinked,yieldCurveCanInvert:yieldCurveInversionWorks,usesHostCashAndPositionMaps:ledgerLinked,
+        noInitialLongBondYieldJump:initialBondStable,initialVixBaselineStable:initialVixDoesNotArtificiallyDecay,bondRespondsToPolicyRate:bondRateLinked,yieldCurveCanInvert:yieldCurveInversionWorks,usesHostCashAndPositionMaps:ledgerLinked,
         macroPositionsEnterPortfolioTotals:accountLinked,macroPositionCostBasisAndPnl:positionCostBasisLinked,sectorRotationReadOnly:noDoubleCount,riskFeedbackChangesMarketRisk:riskFeedbackFinite,energyShockRaisesMarketRisk:energyStressMovesVix,
         macroMarginLiquidationAvailable:macroLiquidationWorks,macroLiquidationWritesLedger:macroLiquidationLedger,duplicateTickIsIdempotent:duplicateSafe,duplicateCloseIsIdempotent:closeIdempotent,
         overnightGapVolatilitySeparated:gapVolatilitySeparated,marketHaltPausesMarks:haltSafe,afterhoursQuotesFollowHost:afterhoursTracksHost,afterhoursMarketOrdersRemainBlocked:afterhoursMarketOrderBlocked,afterhoursMarginLiquidationAvailable:afterhoursExposureNotLocked&&afterhoursMarginCanClose};
