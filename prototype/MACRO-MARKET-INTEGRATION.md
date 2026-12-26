@@ -320,7 +320,7 @@ function macroPositionAction(id,side){
 
 ## 8. 合并前必须通过的测试
 
-核心自测位于 `MacroMarketCore.createAdapter(...).selfTest()`。当前 26 项检查覆盖：
+核心自测位于 `MacroMarketCore.createAdapter(...).selfTest()`。当前 27 项检查覆盖：
 - 主站连续交易 session 状态兼容；
 - 宽基跟踪主站指数；
 - 行业 ETF 跟踪个股篮子；
@@ -341,7 +341,7 @@ function macroPositionAction(id,side){
 
 ## 9. 可复核的一次性补丁应用器
 
-`apply-macro-market-patch.js` 接受完整的主站 HTML 字符串，执行所有锚点唯一性校验，返回一个已接线的 HTML 字符串。任一锚点缺失或重复都会抛错，不会返回半成品；已打过补丁的 HTML 会被拒绝，防止重复插入。它不会访问文件系统、自动提交或部署。当前补丁应用器已对本分支起点的正式 `main/index.html`（SHA `667cf8f867945046cda841212c5c0533f4c04363`）执行 dry-run，完整输出约 1.72 MB，内联脚本语法解析通过；预览结果没有写回根目录文件。
+`apply-macro-market-patch.js` 接受完整的主站 HTML 字符串，执行所有锚点唯一性校验，返回一个已接线的 HTML 字符串。任一锚点缺失或重复都会抛错，不会返回半成品；已打过补丁的 HTML 会被拒绝，防止重复插入。它不会访问文件系统、自动提交或部署。当前补丁应用器已对本分支起点的正式 `main/index.html`（`main` 最新提交 `7c89e49568e7d077b80afa33c49eaab9f467fc62`，`index.html` blob SHA `cbc700b049ff32770c6c900d6450ff0fcbe4893f`）执行 dry-run，完整输出约 1.72 MB，内联脚本语法解析通过；预览结果没有写回根目录文件。
 
 调用方式（在本地取得完整 `index.html` 文本后）：
 
