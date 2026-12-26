@@ -368,23 +368,47 @@
           {id:2,sector:'科技',price:200,sharesOutstanding:500000},
           {id:3,sector:'金融',price:50,sharesOutstanding:2000000}
         ],hold:{},shortHold:{},marginHold:{},trades:[],sectorCapitalRotation:{flows:{'科技':.4,'金融':-.2}}};
-      const a=createAdapter({state:fixture,fee:g=>Math.max(.01,g*.0001),marketSession:()=>({phase:'regular',trading:true,continuous:true})});
+      const a=createAdapter({state:fixture,fee:g=>Math.max(.01,g*.0001),marketSession:()=>({phase:'continuous',trading:true,continuous:true})});
       a.ensure();a.onMarketTick();
+      const initialLongBond=a.quote('MM_UST20').price,initialShortBond=a.quote('MM_TBILL').price;
+      const initialBondStable=Math.abs(initialLongBond/100-1)<.001;
       const broad0=a.quote('MM_INDEX').price,tech0=a.instruments().find(x=>x.sector==='科技').price;
       fixture.index*=.98;fixture.stocks[0].price*=1.05;fixture.stocks[1].price*=1.05;fixture.stocks[2].price*=.97;fixture.dayTicks++;
       a.onMarketTick();
       const broad1=a.quote('MM_INDEX').price,tech1=a.instruments().find(x=>x.sector==='科技').price;
       const broadLinked=Math.abs(broad1/broad0-.98)<1e-8,sectorLinked=Math.abs(tech1/tech0-1.05)<1e-8;
+      const rootStateUnchanged=fixture.index===980&&fixture.stocks[0].price===105;
       const oldBond=a.quote('MM_UST10').price;fixture.economy.policyRate+=.25;fixture.dayTicks++;a.onMarketTick();const newBond=a.quote('MM_UST10').price;
       const bondRateLinked=newBond<oldBond;
-      const cashBefore=fixture.cash,buy=a.executeOrder({id:'MM_INDEX',side:'buy',quantity:10});
+      const totalsBefore=a.portfolioContributions();
+      const cashBefore=fixture.cash,buy=a.executeOrder({id:'MM_INDEX',side:'buy',quantity:10,leverage:2});
       const short=a.executeOrder({id:'MM_VOL_ETP',side:'short',quantity:5});
       const ledgerLinked=buy.ok&&short.ok&&fixture.cash!==cashBefore&&fixture.hold.MM_INDEX.q===10&&fixture.shortHold.MM_VOL_ETP.q===5;
       const totals=a.portfolioContributions();
+      const accountLinked=totals.longValue>0&&totals.shortLiability>0&&totals.requiredShortMargin>0&&totals.leveragedLongValue>0&&fixture.marginHold.MM_INDEX.debt>0;
       const noDoubleCount=a.dashboard().sectors.find(x=>x.sector==='科技').flow===.4;
-      const risk=a.riskTransmission();const riskFeedbackFinite=Number.isFinite(risk.volatilityMultiplier+risk.spreadMultiplier+risk.depthMultiplier+risk.riskAppetiteSignal)&&risk.volatilityMultiplier>=1&&risk.spreadMultiplier>=1&&risk.depthMultiplier<=1;
-      const duplicateKey=fixture.dayTicks;const beforeDup=a.quote('MM_INDEX').price;a.onMarketTick();const duplicateSafe=a.quote('MM_INDEX').price===beforeDup;
-      const checks={broadIndexFollowsHostIndex:broadLinked,sectorETFTracksHostStocks:sectorLinked,bondRespondsToPolicyRate:bondRateLinked,usesHostCashAndPositionMaps:ledgerLinked,sectorRotationReadOnly:noDoubleCount,riskFeedbackSignalsFinite:riskFeedbackFinite,portfolioContributionsFinite:Number.isFinite(totals.longValue+totals.shortLiability+totals.maintenance),duplicateTickIsIdempotent:duplicateSafe};
+      fixture.economy.marketConfidence=15;fixture.economy.creditSpread=4.5;fixture.economy.bankStress=75;fixture.economy.supplyChainPressure=85;
+      fixture.globalCrisis={active:{severity:.9}};fixture.dayTicks++;a.onMarketTick();
+      const risk=a.riskTransmission();
+      const riskFeedbackFinite=Number.isFinite(risk.volatilityMultiplier+risk.spreadMultiplier+risk.depthMultiplier+risk.riskAppetiteSignal)&&risk.volatilityMultiplier>1&&risk.spreadMultiplier>1&&risk.depthMultiplier<1&&risk.riskAppetiteSignal<0;
+      const forced=a.liquidateToMaintenance();
+      const macroLiquidationWorks=forced.length>=2&&!fixture.hold.MM_INDEX&&!fixture.shortHold.MM_VOL_ETP;
+      const duplicateDay=fixture.day,historyBefore=a.quote('MM_INDEX').price;a.onMarketTick();const duplicateSafe=a.quote('MM_INDEX').price===historyBefore;
+      const close1=a.onMarketClose(duplicateDay),historyLength=fixture.macroMarket.instruments.MM_INDEX.history.length;a.onMarketClose(duplicateDay);
+      const closeIdempotent=close1.updated&&fixture.macroMarket.instruments.MM_INDEX.history.length===historyLength;
+      fixture.day++;fixture.calendarDay++;fixture.dayTicks=0;fixture.index*=.95;a.onMarketTick();
+      const overnight=m=>m.overnightReturns.length===1&&m.intradayReturns.length===3&&m.realizedVol<120;
+      const gapState={cash:10000,index:1000,day:1,calendarDay:1,dayTicks:0,sessionPhase:'regular',economy:Object.assign({},DEFAULT_ECONOMY),stocks:[],hold:{},shortHold:{},marginHold:{},trades:[]};
+      const gapAdapter=createAdapter({state:gapState,marketSession:()=>({phase:'continuous',trading:true,continuous:true})});gapAdapter.ensure();gapAdapter.onMarketTick();
+      gapState.day=2;gapState.calendarDay=2;gapState.index*=.95;gapAdapter.onMarketTick();
+      const gapVolatilitySeparated=gapState.macroMarket.overnightReturns.length===1&&gapState.macroMarket.intradayReturns.length===1&&gapState.macroMarket.realizedVol<120;
+      gapState.marketHaltTicks=2;gapState.dayTicks++;const haltResult=gapAdapter.onMarketTick();const haltSafe=haltResult.skipped==='market-halt';
+      const checks={hostContinuousSessionAccepted:fixture.macroMarket.lastTickKey!==null,
+        broadIndexFollowsHostIndex:broadLinked,sectorETFTracksHostStocks:sectorLinked,hostStocksAndIndexNotMutated:rootStateUnchanged,
+        noInitialLongBondYieldJump:initialBondStable,bondRespondsToPolicyRate:bondRateLinked,usesHostCashAndPositionMaps:ledgerLinked,
+        macroPositionsEnterPortfolioTotals:accountLinked,sectorRotationReadOnly:noDoubleCount,riskFeedbackChangesMarketRisk:riskFeedbackFinite,
+        macroMarginLiquidationAvailable:macroLiquidationWorks,duplicateTickIsIdempotent:duplicateSafe,duplicateCloseIsIdempotent:closeIdempotent,
+        overnightGapVolatilitySeparated:gapVolatilitySeparated,marketHaltPausesMarks:haltSafe};
       return {ok:Object.values(checks).every(Boolean),checks};
     }
     return {version:VERSION,ensure,onMarketTick,onMarketClose,onMacroEvent,yieldCurve,instruments,quote,dashboard,riskTransmission,portfolioContributions,positionRows,executeOrder,shortLiability,shortMargin,hasLockedExposure,liquidateToMaintenance,selfTest};
