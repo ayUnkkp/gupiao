@@ -503,11 +503,12 @@ if(!Number.isFinite(Number(s.pendingOvernightIndexLogReturn)))s.pendingOvernight
 s.marketSessionVersion=1;
 s.dividendIncomeTotal=Number(s.dividendIncomeTotal)||0;
 function simulationClock(){
- const base=Date.UTC(2015,0,1),offset=Math.max(0,Number(s.calendarDay)||0)+(s.sessionPhase==='weekend'?(Number(s.weekendDay)||0)+1:0);
+ const base=Date.UTC(2015,0,1),phase=s.sessionPhase||'regular';
+ const offset=Math.max(0,Number(s.calendarDay)||0)+(phase==='weekend'?(Number(s.weekendDay)||0)+1:((phase==='midnight'||(phase==='overnight'&&Number(s.overnightSegment)===1))?1:0));
  const date=new Date(base+offset*86400000),pad=n=>String(n).padStart(2,'0');
  const dateText=date.getUTCFullYear()+'-'+pad(date.getUTCMonth()+1)+'-'+pad(date.getUTCDate());
  const weekdays=['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
- const phase=s.sessionPhase||'regular',ticks=Math.max(0,Number(s.sessionTicks)||0);
+ const ticks=Math.max(0,Number(s.sessionTicks)||0);
  let start=0,duration=1;
  if(phase==='premarket'){start=240;duration=325;}
  else if(phase==='regular'){start=565;duration=395;}
@@ -2231,9 +2232,9 @@ function renderStockNews(x){
  const el=$('stockNews');if(!el)return;
  const own=(Array.isArray(x.news)?x.news:[]).map(n=>({...n,feedScope:'company'}));
  const sector=(Array.isArray(s.sectorNews)?s.sectorNews:[]).filter(n=>n.sector===x.sector).map(n=>({...n,feedScope:'sector'}));
- const items=[...own,...sector].sort((a,b)=>(Number(b.ts)||0)-(Number(a.ts)||0)).slice(0,24);
+ const items=[...own,...sector].sort((a,b)=>(Number(b.simTimestamp)||Number(b.ts)||0)-(Number(a.simTimestamp)||Number(a.ts)||0)).slice(0,24);
  const scope=$('stockNewsScope');if(scope)scope.textContent=x.sector+'板块 · 本公司公告';
- el.innerHTML=items.map(n=>'<div class="news"><span class="event-tag '+(n.kind||'')+'">'+(n.feedScope==='sector'?'行业消息':(n.level||'公司公告'))+'</span>'+(n.sentiment?'<span class="event-tag">'+n.sentiment+'</span>':'')+'<b>'+n.title+'</b><div class="small">'+n.detail+'</div><div class="small muted">'+(n.simDay?'模拟第 '+n.simDay+' 日 · ':'')+(n.time||'')+'</div></div>').join('')||'<div class="muted small" style="padding:8px 0">这家公司及所属板块暂时没有新公告。</div>';
+ el.innerHTML=items.map(n=>'<div class="news"><span class="event-tag '+(n.kind||'')+'">'+(n.feedScope==='sector'?'行业消息':(n.level||'公司公告'))+'</span>'+(n.sentiment?'<span class="event-tag">'+n.sentiment+'</span>':'')+'<b>'+n.title+'</b><div class="small">'+n.detail+'</div><div class="small muted">'+(n.simDate?(n.simDate+' '+(n.simTime||n.time||'')):(n.time||''))+(n.simDay?' · 模拟第 '+n.simDay+' 日':'')+'</div></div>').join('')||'<div class="muted small" style="padding:8px 0">这家公司及所属板块暂时没有新公告。</div>';
 }
 function renderDetailStats(x,change){
  const shares=Math.max(1,Number(x.sharesOutstanding)||1);
@@ -2722,14 +2723,14 @@ function renderMarketNews(){
   return '<article class="market-news-item"><div><span class="event-tag '+(n.kind||'macro')+'">'+label+'</span>'+(n.sector?'<span class="event-tag">'+n.sector+'</span>':'')+(sentiment?'<span class="market-news-sentiment">'+sentiment+'</span>':'')+'</div><div class="market-news-title">'+n.title+'</div><div class="market-news-detail">'+n.detail+'</div><div class="market-news-meta">'+(n.simDate?(n.simDate+' '+(n.simTime||n.time||'')):(n.time||''))+(n.simDay?' · 模拟第 '+n.simDay+' 日':'')+'</div></article>';
  }).join('')||'<div class="muted small" style="padding:12px 0">'+empty+'</div>';
  const market=Array.isArray(s.marketNews)?s.marketNews:[];
- const macro=market.filter(n=>n.scope==='market'||(!n.scope&&!n.companyId&&(n.kind==='macro'||n.kind==='black'))).sort((a,b)=>(Number(b.ts)||0)-(Number(a.ts)||0)).slice(0,8);
- const sector=(Array.isArray(s.sectorNews)?s.sectorNews:market.filter(n=>n.scope==='sector')).sort((a,b)=>(Number(b.ts)||0)-(Number(a.ts)||0)).slice(0,10);
+ const macro=market.filter(n=>n.scope==='market'||(!n.scope&&!n.companyId&&(n.kind==='macro'||n.kind==='black'))).sort((a,b)=>(Number(b.simTimestamp)||Number(b.ts)||0)-(Number(a.simTimestamp)||Number(a.ts)||0)).slice(0,8);
+ const sector=(Array.isArray(s.sectorNews)?s.sectorNews:market.filter(n=>n.scope==='sector')).sort((a,b)=>(Number(b.simTimestamp)||Number(b.ts)||0)-(Number(a.simTimestamp)||Number(a.ts)||0)).slice(0,10);
  const companies=[];
  s.stocks.forEach(x=>(Array.isArray(x.news)?x.news:[]).forEach(n=>{
   if(!isMajorCompanyMarketNews(n))return;
   companies.push({...n,companyName:n.companyName||x.name,ticker:n.ticker||x.ticker,sector:n.sector||x.sector});
  }));
- companies.sort((a,b)=>(Number(b.ts)||0)-(Number(a.ts)||0));
+ companies.sort((a,b)=>(Number(b.simTimestamp)||Number(b.ts)||0)-(Number(a.simTimestamp)||Number(a.ts)||0));
  const seen=new Set(),majorCompanies=companies.filter(n=>{
   const key=[n.companyId,n.kind,n.title,n.ts].join('|');
   if(seen.has(key))return false;seen.add(key);return true;
