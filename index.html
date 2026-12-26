@@ -3054,28 +3054,43 @@ function updateDetailTrade(){
 function setMaxQuantity(prefix){
  const input=$(prefix==='detail'?'detailQty':'qty');
  if(!input||!s.stocks[chosen])return;
- const x=s.stocks[chosen],price=Math.max(.01,Number(x.price)||.01);
+ const x=s.stocks[chosen],session=marketSessionInfo(),corporate=ensureCompanyCorporate(x);
+ const reject=message=>{input.value='0';input.dispatchEvent(new Event('input',{bubbles:true}));if(prefix==='detail')updateDetailTrade();else estimate();alert(message);};
+ if(s.bankrupt)return reject('账户已破产，交易权限已冻结。');
+ if((s.marketHaltTicks||0)>0||s.marketResumePending)return reject('全市场熔断或重新开市撮合阶段，暂时无法计算可交易数量。');
+ if(isCompanyPriceFrozen(x))return reject('该公司当前停止独立交易，无法计算最大数量。');
+ if((x.haltTicks||0)>0||x.luldResumePending)return reject('该股票当前暂停交易，无法计算最大数量。');
+ if(!session.trading)return reject('当前处于'+session.label+'，市场休市，无法计算可交易数量。');
+ const price=Math.max(.01,Number(x.price)||.01);
  let max=0;
  if(side==='sell'){
   max=Math.floor(Math.max(0,Number((s.hold[x.id]||{}).q)||0));
+  if(max<=0)return reject('当前没有可卖出的持仓。');
  }else if(side==='buy'){
+  if((orderDraft.type||'market')==='market'&&!session.continuous)return reject('当前处于'+session.label+'，市价单暂不可用；请切换限价单。');
   const cash=Math.max(0,Number(portfolioSnapshot().availableCash)||0);
   const leverage=Math.max(1,Math.min(10,Number($(prefix==='detail'?'detailLeverage':'leverage').value)||1));
-  const orderType=orderDraft.type||'market';
-  const limit=Number(orderDraft.limitPrice)||0;
-  const budgetPrice=orderType==='limit'&&limit>0?Math.max(price,limit):price*1.02;
-  let low=0,high=Math.max(0,Math.floor(cash*leverage/budgetPrice)+1);
+  if(cash<=1)return reject('当前可用现金不足，无法买入。');
+  // Estimate the actual volume-weighted ask price at each candidate size, including order-book depth and market impact.
+  // Keep a 0.5% cash cushion for quote movement between tapping Max and confirming the order.
+  const affordable=q=>{
+   if(q<=0)return true;
+   const execution=marketExecutionPrice(x,'buy',q,price);
+   const gross=q*execution*1.005;
+   return gross/leverage+fee(gross)<=cash;
+  };
+  let low=0,high=Math.max(1,Math.floor(cash*leverage/price)+1);
   while(low<high){
-   const mid=Math.ceil((low+high)/2),gross=mid*budgetPrice;
-   if(gross/leverage+(mid?fee(gross):0)<=cash)low=mid;else high=mid-1;
+   const mid=Math.ceil((low+high)/2);
+   if(affordable(mid))low=mid;else high=mid-1;
   }
   max=low;
+  if(max<=0)return reject('当前可用现金不足以买入 1 股（已计入手续费、盘口价差和成交冲击）。');
  }else{return;}
  input.value=String(max);
  input.dispatchEvent(new Event('input',{bubbles:true}));
  if(prefix==='detail')updateDetailTrade();else estimate();
-}
-function detailTrade(){
+}function detailTrade(){
  $('qty').value=$('detailQty').value;
  $('leverage').value=$('detailLeverage').value;
  submitOrder();updateDetailTrade();
