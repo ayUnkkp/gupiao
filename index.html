@@ -5286,6 +5286,9 @@ function futureIPOProductEvent(x,day){
  const meta=x.ipoMeta,rule=futureIPOProductRule(x),sequence=(Number(meta.productEventSequence)||0)+1;
  meta.productEventSequence=sequence;
  const model=futureIPOModelName(x,rule,sequence),roll=Math.random();
+ if(!Array.isArray(meta.productModelHistory))meta.productModelHistory=[];
+ meta.productModelHistory.push(model);
+ if(meta.productModelHistory.length>24)meta.productModelHistory=meta.productModelHistory.slice(-24);
  const business=meta.product||x.identity&&x.identity.product||'主营业务';
  let headline='',detail='',sentiment='正向消息',tier='sporadic';
  let impact={duration:48,demandPct:.012,growthDelta:.001,recurringRevenueDelta:.002};
@@ -5326,6 +5329,7 @@ function futureIPOProductEvent(x,day){
   detail=x.name+'在阶段性评估后暂停'+model+'项目的部分后续投入，管理层将重新审查客户需求、技术可行性和商业回报。已发生的研发或准备费用可能无法全部收回。';
   sentiment='负面消息';tier='major';impact={duration:75,demandPct:-.022,sgaPct:.045,growthDelta:-.0012,oneOffExpenseRate:.001};
  }
+ if(!detail.includes('不代表现实世界'))detail+=' 本条产品型号、研发进度、订单及交付安排均为模拟器生成，不代表现实世界已发生或已宣布的事件。';
  applyNewsMarketReaction(x,sentiment,.0035,sentiment==='负面消息'?.020:.022,5,13,tier);
  registerOperatingEvent(x,{label:headline,category:'product',duration:impact.duration,demandPct:impact.demandPct,cogsRateDelta:impact.cogsRateDelta,sgaPct:impact.sgaPct,growthDelta:impact.growthDelta,capexPct:impact.capexPct,recurringRevenueDelta:impact.recurringRevenueDelta,oneOffExpenseRate:impact.oneOffExpenseRate});
  pushStockNews(x,'产品与研发','product',headline,detail,sentiment);
