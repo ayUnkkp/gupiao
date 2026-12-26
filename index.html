@@ -979,26 +979,21 @@ function applyIndustryFinanceProfile(x,base){
 
 // One-time clean reset of the local simulation to the original 2015 universe.
 // The complete prior market save is backed up before removal; static historical price data remains in this file.
-const MARKET_SIM_RESET_VERSION=16;
+const MARKET_SIM_RESET_VERSION=17;
 const marketSimResetVersion=Number(localStorage.getItem('marketSimResetVersion')||0);
 let forceFreshMarketStart=marketSimResetVersion<MARKET_SIM_RESET_VERSION;
 if(forceFreshMarketStart){
  const priorMarketSave=localStorage.getItem('marketSim');
  if(priorMarketSave){
-  let backupKey='marketSim_backup_2015_clean_reset_v16',suffix=1;
-  while(localStorage.getItem(backupKey)){suffix++;backupKey='marketSim_backup_2015_clean_reset_v16_'+suffix;}
-  try{
-   try{
-    localStorage.setItem(backupKey,priorMarketSave);
-   }catch(firstBackupError){
-    // If old backup copies consume the quota, rotate them out and retry.
-    Object.keys(localStorage).filter(key=>key.indexOf('marketSim_backup_')===0).forEach(key=>localStorage.removeItem(key));
-    localStorage.setItem(backupKey,priorMarketSave);
-   }
-   localStorage.removeItem('marketSim');
-  }catch(backupError){
+  let backupKey='marketSim_backup_2015_clean_reset_v17',suffix=1;
+  while(localStorage.getItem(backupKey)){suffix++;backupKey='marketSim_backup_2015_clean_reset_v17_'+suffix;}
+  // Back up when quota permits, but a full localStorage must never block the requested reset.
+  try{localStorage.setItem(backupKey,priorMarketSave);}
+  catch(backupError){console.warn('旧模拟存档备份空间不足；按用户要求继续清理旧行情存档。',backupError);}
+  try{localStorage.removeItem('marketSim');}
+  catch(removeError){
    forceFreshMarketStart=false;
-   console.warn('2015市场重置未执行：旧存档备份失败，原存档保持不变。',backupError);
+   console.error('2015市场重置失败：无法移除旧模拟存档。',removeError);
   }
  }
  if(forceFreshMarketStart)localStorage.setItem('marketSimResetVersion',String(MARKET_SIM_RESET_VERSION));
