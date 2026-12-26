@@ -6,6 +6,7 @@
 
 - `macro-market-lab.html`：独立可交互实验室页面。
 - `macro-market-demo.js`：本地演示状态与 273 tick 模拟循环。
+- `macro-market-host-ui.js`：可嵌入主站的 UI 组件；仅依赖 `MacroMarketCore` adapter，不依赖演示状态。
 - `macro-market-core.js`：UMD 核心模块。浏览器全局为 `MacroMarketCore`，Node 测试可通过 `require`。
 - `MACRO-MARKET-INTEGRATION.md`：对照正式 `index.html` 核对后的字段契约、挂接位置、账户聚合和测试要求。
 
@@ -42,7 +43,7 @@
 
 ## 自测
 
-`MacroMarketCore.createAdapter({state: fixture}).selfTest()` 当前包含 16 项自检，覆盖主站 session、universe 缓存、宽基/行业跟踪、债券利率响应、共用账户、保证金、VIX 风险反馈、重复 tick/close、隔夜波动与熔断保护。
+`MacroMarketCore.createAdapter({state: fixture}).selfTest()` 当前包含 19 项自检，覆盖主站 session、universe 缓存、宽基/行业跟踪、债券利率响应、共用账户、保证金、VIX 风险反馈、重复 tick/close、隔夜波动与熔断保护。
 
 ## 尚未接入 / 尚不能宣称
 
