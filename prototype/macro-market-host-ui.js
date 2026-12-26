@@ -56,7 +56,6 @@ function mount(container,bridge,options){
   const close=e.target.closest('[data-mm-close]');if(close){const id=close.getAttribute('data-mm-close'),side=close.getAttribute('data-mm-side'),p=bridge.positionRows().find(x=>x.id===id);if(!p)return;submit({instrumentId:id,side,quantity:side==='sell'?p.longQty:p.shortQty});return;}
   const action=e.target.closest('[data-mm-action]');if(action)submit({instrumentId:one('asset-select').value,side:action.getAttribute('data-mm-action'),quantity:one('quantity').value});
  }
- const rootEl=container.querySelector('[data-mm-root]');
  rootEl.addEventListener('click',onClick);render();
  return {render,submit,destroy(){disposed=true;rootEl.removeEventListener('click',onClick);container.innerHTML='';}};
 }
