@@ -11,6 +11,14 @@
   'use strict';
   const VERSION=1;
   const DEFAULT_ECONOMY={policyRate:4.25,targetInflation:2,inflation:2.4,gdpGrowth:2.1,unemployment:5.2,creditSpread:.9,bankStress:7,marketConfidence:65,supplyChainPressure:12,energyPriceIndex:100,publicDebtRatio:98,cycle:'moderate'};
+  const KNOWN_SECTOR_TICKERS={'科技':'TECH','半导体':'CHIP','金融':'FIN','能源':'ENRG','工业':'IND','汽车':'AUTO','医疗':'HLTH','消费':'CONS','零售':'RTL','电商':'ECOM','建筑':'BUILD','交通':'TRANS','农业':'AGRI','水务':'WATER','传媒':'MEDIA','房地产':'REIT','材料':'MAT','公用事业':'UTIL'};
+  function sectorTicker(sector){
+    const value=String(sector||'未分类'),known=KNOWN_SECTOR_TICKERS[value];
+    if(known)return 'SEC-'+known;
+    let hash=2166136261;
+    for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619);}
+    return 'SEC-'+(hash>>>0).toString(36).toUpperCase().padStart(6,'0').slice(-6);
+  }
   const BASE_ASSETS=[
     {id:'MM_INDEX',ticker:'MKT',name:'全市场宽基 ETF',kind:'宽基指数',class:'equity-index',seed:100,tradable:true,spreadBps:7},
     {id:'MM_VIX',ticker:'VIX',name:'市场波动率指数',kind:'波动率指标',class:'volatility-index',seed:19,tradable:false,spreadBps:0},
@@ -76,7 +84,7 @@
         BASE_ASSETS.forEach(createInstrument);
         sectorNames().forEach(sector=>{
           const id='MM_SECTOR_'+sectorToken(sector);
-          createInstrument({id,ticker:'SEC-'+sectorToken(sector).slice(1,8).toUpperCase(),name:sector+' 行业 ETF',kind:'行业指数',class:'sector-etf',sector,seed:100,tradable:true,spreadBps:12});
+          createInstrument({id,ticker:sectorTicker(sector),name:sector+' 行业 ETF',kind:'行业指数',class:'sector-etf',sector,seed:100,tradable:true,spreadBps:12});
         });
         stocks.forEach(x=>{
           if(!x||x.id===undefined)return;
@@ -200,12 +208,11 @@
       const currentDay=num(state.day,1),isNewDay=m.lastMarketDay!==null&&num(m.lastMarketDay,currentDay)!==currentDay;
       const broad=m.instruments.MM_INDEX;
       broad.prev=broad.price;broad.price=Math.max(.01,broad.price*(1+indexReturn));broad.lastReturn=indexReturn;broad.change=(broad.price/Math.max(.01,broad.prevClose)-1)*100;
-      const stocks=Array.isArray(state.stocks)?state.stocks:[],currentIds=new Set();
+      const stocks=Array.isArray(state.stocks)?state.stocks:[];
       const grouped=Object.create(null);
       stocks.forEach(x=>{
         if(!x||x.id===undefined||!x.sector||num(x.price)<=0)return;
         const id=String(x.id),price=Math.max(.01,num(x.price)),prev=Math.max(.01,num(m.stockMarks[id],price));
-        currentIds.add(id);
         (grouped[String(x.sector)]||(grouped[String(x.sector)]=[])).push({x,prev,price});
       });
       Object.keys(grouped).forEach(sector=>{
