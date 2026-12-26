@@ -1018,7 +1018,13 @@ const businessModelProfiles={
 const companyBusinessModelOptions={'科技':['saas','marketplace','professionalServices','saas'],'半导体':['fabless','foundry','manufacturer'],'工业':['manufacturer','logisticsAssetLight','manufacturer'],'汽车':['automaker','manufacturer'],'能源':['energyProducer','utility'],'医疗':['biotech','professionalServices','biotech'],'金融':['paymentNetwork','insurer','paymentNetwork'],'消费':['consumerBrand','franchise','consumerBrand'],'零售':['retailer','franchise','retailer'],'电商':['marketplace','ecommerceRetail','saas'],'传媒':['contentIP','marketplace','professionalServices'],'农业':['agriculture','agriculture'],'水务':['utility','manufacturer'],'建筑':['contractor','manufacturer'],'交通':['airline','logisticsAssetLight','utility']};
 function ensureBusinessModelFinance(x){
  const f=x&&x.fin;if(!f)return null;
- if(Number(f.businessModelVersion)===1&&f.businessModel&&f.businessModelKey)return f.businessModel;
+ if(Number(f.businessModelVersion)===1&&f.businessModel&&f.businessModelKey){
+  if(!Number.isFinite(Number(f.businessModel.supplySensitivity))){
+   const supply={saas:.65,fabless:1.18,foundry:1.42,manufacturer:1.22,automaker:1.35,energyProducer:.78,biotech:.82,paymentNetwork:.24,insurer:.28,consumerBrand:.88,franchise:.82,retailer:.98,marketplace:.72,ecommerceRetail:1.04,contentIP:.38,agriculture:1.42,utility:.82,contractor:1.28,airline:1.62,logisticsAssetLight:1.08,professionalServices:.36};
+   f.businessModel.supplySensitivity=supply[f.businessModelKey]||1;
+  }
+  return f.businessModel;
+ }
  const options=companyBusinessModelOptions[x.sector]||['manufacturer'],ticker=String(x.ticker||x.name||'');
  const hash=ticker.split('').reduce((sum,ch)=>(sum*31+ch.charCodeAt(0))>>>0,Math.abs(Number(x.id)||1));
  const key=options[hash%options.length],m=businessModelProfiles[key]||businessModelProfiles.manufacturer,b=f.balance||{};
@@ -1524,7 +1530,7 @@ function settleCompanyFinanceDay(x,dayNumber){
  const freeCashFlow=operatingCashFlow-capex,ebitda=operatingProfit+depreciation;
  const assetSaleProceeds=Math.max(0,Number(f.pendingAssetSaleProceeds)||0);f.pendingAssetSaleProceeds=0;
  const investingCashFlow=assetSaleProceeds-capex;
- let cashBeforeFinancing=b.cash+freeCashFlow+assetSaleProceeds;
+ let cashBeforeFinancing=b.cash+freeCashFlow;
  const minCash=dailyRevenueBase*(Number(model.reserve)||24);
  const creditLimit=f.annualRevenue*f.maxDebtRevenue;
  let debtDraw=0,debtRepayment=0;
@@ -1672,7 +1678,7 @@ function renderCompanyFinance(x){
 
  const profitPerYear=p.days>0?p.netIncome/p.days*240:(q&&q.days>0?q.netIncome/q.days*240:0);
  const model=f.businessModel||businessModelProfiles.manufacturer,cashSource=p.days>0?p:(q||{});
- const cfo=Number(cashSource.operatingCashFlow)||0,fcf=Number(cashSource.freeCashFlow)||0,capex=Number(cashSource.capex)||0;
+ const cfo=Number(cashSource.operatingCashFlow)||0,fcf=Number(cashSource.freeCashFlow)||0,capex=Number(cashSource.capex)||0,investingFlow=Number(cashSource.investingCashFlow)||0;
  const cashConversion=Number(cashSource.netIncome)>0?cfo/Number(cashSource.netIncome):null;
  const capitalLabel=model.assetLight?'资本轻型':(Number(f.capexRate)>.12?'重资产型':'中等资本强度');
  el.innerHTML='<div class="small muted" style="margin:-2px 0 10px">商业模式：<b>'+(f.businessModelLabel||model.label)+'</b> · '+capitalLabel+' · 经常性收入约 '+(Number(f.recurringRevenueShare||0)*100).toFixed(0)+'% · CapEx / 年收入 '+(Number(f.capexRate||0)*100).toFixed(1)+'%</div><div class="finance-grid">'+
@@ -1686,6 +1692,7 @@ function renderCompanyFinance(x){
   '<div class="finance-metric"><span>经营现金流 CFO</span><b class="'+(cfo>=0?'green':'red')+'">'+currency(cfo)+'</b></div>'+
   '<div class="finance-metric"><span>自由现金流 FCF</span><b class="'+(fcf>=0?'green':'red')+'">'+currency(fcf)+'</b></div>'+
   '<div class="finance-metric"><span>资本开支 CapEx</span><b>'+currency(capex)+'</b></div>'+
+  '<div class="finance-metric"><span>投资活动现金流</span><b class="'+(investingFlow>=0?'green':'red')+'">'+currency(investingFlow)+'</b></div>'+
   '<div class="finance-metric"><span>现金转化率 CFO / 净利润</span><b>'+(cashConversion===null?'暂不可比':(cashConversion*100).toFixed(1)+'%')+'</b></div>'+
  '</div><div class="small muted" style="margin-top:8px">'+periodLabel+' · 估算市盈率 '+(profitPerYear>0?(x.price*f.sharesOutstanding/profitPerYear).toFixed(1)+'x':'亏损 / 待积累')+' · 经营压力 '+(f.distressDays>0?'需关注':'正常')+' · 营运资本 '+currency(f.netWorkingCapital||0)+'</div>'+last+surprise+
  '<div class="small muted" style="margin-top:6px">资产负债核对误差：'+currency(f.lastBalanceCheck||0)+' · 本地模拟财务数据</div>'+
@@ -4669,7 +4676,8 @@ function simulateMarketParticipants(x){
  const retailNet=retailBuy-retailSell;
 
  // Institutions: slower flows driven mainly by valuation, company quality and risk appetite.
- const institutionalSignal=financeClamp(valuationSignal*.40+qualitySignal*.22+cashFlowSignal*.22+vwapGap*.14+(Number(x.marketFlowPressure)||0)*.09+getSectorCapitalRotationSignal(x.sector)*.18+(Number(businessModel.recurringRevenueShare)||.4)*.035-Math.max(0,(Number(businessModel.customerConcentration)||.3)-.45)*.12+(Math.random()-.5)*.20,-1,1);
+ const recurringShare=Number(x.fin&&x.fin.recurringRevenueShare)||Number(businessModel.recurring)||.4;
+ const institutionalSignal=financeClamp(valuationSignal*.40+qualitySignal*.22+cashFlowSignal*.22+vwapGap*.14+(Number(x.marketFlowPressure)||0)*.09+getSectorCapitalRotationSignal(x.sector)*.18+recurringShare*.035-Math.max(0,(Number(businessModel.customerConcentration)||businessModel.concentration||.3)-.45)*.12+(Math.random()-.5)*.20,-1,1);
  const institutionalBuyRate=financeClamp(.20+Math.max(0,institutionalSignal)*.18+Math.random()*.08,.05,.50);
  const institutionalSellRate=financeClamp(.20+Math.max(0,-institutionalSignal)*.18+Math.random()*.08,.05,.50);
  const institutionalBuy=tickVolume*institutionalBuyRate;
