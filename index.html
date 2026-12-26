@@ -990,6 +990,56 @@ function updateSectorCapitalRotation(dayNumber){
  state.lastDay=day;state.macroCycle=e.cycle||'moderate';
 }
 
+const businessModelProfiles={
+ saas:{label:'软件订阅 / SaaS',assetLight:true,capex:.52,assets:.58,inventory:.04,receivables:.82,payables:.82,margin:.075,collection:.075,supplier:.035,recurring:.86,retention:.94,pricing:.76,concentration:.34,elasticity:.58,capexResponse:.72,reserve:18,energy:.45,labor:.78},
+ fabless:{label:'Fabless 芯片设计',assetLight:true,capex:.58,assets:.62,inventory:.36,receivables:1.08,payables:.95,margin:.035,collection:.015,supplier:.005,recurring:.48,retention:.88,pricing:.64,concentration:.52,elasticity:1.12,capexResponse:.82,reserve:28,energy:.55,labor:.82},
+ foundry:{label:'晶圆代工 / 制造',assetLight:false,capex:1.72,assets:1.95,inventory:1.45,receivables:1.12,payables:1.12,margin:-.035,collection:-.02,supplier:-.015,recurring:.28,retention:.86,pricing:.48,concentration:.48,elasticity:1.18,capexResponse:1.25,reserve:48,energy:1.5,labor:1.06},
+ manufacturer:{label:'工业制造 / 设备',assetLight:false,capex:1.34,assets:1.48,inventory:1.32,receivables:1.08,payables:1.12,margin:-.018,collection:-.015,supplier:-.012,recurring:.24,retention:.84,pricing:.50,concentration:.36,elasticity:1.02,capexResponse:1.18,reserve:38,energy:1.25,labor:1.10},
+ automaker:{label:'整车制造商',assetLight:false,capex:1.65,assets:1.82,inventory:1.38,receivables:.92,payables:1.22,margin:-.025,collection:.005,supplier:-.02,recurring:.18,retention:.82,pricing:.42,concentration:.22,elasticity:1.38,capexResponse:1.28,reserve:42,energy:1.45,labor:1.10},
+ energyProducer:{label:'能源生产商',assetLight:false,capex:1.72,assets:2.05,inventory:1.05,receivables:1.12,payables:1.08,margin:-.018,collection:-.005,supplier:-.005,recurring:.35,retention:.88,pricing:.62,concentration:.42,elasticity:.75,capexResponse:1.22,reserve:52,energy:.7,labor:.92},
+ biotech:{label:'生物科技 / 研发型制药',assetLight:true,capex:.72,assets:.82,inventory:.64,receivables:1.12,payables:.92,margin:.055,collection:-.005,supplier:0,recurring:.30,retention:.80,pricing:.78,concentration:.42,elasticity:.78,capexResponse:.95,reserve:48,energy:.48,labor:1.22},
+ paymentNetwork:{label:'支付网络 / 交易处理',assetLight:true,capex:.42,assets:.48,inventory:0,receivables:.48,payables:.62,margin:.145,collection:.08,supplier:.045,recurring:.91,retention:.97,pricing:.82,concentration:.24,elasticity:.32,capexResponse:.62,reserve:20,energy:.25,labor:.62},
+ insurer:{label:'保险 / 资产管理服务',assetLight:true,capex:.38,assets:.52,inventory:0,receivables:.40,payables:.58,margin:.075,collection:.065,supplier:.035,recurring:.76,retention:.92,pricing:.67,concentration:.22,elasticity:.42,capexResponse:.55,reserve:30,energy:.2,labor:.72},
+ consumerBrand:{label:'品牌 / 消费品设计营销',assetLight:true,capex:.68,assets:.72,inventory:.68,receivables:.78,payables:.92,margin:.045,collection:.025,supplier:.01,recurring:.42,retention:.87,pricing:.72,concentration:.16,elasticity:.82,capexResponse:.76,reserve:28,energy:.72,labor:.85},
+ franchise:{label:'特许经营 / 品牌授权',assetLight:true,capex:.62,assets:.72,inventory:.32,receivables:.62,payables:.84,margin:.055,collection:.06,supplier:.025,recurring:.82,retention:.91,pricing:.72,concentration:.28,elasticity:.70,capexResponse:.68,reserve:24,energy:.58,labor:.66},
+ retailer:{label:'自营零售 / 库存周转',assetLight:false,capex:1.16,assets:1.18,inventory:1.58,receivables:.48,payables:1.24,margin:-.032,collection:.035,supplier:-.025,recurring:.24,retention:.78,pricing:.38,concentration:.12,elasticity:1.42,capexResponse:1.12,reserve:30,energy:.85,labor:1.16},
+ marketplace:{label:'双边平台 / 轻资产撮合',assetLight:true,capex:.58,assets:.60,inventory:.08,receivables:.48,payables:.78,margin:.065,collection:.075,supplier:.025,recurring:.52,retention:.90,pricing:.58,concentration:.44,elasticity:.92,capexResponse:.72,reserve:22,energy:.32,labor:.72},
+ ecommerceRetail:{label:'电商自营 / 仓配零售',assetLight:false,capex:1.08,assets:1.12,inventory:1.28,receivables:.52,payables:1.16,margin:-.018,collection:.055,supplier:-.015,recurring:.26,retention:.82,pricing:.42,concentration:.18,elasticity:1.22,capexResponse:1.08,reserve:30,energy:.78,labor:1},
+ contentIP:{label:'内容 / 知识产权 / 广告',assetLight:true,capex:.48,assets:.52,inventory:.05,receivables:1.02,payables:.82,margin:.065,collection:.015,supplier:.01,recurring:.42,retention:.84,pricing:.64,concentration:.38,elasticity:1.08,capexResponse:.62,reserve:28,energy:.22,labor:.96},
+ agriculture:{label:'农业生产 / 大宗商品',assetLight:false,capex:1.38,assets:1.55,inventory:1.72,receivables:1.12,payables:1.12,margin:-.028,collection:-.02,supplier:-.01,recurring:.18,retention:.78,pricing:.34,concentration:.28,elasticity:.82,capexResponse:1.22,reserve:44,energy:1.22,labor:1.08},
+ utility:{label:'受监管公用事业 / 基础设施',assetLight:false,capex:1.92,assets:2.35,inventory:.42,receivables:1.22,payables:1.15,margin:-.025,collection:-.015,supplier:-.01,recurring:.88,retention:.97,pricing:.42,concentration:.20,elasticity:.28,capexResponse:1.32,reserve:55,energy:.78,labor:1.02},
+ contractor:{label:'工程承包 / 项目制交付',assetLight:false,capex:1.24,assets:1.22,inventory:.85,receivables:1.62,payables:1.30,margin:-.035,collection:-.055,supplier:-.015,recurring:.12,retention:.76,pricing:.38,concentration:.46,elasticity:1.28,capexResponse:1.16,reserve:46,energy:1.18,labor:1.12},
+ airline:{label:'航空 / 高固定成本运输',assetLight:false,capex:1.82,assets:2.20,inventory:.42,receivables:.92,payables:1.24,margin:-.04,collection:.015,supplier:-.025,recurring:.22,retention:.82,pricing:.32,concentration:.12,elasticity:1.42,capexResponse:1.28,reserve:52,energy:1.75,labor:1.16},
+ logisticsAssetLight:{label:'第三方物流 / 轻资产服务',assetLight:true,capex:.74,assets:.72,inventory:.18,receivables:1.10,payables:1.05,margin:.015,collection:-.015,supplier:-.005,recurring:.46,retention:.88,pricing:.46,concentration:.38,elasticity:.88,capexResponse:.82,reserve:34,energy:1.1,labor:1.08},
+ professionalServices:{label:'咨询 / 专业服务',assetLight:true,capex:.36,assets:.42,inventory:0,receivables:1.18,payables:.72,margin:.075,collection:-.025,supplier:.015,recurring:.36,retention:.87,pricing:.68,concentration:.48,elasticity:.82,capexResponse:.50,reserve:30,energy:.18,labor:1.38}
+};
+const companyBusinessModelOptions={'科技':['saas','marketplace','professionalServices','saas'],'半导体':['fabless','foundry','manufacturer'],'工业':['manufacturer','logisticsAssetLight','manufacturer'],'汽车':['automaker','manufacturer'],'能源':['energyProducer','utility'],'医疗':['biotech','professionalServices','biotech'],'金融':['paymentNetwork','insurer','paymentNetwork'],'消费':['consumerBrand','franchise','consumerBrand'],'零售':['retailer','franchise','retailer'],'电商':['marketplace','ecommerceRetail','saas'],'传媒':['contentIP','marketplace','professionalServices'],'农业':['agriculture','agriculture'],'水务':['utility','manufacturer'],'建筑':['contractor','manufacturer'],'交通':['airline','logisticsAssetLight','utility']};
+function ensureBusinessModelFinance(x){
+ const f=x&&x.fin;if(!f)return null;
+ if(Number(f.businessModelVersion)===1&&f.businessModel&&f.businessModelKey)return f.businessModel;
+ const options=companyBusinessModelOptions[x.sector]||['manufacturer'],ticker=String(x.ticker||x.name||'');
+ const hash=ticker.split('').reduce((sum,ch)=>(sum*31+ch.charCodeAt(0))>>>0,Math.abs(Number(x.id)||1));
+ const key=options[hash%options.length],m=businessModelProfiles[key]||businessModelProfiles.manufacturer,b=f.balance||{};
+ f.businessModelKey=key;f.businessModel={...m};f.businessModelVersion=1;f.businessModelLabel=m.label;
+ f.recurringRevenueShare=m.recurring;f.customerRetention=m.retention;f.pricingPower=m.pricing;f.customerConcentration=m.concentration;
+ f.capitalIntensity=m.capex;f.assetIntensity=m.assets;
+ if(Number(f.businessModelAppliedVersion)!==1){
+  const annual=Math.max(1,Number(f.annualRevenue)||1),cogs=Math.max(0,annual*(1-(Number(f.grossMargin)||.3)));
+  f.grossMargin=financeClamp((Number(f.grossMargin)||.3)+m.margin,.08,.92);
+  f.capexRate=financeClamp((Number(f.capexRate)||.05)*m.capex,.003,.38);
+  f.receivableDays=financeClamp((Number(f.receivableDays)||30)*m.receivables,2,120);
+  f.payableDays=financeClamp((Number(f.payableDays)||35)*m.payables,3,150);
+  f.inventoryDays=financeClamp((Number(f.inventoryDays)||0)*m.inventory,0,150);
+  f.collectionRatio=financeClamp((Number(f.collectionRatio)||.78)+m.collection,.42,.995);
+  f.supplierPayRatio=financeClamp((Number(f.supplierPayRatio)||.78)+m.supplier,.45,.99);
+  b.fixedAssets=Math.max(0,(Number(b.fixedAssets)||annual*.24)*m.assets);
+  b.receivables=annual/240*f.receivableDays*(1-f.collectionRatio);b.inventory=cogs/240*f.inventoryDays;b.payables=cogs/240*f.payableDays;
+  b.assets=(Number(b.cash)||0)+b.receivables+b.inventory+b.fixedAssets;b.liabilities=(Number(b.debt)||0)+b.payables;b.equity=b.assets-b.liabilities;
+  f.businessModelAppliedVersion=1;
+ }
+ f.assetLight=!!m.assetLight;return m;
+}
+
 function ensureCompanyFinance(x){
  if(x.fin&&x.fin.version===1&&x.fin.balance&&x.fin.period){
   const f=x.fin,b=f.balance;ensureOperatingFinance(f);
@@ -1005,6 +1055,7 @@ function ensureCompanyFinance(x){
    b.equity=b.assets-b.liabilities;
    f.workingCapitalModelVersion=2;
   }
+  ensureBusinessModelFinance(x);
   return;
  }
  const p=financeSectorProfiles[x.sector]||financeSectorProfiles['工业'];
@@ -1039,6 +1090,7 @@ function ensureCompanyFinance(x){
   lastSettledDay:Math.max(0,(s.day||1)-1),lastDaily:null,lastBalanceCheck:0,distressDays:0,quartersPublished:0,yearsPublished:0,
   journal:[],operatingEffects:[],operatingJournal:[],pendingOneOffExpenses:0
  };
+ ensureBusinessModelFinance(x);
 }
 function financeClamp(v,lo,hi){return Math.max(lo,Math.min(hi,v))}
 function ensureOperatingFinance(f){
