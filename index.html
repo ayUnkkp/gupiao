@@ -2863,7 +2863,7 @@ function updateDetail(){
     return [label,f];
    });
    chartBase=chartValues[0]||x.price;
-  }lse{
+  }else{
    const history=ipo?valid(x.dailyHistory):valid(x.longHistory);
    const all=history.concat([Number(x.price)||chartBase]);
    const limits={month:30,year:252};
