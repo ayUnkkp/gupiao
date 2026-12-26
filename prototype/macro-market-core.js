@@ -350,13 +350,16 @@
           const q=Math.min(num(h.q),num(mh.q)),ratio=q/Math.max(.000001,num(mh.q)),debt=Math.min(num(mh.debt),(num(mh.debt)*ratio)),fill=quote(id).bid*.997,gross=q*fill,commission=Math.max(0,num(feeFn(gross)));
           state.cash+=gross-commission-debt;h.q-=q;mh.q-=q;mh.debt=Math.max(0,num(mh.debt)-debt);
           if(h.q<1e-6)delete state.hold[id];if(mh.q<1e-6||mh.debt<.01)delete state.marginHold[id];
+          state.trades=Array.isArray(state.trades)?state.trades:[];state.trades.unshift({side:'宏观资产保证金强平',name:a.name,ticker:a.ticker,instrumentId:id,q,total:gross,price:fill,time:(clockFn()||{}).label||''});
           closed.push(a.ticker+' 多仓 '+q.toFixed(0)+' 份');
         }
       });
       Object.values(macro().instruments).forEach(a=>{
         const id=a.id,sh=state.shortHold&&state.shortHold[id];if(!sh||num(sh.q)<=0)return;
         const q=num(sh.q),fill=quote(id).ask*1.003,gross=q*fill,commission=Math.max(0,num(feeFn(gross)));
-        state.cash-=gross+commission;delete state.shortHold[id];closed.push(a.ticker+' 空头 '+q.toFixed(0)+' 份');
+        state.cash-=gross+commission;delete state.shortHold[id];
+        state.trades=Array.isArray(state.trades)?state.trades:[];state.trades.unshift({side:'宏观资产强制回补',name:a.name,ticker:a.ticker,instrumentId:id,q,total:gross,price:fill,time:(clockFn()||{}).label||''});
+        closed.push(a.ticker+' 空头 '+q.toFixed(0)+' 份');
       });
       return closed;
     }
