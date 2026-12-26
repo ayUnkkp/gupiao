@@ -4968,6 +4968,7 @@ const FUTURE_IPO_SCALE_REFERENCE={
  FANT:{tier:'large',valuation:30e9,revenue:8e9,employees:22000,floatPct:.15,cashRatio:.10,debtRatio:.34,growth:.12,profitMode:'profitable-growth',basis:'Revenue is a simulation estimate'},
  EPIC:{tier:'large',valuation:25e9,revenue:5e9,employees:4500,floatPct:.13,cashRatio:.40,debtRatio:.08,growth:.16,profitMode:'profitable-growth',basis:'Revenue is a simulation estimate'},
  RAMP:{tier:'large',valuation:62e9,revenue:1.4e9,employees:3500,floatPct:.12,cashRatio:.32,debtRatio:.18,growth:.38,profitMode:'growth',basis:'Revenue is a simulation estimate'},
+ PASS:{tier:'mid',valuation:6.8e9,revenue:.5e9,employees:1800,floatPct:.19,cashRatio:.42,debtRatio:.08,growth:.23,profitMode:'profitable-growth',basis:'2026 annual recurring revenue (ARR) reported; annualized revenue proxy, 2022 private valuation reference'},
  DISC:{tier:'mid',valuation:15e9,revenue:.8e9,employees:1800,floatPct:.18,cashRatio:.48,debtRatio:.08,growth:.18,profitMode:'profitable-growth',basis:'Revenue is a simulation estimate'},
  KRAK:{tier:'mid',valuation:11e9,revenue:1.2e9,employees:4500,floatPct:.20,cashRatio:.65,debtRatio:.10,growth:.22,profitMode:'cyclical',basis:'Revenue is a simulation estimate; sensitive to digital-asset cycle'},
  CRSO:{tier:'mid',valuation:13e9,revenue:2.3e9,employees:1800,floatPct:.18,cashRatio:.28,debtRatio:.52,growth:.55,profitMode:'heavy-investment',basis:'2026 revenue projection reported by media'},
@@ -5284,32 +5285,48 @@ function futureIPOCompanyOperatingEvent(x){
 function futureIPOProductEvent(x,day){
  const meta=x.ipoMeta,rule=futureIPOProductRule(x),sequence=(Number(meta.productEventSequence)||0)+1;
  meta.productEventSequence=sequence;
- if(!Array.isArray(meta.productModelHistory))meta.productModelHistory=[];
  const model=futureIPOModelName(x,rule,sequence),roll=Math.random();
- meta.productModelHistory.push(model);
- if(meta.productModelHistory.length>24)meta.productModelHistory=meta.productModelHistory.slice(-24);
- let headline='',detail='',sentiment='正向消息',tier='sporadic',impact={duration:45,demandPct:.012,growthDelta:.001,recurringRevenueDelta:.002};
- if(roll<.48){
+ const business=meta.product||x.identity&&x.identity.product||'主营业务';
+ let headline='',detail='',sentiment='正向消息',tier='sporadic';
+ let impact={duration:48,demandPct:.012,growthDelta:.001,recurringRevenueDelta:.002};
+ if(roll<.30){
   headline=x.name+'发布'+model;
-  detail=x.name+'在本模拟时间线中推出'+model+'，产品方向围绕'+(meta.product||x.identity&&x.identity.product||'主营业务')+'展开。该产品属于公司现有产品线的模拟后续型号或版本，规格、性能、定价、发布时间和交付范围均由模拟经营系统生成；不代表现实世界已经发布或宣布该型号。';
- }else if(roll<.70){
+  detail=x.name+'推出'+model+'，产品方向围绕'+business+'展开。首批产品面向指定客户或渠道分阶段开放，具体规格、定价与交付安排由模拟经营系统生成。该型号属于模拟时间线中的后续产品，不代表现实世界已发布产品。';
+  impact={duration:55,demandPct:.014,growthDelta:.0012,recurringRevenueDelta:.0025};
+ }else if(roll<.45){
+  headline=x.name+'公布'+model+'下一代研发计划';
+  detail=x.name+'公布'+model+'的下一代研发计划，重点涉及性能、能效、可靠性或用户体验改进。研发预算与技术路线进入内部评估，尚未形成正式上市承诺。';
+  impact={duration:42,demandPct:.003,growthDelta:.0004,capexPct:.018};
+ }else if(roll<.60){
   headline=x.name+'启动'+model+'客户试点';
-  detail=x.name+'开始向首批合作客户提供'+model+'试用或工程样品，测试内容包括实际场景适配、稳定性、交付成本和用户反馈。本型号及试点安排为模拟器生成的后续经营事件。';
-  impact={duration:38,demandPct:.006,growthDelta:.0005,capexPct:.025};
- }else if(roll<.82){
+  detail=x.name+'向首批合作客户提供'+model+'试用或工程样品，测试内容包括实际场景适配、稳定性、交付成本和用户反馈。试点尚不构成长期采购承诺。';
+  impact={duration:45,demandPct:.008,growthDelta:.0006,capexPct:.025};
+ }else if(roll<.70){
   headline=x.name+'的'+model+'完成阶段性认证';
-  detail=x.name+'公布'+model+'已完成一轮内部或第三方验证，相关团队正在整理测试记录、合规文件与量产或正式上线准备。本型号与认证进度为模拟时间线生成内容。';
-  impact={duration:55,demandPct:.014,growthDelta:.0012,capexPct:.018};
+  detail=x.name+'完成'+model+'的一轮内部或第三方验证，相关团队正在整理测试记录、合规文件与量产或正式上线准备。长期表现仍需继续观察。';
+  impact={duration:60,demandPct:.015,growthDelta:.001,capexPct:.018};
+ }else if(roll<.79){
+  headline=x.name+'开始交付'+model;
+  detail=x.name+'完成'+model+'的首批交付或正式上线准备，首批客户开始验收。后续收入将按实际交付、客户验收和合同条件逐步确认。';
+  impact={duration:75,demandPct:.022,growthDelta:.0018,recurringRevenueDelta:.003};
+ }else if(roll<.86){
+  headline=x.name+'获得'+model+'相关新增订单';
+  detail=x.name+'收到与'+model+'相关的新增采购或服务订单，订单将按约定批次执行。订单规模、交付周期和最终收入仍取决于合同条款及客户验收。';
+  impact={duration:65,demandPct:.018,growthDelta:.0015,recurringRevenueDelta:.002};
  }else if(roll<.92){
   headline=x.name+'调整'+model+'的上市或交付时间';
-  detail=x.name+'在产品验证和供应链复核后，决定调整'+model+'的上市或交付安排。公司正在重新确认关键部件、质量测试和客户验收节点。本事件属于模拟经营情景。';
-  sentiment='负面消息';impact={duration:48,demandPct:-.012,cogsRateDelta:.012,sgaPct:.025,growthDelta:-.0008};
+  detail=x.name+'在产品验证和供应链复核后，调整'+model+'的上市或交付安排，重新确认关键部件、质量测试和客户验收节点。';
+  sentiment='负面消息';impact={duration:50,demandPct:-.012,cogsRateDelta:.012,sgaPct:.025,growthDelta:-.0008};
+ }else if(roll<.97){
+  headline=x.name+'发现'+model+'部分批次质量问题';
+  detail=x.name+'在抽检中发现'+model+'部分批次需要进一步复核，相关批次暂缓交付，质量与研发团队正在检查设计、供应商和生产记录。目前尚未形成全面召回结论。';
+  sentiment='负面消息';tier='major';impact={duration:65,demandPct:-.018,cogsRateDelta:.018,sgaPct:.035,oneOffExpenseRate:.0006};
  }else{
-  headline=x.name+'暂停'+model+'的部分测试批次';
-  detail=x.name+'在阶段性测试中发现部分指标仍需复核，决定暂缓'+model+'的部分测试批次，并由质量与研发团队重新检查相关设计和验证记录。本事件属于模拟经营情景，不对应现实世界中的召回公告。';
-  sentiment='负面消息';tier='major';impact={duration:60,demandPct:-.018,cogsRateDelta:.018,sgaPct:.035,oneOffExpenseRate:.0006};
+  headline=x.name+'暂停'+model+'项目并重新评估投入';
+  detail=x.name+'在阶段性评估后暂停'+model+'项目的部分后续投入，管理层将重新审查客户需求、技术可行性和商业回报。已发生的研发或准备费用可能无法全部收回。';
+  sentiment='负面消息';tier='major';impact={duration:75,demandPct:-.022,sgaPct:.045,growthDelta:-.0012,oneOffExpenseRate:.001};
  }
- applyNewsMarketReaction(x,sentiment,.004,sentiment==='负面消息'?.022:.025,5,14,tier);
+ applyNewsMarketReaction(x,sentiment,.0035,sentiment==='负面消息'?.020:.022,5,13,tier);
  registerOperatingEvent(x,{label:headline,category:'product',duration:impact.duration,demandPct:impact.demandPct,cogsRateDelta:impact.cogsRateDelta,sgaPct:impact.sgaPct,growthDelta:impact.growthDelta,capexPct:impact.capexPct,recurringRevenueDelta:impact.recurringRevenueDelta,oneOffExpenseRate:impact.oneOffExpenseRate});
  pushStockNews(x,'产品与研发','product',headline,detail,sentiment);
  meta.lastProductEventDay=Number(day)||Number(s.day)||1;
