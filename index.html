@@ -6677,6 +6677,99 @@ const HISTORICAL_IPO_EVENTS=[
 ];
 HISTORICAL_IPO_EVENTS.sort((a,b)=>a.date.localeCompare(b.date));
 
+const HISTORICAL_COMPANY_MILESTONES=[
+ {date:'2015-03-09',ticker:'AAPL',title:'Apple 公布 Apple Watch 产品与上市安排',detail:'Apple 公布 Apple Watch 的产品设计、功能与零售上市安排。',tier:'sporadic',move:.010,operating:{label:'Apple Watch 产品上市',duration:70,demandPct:.012}},
+ {date:'2016-09-07',ticker:'AAPL',title:'Apple 发布 iPhone 7 与 iPhone 7 Plus',detail:'新一代 iPhone 引入双摄像头、抗水设计与新的音频方案。',tier:'sporadic',move:.009,operating:{label:'iPhone 7 产品周期',duration:80,demandPct:.012}},
+ {date:'2017-09-12',ticker:'AAPL',title:'Apple 发布 iPhone X，采用 OLED 全面屏设计',detail:'iPhone X 配备 Super Retina OLED 显示屏、Face ID 与 A11 Bionic 芯片。',tier:'major',move:.018,operating:{label:'iPhone X 高端产品周期',duration:110,demandPct:.018,growthDelta:.0006}},
+ {date:'2019-03-25',ticker:'AAPL',title:'Apple 发布新一轮服务业务产品',detail:'Apple 公布 Apple TV+、Apple Arcade、Apple News+ 与 Apple Card 等服务计划。',tier:'major',move:.014,operating:{label:'服务业务扩张',duration:150,recurringRevenueDelta:.012,growthDelta:.0005}},
+ {date:'2020-11-10',ticker:'AAPL',title:'Apple 发布首批搭载 M1 芯片的 Mac',detail:'Apple 公布基于自研 M1 芯片的 MacBook Air、MacBook Pro 与 Mac mini。',tier:'major',move:.016,operating:{label:'Apple Silicon 产品迁移',duration:180,demandPct:.012,capexPct:.010}},
+ {date:'2023-06-05',ticker:'AAPL',title:'Apple 公布 Vision Pro 空间计算设备',detail:'Apple 展示 Vision Pro 与 visionOS 平台，并公布后续上市计划。',tier:'major',move:.010,operating:{label:'空间计算研发与产品投入',duration:180,capexPct:.012}},
+ {date:'2015-07-29',ticker:'MSFT',title:'Windows 10 正式发布',detail:'Microsoft 开始向符合条件的设备提供 Windows 10。',tier:'sporadic',move:.008,operating:{label:'Windows 10 商业化周期',duration:90,demandPct:.008}},
+ {date:'2016-06-13',ticker:'MSFT',title:'Microsoft 宣布收购 LinkedIn',detail:'Microsoft 宣布以约 262 亿美元收购职业社交网络 LinkedIn。',tier:'major',move:.008,operating:{label:'LinkedIn 并购整合',duration:180,sgaPct:.006}},
+ {date:'2018-10-26',ticker:'MSFT',title:'Microsoft 完成收购 GitHub',detail:'Microsoft 完成对 GitHub 的收购，开发者平台纳入其企业软件与云生态。',tier:'major',move:.012,operating:{label:'GitHub 开发者生态整合',duration:180,recurringRevenueDelta:.006}},
+ {date:'2019-07-22',ticker:'MSFT',title:'Microsoft 与 OpenAI 宣布战略合作',detail:'Microsoft 宣布向 OpenAI 投资并扩展双方在 Azure 云计算方面的合作。',tier:'major',move:.014,operating:{label:'AI 云基础设施合作',duration:200,demandPct:.012,capexPct:.010}},
+ {date:'2023-01-23',ticker:'MSFT',title:'Microsoft 扩大与 OpenAI 的长期合作',detail:'Microsoft 宣布扩大多年合作，将相关模型与服务整合至 Azure 及产品体系。',tier:'major',move:.018,operating:{label:'生成式 AI 产品与云业务扩张',duration:200,demandPct:.018,capexPct:.015}},
+ {date:'2016-05-06',ticker:'NVDA',title:'NVIDIA 发布 Pascal 架构 GeForce GTX 1080',detail:'NVIDIA 发布基于 Pascal 架构的新一代 GeForce 显卡产品。',tier:'sporadic',move:.012,operating:{label:'Pascal GPU 产品周期',duration:90,demandPct:.012}},
+ {date:'2018-08-20',ticker:'NVDA',title:'NVIDIA 发布 Turing 架构与 RTX 实时光线追踪平台',detail:'NVIDIA 公布 Turing GPU 架构及 GeForce RTX 系列产品。',tier:'major',move:.016,operating:{label:'RTX 产品研发与商业化',duration:120,demandPct:.014}},
+ {date:'2020-09-01',ticker:'NVDA',title:'NVIDIA 发布 Ampere 架构 GeForce RTX 30 系列',detail:'NVIDIA 公布新一代 Ampere 架构 GPU 与 RTX 30 系列产品。',tier:'major',move:.020,operating:{label:'Ampere GPU 产品周期',duration:150,demandPct:.018}},
+ {date:'2022-03-22',ticker:'NVDA',title:'NVIDIA 公布 Hopper 架构与 H100 加速器',detail:'NVIDIA 在 GTC 活动中公布 Hopper 架构及面向数据中心的 H100 GPU。',tier:'major',move:.018,operating:{label:'数据中心加速器产品周期',duration:180,demandPct:.018,capexPct:.010}},
+ {date:'2024-03-18',ticker:'NVDA',title:'NVIDIA 发布 Blackwell GPU 平台',detail:'NVIDIA 公布 Blackwell 架构与新一代数据中心计算平台。',tier:'major',move:.022,operating:{label:'Blackwell 平台量产与交付',duration:180,demandPct:.020,capexPct:.012}},
+ {date:'2015-07-15',ticker:'AMZN',title:'Amazon 举办首届 Prime Day',detail:'Amazon 在多个国家推出 Prime Day 会员促销活动。',tier:'sporadic',move:.006,operating:{label:'Prime Day 会员促销活动',duration:35,demandPct:.008,sgaPct:.004}},
+ {date:'2017-06-16',ticker:'AMZN',title:'Amazon 宣布收购 Whole Foods Market',detail:'Amazon 宣布以约 137 亿美元企业价值收购 Whole Foods Market。',tier:'major',move:.012,operating:{label:'Whole Foods 并购整合',duration:180,capexPct:.012,sgaPct:.006}},
+ {date:'2015-08-10',ticker:'GOOGL',title:'Google 宣布设立 Alphabet 控股架构',detail:'Google 宣布以 Alphabet 作为新的控股公司架构。',tier:'major',move:.010,operating:{label:'Alphabet 组织架构调整',duration:100,sgaPct:-.003}},
+ {date:'2023-02-06',ticker:'GOOGL',title:'Google 公布 Bard 对话式 AI 服务',detail:'Google 公布 Bard 对话式 AI 服务，并介绍其与搜索产品的后续整合方向。',tier:'major',move:-.010,operating:{label:'生成式 AI 搜索研发投入',duration:140,sgaPct:.004,capexPct:.006}},
+ {date:'2015-09-29',ticker:'TSLA',title:'Tesla 开始交付 Model X',detail:'Tesla 举行 Model X 首批客户交付活动。',tier:'major',move:.012,operating:{label:'Model X 产能爬坡',duration:120,demandPct:.012,cogsRateDelta:.010}},
+ {date:'2017-07-28',ticker:'TSLA',title:'Tesla 举行首批 Model 3 交付活动',detail:'Tesla 向首批客户交付 Model 3，车辆进入规模化生产爬坡阶段。',tier:'major',move:.018,operating:{label:'Model 3 量产爬坡',duration:180,demandPct:.025,cogsRateDelta:.018,capexPct:.018}},
+ {date:'2019-03-14',ticker:'TSLA',title:'Tesla 发布 Model Y',detail:'Tesla 公布 Model Y 紧凑型 SUV，并介绍产能与产品计划。',tier:'major',move:.014,operating:{label:'Model Y 产品开发与量产准备',duration:160,capexPct:.015}},
+ {date:'2019-12-30',ticker:'TSLA',title:'上海超级工厂开始向客户交付中国制造车辆',detail:'Tesla 在上海举行首批中国制造 Model 3 车辆交付活动。',tier:'major',move:.018,operating:{label:'上海工厂产能爬坡',duration:180,demandPct:.018,cogsRateDelta:-.008}},
+ {date:'2021-10-25',ticker:'TSLA',title:'Tesla 与 Hertz 公布大规模车辆采购安排',detail:'Tesla 与 Hertz 公布涉及约 10 万辆电动车的采购安排。',tier:'major',move:.016,operating:{label:'大型车队采购订单',duration:120,demandPct:.018}},
+ {date:'2018-03-19',ticker:'META',title:'Facebook 面临 Cambridge Analytica 数据使用争议',detail:'媒体披露用户数据被第三方用于政治广告定向，Facebook 随后启动内部审查并回应监管机构。',tier:'major',move:-.045,operating:{label:'数据隐私与合规整改',duration:180,sgaPct:.025,retentionDelta:-.012}},
+ {date:'2021-10-28',ticker:'META',title:'Facebook 宣布更名为 Meta',detail:'公司公布新的企业名称与元宇宙长期产品战略。',tier:'major',move:-.012,operating:{label:'元宇宙研发与资本投入',duration:180,capexPct:.020}},
+ {date:'2022-11-09',ticker:'META',title:'Meta 宣布大规模组织与人员调整',detail:'Meta 公布公司范围的岗位削减与成本控制计划。',tier:'major',move:.012,operating:{label:'公司成本与人员结构调整',duration:150,payrollPct:-.025,sgaPct:-.012}},
+ {date:'2023-07-05',ticker:'META',title:'Meta 推出 Threads 社交应用',detail:'Meta 面向多个市场推出 Threads，并与 Instagram 账号体系进行连接。',tier:'major',move:.012,operating:{label:'Threads 产品扩张',duration:120,demandPct:.006,capexPct:.006}},
+ {date:'2016-01-06',ticker:'NFLX',title:'Netflix 宣布将服务扩展至全球更多国家和地区',detail:'Netflix 公布大规模国际扩张计划，服务覆盖范围显著扩大。',tier:'major',move:.018,operating:{label:'国际市场扩张',duration:180,demandPct:.018,sgaPct:.012}},
+ {date:'2022-04-19',ticker:'NFLX',title:'Netflix 公布季度订户数量下降',detail:'Netflix 披露付费订户出现净减少，并讨论竞争与共享账号等因素。',tier:'major',move:-.045,operating:{label:'订阅增长与内容预算重估',duration:150,demandPct:-.022,capexPct:-.010}},
+ {date:'2023-01-19',ticker:'NFLX',title:'Netflix 公布付费共享的后续推广计划',detail:'Netflix 介绍付费共享措施及广告业务的推进安排。',tier:'sporadic',move:.010,operating:{label:'付费共享与广告层商业化',duration:120,recurringRevenueDelta:.010}},
+ {date:'2019-03-20',ticker:'DIS',title:'Disney 完成对 21st Century Fox 主要资产的收购',detail:'Disney 完成对 21st Century Fox 主要娱乐资产的收购。',tier:'major',move:.010,operating:{label:'Fox 资产整合',duration:200,sgaPct:.012}},
+ {date:'2019-11-12',ticker:'DIS',title:'Disney+ 流媒体服务在美国等市场上线',detail:'Disney+ 开始面向首批市场提供订阅服务。',tier:'major',move:.020,operating:{label:'Disney+ 订阅业务扩张',duration:180,demandPct:.018,capexPct:.012}},
+ {date:'2020-03-15',ticker:'DIS',title:'Disney 因公共卫生限制暂停多个主题乐园运营',detail:'Disney 宣布因公共卫生形势与政府措施暂停部分主题乐园运营，并调整邮轮和度假业务安排。',tier:'major',move:-.055,operating:{label:'主题乐园停运与恢复安排',duration:180,demandPct:-.060,oneOffExpenseRate:.006}},
+ {date:'2019-03-13',ticker:'BA',title:'监管机构暂停 737 MAX 商业运营',detail:'FAA 宣布暂停 737 MAX 在美国的商业运营，相关机队在多个市场停飞。',tier:'historical',move:-.065,operating:{label:'737 MAX 停飞与交付暂停',duration:220,demandPct:-.045,oneOffExpenseRate:.012,sgaPct:.025}},
+ {date:'2020-01-21',ticker:'BA',title:'Boeing 宣布暂停 737 MAX 生产',detail:'Boeing 确认暂停 737 MAX 生产，继续处理监管认证、库存与客户交付安排。',tier:'major',move:-.035,operating:{label:'737 MAX 停产与供应链调整',duration:180,demandPct:-.035,cogsRateDelta:.015}},
+ {date:'2024-01-08',ticker:'BA',title:'Boeing 737-9 机队进入临时检查与停飞程序',detail:'FAA 要求相关 737-9 飞机接受检查，航空公司和制造商开展机队检查与质量审查。',tier:'major',move:-.040,operating:{label:'制造质量复核与交付检查',duration:180,demandPct:-.028,sgaPct:.018,oneOffExpenseRate:.004}},
+ {date:'2020-11-09',ticker:'PFE',title:'Pfizer 与 BioNTech 公布新冠疫苗临床试验中期结果',detail:'Pfizer 与 BioNTech 公布其新冠疫苗 III 期研究的首次疗效分析结果。',tier:'major',move:.025,operating:{label:'疫苗研发与全球供应合同',duration:180,demandPct:.025,capexPct:.018}},
+ {date:'2021-08-23',ticker:'PFE',title:'FDA 完全批准 Pfizer-BioNTech 新冠疫苗',detail:'美国 FDA 完全批准 Comirnaty 用于符合条件人群的预防接种。',tier:'sporadic',move:.012,operating:{label:'疫苗商业化与供应安排',duration:120,demandPct:.012}},
+ {date:'2022-05-13',ticker:'LLY',title:'FDA 批准 Mounjaro 用于 2 型糖尿病治疗',detail:'美国 FDA 批准 tirzepatide（Mounjaro）用于改善成人 2 型糖尿病患者的血糖控制。',tier:'major',move:.018,operating:{label:'Mounjaro 商业化扩张',duration:180,demandPct:.020,capexPct:.012}},
+ {date:'2023-11-08',ticker:'LLY',title:'FDA 批准 Zepbound 用于长期体重管理',detail:'美国 FDA 批准 tirzepatide（Zepbound）用于符合条件成人的长期体重管理。',tier:'major',move:.022,operating:{label:'Zepbound 产品上市与产能扩张',duration:200,demandPct:.025,capexPct:.018}},
+ {date:'2017-03-02',ticker:'AMD',title:'AMD 发布 Ryzen 桌面处理器产品',detail:'AMD 发布基于 Zen 架构的 Ryzen 桌面处理器，重新进入高性能桌面 CPU 竞争。',tier:'major',move:.020,operating:{label:'Ryzen 产品与市场份额扩张',duration:150,demandPct:.020}},
+ {date:'2022-02-14',ticker:'AMD',title:'AMD 完成对 Xilinx 的收购',detail:'AMD 完成对 Xilinx 的全股票交易收购，扩大数据中心、通信与自适应计算产品组合。',tier:'major',move:.014,operating:{label:'Xilinx 并购整合',duration:180,sgaPct:.006}},
+ {date:'2019-07-09',ticker:'IBM',title:'IBM 完成收购 Red Hat',detail:'IBM 完成对 Red Hat 的收购，将混合云与企业开源软件纳入产品组合。',tier:'major',move:.010,operating:{label:'Red Hat 与混合云业务整合',duration:180,recurringRevenueDelta:.008,sgaPct:.008}},
+ {date:'2021-07-21',ticker:'CRM',title:'Salesforce 完成收购 Slack',detail:'Salesforce 完成对 Slack 的收购，将协作平台纳入企业客户关系管理与工作流产品组合。',tier:'major',move:.010,operating:{label:'Slack 并购整合',duration:180,recurringRevenueDelta:.008,sgaPct:.008}},
+ {date:'2018-06-14',ticker:'T',title:'AT&T 完成收购 Time Warner',detail:'AT&T 完成对 Time Warner 的收购，媒体资产并入其通信与内容业务组合。',tier:'major',move:.006,operating:{label:'媒体资产整合与债务管理',duration:180,sgaPct:.012}},
+ {date:'2020-04-01',ticker:'TMUS',title:'T-Mobile 完成与 Sprint 的合并',detail:'T-Mobile 完成与 Sprint 的合并，整合后的运营商网络与客户体系开始统一运营。',tier:'major',move:.014,operating:{label:'Sprint 网络与客户整合',duration:200,sgaPct:.010}},
+ {date:'2021-05-19',ticker:'F',title:'Ford 公布 F-150 Lightning 纯电动皮卡',detail:'Ford 发布 F-150 Lightning，并开放预订，电动皮卡进入产品开发与市场导入阶段。',tier:'major',move:.014,operating:{label:'F-150 Lightning 量产准备',duration:180,capexPct:.018}},
+ {date:'2023-05-01',ticker:'JPM',title:'JPMorgan Chase 完成收购 First Republic Bank 的主要资产',detail:'JPMorgan Chase 在监管机构安排下承接 First Republic Bank 的主要存款与资产。',tier:'major',move:.009,operating:{label:'First Republic 资产整合',duration:160,sgaPct:.010}},
+ {date:'2023-01-04',ticker:'GE',title:'GE HealthCare 完成分拆并开始独立上市交易',detail:'GE HealthCare 从 General Electric 分拆，开始作为独立上市公司交易。',tier:'major',move:-.006,operating:{label:'业务组合拆分与资产重组',duration:120,sgaPct:.006}},
+ {date:'2024-04-02',ticker:'GE',title:'GE Vernova 分拆完成，GE Aerospace 成为独立核心业务',detail:'GE 完成 GE Vernova 分拆，原公司以 GE Aerospace 为核心继续上市交易。',tier:'major',move:.008,operating:{label:'业务组合拆分后运营调整',duration:120,sgaPct:-.004}},
+ {date:'2024-05-03',ticker:'XOM',title:'ExxonMobil 完成收购 Pioneer Natural Resources',detail:'ExxonMobil 完成对 Pioneer Natural Resources 的全股票收购，扩大 Permian 盆地资产组合。',tier:'major',move:.014,operating:{label:'Pioneer 资产整合与产量规划',duration:200,capexPct:.012,demandPct:.008}},
+ {date:'2021-01-15',ticker:'COP',title:'ConocoPhillips 完成收购 Concho Resources',detail:'ConocoPhillips 完成对 Concho Resources 的全股票交易收购，扩大美国页岩油气资产组合。',tier:'major',move:.012,operating:{label:'Concho 资产与运营整合',duration:160,capexPct:.008,demandPct:.008}},
+ {date:'2020-12-08',ticker:'AVGO',title:'Broadcom 完成收购 VMware',detail:'Broadcom 完成对 VMware 的收购，企业基础设施软件业务纳入集团。',tier:'major',move:.010,operating:{label:'VMware 并购与软件业务整合',duration:200,recurringRevenueDelta:.010,sgaPct:.010}},
+ {date:'2022-01-03',ticker:'SPGI',title:'S&P Global 完成收购 IHS Markit',detail:'S&P Global 完成对 IHS Markit 的收购，整合评级、指数、市场数据与行业信息业务。',tier:'major',move:.010,operating:{label:'IHS Markit 数据业务整合',duration:180,recurringRevenueDelta:.010,sgaPct:.008}},
+ {date:'2020-03-16',ticker:'WMT',title:'Walmart 调整疫情期间门店与供应链运营安排',detail:'Walmart 调整门店运营时间、库存补充和员工安全措施，以应对公共卫生时期的需求结构变化。',tier:'major',move:.012,operating:{label:'疫情期间供应链与门店运营调整',duration:150,demandPct:.018,cogsRateDelta:.012}},
+ {date:'2020-03-16',ticker:'COST',title:'Costco 应对公共卫生时期的集中采购需求',detail:'Costco 调整门店限购、补货和会员服务安排，以应对短期集中采购。',tier:'sporadic',move:.008,operating:{label:'门店补货与会员服务调整',duration:90,demandPct:.012,cogsRateDelta:.008}},
+ {date:'2020-03-13',ticker:'UPS',title:'UPS 调整全球配送网络应对跨境物流变化',detail:'UPS 调整航线、包裹分拣和运力配置，以应对跨境运输与电商需求变化。',tier:'sporadic',move:.006,operating:{label:'全球物流网络调整',duration:120,demandPct:.010,capexPct:.006}},
+ {date:'2020-03-13',ticker:'FDX',title:'FedEx 调整国际货运网络与运力安排',detail:'FedEx 根据国际航线和货运需求变化调整运力与网络安排。',tier:'sporadic',move:.006,operating:{label:'国际货运网络调整',duration:120,demandPct:.008,capexPct:.006}},
+ {date:'2021-12-20',ticker:'ABT',title:'Abbott 扩大 COVID-19 快速检测产品供应',detail:'Abbott 更新快速检测产品的生产与供应安排，以响应公共卫生检测需求。',tier:'sporadic',move:.008,operating:{label:'快速检测产品供应扩张',duration:120,demandPct:.012}},
+ {date:'2021-12-20',ticker:'ISRG',title:'Intuitive Surgical 推进 da Vinci 5 手术机器人研发',detail:'公司推进下一代手术机器人系统的开发与临床准备工作。',tier:'sporadic',move:.008,operating:{label:'下一代手术机器人研发',duration:180,capexPct:.010}},
+ {date:'2022-06-13',ticker:'CAT',title:'Caterpillar 发布新一代工程设备与数字服务方案',detail:'Caterpillar 更新工程设备产品组合及设备联网服务安排。',tier:'sporadic',move:.006,operating:{label:'工程设备产品更新',duration:90,demandPct:.006}},
+ {date:'2020-04-07',ticker:'GE',title:'GE 调整航空业务产能与成本结构',detail:'GE 根据航空业需求下降调整生产排期、成本和现金管理。',tier:'major',move:-.018,operating:{label:'航空业务产能调整',duration:150,demandPct:-.025,payrollPct:-.012,sgaPct:-.010}},
+ {date:'2020-03-20',ticker:'NKE',title:'Nike 调整全球门店与直营渠道运营',detail:'Nike 在多个市场临时关闭门店并加速数字渠道与线上履约安排。',tier:'major',move:-.012,operating:{label:'直营渠道与数字零售转型',duration:150,demandPct:-.012,capexPct:.006}},
+ {date:'2020-03-16',ticker:'SBUX',title:'Starbucks 暂停部分堂食并调整门店服务方式',detail:'Starbucks 根据公共卫生规定调整门店服务、外带和移动点单安排。',tier:'major',move:-.018,operating:{label:'门店服务模式调整',duration:120,demandPct:-.025,sgaPct:.010}},
+ {date:'2018-05-08',ticker:'QCOM',title:'Qualcomm 宣布终止 Broadcom 收购交易',detail:'美国政府以国家安全审查为由阻止 Broadcom 对 Qualcomm 的收购尝试。',tier:'major',move:.010,operating:{label:'独立经营与研发路线调整',duration:90,capexPct:.006}},
+ {date:'2020-11-16',ticker:'V',title:'Visa 宣布终止收购 Plaid 的交易',detail:'Visa 与 Plaid 终止原拟议收购交易，Visa 继续推进支付网络与开放银行产品布局。',tier:'sporadic',move:-.006,operating:{label:'开放银行业务独立推进',duration:90,sgaPct:.004}},
+ {date:'2023-01-31',ticker:'MA',title:'Mastercard 扩大开放银行与实时支付服务',detail:'Mastercard 推进开放银行数据服务及跨境支付能力建设。',tier:'sporadic',move:.006,operating:{label:'开放银行与实时支付扩张',duration:120,recurringRevenueDelta:.006}},
+ {date:'2022-09-12',ticker:'ORCL',title:'Oracle 完成收购 Cerner',detail:'Oracle 完成对医疗信息技术公司 Cerner 的收购，扩大医疗云与数据业务。',tier:'major',move:.010,operating:{label:'Cerner 医疗云整合',duration:180,recurringRevenueDelta:.008,sgaPct:.010}},
+ {date:'2017-09-05',ticker:'ADBE',title:'Adobe 推进 Creative Cloud 与订阅产品体系升级',detail:'Adobe 更新 Creative Cloud 产品与订阅工具组合，继续扩大云端创意软件业务。',tier:'sporadic',move:.008,operating:{label:'Creative Cloud 订阅产品扩张',duration:120,recurringRevenueDelta:.010}},
+ {date:'2017-09-19',ticker:'INTC',title:'Intel 公布数据中心与自动驾驶业务战略调整',detail:'Intel 更新数据中心、边缘计算和自动驾驶业务布局。',tier:'sporadic',move:.006,operating:{label:'数据中心与自动驾驶研发投入',duration:120,capexPct:.008}},
+ {date:'2022-12-08',ticker:'GE',title:'GE 调整航空与能源业务组织结构',detail:'GE 为后续业务分拆与独立运营继续调整组织、资产和管理结构。',tier:'sporadic',move:.006,operating:{label:'业务分拆前运营准备',duration:120,sgaPct:-.004}}
+];
+HISTORICAL_COMPANY_MILESTONES.sort((a,b)=>a.date.localeCompare(b.date));
+function applyHistoricalCompanyMilestone(event){
+ const state=historicalThemeState();
+ if(!Array.isArray(state.seenCompanyMilestones))state.seenCompanyMilestones=[];
+ const key=event.date+'|'+event.ticker+'|'+event.title;
+ if(state.seenCompanyMilestones.includes(key))return false;
+ const x=s.stocks.find(v=>v.ticker===event.ticker);
+ if(!x)return false;
+ state.seenCompanyMilestones.push(key);
+ if(state.seenCompanyMilestones.length>600)state.seenCompanyMilestones=state.seenCompanyMilestones.slice(-600);
+ if(event.operating)registerOperatingEvent(x,Object.assign({label:event.title,category:'historical',duration:60},event.operating));
+ if(Number.isFinite(Number(event.move))&&Number(event.move)!==0)queueEventPricePath(x,'eventPriceShocks',Number(event.move),event.tier||'sporadic');
+ pushStockNews(x,'公司历史事件','historical-company',event.title,event.detail,'中性消息');
+ return true;
+}
+
+
+
 HISTORICAL_MILESTONES.sort((a,b)=>a.date.localeCompare(b.date));
 const HISTORICAL_MONTH_RECORDS=Object.keys(HISTORICAL_MONTHLY_NOTES).sort().flatMap(year=>{
  return HISTORICAL_MONTHLY_NOTES[year].map((item,index)=>{
