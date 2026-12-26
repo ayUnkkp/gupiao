@@ -4649,7 +4649,7 @@ function ensureSectorAttentionSystem(){
  Object.keys(sectorNewsScenarios).forEach((sector,index)=>{
   let state=s.sectorAttention[sector];
   if(!state||typeof state!=='object')state={};
-  state.heat=financeClamp(Number(state.heat)||8+(index%4)*1.5,0,100);
+  state.heat=Number.isFinite(Number(state.heat))?financeClamp(Number(state.heat),0,100):8+(index%4)*1.5;
   state.momentum=financeClamp(Number(state.momentum)||0,-20,30);
   if(!Array.isArray(state.followUps))state.followUps=[];
   if(!Array.isArray(state.recentHeadlines))state.recentHeadlines=[];
@@ -4761,12 +4761,16 @@ function sectorCompanyImpact(x,sector,event,effectKey,bias){
   collection:profile.collection||0,duration:effectKey==='capacity_disruption'?24:18};
  return out;
 }
+function sectorEventTone(event,effectKey){
+ const explicit=event&&event.length>4?Number(event[4]):NaN;
+ if(Number.isFinite(explicit))return Math.sign(explicit);
+ const profile=genericSectorImpactProfiles[effectKey];
+ if(profile&&profile.price<-.003)return -1;
+ if(profile&&profile.price>.003)return 1;
+ return 0;
+}
 function sectorNewsSentiment(event,effectKey){
- let tone=event&&event.length>4?Number(event[4]):NaN;
- if(!Number.isFinite(tone)){
-  const p=genericSectorImpactProfiles[effectKey];
-  tone=p&&p.price<-.003?-1:p&&p.price>.003?1:(Math.random()<.5?-1:1);
- }
+ const tone=sectorEventTone(event,effectKey);
  return tone>0?'正向消息':tone<0?'负面消息':'中性消息';
 }
 function applySectorCompanyImpact(sector,event,effectKey,bias){
@@ -4813,7 +4817,7 @@ function publishSectorNewsEvent(sector,event,options){
  ensureSectorAttentionSystem();
  const opts=options||{},state=s.sectorAttention[sector],day=Number(s.day)||1;
  const effectKey=inferSectorEffectKey(event);
- const bias=event.length>4&&Number.isFinite(Number(event[4]))?Number(event[4]):(Math.random()<.38?1:Math.random()<.62?-1:0);
+ const bias=sectorEventTone(event,effectKey);
  const sentiment=sectorNewsSentiment(event,effectKey);
  applySectorCompanyImpact(sector,event,effectKey,bias);
  const oldPhase=state.phase||'平静';
