@@ -306,7 +306,7 @@ function macroPositionAction(id,side){
 
 ## 8. 合并前必须通过的测试
 
-核心自测位于 `MacroMarketCore.createAdapter(...).selfTest()`。当前 19 项检查覆盖：
+核心自测位于 `MacroMarketCore.createAdapter(...).selfTest()`。当前 21 项检查覆盖：
 - 主站连续交易 session 状态兼容；
 - 宽基跟踪主站指数；
 - 行业 ETF 跟踪个股篮子；
@@ -319,6 +319,6 @@ function macroPositionAction(id,side){
 - tick/close 幂等；
 - 隔夜 gap 与盘中波动分开；
 - 熔断期间不更新行情；
-- 证券池同步只在 universe 变化时扫描一次。
+- 证券池同步只在 universe 变化时扫描一次；新 IPO / 新行业会自动生成对应 ETF，行业代码使用固定映射或哈希后缀以避免 ticker 冲突。
 
 **仍需在接线后的主站完整页面上做浏览器回归测试：** 买卖/做空/回补、账户净值、可用现金、短仓保证金、杠杆债务、强平、休市/盘前/盘后、周末、历史事件和存档恢复。单测通过不等于已证明真实主站集成零 bug。
