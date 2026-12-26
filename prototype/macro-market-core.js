@@ -1,0 +1,367 @@
+/* Macro Market Core — integration-first prototype.
+ * Reads the host simulator's canonical state (s.economy, s.index, s.stocks,
+ * s.sectorCapitalRotation) and never applies a second equity-market shock.
+ * UMD: browser global MacroMarketCore, CommonJS module.exports for tests.
+ */
+(function(root,factory){
+  const api=factory();
+  if(typeof module==='object'&&module.exports)module.exports=api;
+  if(root)root.MacroMarketCore=api;
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+  'use strict';
+  const VERSION=1;
+  const DEFAULT_ECONOMY={policyRate:4.25,targetInflation:2,inflation:2.4,gdpGrowth:2.1,unemployment:5.2,creditSpread:.9,bankStress:7,marketConfidence:65,supplyChainPressure:12,energyPriceIndex:100,publicDebtRatio:98,cycle:'moderate'};
+  const BASE_ASSETS=[
+    {id:'MM_INDEX',ticker:'MKT',name:'全市场宽基 ETF',kind:'宽基指数',class:'equity-index',seed:100,tradable:true,spreadBps:7},
+    {id:'MM_VIX',ticker:'VIX',name:'市场波动率指数',kind:'波动率指标',class:'volatility-index',seed:19,tradable:false,spreadBps:0},
+    {id:'MM_VOL_ETP',ticker:'VOL',name:'波动率 ETP（模拟）',kind:'波动率工具',class:'volatility-etp',seed:100,tradable:true,spreadBps:38},
+    {id:'MM_TBILL',ticker:'TBIL',name:'短期国债 ETF',kind:'国债 ETF',class:'bond',maturity:'3M',duration:.24,convexity:.1,seed:100,tradable:true,spreadBps:4},
+    {id:'MM_UST10',ticker:'UST10',name:'10 年期国债 ETF',kind:'国债 ETF',class:'bond',maturity:'10Y',duration:8.2,convexity:75,seed:100,tradable:true,spreadBps:6},
+    {id:'MM_UST20',ticker:'UST20',name:'长期国债 ETF',kind:'国债 ETF',class:'bond',maturity:'20Y',duration:14.1,convexity:225,seed:100,tradable:true,spreadBps:8}
+  ];
+  const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(Number(n))?Number(n):0));
+  const num=(v,d=0)=>Number.isFinite(Number(v))?Number(v):d;
+  const safeMap=v=>v&&typeof v==='object'?v:{};
+  const sectorToken=sector=>'S'+Array.from(String(sector||'未分类')).map(ch=>ch.codePointAt(0).toString(16)).join('_');
+  const log=(v)=>Math.log(Math.max(1e-9,Number(v)||1));
+  const expReturn=(sum)=>Math.exp(clamp(sum,-4.6,4.0));
+  function createAdapter(options){
+    const opt=options||{},state=opt.state||{};
+    const feeFn=typeof opt.fee==='function'?opt.fee:(gross=>Math.max(.01,Math.abs(gross)*.0005));
+    const clockFn=typeof opt.clock==='function'?opt.clock:(()=>({label:String(state.simDate||state.day||''),date:String(state.simDate||'')}));
+    const sessionFn=typeof opt.marketSession==='function'?opt.marketSession:(()=>({phase:state.sessionPhase||'regular',trading:(state.sessionPhase||'regular')==='regular',continuous:(state.sessionPhase||'regular')==='regular'}));
+    const clampFn=typeof opt.clamp==='function'?opt.clamp:clamp;
+    function econ(){
+      if(!state.economy||typeof state.economy!=='object')state.economy=Object.assign({},DEFAULT_ECONOMY);
+      return state.economy;
+    }
+    function macro(){
+      if(!state.macroMarket||typeof state.macroMarket!=='object'||Number(state.macroMarket.version)!==VERSION){
+        const old=state.macroMarket&&typeof state.macroMarket==='object'?state.macroMarket:{};
+        state.macroMarket=Object.assign({version:VERSION,instruments:{},stockMarks:{},marketReturns:[],lastTickKey:null,lastIndexMark:null,lastVix:19,lastYields:null,lastCloseDay:0,turnover:0,realizedVol:19},old,{version:VERSION});
+      }
+      const m=state.macroMarket;
+      m.instruments=safeMap(m.instruments);m.stockMarks=safeMap(m.stockMarks);
+      if(!Array.isArray(m.marketReturns))m.marketReturns=[];
+      return m;
+    }
+    function sectorNames(){
+      const names=new Set();
+      (Array.isArray(state.stocks)?state.stocks:[]).forEach(x=>{if(x&&x.sector)names.add(String(x.sector));});
+      return Array.from(names).sort((a,b)=>a.localeCompare(b,'zh-CN'));
+    }
+    function createInstrument(meta){
+      const m=macro(),old=m.instruments[meta.id];
+      if(old&&typeof old==='object'){
+        Object.assign(old,meta);
+        if(!(num(old.price)>0))old.price=meta.seed;
+        if(!Array.isArray(old.history))old.history=[old.price];
+        if(!Number.isFinite(Number(old.prevClose)))old.prevClose=old.price;
+        return old;
+      }
+      const price=meta.seed;
+      const item=Object.assign({},meta,{price,prev:price,prevClose:price,change:0,history:[price],lastReturn:0,createdAtDay:num(state.day,1)});
+      m.instruments[meta.id]=item;
+      return item;
+    }
+    function ensure(){
+      econ();
+      const m=macro();
+      BASE_ASSETS.forEach(createInstrument);
+      sectorNames().forEach(sector=>{
+        const id='MM_SECTOR_'+sectorToken(sector);
+        createInstrument({id,ticker:'SEC-'+sectorToken(sector).slice(1,8).toUpperCase(),name:sector+' 行业 ETF',kind:'行业指数',class:'sector-etf',sector,seed:100,tradable:true,spreadBps:12});
+      });
+      const currentIndex=Math.max(.01,num(state.index,1000));
+      if(!Number.isFinite(Number(m.lastIndexMark))||Number(m.lastIndexMark)<=0)m.lastIndexMark=currentIndex;
+      (Array.isArray(state.stocks)?state.stocks:[]).forEach(x=>{
+        if(!x||x.id===undefined)return;
+        const id=String(x.id),price=Math.max(.01,num(x.price,.01));
+        if(!Number.isFinite(Number(m.stockMarks[id])))m.stockMarks[id]=price;
+      });
+      if(!Number.isFinite(Number(m.lastVix))||m.lastVix<=0)m.lastVix=19;
+      if(!m.lastYields)m.lastYields=yieldCurve();
+      return m;
+    }
+    function yieldCurve(){
+      const e=econ(),policy=clamp(num(e.policyRate,4.25),0,20);
+      const inflationGap=clamp(num(e.inflation,2.4)-num(e.targetInflation,2),-4,10);
+      const growthGap=clamp(num(e.gdpGrowth,2.1)-2,-10,10);
+      const confidenceGap=clamp((55-num(e.marketConfidence,65))/55,0,1.5);
+      const fiscalPremium=clamp((num(e.publicDebtRatio,98)-80)*.004,0,.65);
+      const term=(base,inf,growth)=>Math.max(.01,policy+base+inflationGap*inf+growthGap*growth+fiscalPremium);
+      return [
+        {key:'3M',label:'3个月',yield:Math.max(.01,policy-.12+inflationGap*.035)},
+        {key:'1Y',label:'1年',yield:term(.04,.07,.015)},
+        {key:'2Y',label:'2年',yield:term(.14,.11,.025)},
+        {key:'5Y',label:'5年',yield:term(.34,.17,.045)},
+        {key:'10Y',label:'10年',yield:term(.53,.22,.065)+confidenceGap*.04}
+      ];
+    }
+    function curveValue(curve,key){const x=curve.find(v=>v.key===key);return x?num(x.yield):num(econ().policyRate);}
+    function sectorWeights(stocks,sector,marks){
+      const members=stocks.filter(x=>x&&String(x.sector||'')===sector&&num(x.price)>0);
+      if(!members.length)return [];
+      const rows=members.map(x=>{
+        const prev=Math.max(.01,num(marks[String(x.id)],num(x.price,.01)));
+        const shares=Math.max(1,num(x.sharesOutstanding,num(x.freeFloatShares,1)));
+        return {x,prev,weight:Math.max(1,prev*shares)};
+      });
+      const total=rows.reduce((a,b)=>a+b.weight,0);
+      return rows.map(r=>({x:r.x,prev:r.prev,weight:r.weight/Math.max(1,total)}));
+    }
+    function marketStress(){
+      const e=econ(),crisis=state.globalCrisis&&state.globalCrisis.active;
+      const crisisStress=crisis?num(crisis.severity)*9:0;
+      return clamp(Math.max(0,45-num(e.marketConfidence,65))*.30+
+        Math.max(0,num(e.creditSpread,.9)-.8)*2.0+
+        num(e.bankStress,7)*.10+
+        Math.max(0,num(e.supplyChainPressure,12)-12)*.07+crisisStress,0,55);
+    }
+    function quote(id){
+      ensure();const a=macro().instruments[id];if(!a)return null;
+      const e=econ(),stress=1+Math.max(0,35-num(e.marketConfidence,65))*.012+num(e.bankStress,7)*.002;
+      const bps=num(a.spreadBps,10)*stress,half=num(a.price)*bps/20000;
+      return {id:a.id,ticker:a.ticker,name:a.name,price:num(a.price),bid:Math.max(.0001,num(a.price)-half),ask:num(a.price)+half,spreadBps:bps,tradable:!!a.tradable,kind:a.kind};
+    }
+    function updateVix(indexReturn){
+      const m=macro(),e=econ();
+      if(Number.isFinite(indexReturn)&&Math.abs(indexReturn)>1e-12){
+        m.marketReturns.push(log(1+indexReturn));
+        const max=273*20;if(m.marketReturns.length>max)m.marketReturns.splice(0,m.marketReturns.length-max);
+      }else if(Number.isFinite(indexReturn))m.marketReturns.push(0);
+      const n=m.marketReturns.length;
+      let realized=19;
+      if(n>12){
+        const sample=m.marketReturns.slice(-Math.min(n,273*5));
+        const mean=sample.reduce((a,b)=>a+b,0)/sample.length;
+        const variance=sample.reduce((a,b)=>a+(b-mean)*(b-mean),0)/Math.max(1,sample.length-1);
+        realized=clamp(Math.sqrt(variance)*Math.sqrt(252*273)*100,5,140);
+      }
+      m.realizedVol=realized;
+      const target=clamp(10+realized*.62+marketStress(),8,90);
+      const vix=clamp(num(m.lastVix,19)*.92+target*.08,8,90);
+      const item=m.instruments.MM_VIX;
+      item.prev=item.price;item.price=vix;item.change=(item.price/Math.max(.01,item.prev)-1)*100;item.lastReturn=item.price/Math.max(.01,item.prev)-1;
+      m.lastVix=vix;
+      return vix;
+    }
+    function updateBondAssets(curve){
+      const m=macro();
+      const mapping={MM_TBILL:{yield:curveValue(curve,'3M'),duration:.24,convexity:.1},
+        MM_UST10:{yield:curveValue(curve,'10Y'),duration:8.2,convexity:75},
+        MM_UST20:{yield:curveValue(curve,'10Y')+.13,duration:14.1,convexity:225}};
+      Object.keys(mapping).forEach(id=>{
+        const a=m.instruments[id],spec=mapping[id],prevYield=num(m.lastYields&&m.lastYields[spec.duration===.24?'3M':'10Y'],spec.yield);
+        const deltaYield=(spec.yield-prevYield)/100;
+        const convexity=.5*spec.convexity*deltaYield*deltaYield;
+        const annualCarry=Math.max(0,spec.yield)/100/(252*273);
+        const logReturn=clamp(-spec.duration*deltaYield+convexity+annualCarry,-.20,.20);
+        a.prev=a.price;a.price=Math.max(.01,a.price*Math.exp(logReturn));a.lastReturn=a.price/Math.max(.01,a.prev)-1;a.change=a.lastReturn*100;
+      });
+    }
+    function onMarketTick(){
+      const m=ensure(),session=sessionFn()||{};
+      if(session.phase&&session.phase!=='regular')return {skipped:'non-regular-session'};
+      const key=[num(state.day,1),num(state.calendarDay,0),String(state.sessionPhase||'regular'),num(state.dayTicks,0)].join('|');
+      if(m.lastTickKey===key)return {skipped:'duplicate-tick'};
+      m.lastTickKey=key;
+      const indexNow=Math.max(.01,num(state.index,1000)),indexPrev=Math.max(.01,num(m.lastIndexMark,indexNow));
+      const indexReturn=indexNow/indexPrev-1;
+      const broad=m.instruments.MM_INDEX;
+      broad.prev=broad.price;broad.price=Math.max(.01,broad.price*(1+indexReturn));broad.lastReturn=indexReturn;broad.change=(broad.price/Math.max(.01,broad.prevClose)-1)*100;
+      const stocks=Array.isArray(state.stocks)?state.stocks:[],currentIds=new Set();
+      const grouped=Object.create(null);
+      stocks.forEach(x=>{
+        if(!x||x.id===undefined||!x.sector||num(x.price)<=0)return;
+        const id=String(x.id),price=Math.max(.01,num(x.price)),prev=Math.max(.01,num(m.stockMarks[id],price));
+        currentIds.add(id);
+        (grouped[String(x.sector)]||(grouped[String(x.sector)]=[])).push({x,prev,price});
+      });
+      Object.keys(grouped).forEach(sector=>{
+        const a=m.instruments['MM_SECTOR_'+sectorToken(sector)];if(!a)return;
+        const rows=grouped[sector].map(r=>({prev:r.prev,price:r.price,weight:Math.max(1,r.prev*Math.max(1,num(r.x.sharesOutstanding,num(r.x.freeFloatShares,1))))}));
+        const total=rows.reduce((sum,r)=>sum+r.weight,0);
+        const weightedLog=rows.reduce((sum,r)=>sum+(r.weight/Math.max(1,total))*log(r.price/r.prev),0);
+        const ret=expReturn(weightedLog)-1;
+        a.prev=a.price;a.price=Math.max(.01,a.price*(1+ret));a.lastReturn=ret;a.change=(a.price/Math.max(.01,a.prevClose)-1)*100;
+      });
+      stocks.forEach(x=>{if(x&&x.id!==undefined&&num(x.price)>0)m.stockMarks[String(x.id)]=Math.max(.01,num(x.price));});
+      const vix=updateVix(indexReturn);
+      const vol=m.instruments.MM_VOL_ETP,prevVix=Math.max(1,num(m.lastVixBeforeTick,vix));
+      const vixLog=log(vix/prevVix),annualCarry=.15+Math.max(0,25-vix)*.008;
+      vol.prev=vol.price;vol.price=Math.max(.01,vol.price*Math.exp(clamp(vixLog*.70-annualCarry/(252*273),-.16,.16)));
+      vol.lastReturn=vol.price/Math.max(.01,vol.prev)-1;vol.change=(vol.price/Math.max(.01,vol.prevClose)-1)*100;
+      const curve=yieldCurve();
+      updateBondAssets(curve);
+      m.lastYields=Object.fromEntries(curve.map(v=>[v.key,v.yield]));
+      m.lastVixBeforeTick=vix;
+      m.lastIndexMark=indexNow;
+      m.lastUpdateDate=(clockFn()||{}).date||null;
+      m.turnover++;
+      return {updated:true,indexReturn,vix,curve};
+    }
+    function onMarketClose(dayNumber){
+      const m=ensure(),day=num(dayNumber,num(state.day,1));
+      if(num(m.lastCloseDay)===day)return {skipped:'duplicate-close'};
+      m.lastCloseDay=day;
+      Object.values(m.instruments).forEach(a=>{
+        if(!a||!Number.isFinite(Number(a.price)))return;
+        a.prevClose=num(a.history&&a.history.length?a.history[a.history.length-1]:a.price,a.price);
+        a.change=(a.price/Math.max(.01,a.prevClose)-1)*100;
+        if(!Array.isArray(a.history))a.history=[];
+        a.history.push(a.price);
+        if(a.history.length>4001)a.history.splice(0,a.history.length-4001);
+      });
+      m.lastCloseDate=(clockFn()||{}).date||null;
+      return {updated:true,day};
+    }
+    function instruments(options){
+      ensure();const list=Object.values(macro().instruments);
+      return list.filter(a=>!(options&&options.tradableOnly)||a.tradable).sort((a,b)=>{
+        const rank={ 'equity-index':0,'sector-etf':1,'volatility-etp':2,bond:3,'volatility-index':4};
+        return (rank[a.class]??9)-(rank[b.class]??9)||String(a.ticker).localeCompare(String(b.ticker));
+      }).map(a=>Object.assign({},a,{history:a.history.slice()}));
+    }
+    function dashboard(){
+      ensure();const e=econ(),m=macro(),curve=yieldCurve();
+      const sectors=sectorNames().map(sector=>{
+        const a=m.instruments['MM_SECTOR_'+sectorToken(sector)];
+        const rotation=state.sectorCapitalRotation&&state.sectorCapitalRotation.flows;
+        const members=(state.stocks||[]).filter(x=>x&&x.sector===sector);
+        return {sector,id:a&&a.id,price:a?num(a.price):null,change:a?num(a.change):0,flow:clamp(num(rotation&&rotation[sector]),-1,1),companies:members.length,marketCap:members.reduce((sum,x)=>sum+Math.max(0,num(x.price))*Math.max(0,num(x.sharesOutstanding)),0)};
+      }).sort((a,b)=>b.flow-a.flow);
+      return {version:VERSION,asOf:(clockFn()||{}).date||null,marketIndex:num(state.index),marketIndexChange:instruments().find(a=>a.id==='MM_INDEX')?.change||0,
+        policyRate:num(e.policyRate),inflation:num(e.inflation),targetInflation:num(e.targetInflation,2),gdpGrowth:num(e.gdpGrowth),unemployment:num(e.unemployment),
+        creditSpread:num(e.creditSpread),bankStress:num(e.bankStress),marketConfidence:num(e.marketConfidence),supplyChainPressure:num(e.supplyChainPressure),
+        vix:num(m.instruments.MM_VIX&&m.instruments.MM_VIX.price,19),realizedVol:num(m.realizedVol,19),cycle:String(e.cycle||'moderate'),
+        yieldCurve:curve,sectors,globalCrisis:state.globalCrisis&&state.globalCrisis.active?{id:state.globalCrisis.active.id,title:state.globalCrisis.active.title,phase:state.globalCrisis.active.phase,severity:num(state.globalCrisis.active.severity)}:null};
+    }
+    function portfolioContributions(){
+      ensure();let longValue=0,shortLiability=0,leveragedLongValue=0;
+      Object.values(macro().instruments).forEach(a=>{
+        const id=a.id,h=state.hold&&state.hold[id],sh=state.shortHold&&state.shortHold[id],mh=state.marginHold&&state.marginHold[id];
+        if(h&&num(h.q)>0)longValue+=num(h.q)*a.price;
+        if(sh&&num(sh.q)>0)shortLiability+=num(sh.q)*a.price;
+        if(mh&&num(mh.q)>0)leveragedLongValue+=Math.min(num(mh.q),num(h&&h.q))*a.price;
+      });
+      return {longValue,shortLiability,leveragedLongValue,maintenance:leveragedLongValue*.06+shortLiability*.25,requiredShortMargin:shortLiability*.5};
+    }
+    function positionRows(){
+      ensure();const rows=[];
+      Object.values(macro().instruments).forEach(a=>{
+        const h=state.hold&&state.hold[a.id],sh=state.shortHold&&state.shortHold[a.id];
+        if((h&&num(h.q)>0)||(sh&&num(sh.q)>0))rows.push({id:a.id,ticker:a.ticker,name:a.name,price:a.price,longQty:num(h&&h.q),shortQty:num(sh&&sh.q),marketValue:(num(h&&h.q)-num(sh&&sh.q))*a.price,tradable:a.tradable});
+      });
+      return rows;
+    }
+    function existingStockShortMargin(){
+      return (Array.isArray(state.stocks)?state.stocks:[]).reduce((sum,x)=>{
+        const sh=state.shortHold&&state.shortHold[x.id];return sum+(sh&&num(sh.q)>0?num(sh.q)*Math.max(.01,num(x.price))*.5:0);
+      },0);
+    }
+    function executeOrder(order){
+      ensure();const o=order||{},id=String(o.instrumentId||o.id||''),a=macro().instruments[id];
+      if(!a||!a.tradable)return {ok:false,error:'该工具不可交易。'};
+      const session=sessionFn()||{};
+      if(session.trading===false||session.continuous===false)return {ok:false,error:'当前交易时段不支持连续撮合。'};
+      if(state.bankrupt)return {ok:false,error:'账户已破产，交易权限被冻结。'};
+      if(num(state.marketHaltTicks)>0||state.marketResumePending)return {ok:false,error:'市场熔断或恢复撮合期间无法交易。'};
+      const q=Math.floor(num(o.quantity));if(q<1)return {ok:false,error:'请输入大于零的整数数量。'};
+      const action=String(o.side||o.action||'').toLowerCase();
+      const quoteNow=quote(id),isBuy=action==='buy'||action==='cover';
+      const fill= isBuy?quoteNow.ask:quoteNow.bid,gross=q*fill,commission=Math.max(0,num(feeFn(gross)));
+      state.cash=num(state.cash);
+      state.hold=safeMap(state.hold);state.shortHold=safeMap(state.shortHold);state.marginHold=safeMap(state.marginHold);state.trades=Array.isArray(state.trades)?state.trades:[];
+      const h=state.hold[id]||{q:0,avg:0},sh=state.shortHold[id]||{q:0,avg:0};
+      if(action==='buy'){
+        if(num(sh.q)>0)return {ok:false,error:'该工具已有空头；请先选择回补，避免同一工具同时持有多空仓位。'};
+        const leverage=clamp(num(o.leverage,1),1,3),own=gross/leverage,borrowed=gross-own;
+        const stockMargin=typeof opt.requiredShortMargin==='function'?num(opt.requiredShortMargin()):existingStockShortMargin();
+        const macroMargin=portfolioContributions().requiredShortMargin;
+        if(own+commission>state.cash-stockMargin-macroMargin)return {ok:false,error:'可用现金不足（含现有空头保证金）。'};
+        h.avg=(num(h.avg)*num(h.q)+gross+commission)/(num(h.q)+q);h.q=num(h.q)+q;state.cash-=own+commission;state.hold[id]=h;
+        if(borrowed>.01){const mh=state.marginHold[id]||{q:0,debt:0};mh.q+=q;mh.debt+=borrowed;state.marginHold[id]=mh;}
+      }else if(action==='sell'){
+        if(q>num(h.q))return {ok:false,error:'持有份额不足，不能裸卖。'};
+        const mh=state.marginHold[id];let debt=0;
+        if(mh&&num(mh.q)>0){const sold=Math.min(num(mh.q),num(mh.q)*q/Math.max(1,num(h.q)));debt=Math.min(num(mh.debt),num(mh.debt)*sold/Math.max(.000001,num(mh.q)));mh.q-=sold;mh.debt=Math.max(0,num(mh.debt)-debt);if(mh.q<1e-6||mh.debt<.01)delete state.marginHold[id];}
+        h.q-=q;if(h.q<1e-6)delete state.hold[id];else state.hold[id]=h;state.cash+=gross-commission-debt;
+      }else if(action==='short'){
+        if(num(h.q)>0)return {ok:false,error:'该工具已有多头；请先卖出，避免同一工具同时持有多空仓位。'};
+        const nextCash=state.cash+gross-commission,nextMargin=(num(sh.q)+q)*fill*.5;
+        const stockMargin=typeof opt.requiredShortMargin==='function'?num(opt.requiredShortMargin()):existingStockShortMargin();
+        const otherMacro=portfolioContributions().requiredShortMargin-num(sh.q)*a.price*.5;
+        if(nextCash-(stockMargin+otherMacro+nextMargin)<0)return {ok:false,error:'空头保证金不足：做空后需保留空头名义金额 50% 的保证金。'};
+        sh.avg=(num(sh.avg)*num(sh.q)+gross-commission)/(num(sh.q)+q);sh.q=num(sh.q)+q;state.cash=nextCash;state.shortHold[id]=sh;
+      }else if(action==='cover'){
+        if(q>num(sh.q))return {ok:false,error:'空头份额不足，无法回补。'};
+        if(gross+commission>state.cash)return {ok:false,error:'现金不足，无法完成回补。'};
+        sh.q-=q;if(sh.q<1e-6)delete state.shortHold[id];else state.shortHold[id]=sh;state.cash-=gross+commission;
+      }else return {ok:false,error:'未知订单方向。'};
+      const clock=clockFn()||{},labels={buy:'宏观资产买入',sell:'宏观资产卖出',short:'宏观资产做空',cover:'宏观资产回补'};
+      state.trades.unshift({side:labels[action],name:a.name,ticker:a.ticker,instrumentId:id,q,total:gross,price:fill,time:clock.label||clock.date||''});
+      if(state.trades.length>500)state.trades.length=500;
+      return {ok:true,instrument:a,quantity:q,price:fill,gross,fee:commission,cash:state.cash,position:positionRows().find(x=>x.id===id)||null};
+    }
+    function shortLiability(){return portfolioContributions().shortLiability;}
+    function shortMargin(){return portfolioContributions().requiredShortMargin;}
+    function hasLockedExposure(){
+      if(num(state.marketHaltTicks)>0||state.marketResumePending)return positionRows().length>0;
+      return positionRows().length>0&&sessionFn().trading===false;
+    }
+    function liquidateToMaintenance(){
+      ensure();if(num(state.marketHaltTicks)>0||state.marketResumePending)return [];
+      const closed=[];
+      Object.values(macro().instruments).forEach(a=>{
+        const id=a.id,h=state.hold&&state.hold[id],sh=state.shortHold&&state.shortHold[id],mh=state.marginHold&&state.marginHold[id];
+        if(mh&&num(mh.q)>0&&h&&num(h.q)>0){
+          const q=Math.min(num(h.q),num(mh.q)),ratio=q/Math.max(.000001,num(mh.q)),debt=Math.min(num(mh.debt),(num(mh.debt)*ratio)),fill=quote(id).bid*.997,gross=q*fill,commission=Math.max(0,num(feeFn(gross)));
+          state.cash+=gross-commission-debt;h.q-=q;mh.q-=q;mh.debt=Math.max(0,num(mh.debt)-debt);
+          if(h.q<1e-6)delete state.hold[id];if(mh.q<1e-6||mh.debt<.01)delete state.marginHold[id];
+          closed.push(a.ticker+' 多仓 '+q.toFixed(0)+' 份');
+        }
+      });
+      Object.values(macro().instruments).forEach(a=>{
+        const id=a.id,sh=state.shortHold&&state.shortHold[id];if(!sh||num(sh.q)<=0)return;
+        const q=num(sh.q),fill=quote(id).ask*1.003,gross=q*fill,commission=Math.max(0,num(feeFn(gross)));
+        state.cash-=gross+commission;delete state.shortHold[id];closed.push(a.ticker+' 空头 '+q.toFixed(0)+' 份');
+      });
+      return closed;
+    }
+    function onMacroEvent(event){
+      const e=econ(),text=String(event&&event.title||'')+' '+String(event&&event.detail||'');
+      if(/央行|利率|加息|降息/.test(text))return {observed:true,source:'state.economy.policyRate'};
+      if(/能源|油价|天然气|粮食|供应链|战争|关税/.test(text))return {observed:true,source:'state.economy.inflation/energyPriceIndex/supplyChainPressure'};
+      if(/衰退|失业|消费疲弱|需求下降/.test(text))return {observed:true,source:'state.economy.gdpGrowth/unemployment'};
+      return {observed:true,source:'canonical economy state',policyRate:num(e.policyRate)};
+    }
+    function selfTest(){
+      const fixture={cash:100000,index:1000,day:1,calendarDay:0,dayTicks:1,sessionPhase:'regular',
+        economy:Object.assign({},DEFAULT_ECONOMY),stocks:[
+          {id:1,sector:'科技',price:100,sharesOutstanding:1000000},
+          {id:2,sector:'科技',price:200,sharesOutstanding:500000},
+          {id:3,sector:'金融',price:50,sharesOutstanding:2000000}
+        ],hold:{},shortHold:{},marginHold:{},trades:[],sectorCapitalRotation:{flows:{'科技':.4,'金融':-.2}}};
+      const a=createAdapter({state:fixture,fee:g=>Math.max(.01,g*.0001),marketSession:()=>({phase:'regular',trading:true,continuous:true})});
+      a.ensure();a.onMarketTick();
+      const broad0=a.quote('MM_INDEX').price,tech0=a.instruments().find(x=>x.sector==='科技').price;
+      fixture.index*=.98;fixture.stocks[0].price*=1.05;fixture.stocks[1].price*=1.05;fixture.stocks[2].price*=.97;fixture.dayTicks++;
+      a.onMarketTick();
+      const broad1=a.quote('MM_INDEX').price,tech1=a.instruments().find(x=>x.sector==='科技').price;
+      const broadLinked=Math.abs(broad1/broad0-.98)<1e-8,sectorLinked=Math.abs(tech1/tech0-1.05)<1e-8;
+      const oldBond=a.quote('MM_UST10').price;fixture.economy.policyRate+=.25;fixture.dayTicks++;a.onMarketTick();const newBond=a.quote('MM_UST10').price;
+      const bondRateLinked=newBond<oldBond;
+      const cashBefore=fixture.cash,buy=a.executeOrder({id:'MM_INDEX',side:'buy',quantity:10});
+      const short=a.executeOrder({id:'MM_VOL_ETP',side:'short',quantity:5});
+      const ledgerLinked=buy.ok&&short.ok&&fixture.cash!==cashBefore&&fixture.hold.MM_INDEX.q===10&&fixture.shortHold.MM_VOL_ETP.q===5;
+      const totals=a.portfolioContributions();
+      const noDoubleCount=a.dashboard().sectors.find(x=>x.sector==='科技').flow===.4;
+      const duplicateKey=fixture.dayTicks;const beforeDup=a.quote('MM_INDEX').price;a.onMarketTick();const duplicateSafe=a.quote('MM_INDEX').price===beforeDup;
+      const checks={broadIndexFollowsHostIndex:broadLinked,sectorETFTracksHostStocks:sectorLinked,bondRespondsToPolicyRate:bondRateLinked,usesHostCashAndPositionMaps:ledgerLinked,sectorRotationReadOnly:noDoubleCount,portfolioContributionsFinite:Number.isFinite(totals.longValue+totals.shortLiability+totals.maintenance),duplicateTickIsIdempotent:duplicateSafe};
+      return {ok:Object.values(checks).every(Boolean),checks};
+    }
+    return {version:VERSION,ensure,onMarketTick,onMarketClose,onMacroEvent,yieldCurve,instruments,quote,dashboard,portfolioContributions,positionRows,executeOrder,shortLiability,shortMargin,hasLockedExposure,liquidateToMaintenance,selfTest};
+  }
+  return {VERSION,createAdapter};
+});
