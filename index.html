@@ -496,26 +496,60 @@ const knownTickers=new Set(s.stocks.map(x=>x.ticker));
 seed.forEach(v=>{if(!knownTickers.has(v[1])){const id=s.stocks.reduce((m,x)=>Math.max(m,Number(x.id)||0),-1)+1;s.stocks.push({id,name:v[0],ticker:v[1],sector:v[2],price:v[3],prev:v[3],dayOpen:v[3],history:[v[3]],dayHistory:[v[3]],news:[],posts:[]});knownTickers.add(v[1]);}});
 s.stocks.forEach(x=>{ensureCompanyCorporate(x);ensureCompanyFinance(x);ensureCompanyMarketProfile(x);ensureCompanyValuation(x);initStockChart(x);if(!Number.isFinite(x.dayOpen))x.dayOpen=x.price;if(!Array.isArray(x.dayHistory))x.dayHistory=[Number(x.dayOpen)||Number(x.price)||.01];ensureLongHistory(x);ensureIntradaySessions(x);ensureDayFlowHistory(x);if(Array.isArray(x.longHistory)&&x.longHistory.length>1500)x.longHistory=x.longHistory.slice(-1500);if(Array.isArray(x.dailyHistory)&&x.dailyHistory.length>1500)x.dailyHistory=x.dailyHistory.slice(-1500);if(!Array.isArray(x.news))x.news=[];x.news=x.news.filter(n=>!['macro','extreme','black'].includes(n.kind));if(!Array.isArray(x.posts)||!x.posts.length)x.posts=createStarterPosts(x);else migrateBlandStarterPosts(x);});
 let chosen=0,side='buy',detailOpen=false,chartRange='day',chartSession='auto',chartSessionView='regular',klinePeriod='week',klineLimit=60;let orderDraft=Object.assign({type:'market',limitPrice:'',stopPrice:'',trailValue:2,trailUnit:'percent'},s.orderDraft||{}),activeOrderExecutionType=null;s.shortHold=s.shortHold||{};s.marginHold=s.marginHold||{};s.hold=s.hold||{};s.trades=s.trades||[];s.marginInterestAccrued=Number(s.marginInterestAccrued)||0;s.bankrupt=!!s.bankrupt;s.marketRegime=s.marketRegime||null;if(!Array.isArray(s.marketNews))s.marketNews=[];if(!Array.isArray(s.sectorNews))s.sectorNews=[];if(!Array.isArray(s.pendingOrders))s.pendingOrders=[];if(!Array.isArray(s.orderHistory))s.orderHistory=[];s.nextOrderId=Math.max(1,Number(s.nextOrderId)||1);const $=id=>document.getElementById(id),fmt=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),fee=n=>Math.max(1,n*.0008);
-function save(){
- const persist=()=>localStorage.setItem('marketSim',JSON.stringify(s));
- try{persist();return}
- catch(error){
-  s.stocks.forEach(x=>{
-   if(Array.isArray(x.longHistory)&&x.longHistory.length>1500)x.longHistory=x.longHistory.slice(-1500);
-   if(Array.isArray(x.dailyHistory)&&x.dailyHistory.length>1500)x.dailyHistory=x.dailyHistory.slice(-1500);
-   if(Array.isArray(x.history)&&x.history.length>120)x.history=x.history.slice(-120);
-   if(Array.isArray(x.candles)&&x.candles.length>120)x.candles=x.candles.slice(-120);
-   if(Array.isArray(x.dailyKlines)&&x.dailyKlines.length>1500)x.dailyKlines=x.dailyKlines.slice(-1500);
-   if(Array.isArray(x.news)&&x.news.length>20)x.news=x.news.slice(0,20);
-   if(Array.isArray(x.posts)&&x.posts.length>12)x.posts=x.posts.slice(0,12);
-  });
-  ['news','marketNews','sectorNews','trades','orderHistory'].forEach(k=>{if(Array.isArray(s[k])&&s[k].length>160)s[k]=s[k].slice(0,160)});
-  try{persist();return}
-  catch(secondError){
-   s.stocks.forEach(x=>{if(Array.isArray(x.longHistory)&&x.longHistory.length>800)x.longHistory=x.longHistory.slice(-800);if(Array.isArray(x.dailyHistory)&&x.dailyHistory.length>800)x.dailyHistory=x.dailyHistory.slice(-800);if(Array.isArray(x.news)&&x.news.length>8)x.news=x.news.slice(0,8);if(Array.isArray(x.posts)&&x.posts.length>5)x.posts=x.posts.slice(0,5)});
-   ['news','marketNews','sectorNews','trades','orderHistory'].forEach(k=>{if(Array.isArray(s[k])&&s[k].length>60)s[k]=s[k].slice(0,60)});
-   try{persist()}catch(finalError){console.warn('Market state could not be saved because browser storage is full.',finalError)}
+let lastSaveAt=0,storageWriteBlockedUntil=0,storageWarningShown=false;
+function compactMarketStateForStorage(){
+ s.stocks.forEach(x=>{
+  if(Array.isArray(x.dailyKlines)&&x.dailyKlines.length>900)x.dailyKlines=x.dailyKlines.slice(-900);
+  if(Array.isArray(x.longHistory)&&x.longHistory.length>1200)x.longHistory=x.longHistory.slice(-1200);
+  if(Array.isArray(x.dailyHistory)&&x.dailyHistory.length>1200)x.dailyHistory=x.dailyHistory.slice(-1200);
+  if(Array.isArray(x.history)&&x.history.length>120)x.history=x.history.slice(-120);
+  if(Array.isArray(x.candles)&&x.candles.length>120)x.candles=x.candles.slice(-120);
+  if(Array.isArray(x.intradaySessions)){
+   x.intradaySessions=x.intradaySessions.slice(-7);
+   x.intradaySessions.forEach(session=>{if(Array.isArray(session.prices)&&session.prices.length>220)session.prices=session.prices.slice(-220)});
   }
+  if(Array.isArray(x.news)&&x.news.length>24)x.news=x.news.slice(0,24);
+  if(Array.isArray(x.posts)&&x.posts.length>10)x.posts=x.posts.slice(0,10);
+  if(Array.isArray(x.overnightTape)&&x.overnightTape.length>240)x.overnightTape=x.overnightTape.slice(-240);
+ });
+ if(Array.isArray(s.trades)&&s.trades.length>160)s.trades=s.trades.slice(0,160);
+ if(Array.isArray(s.orderHistory)&&s.orderHistory.length>100)s.orderHistory=s.orderHistory.slice(0,100);
+ if(Array.isArray(s.pendingOrders)&&s.pendingOrders.length>200)s.pendingOrders=s.pendingOrders.slice(-200);
+ ['news','marketNews','sectorNews'].forEach(k=>{if(Array.isArray(s[k])&&s[k].length>(k==='sectorNews'?100:70))s[k]=s[k].slice(0,k==='sectorNews'?100:70)});
+}
+function save(force){
+ const now=Date.now(),urgent=force!==false;
+ if(now<storageWriteBlockedUntil)return false;
+ const minGap=urgent?1200:15000;
+ if(now-lastSaveAt<minGap)return false;
+ lastSaveAt=now;
+ try{
+  localStorage.setItem('marketSim',JSON.stringify(s));
+  storageWarningShown=false;
+  return true;
+ }catch(error){
+  const quota=error&&(error.name==='QuotaExceededError'||error.name==='NS_ERROR_DOM_QUOTA_REACHED'||error.code===22||error.code===1014);
+  if(quota){
+   compactMarketStateForStorage();
+   try{
+    localStorage.setItem('marketSim',JSON.stringify(s));
+    storageWarningShown=false;
+    return true;
+   }catch(retryError){
+    storageWriteBlockedUntil=Date.now()+60000;
+    if(!storageWarningShown){
+     console.warn('模拟器存储空间不足：已压缩历史数据，暂停自动写入 60 秒以避免主线程反复卡顿。',retryError);
+     storageWarningShown=true;
+    }
+    return false;
+   }
+  }
+  storageWriteBlockedUntil=Date.now()+30000;
+  if(!storageWarningShown){
+   console.warn('模拟器暂时无法写入本地存储，已暂停重复写入以保护页面响应。',error);
+   storageWarningShown=true;
+  }
+  return false;
  }
 }
 
@@ -2659,7 +2693,9 @@ function render(){
  else status.style.display='none';
  const selectedCorporate=ensureCompanyCorporate(s.stocks[chosen]),selectedFrozen=isCompanyPriceFrozen(s.stocks[chosen]);
  $('submit').disabled=!!s.bankrupt||selectedFrozen;$('detailSubmit').disabled=!!s.bankrupt||selectedFrozen;
- renderMarketNews();renderDailyLeaderboard();investorRenderDashboard();investorRenderResearch(s.stocks[chosen]);
+ renderMarketNews();renderDailyLeaderboard();
+ if(activeMainPage==='investor')investorRenderDashboard();
+ if(activeMainPage==='market')investorRenderResearch(s.stocks[chosen]);
  const regimeLabel=s.marketRegime&&s.marketRegime.remainingTicks>0?(s.marketRegime.type==='bull'?' · 牛市趋势 '+Math.ceil(s.marketRegime.remainingTicks/273)+' 日':' · 熊市趋势 '+Math.ceil(s.marketRegime.remainingTicks/273)+' 日'):'';const session=marketSessionInfo();
  const phaseTick=session.extended?(Number(s.sessionTicks)||0):(Number(s.dayTicks)||0);
  const phaseLength=session.extended?(EXTENDED_SESSION_TICKS[session.phase]||1):273;
@@ -2762,7 +2798,7 @@ function pushSectorNews(sector,level,kind,title,detail,sentiment){
 }
 const companyIdentityOptions={
  '科技':{products:['企业云平台','开发者工具','数据分析系统','智能办公套件','网络安全服务','AI推理平台'],customers:['中型企业客户','跨国软件团队','云服务运营商','公共机构采购部门'],strengths:['订阅续费','算力效率','企业客户留存','软件交付速度'],risks:['云资源成本','客户预算收紧','产品迭代延期','数据合规审查']},
- '半导体':{products:['高性能控制芯片','车规级处理器','先进封装方案','存储控制器','功率半导体','传感器模组'],customers:['汽车电子厂商','服务器制造商','工业设备客户','消费电子品牌'],strengths:['制程良率','长期供货协议','产品认证进度','先进封装产能'],risks:['晶圆交期','设备折旧','客户库存调整','良率爬坡']},
+ '半导体':{products:['高性能控制芯片','车规级处理器','先进封装方案','存储控制器','功率半导体','传感器模组','晶圆代工服务','HBM与高带宽存储','光刻与刻蚀设备','半导体检测设备','硅片与电子材料','AI加速器芯片'],customers:['汽车电子厂商','服务器制造商','工业设备客户','消费电子品牌'],strengths:['制程良率','长期供货协议','产品认证进度','先进封装产能'],risks:['晶圆交期','设备折旧','客户库存调整','良率爬坡']},
  '工业':{products:['自动化生产线','精密传动设备','工业机器人','物流分拣系统','工程机械部件','智能检测设备'],customers:['大型制造集团','区域工程承包商','物流园区运营方','公共基础设施项目'],strengths:['在手订单','产线利用率','售后服务收入','交付周期'],risks:['原材料成本','项目验收延后','设备维护费用','应收账款周期']},
  '汽车':{products:['城市纯电车型','混合动力平台','智能驾驶组件','电池管理系统','商用车底盘','车载软件服务'],customers:['直营网点用户','车队运营商','汽车经销集团','出行平台'],strengths:['新车订单','交付效率','售后渗透率','电池成本控制'],risks:['召回支出','零件短缺','价格竞争','新车型认证']},
  '能源':{products:['储能电池系统','风电运维服务','工业供电方案','光伏逆变设备','天然气供应合同','电网调峰服务'],customers:['地方电网公司','工业园区','大型数据中心','能源贸易商'],strengths:['长期供电合同','设备可用率','发电效率','储能项目储备'],risks:['燃料价格','设备检修','并网审批','极端天气']},
@@ -4500,37 +4536,397 @@ function eventChancePerSimYear(expectedEvents){
  return 1-Math.exp(-Math.max(0,expectedEvents)/(240*273));
 }
 const sectorNewsScenarios={
- '科技':[['企业云服务续约与AI推理需求变化','企业客户正在重估云计算和AI推理预算，订单转化率与算力成本成为行业关注重点。'],['软件行业加大网络安全与合规投入','客户采购重点转向数据保护、系统韧性和监管合规，安全支出增加但项目审查周期也有所延长。'],['企业IT预算趋于审慎，软件采购周期拉长','部分客户推迟非核心软件采购，厂商开始通过续约折扣和模块化定价维持客户留存。']],
- '半导体':[['先进封装产能利用率出现变化','高性能计算芯片需求与先进封装交付能力之间仍存在差异，供应商调整产能排期。'],['芯片库存周期出现分化','消费电子库存逐步正常化，但部分工业与汽车芯片仍处于较长的去库存阶段。'],['晶圆代工报价与设备交期重新评估','厂商根据制程需求和资本开支计划重新安排产能，成熟制程与先进制程订单表现分化。']],
- '工业':[['制造业设备更新订单出现变化','企业资本开支计划与产线自动化需求影响新订单，交付周期和售后服务收入受到关注。'],['工业原材料和物流成本波动','钢材、零部件及运输报价变化令制造商重新核算合同毛利和库存策略。'],['工厂自动化改造项目增加','企业希望以自动化改善产能利用率，但项目验收及客户预算安排仍影响收入确认。']],
- '汽车':[['汽车行业价格竞争与终端库存变化','厂商调整促销力度和经销商库存目标，销量、单车利润和交付节奏出现分化。'],['动力电池材料价格出现波动','电池材料采购报价变化影响整车厂成本预期，长期供货合同缓冲了部分短期影响。'],['汽车零部件认证与新车型排产调整','车企重新安排新车型验证、零部件认证和供应商交付窗口。']],
- '能源':[['电力需求与燃料成本预期变化','发电负荷、燃料采购和电网调峰需求共同影响能源企业的现金流预期。'],['储能项目招标与并网进度更新','电网侧储能和工商业储能项目持续推进，但审批、并网和融资条件影响项目节奏。'],['能源设施检修与运输安排调整','部分能源企业调整设备检修窗口，运输成本和可用产能成为市场关注点。']],
- '医疗':[['医疗产品采购与医保支付预期变化','医院采购预算、支付政策和产品组合变化影响医疗企业订单节奏。'],['临床研发项目与注册审评进度分化','研发企业继续推进临床与注册节点，研究结果和监管审评时间仍存在不确定性。'],['医药供应链与质量检查要求提高','生产企业增加批次追溯和质量检查投入，部分交付周期出现变化。']],
- '金融':[['信贷需求与贷款质量指标变化','企业融资需求、逾期贷款和拨备水平影响银行对未来净息差及信用成本的评估。'],['存款竞争加剧，银行调整负债成本','金融机构重新安排存款产品和批发融资结构，负债成本与流动性储备受到关注。'],['支付与金融科技服务交易量变化','线上支付和企业结算活动影响手续费收入，同时系统稳定和合规投入持续增加。']],
- '消费':[['居民消费结构与品牌促销力度变化','消费者在必需品和可选消费之间调整支出，品牌商通过促销和产品组合应对需求变化。'],['食品与日用消费品原料成本波动','原料、包装和运输价格影响制造商毛利率，企业调整采购合同与零售价格。'],['消费品牌渠道库存出现分化','渠道补货和终端动销速度不同，品牌企业更加关注库存周转与折扣水平。']],
- '零售':[['零售商同店销售与客流数据分化','不同区域门店客流、客单价和促销转化出现差异，零售商调整排班和门店组合。'],['零售库存周转与折扣力度变化','部分品类库存高于目标水平，促销力度和补货速度成为毛利率关键变量。'],['门店租金与履约成本重新谈判','零售企业审查租赁合同、配送费用与门店坪效，成本控制和服务体验之间需要平衡。']],
- '电商':[['平台订单量与广告变现效率变化','活跃买家、商家投放预算和履约成本共同影响平台的收入质量。'],['仓储配送网络优化，物流履约成本变化','平台调整仓库布局和配送班次，以订单密度和准时率改善单位履约成本。'],['平台商家竞争与退货率变化','商家促销活动和商品结构变化影响平台交易额、退款率与客户服务成本。']],
- '传媒':[['数字广告预算与订阅续费率变化','广告主预算和用户付费意愿出现分化，内容平台调整广告库存及订阅套餐。'],['影视与数字内容制作成本变化','制作费用、版权采购和发行回款周期影响媒体企业的现金流计划。'],['内容平台用户参与度与版权安排更新','平台根据用户留存表现调整内容排期，并重新评估版权授权成本。']],
- '农业':[['主要农产品天气与单产预期变化','降水、温度和灌溉条件影响作物单产预期，农资采购和粮食库存策略随之调整。'],['化肥、种子与农机投入成本变化','农业投入品报价变化影响种植成本，农户调整采购时间和种植结构。'],['农产品收购价格与加工需求变化','粮食、油料及食品加工企业的采购需求影响农业企业销售和库存周转。']],
- '水务':[['城市供水与污水处理项目招标更新','公共部门持续推进管网维护、漏损控制与污水回用，项目回款周期仍是关键变量。'],['水务设施能耗及维护成本变化','电力价格、药剂和设备维护费用影响水务企业的运营成本。'],['工业循环用水需求与水价审批变化','工业客户节水投资及地方水价审批影响水处理项目的收益预期。']],
- '建筑':[['公共工程和房地产项目融资条件变化','项目融资成本、土地供应与开工许可影响建筑企业的新订单和施工安排。'],['水泥、钢材与劳务成本变化','建筑材料和劳动力报价变化促使承包商重新核算项目毛利与合同报价。'],['城市更新和节能改造项目招标增加','公共住房、建筑节能和基础设施改造为建筑企业带来不同类型的项目机会。']],
- '交通':[['航空、铁路与公路货运需求变化','货运量、客运量和运力利用率分化，运输企业调整班次和线路安排。'],['燃料成本与运输价格出现波动','燃油、电力及保险报价影响运输企业单位成本，部分合同启动价格调整机制。'],['港口拥堵与多式联运效率变化','港口周转和铁路联运效率影响物流时效，货主重新分配运输路线。']]
+ '科技':[
+  ['企业云服务续约与AI推理需求变化','企业客户正在重估云计算和AI推理预算，订单转化率与算力成本成为行业关注重点。'],
+  ['软件行业加大网络安全与合规投入','客户采购重点转向数据保护、系统韧性和监管合规，安全支出增加但项目审查周期也有所延长。'],
+  ['企业IT预算趋于审慎，软件采购周期拉长','部分客户推迟非核心软件采购，厂商开始通过续约折扣和模块化定价维持客户留存。'],
+  ['大型企业提高AI基础设施预算','多家企业将AI推理部署从试点转向正式生产环境，云资源采购和企业软件订单开始增加。','ai_cloud','demand_up',1],
+  ['云服务商重新谈判GPU与数据中心长期租约','算力租赁合同期限延长，但客户更加关注利用率、能耗和单位推理成本。','ai_cloud','capex_orders',1],
+  ['AI软件商业化进度出现分化','部分厂商将试用客户转化为付费订阅，另一些厂商仍面临推理成本高于新增收入的问题。','ai_cloud','demand_mixed',0],
+  ['企业软件续约率回升，但销售周期仍然较长','核心客户优先续约关键系统，非核心模块采购仍需经过更严格的预算审批。','enterprise_software','demand_up',1],
+  ['网络安全服务合同增加，合规支出同步上升','企业增加身份验证、云安全和数据治理采购，服务商订单改善，但交付与人才成本也在上升。','cyber_security','demand_up',1]
+ ],
+ '半导体':[
+  ['先进封装产能利用率出现变化','高性能计算芯片需求与先进封装交付能力之间仍存在差异，供应商调整产能排期。'],
+  ['芯片库存周期出现分化','消费电子库存逐步正常化，但部分工业与汽车芯片仍处于较长的去库存阶段。'],
+  ['晶圆代工报价与设备交期重新评估','厂商根据制程需求和资本开支计划重新安排产能，成熟制程与先进制程订单表现分化。'],
+  ['AI服务器订单继续向高带宽存储和先进封装集中','云服务商扩充AI服务器集群，HBM、先进封装和高速互连环节的交付能力成为产业链瓶颈。','ai_capex','ai_demand',1],
+  ['数据中心芯片设计订单增加，但客户开始审查投资回报','加速器设计厂商获得新增项目，不过云厂商正在比较自研芯片、通用GPU和专用ASIC的总体拥有成本。','ai_capex','ai_demand',1],
+  ['先进制程晶圆厂提高产能规划，设备交付周期延长','部分晶圆厂上调先进制程资本开支计划，设备订单能见度改善，但厂房建设和客户认证仍需时间。','ai_capex','fab_capex',1],
+  ['HBM供需偏紧，存储厂商优先分配高端产品产能','高端存储需求增长快于新增产能释放，厂商调整产品组合，普通DRAM与NAND市场未必同步受益。','memory_supply','memory_tight',1],
+  ['存储价格回升带动库存价值改善，长期供货合同重新谈判','部分客户开始补充关键存储库存，采购方仍避免重复上一轮周期中的过度囤货。','memory_supply','memory_tight',1],
+  ['先进封装交付能力限制部分芯片出货','芯片设计订单已获得客户确认，但基板、封装测试和良率爬坡影响最终交付节奏。','advanced_packaging','packaging_bottleneck',-1],
+  ['封装厂扩充高密度互连与测试产能','新增设备逐步进场，订单增长能否转化为利润仍取决于利用率、良率和客户认证。','advanced_packaging','packaging_bottleneck',1],
+  ['成熟制程库存逐步正常化，汽车与工业客户恢复小规模补货','客户库存天数下降，但补货仍以短周期、小批量为主，尚未形成全面扩产信号。','legacy_recovery','inventory_recovery',1],
+  ['汽车与工业芯片订单再次推迟，成熟制程利用率承压','终端客户继续消化库存，部分晶圆厂下调成熟制程排产并重新评估设备折旧压力。','legacy_recovery','inventory_correction',-1],
+  ['先进芯片出口许可审查趋严，供应链开始调整采购路径','部分企业重新评估设备、软件和高端芯片的跨境供应安排，合规审查时间可能拉长。','trade_controls','export_controls',-1],
+  ['晶圆厂良率改善，先进制程单位成本逐步下降','制程稳定性提升使部分产品的可售晶圆数量增加，但成本改善仍需通过后续季度数据确认。','yield_ramp','yield_improvement',1]
+ ],
+ '工业':[
+  ['制造业设备更新订单出现变化','企业资本开支计划与产线自动化需求影响新订单，交付周期和售后服务收入受到关注。'],
+  ['工业原材料和物流成本波动','钢材、零部件及运输报价变化令制造商重新核算合同毛利和库存策略。'],
+  ['工厂自动化改造项目增加','企业希望以自动化改善产能利用率，但项目验收及客户预算安排仍影响收入确认。'],
+  ['制造业新订单回升，但大型项目验收时间拉长','工厂更新设备的意愿改善，部分承包商仍需等待客户完成安装验收后才能确认收入。','factory_orders','demand_up',1],
+  ['工业机器人订单增加，核心零部件交付仍然偏紧','自动化项目储备改善，但伺服系统、减速器和控制器的交期影响整线交付。','automation','demand_up',1],
+  ['钢材与有色金属价格上涨，制造商重新议价','原料采购成本上升，固定价格合同的毛利率承压，部分企业尝试向客户转嫁成本。','input_costs','cost_pressure',-1],
+  ['设备售后与维护合同占比提高','制造商通过备件、维修和软件服务获得更稳定的收入，降低新设备周期对现金流的影响。','after_sales','demand_up',1]
+ ],
+ '汽车':[
+  ['汽车行业价格竞争与终端库存变化','厂商调整促销力度和经销商库存目标，销量、单车利润和交付节奏出现分化。'],
+  ['动力电池材料价格出现波动','电池材料采购报价变化影响整车厂成本预期，长期供货合同缓冲了部分短期影响。'],
+  ['汽车零部件认证与新车型排产调整','车企重新安排新车型验证、零部件认证和供应商交付窗口。'],
+  ['新车型订单改善，但经销商库存仍高于目标水平','终端交付有所回升，厂商仍通过返利和金融优惠控制渠道库存。','vehicle_demand','demand_up',1],
+  ['整车厂扩大折扣力度，单车利润继续承压','多家品牌围绕主力车型调整售价，销量增长未必能完全抵消单车毛利下降。','price_competition','pricing_pressure',-1],
+  ['电池材料报价回落，整车厂重新评估采购合同','部分原材料成本压力缓解，但前期高价库存和长期合同使成本改善存在滞后。','battery_costs','cost_relief',1],
+  ['车规级芯片认证周期延长，部分车型排产调整','汽车电子供应商需要完成可靠性验证，替换供应商并不能立即解决短期交付问题。','auto_supply','capacity_disruption',-1]
+ ],
+ '能源':[
+  ['电力需求与燃料成本预期变化','发电负荷、燃料采购和电网调峰需求共同影响能源企业的现金流预期。'],
+  ['储能项目招标与并网进度更新','电网侧储能和工商业储能项目持续推进，但审批、并网和融资条件影响项目节奏。'],
+  ['能源设施检修与运输安排调整','部分能源企业调整设备检修窗口，运输成本和可用产能成为市场关注点。'],
+  ['数据中心用电需求增加，区域电网扩容计划提前','新增负荷推动变电站、输电线路和备用电源投资，但项目回报仍受审批和电价机制约束。','power_demand','demand_up',1],
+  ['天然气现货价格上涨，发电企业燃料成本承压','短期气价波动传导至边际发电成本，长期采购合同和套期保值降低部分企业的即时冲击。','fuel_costs','cost_pressure',-1],
+  ['风光项目招标增加，但设备价格和融资成本影响收益率','开发商获得新增项目机会，供应商订单改善，项目业主仍需控制资本开支和并网风险。','renewable_capex','capex_orders',1],
+  ['电网侧储能项目进入集中验收阶段','项目交付转向并网测试和性能验收，设备商收入确认节奏出现分化。','grid_storage','demand_up',1]
+ ],
+ '医疗':[
+  ['医疗产品采购与医保支付预期变化','医院采购预算、支付政策和产品组合变化影响医疗企业订单节奏。'],
+  ['临床研发项目与注册审评进度分化','研发企业继续推进临床与注册节点，研究结果和监管审评时间仍存在不确定性。'],
+  ['医药供应链与质量检查要求提高','生产企业增加批次追溯和质量检查投入，部分交付周期出现变化。'],
+  ['医院设备更新预算恢复，影像与检验设备采购增加','部分医疗机构启动延后项目，招标到验收之间仍存在较长时间差。','hospital_capex','demand_up',1],
+  ['医保支付规则调整，部分产品需要重新评估价格体系','支付标准变化可能影响产品组合与渠道策略，企业需要区分销量增长和单位收入下降。','reimbursement','pricing_pressure',-1],
+  ['关键临床试验达到主要终点，注册申报准备推进','阶段性数据改善研发项目的成功概率，但监管审评、标签范围和商业化投入仍未确定。','clinical_progress','innovation',1],
+  ['药品集采竞争加剧，部分品种报价继续下探','中标企业可能获得更稳定的采购量，但降价幅度和履约成本将决定最终利润空间。','generic_competition','pricing_pressure',-1]
+ ],
+ '金融':[
+  ['信贷需求与贷款质量指标变化','企业融资需求、逾期贷款和拨备水平影响银行对未来净息差及信用成本的评估。'],
+  ['存款竞争加剧，银行调整负债成本','金融机构重新安排存款产品和批发融资结构，负债成本与流动性储备受到关注。'],
+  ['支付与金融科技服务交易量变化','线上支付和企业结算活动影响手续费收入，同时系统稳定和合规投入持续增加。'],
+  ['企业贷款需求回升，中小企业授信审批仍然审慎','新增融资申请增加，但银行继续关注抵押品质量、现金流覆盖和行业集中度。','loan_demand','demand_up',1],
+  ['逾期率上升，部分银行提高信用损失拨备','贷款组合中风险较高的行业出现压力，拨备增加可能抵消部分利息收入增长。','asset_quality','credit_tight',-1],
+  ['市场利率下行，银行重新评估资产与负债重定价速度','贷款收益率和存款成本不会同步调整，净息差影响取决于期限结构与存款黏性。','rate_cycle','demand_mixed',0],
+  ['支付交易量增长，但反欺诈和合规投入同步上升','手续费收入有所改善，系统安全、客户验证和监管报告的成本也在增加。','payments','demand_up',1]
+ ],
+ '消费':[
+  ['居民消费结构与品牌促销力度变化','消费者在必需品和可选消费之间调整支出，品牌商通过促销和产品组合应对需求变化。'],
+  ['食品与日用消费品原料成本波动','原料、包装和运输价格影响制造商毛利率，企业调整采购合同与零售价格。'],
+  ['消费品牌渠道库存出现分化','渠道补货和终端动销速度不同，品牌企业更加关注库存周转与折扣水平。'],
+  ['高端品牌新品销售好于预期，渠道补货增加','新品需求改善带动部分产品组合升级，但热销表现仍需观察复购率和退货情况。','brand_demand','demand_up',1],
+  ['消费者转向折扣渠道，品牌商加大促销力度','销量可能受到短期促销支持，但折扣扩大令毛利率和品牌定价权承压。','trade_down','pricing_pressure',-1],
+  ['包装、糖油和运输成本回落，食品企业毛利率获得缓冲','原料成本下降逐步反映到采购合同，实际利润改善仍取决于零售端是否同步降价。','input_relief','cost_relief',1],
+  ['渠道库存高于季节性水平，品牌商减少发货','企业优先清理经销商库存，短期收入确认可能弱于终端零售表现。','channel_inventory','inventory_correction',-1]
+ ],
+ '零售':[
+  ['零售商同店销售与客流数据分化','不同区域门店客流、客单价和促销转化出现差异，零售商调整排班和门店组合。'],
+  ['零售库存周转与折扣力度变化','部分品类库存高于目标水平，促销力度和补货速度成为毛利率关键变量。'],
+  ['门店租金与履约成本重新谈判','零售企业审查租赁合同、配送费用与门店坪效，成本控制和服务体验之间需要平衡。'],
+  ['核心门店客流回升，节假日消费转化改善','同店销售获得支持，但新增客流能否转化为更高客单价仍需观察。','store_sales','demand_up',1],
+  ['服饰与家居库存折扣增加，零售毛利率承压','零售商通过促销加快库存周转，降价能够释放现金但会压缩当期毛利。','retail_inventory','inventory_correction',-1],
+  ['线上订单占比提升，门店承担更多即时履约任务','门店网络成为前置仓和退换货节点，履约效率改善但人工与配送成本增加。','omnichannel','capex_orders',1],
+  ['租金与人工成本上升，低坪效门店进入评估名单','运营商重新审查租赁期限、营业时段和门店组合，关闭低效门店可能带来一次性费用。','store_costs','cost_pressure',-1]
+ ],
+ '电商':[
+  ['平台订单量与广告变现效率变化','活跃买家、商家投放预算和履约成本共同影响平台的收入质量。'],
+  ['仓储配送网络优化，物流履约成本变化','平台调整仓库布局和配送班次，以订单密度和准时率改善单位履约成本。'],
+  ['平台商家竞争与退货率变化','商家促销活动和商品结构变化影响平台交易额、退款率与客户服务成本。'],
+  ['活跃买家与复购率改善，平台降低获客补贴','订单增长更多来自存量客户，营销费用率出现改善迹象。','platform_growth','demand_up',1],
+  ['广告加载率提高，但商家投放回报开始分化','平台广告收入增加，商家是否持续提高预算取决于转化率和获客成本。','ad_monetization','demand_mixed',0],
+  ['跨境物流费用上涨，低客单价商品履约利润承压','平台重新调整仓储位置、配送承运商和免邮门槛，部分订单需要提高最低消费金额。','fulfillment_cost','cost_pressure',-1],
+  ['退款率和假货投诉上升，平台加大审核与售后投入','治理措施可能改善长期信任，但短期运营成本和商家上架审核时间增加。','marketplace_quality','regulatory_cost',-1]
+ ],
+ '传媒':[
+  ['数字广告预算与订阅续费率变化','广告主预算和用户付费意愿出现分化，内容平台调整广告库存及订阅套餐。'],
+  ['影视与数字内容制作成本变化','制作费用、版权采购和发行回款周期影响媒体企业的现金流计划。'],
+  ['内容平台用户参与度与版权安排更新','平台根据用户留存表现调整内容排期，并重新评估版权授权成本。'],
+  ['广告主恢复品牌预算，视频与搜索广告需求回升','广告展示量和竞价价格改善，但预算仍集中于可衡量转化的渠道。','advertising','demand_up',1],
+  ['爆款内容带动新增订阅，后续留存率成为市场焦点','首发期用户增长明显，投资者开始关注续订、内容成本和单用户收入。','content_hit','demand_up',1],
+  ['体育与影视版权续约价格上涨，内容成本增加','优质版权能够提高用户黏性，但高额预付款和最低保证金加大现金流压力。','rights_cost','cost_pressure',-1],
+  ['广告客户缩减品牌投放，平台调整内容制作预算','宏观不确定性令部分广告主缩短合同周期，媒体公司推迟非核心内容项目。','advertising','demand_down',-1]
+ ],
+ '农业':[
+  ['主要农产品天气与单产预期变化','降水、温度和灌溉条件影响作物单产预期，农资采购和粮食库存策略随之调整。'],
+  ['化肥、种子与农机投入成本变化','农业投入品报价变化影响种植成本，农户调整采购时间和种植结构。'],
+  ['农产品收购价格与加工需求变化','粮食、油料及食品加工企业的采购需求影响农业企业销售和库存周转。'],
+  ['主要产区降雨不足，灌溉和保险需求增加','干旱风险影响单产预期，农业服务商订单可能增加，但种植企业面临产量不确定性。','weather_risk','capacity_disruption',-1],
+  ['收成预期改善，粮食现货价格回落','供应增加缓解食品加工成本，种植企业的单位销售价格可能同步承压。','harvest_supply','cost_relief',1],
+  ['化肥和柴油采购成本上升，农场重新安排投入','农户推迟部分非核心投入，农资经销商需要平衡销量与应收账款风险。','farm_inputs','cost_pressure',-1],
+  ['粮食加工企业提高采购量，仓储周转速度加快','压榨和食品加工需求改善，物流、仓储和质量检测能力成为交付关键。','processing_demand','demand_up',1]
+ ],
+ '水务':[
+  ['城市供水与污水处理项目招标更新','公共部门持续推进管网维护、漏损控制与污水回用，项目回款周期仍是关键变量。'],
+  ['水务设施能耗及维护成本变化','电力价格、药剂和设备维护费用影响水务企业的运营成本。'],
+  ['工业循环用水需求与水价审批变化','工业客户节水投资及地方水价审批影响水处理项目的收益预期。'],
+  ['城市管网漏损改造预算增加，设备招标启动','公共事业部门优先处理老旧管线和泵站效率问题，工程进度取决于财政拨款与施工许可。','infrastructure','capex_orders',1],
+  ['污水处理电费与药剂成本上升，运营利润承压','合同调价存在审批时滞，水务运营商短期内需要自行吸收部分成本变化。','utility_cost','cost_pressure',-1],
+  ['再生水项目获得长期工业客户，合同收入可见度提高','客户签订多年期供水协议，但项目建设、管线接入和回款安排仍需逐步完成。','recycled_water','demand_up',1],
+  ['地方水价调整申请进入听证阶段，审批结果尚未确定','价格机制变化可能影响长期回报，现阶段不应将申请直接视为已经获批。','tariff_review','demand_mixed',0]
+ ],
+ '建筑':[
+  ['公共工程和房地产项目融资条件变化','项目融资成本、土地供应与开工许可影响建筑企业的新订单和施工安排。'],
+  ['水泥、钢材与劳务成本变化','建筑材料和劳动力报价变化促使承包商重新核算项目毛利与合同报价。'],
+  ['城市更新和节能改造项目招标增加','公共住房、建筑节能和基础设施改造为建筑企业带来不同类型的项目机会。'],
+  ['公共基础设施项目新一轮招标启动','交通、水利和市政工程带来新增订单，但施工企业仍需评估预付款、验收和回款条款。','public_projects','capex_orders',1],
+  ['住宅新开工改善有限，开发商继续控制土地支出','部分城市成交回稳，但融资和库存压力令开发商保持谨慎，施工订单恢复并不均衡。','housing_cycle','demand_down',-1],
+  ['钢材和水泥报价回落，部分项目成本压力缓解','尚未锁定价格的项目获得一定成本缓冲，已签署固定总价合同的利润改善更明显。','materials_cost','cost_relief',1],
+  ['工程应收账款账期延长，承包商收紧新项目条件','企业提高客户信用审查和预付款要求，避免订单增长进一步占用营运资金。','project_cashflow','credit_tight',-1]
+ ],
+ '交通':[
+  ['航空、铁路与公路货运需求变化','货运量、客运量和运力利用率分化，运输企业调整班次和线路安排。'],
+  ['燃料成本与运输价格出现波动','燃油、电力及保险报价影响运输企业单位成本，部分合同启动价格调整机制。'],
+  ['港口拥堵与多式联运效率变化','港口周转和铁路联运效率影响物流时效，货主重新分配运输路线。'],
+  ['航空客座率改善，旺季航线运力重新安排','客运收入有所恢复，但新增航班能否覆盖机场费用、人工和燃油成本仍是关键。','passenger_demand','demand_up',1],
+  ['海运即期运价回落，船公司重新安排闲置运力','货主议价能力改善，承运人通过调整航线和船舶速度应对单位收入下降。','freight_cycle','demand_down',-1],
+  ['港口集装箱周转放缓，部分货物改走其他枢纽','拥堵和转运时间影响物流企业的设备周转率，货主重新比较海运、铁路与公路成本。','port_disruption','capacity_disruption',-1],
+  ['航空燃油价格回落，运输企业成本压力缓解','燃油套期保值和采购合同令不同公司受益时间不同，票价竞争也可能侵蚀部分成本改善。','fuel_relief','cost_relief',1]
+ ]
 };
-function triggerSectorNewsEvent(){
- const sectors=Object.keys(sectorNewsScenarios),sector=sectors[Math.floor(Math.random()*sectors.length)];
- const choices=sectorNewsScenarios[sector],event=choices[Math.floor(Math.random()*choices.length)];
- const bias=Math.random()<.38?1:Math.random()<.62?-1:0,sentiment=bias>0?'正向消息':bias<0?'负面消息':'中性消息';
- const companies=s.stocks.filter(x=>x.sector===sector&&!isCompanyPriceFrozen(x));
- if(companies.length){
-  const scale=.002+Math.random()*.006;
-  companies.forEach(x=>{
-   x.prev=x.price;const exposure=.55+Math.random()*.9,sign=Math.random()<.18?-1:1;
-   const move=scale*exposure*(bias===0?sign:bias);
-   x.price=Math.max(.01,x.price*(1+move));queueEventPricePath(x,'eventPriceShocks',move,'routine');
-  });
+function ensureSectorAttentionSystem(){
+ if(!s.sectorAttention||typeof s.sectorAttention!=='object')s.sectorAttention={};
+ Object.keys(sectorNewsScenarios).forEach((sector,index)=>{
+  let state=s.sectorAttention[sector];
+  if(!state||typeof state!=='object')state={};
+  state.heat=Number.isFinite(Number(state.heat))?financeClamp(Number(state.heat),0,100):8+(index%4)*1.5;
+  state.momentum=financeClamp(Number(state.momentum)||0,-20,30);
+  if(!Array.isArray(state.followUps))state.followUps=[];
+  if(!Array.isArray(state.recentHeadlines))state.recentHeadlines=[];
+  state.effectKey=state.effectKey||'';
+  state.phase=state.phase||'平静';
+  state.driver=state.driver||'';
+  state.lastNewsDay=Number(state.lastNewsDay)||0;
+  state.lastDecayDay=Number(state.lastDecayDay)||Number(s.day)||1;
+  s.sectorAttention[sector]=state;
+ });
+}
+function sectorAttentionPhase(state,day){
+ const age=state.lastNewsDay?Math.max(0,day-state.lastNewsDay):999;
+ if(age>=4&&state.heat>15)return '降温';
+ if(state.heat>=68)return '成熟';
+ if(state.heat>=40)return '热点';
+ if(state.heat>=18)return '升温';
+ return '平静';
+}
+function chooseSectorForNews(){
+ ensureSectorAttentionSystem();
+ const sectors=Object.keys(sectorNewsScenarios);
+ const weighted=sectors.map(sector=>{
+  const a=s.sectorAttention[sector];
+  const heat=Math.pow(Math.max(0,a.heat)/100,1.55)*9.5;
+  const momentum=Math.max(0,a.momentum)*.055;
+  const stale=a.lastNewsDay?Math.min(1.6,Math.max(0,(Number(s.day)||1)-a.lastNewsDay)*.025):.9;
+  return {sector,weight:.55+heat+momentum+stale};
+ });
+ const total=weighted.reduce((sum,v)=>sum+v.weight,0);
+ let draw=Math.random()*total;
+ for(const entry of weighted){draw-=entry.weight;if(draw<=0)return entry.sector}
+ return sectors[sectors.length-1];
+}
+function chooseSectorScenario(sector){
+ const choices=sectorNewsScenarios[sector]||[];
+ if(!choices.length)return null;
+ const state=s.sectorAttention[sector];
+ const related=state&&state.driver?choices.filter(e=>e[2]===state.driver):[];
+ const familyRelated=state&&state.effectKey?choices.filter(e=>sectorEffectFamily(inferSectorEffectKey(e))===sectorEffectFamily(state.effectKey)):[];
+ const thematic=related.length>1?related:familyRelated;
+ const pool=state&&state.heat>=28&&thematic.length>1&&Math.random()<.58?thematic:choices;
+ return pool[Math.floor(Math.random()*pool.length)];
+}
+function inferSectorEffectKey(event){
+ if(event&&event[3])return event[3];
+ const title=String(event&&event[0]||'');
+ if(/库存|去库存|补货/.test(title))return /回升|补货/.test(title)?'inventory_recovery':'inventory_correction';
+ if(/成本|燃料|原料|电费|药剂/.test(title))return /回落|下降|缓解/.test(title)?'cost_relief':'cost_pressure';
+ if(/招标|资本开支|扩产|设备更新|项目增加/.test(title))return 'capex_orders';
+ if(/需求|订单|客流|销售|采购|续约/.test(title))return 'demand_up';
+ if(/竞争|降价|折扣|价格战/.test(title))return 'pricing_pressure';
+ if(/融资|贷款|账期|回款/.test(title))return 'credit_tight';
+ if(/监管|医保|合规|审查/.test(title))return 'regulatory_cost';
+ return 'demand_mixed';
+}
+function sectorEffectFamily(key){
+ if(/^demand_/.test(key)||key==='innovation')return 'demand';
+ if(/^cost_/.test(key)||key==='pricing_pressure')return 'cost';
+ if(/^inventory_/.test(key))return 'inventory';
+ if(key==='capex_orders')return 'capacity';
+ if(key==='credit_tight')return 'credit';
+ if(key==='regulatory_cost'||key==='policy_support')return 'policy';
+ if(key==='capacity_disruption')return 'supply';
+ return key||'other';
+}
+const genericSectorImpactProfiles={
+ demand_up:{price:.008,demand:.020,growth:.0010},
+ demand_down:{price:-.008,demand:-.020,growth:-.0010},
+ demand_mixed:{price:.002,demand:.004,growth:.0002},
+ cost_pressure:{price:-.007,demand:-.003,cogs:.014},
+ cost_relief:{price:.006,cogs:-.011},
+ pricing_pressure:{price:-.008,demand:-.006,pricing:-.018},
+ capex_orders:{price:.007,demand:.012,capex:.12},
+ inventory_recovery:{price:.006,demand:.014,growth:.0006},
+ inventory_correction:{price:-.007,demand:-.014,growth:-.0006},
+ policy_support:{price:.009,demand:.016,growth:.0008},
+ regulatory_cost:{price:-.008,sga:.022},
+ credit_tight:{price:-.009,demand:-.012,collection:-.025},
+ capacity_disruption:{price:-.011,demand:-.016,cogs:.010},
+ innovation:{price:.009,demand:.010,growth:.0012,capex:.08}
+};
+const semiconductorRoleImpacts={
+ ai_demand:{design:{price:.016,demand:.025,growth:.0012},foundry:{price:.013,demand:.020,growth:.0010},memory:{price:.018,demand:.026,pricing:.012},packaging:{price:.022,demand:.030,growth:.0014},equipment:{price:.012,demand:.016},materials:{price:.008,demand:.012},legacy:{price:-.002,demand:-.002},general:{price:.006,demand:.009}},
+ memory_tight:{design:{price:.003,demand:.002},foundry:{price:.005,demand:.006},memory:{price:.026,demand:.018,pricing:.022},packaging:{price:.012,demand:.014},equipment:{price:.006,demand:.008},materials:{price:.007,demand:.008},legacy:{price:-.002,demand:-.003},general:{price:.003,demand:.004}},
+ fab_capex:{design:{price:.005,demand:.008},foundry:{price:-.004,demand:.003,capex:.18},memory:{price:.003,demand:.005},packaging:{price:.010,demand:.014},equipment:{price:.025,demand:.030,growth:.0011},materials:{price:.016,demand:.022},legacy:{price:-.003,demand:-.004},general:{price:.006,demand:.008}},
+ packaging_bottleneck:{design:{price:-.012,demand:-.014},foundry:{price:-.004,demand:-.003},memory:{price:-.005,demand:-.004},packaging:{price:.022,demand:.025,pricing:.015},equipment:{price:.014,demand:.018},materials:{price:.009,demand:.012},legacy:{price:0,demand:0},general:{price:-.002,demand:-.003}},
+ inventory_recovery:{design:{price:.007,demand:.010},foundry:{price:.012,demand:.018},memory:{price:.010,demand:.015},packaging:{price:.009,demand:.012},equipment:{price:.006,demand:.008},materials:{price:.004,demand:.006},legacy:{price:.020,demand:.026,growth:.0010},general:{price:.007,demand:.010}},
+ inventory_correction:{design:{price:-.014,demand:-.018},foundry:{price:-.014,demand:-.020},memory:{price:-.020,demand:-.025,pricing:-.012},packaging:{price:-.008,demand:-.010},equipment:{price:-.006,demand:-.008},materials:{price:-.006,demand:-.008},legacy:{price:-.025,demand:-.032,growth:-.0012},general:{price:-.008,demand:-.012}},
+ export_controls:{design:{price:-.022,demand:-.025,growth:-.0010},foundry:{price:-.020,demand:-.022},memory:{price:-.012,demand:-.014},packaging:{price:-.009,demand:-.010},equipment:{price:-.027,demand:-.030},materials:{price:-.013,demand:-.015},legacy:{price:-.003,demand:-.004},general:{price:-.012,demand:-.016}},
+ automotive_chip_demand:{design:{price:.008,demand:.012},foundry:{price:.010,demand:.014},memory:{price:.002,demand:.003},packaging:{price:.005,demand:.006},equipment:{price:.006,demand:.008},materials:{price:.004,demand:.006},legacy:{price:.022,demand:.028,growth:.0010},general:{price:.006,demand:.008}},
+ yield_improvement:{design:{price:.014,demand:.012,growth:.0008},foundry:{price:.020,demand:.024,growth:.0012},memory:{price:.006,demand:.008},packaging:{price:.010,demand:.012},equipment:{price:.008,demand:.010},materials:{price:.004,demand:.006},legacy:{price:.003,demand:.004},general:{price:.008,demand:.010}}
+};
+function semiconductorCompanyRole(x){
+ ensureCompanyIdentity(x);
+ const id=x.identity||{},textValue=[id.product,id.strength,id.risk,x.businessModel&&x.businessModel.type,x.name].join(' ');
+ if(/先进封装|封装|基板|封装测试/.test(textValue))return 'packaging';
+ if(/HBM|存储|DRAM|NAND|闪存|内存/.test(textValue))return 'memory';
+ if(/晶圆代工|晶圆厂|晶圆制造|代工/.test(textValue))return 'foundry';
+ if(/光刻|刻蚀|沉积|检测设备|半导体设备|设备商/.test(textValue))return 'equipment';
+ if(/硅片|光刻胶|靶材|电子特气|半导体材料|化学材料/.test(textValue))return 'materials';
+ if(/车规|汽车芯片|功率半导体|传感器|工业芯片/.test(textValue))return 'legacy';
+ if(/处理器|控制芯片|高性能芯片|芯片设计|加速器/.test(textValue))return 'design';
+ return 'general';
+}
+function sectorCompanyImpact(x,sector,event,effectKey,bias){
+ if(sector==='半导体'){
+  const roles=semiconductorRoleImpacts[effectKey];
+  if(roles){
+   const role=semiconductorCompanyRole(x),base=roles[role]||roles.general;
+   return Object.assign({duration:effectKey==='export_controls'?34:24},base);
+  }
  }
- const impact=bias>0?'需求、订单或利润预期有所改善':bias<0?'需求、成本或融资预期承压':'行业内部不同企业的经营情况出现分化';
- pushSectorNews(sector,'行业动态','sector',sector+'板块：'+event[0],event[1]+' '+impact+'。板块内企业在客户结构、成本、库存和资产负债表方面存在差异，市场对各家公司的定价并不完全相同。',sentiment);
+ const profile=genericSectorImpactProfiles[effectKey]||genericSectorImpactProfiles.demand_mixed;
+ const identity=x.identity||{};
+ let sensitivity=.72+Math.random()*.62;
+ const identityText=[identity.product,identity.strength,identity.risk].join(' ');
+ if(/订单|客户|渠道|销售|产能|利用率|交付/.test(identityText))sensitivity*=1.08;
+ if(/成本|能源|库存|原材料|融资|回款/.test(identityText))sensitivity*=1.10;
+ const out={price:profile.price*sensitivity,demand:(profile.demand||0)*sensitivity,cogs:profile.cogs||0,
+  sga:profile.sga||0,capex:profile.capex||0,pricing:profile.pricing||0,growth:profile.growth||0,
+  collection:profile.collection||0,duration:effectKey==='capacity_disruption'?24:18};
+ return out;
+}
+function sectorEventTone(event,effectKey){
+ const explicit=event&&event.length>4?Number(event[4]):NaN;
+ if(Number.isFinite(explicit))return Math.sign(explicit);
+ const profile=genericSectorImpactProfiles[effectKey];
+ if(profile&&profile.price<-.003)return -1;
+ if(profile&&profile.price>.003)return 1;
+ return 0;
+}
+function sectorNewsSentiment(event,effectKey){
+ const tone=sectorEventTone(event,effectKey);
+ return tone>0?'正向消息':tone<0?'负面消息':'中性消息';
+}
+function applySectorCompanyImpact(sector,event,effectKey,bias){
+ const companies=s.stocks.filter(x=>x.sector===sector&&!isCompanyPriceFrozen(x));
+ companies.forEach(x=>{
+  ensureCompanyIdentity(x);
+  const impact=sectorCompanyImpact(x,sector,event,effectKey,bias);
+  const neutralScale=bias===0?.55:1;
+  const sensitivity=.78+Math.random()*.44;
+  const move=financeClamp((Number(impact.price)||0)*neutralScale*sensitivity+(Math.random()-.5)*.0018,-.045,.045);
+  if(Math.abs(move)>.00025){
+   applyEventPriceMove(x,move,4,12);
+   queueEventPricePath(x,'eventPriceShocks',move,'routine');
+  }
+  if(Math.random()<.82&&(impact.demand||impact.cogs||impact.sga||impact.capex||impact.pricing||impact.growth||impact.collection)){
+   const financialScale=.70+Math.random()*.60;
+   registerOperatingEvent(x,{
+    label:event[0],category:'sector',duration:impact.duration||18,
+    demandPct:(impact.demand||0)*neutralScale*financialScale,
+    cogsRateDelta:(impact.cogs||0)*neutralScale*financialScale,
+    sgaPct:(impact.sga||0)*neutralScale*financialScale,
+    capexPct:(impact.capex||0)*neutralScale*financialScale,
+    pricingPowerDelta:(impact.pricing||0)*neutralScale*financialScale,
+    recurringRevenueDelta:(impact.growth||0)*4*neutralScale*financialScale,
+    collectionDelta:(impact.collection||0)*neutralScale*financialScale
+   });
+  }
+ });
+}
+function scheduleSectorFollowUps(sector,event){
+ const state=s.sectorAttention[sector],choices=sectorNewsScenarios[sector]||[];
+ if(!state||state.followUps.length>=4||Math.random()>.68)return;
+ const group=event[2]||'';
+ let candidates=choices.map((e,index)=>({e,index})).filter(v=>v.e!==event&&v.e[0]!==event[0]&&group&&v.e[2]===group);
+ if(!candidates.length){
+  const family=sectorEffectFamily(inferSectorEffectKey(event));
+  candidates=choices.map((e,index)=>({e,index})).filter(v=>v.e!==event&&v.e[0]!==event[0]&&sectorEffectFamily(inferSectorEffectKey(v.e))===family);
+ }
+ if(!candidates.length)return;
+ const count=state.heat>=58&&Math.random()<.20?2:1;
+ for(let i=0;i<count&&candidates.length&&state.followUps.length<4;i++){
+  const at=Math.floor(Math.random()*candidates.length),selected=candidates.splice(at,1)[0];
+  state.followUps.push({eventIndex:selected.index,dueDay:(Number(s.day)||1)+2+Math.floor(Math.random()*5),expiresDay:(Number(s.day)||1)+13,attempts:0,sourceTitle:event[0]});
+ }
+}
+function publishSectorNewsEvent(sector,event,options){
+ if(!event)return;
+ ensureSectorAttentionSystem();
+ const opts=options||{},state=s.sectorAttention[sector],day=Number(s.day)||1;
+ const effectKey=inferSectorEffectKey(event);
+ const bias=sectorEventTone(event,effectKey);
+ const sentiment=sectorNewsSentiment(event,effectKey);
+ applySectorCompanyImpact(sector,event,effectKey,bias);
+ const oldPhase=state.phase||'平静';
+ state.heat=financeClamp(state.heat+(opts.followUp?7:(state.lastNewsDay&&day-state.lastNewsDay<=5?17:22)),0,100);
+ state.momentum=financeClamp(state.momentum+(opts.followUp?2.2:5.5),-20,30);
+ state.lastNewsDay=day;
+ state.driver=event[2]||effectKey;
+ state.effectKey=effectKey;
+ state.startedDay=state.startedDay||day;
+ state.phase=sectorAttentionPhase(state,day);
+ state.recentHeadlines.unshift(event[0]);state.recentHeadlines=state.recentHeadlines.slice(0,12);
+ const phaseText=state.phase==='平静'?'关注度仍处于常态':state.phase==='升温'?'市场关注度正在升温':state.phase==='热点'?'已成为市场活跃关注板块':state.phase==='成熟'?'市场关注度处于高位，部分预期可能已被定价':'此前热点正在降温';
+ const followText=opts.followUp?' 此次为后续跟踪信息，延续此前“'+(opts.sourceTitle||'行业变化')+'”的观察；目前仍需等待订单、价格和财报数据确认。':'';
+ const detail=event[1]+' '+phaseText+'（热度 '+Math.round(state.heat)+'/100）。'+followText+' 行业新闻反映供需、成本或政策预期，不代表板块内每家公司都受到相同影响；具体效果还取决于产品结构、客户集中度、合同期限、库存与资产负债表。';
+ const prefix=opts.followUp?'跟踪：':'';
+ pushSectorNews(sector,opts.followUp?'行业跟踪':'行业动态','sector',prefix+sector+'板块：'+event[0],detail,sentiment);
+ if(!opts.followUp)scheduleSectorFollowUps(sector,event);
+}
+function advanceSectorAttentionDaily(day){
+ ensureSectorAttentionSystem();
+ const currentDay=Math.max(1,Number(day)||Number(s.day)||1);
+ Object.keys(sectorNewsScenarios).forEach(sector=>{
+  const state=s.sectorAttention[sector],elapsed=Math.max(0,currentDay-(Number(state.lastDecayDay)||currentDay));
+  if(elapsed>0){
+   const decay=(state.heat>=40?1.55:1.10)*elapsed;
+   state.heat=financeClamp(state.heat-decay,0,100);
+   state.momentum*=Math.pow(.82,elapsed);
+   state.lastDecayDay=currentDay;
+  }
+  state.phase=sectorAttentionPhase(state,currentDay);
+  state.followUps=state.followUps.filter(item=>Number(item.expiresDay)>=currentDay);
+ });
+ const due=[];
+ Object.keys(sectorNewsScenarios).forEach(sector=>{
+  s.sectorAttention[sector].followUps.forEach((item,index)=>{
+   if(Number(item.dueDay)<=currentDay)due.push({sector,item,index});
+  });
+ });
+ due.sort((a,b)=>Number(a.item.dueDay)-Number(b.item.dueDay));
+ if(due.length){
+  const next=due[0],state=s.sectorAttention[next.sector],item=next.item,choices=sectorNewsScenarios[next.sector];
+  if(Math.random()<.82&&choices[item.eventIndex]){
+   state.followUps.splice(next.index,1);
+   publishSectorNewsEvent(next.sector,choices[item.eventIndex],{followUp:true,sourceTitle:item.sourceTitle});
+  }else{
+   item.attempts=(Number(item.attempts)||0)+1;
+   if(item.attempts>=2)state.followUps.splice(next.index,1);
+   else item.dueDay=currentDay+2;
+  }
+ }
+}
+function triggerSectorNewsEvent(){
+ ensureSectorAttentionSystem();
+ const sector=chooseSectorForNews();
+ const event=chooseSectorScenario(sector);
+ publishSectorNewsEvent(sector,event,{followUp:false});
 }
 
 function triggerAnalystRevision(){
@@ -4568,7 +4964,7 @@ function rollMarketEvent(eventScale,allowCircuit){
  }
  // Annual expected event counts. Low-value routine chatter is deliberately reduced;
  // company catalysts, sector news and macro releases receive more room.
- const rates=[['innovation',4],['ipo',18],['viral',12],['macro',60],['sector',360],['limit',6],['circuit',.12],['historical',.12],['black',.10],['tail',.24],['sporadic',96],['major',72],['earnings',240],['routine',360],['ordinary',240]];
+ const rates=[['innovation',4],['ipo',18],['viral',12],['macro',60],['sector',240],['limit',6],['circuit',.12],['historical',.12],['black',.10],['tail',.24],['sporadic',96],['major',72],['earnings',240],['routine',360],['ordinary',240]];
  let draw=Math.random();
  const systemicRisk=s.globalCrisis?Math.max(10,...Object.values(s.globalCrisis.risk||{}).map(v=>Number(v)||0)):18;
  const systemicCrisisAnnualRate=financeClamp(.025+systemicRisk*.0014,.03,.18);
@@ -4792,6 +5188,7 @@ function beginRegularSession(){
 }
 function finishRegularSession(){
  const closedDay=Number(s.day)||1;
+ advanceSectorAttentionDaily(closedDay);
  captureDailyLeaderboard(closedDay);settleBusinessDay(closedDay);generateDailyCompanyNews(closedDay);chargeMarginInterest();
  s.stocks.forEach(x=>{
   updateCompanyRealizedVolatility(x,closedDay);updateStockMarketBehaviorDaily(x,closedDay);finalizeDailyKline(x,closedDay);
@@ -5033,7 +5430,7 @@ function tick(){
  if(phase==='regular')tickRegularSession();
  else if(phase==='premarket'||phase==='afterhours')tickTradableExtendedSession(phase);
  else tickClosedMarketSession(phase);
- save();render();
+ save(false);render();
 }
 function ensureBankSystem(){
  const defaults={policyRate:4.25,targetInflation:2,inflation:2.4,gdpGrowth:2.1,unemployment:5.2,creditSpread:.9,bankStress:7,productivityIndex:100,educationIndex:100,healthIndex:100,infrastructureIndex:100,livingStandardIndex:100,socialDevelopment:100,marketConfidence:65,publicDebtRatio:98,supplyChainPressure:12,healthSystemPressure:5,energyPriceIndex:100,foodPriceIndex:100,realIncomeIndex:100,industrialProductionIndex:100,fiscalImpulse:0,crisisCreditPremium:0,recessionSignalDays:0,recoverySignalDays:0,industrialProductionMomentum:0,realIncomeMomentum:0,cycle:'moderate',lastPolicyChangeDay:0,lastSocialUpdateDay:0,lastEconomicDay:0};
@@ -5707,9 +6104,11 @@ $('bankLoanRateType').onchange=bankRender;
 ensureInvestorSystem();
 bindOrderTypeControls();
 
+let activeMainPage='overview';
 function switchMainPage(name){
  const allowed=['overview','market','bank','investor','leaderboard','account'];
  if(!allowed.includes(name))return;
+ activeMainPage=name;
  document.querySelectorAll('[data-page-panel]').forEach(panel=>{
   const active=panel.getAttribute('data-page-panel')===name;
   panel.classList.toggle('active',active);
@@ -5730,4 +6129,12 @@ document.querySelectorAll('#mainNavigation [data-page]').forEach(button=>{
 });
 switchMainPage('overview');
 
-$('leverage').onchange=()=>{estimate();investorRenderResearch(s.stocks[chosen])};$('detailLeverage').onchange=updateDetailTrade;$('detailQty').oninput=updateDetailTrade;$('buyTab').onclick=()=>changeTab('buy');$('sellTab').onclick=()=>changeTab('sell');$('shortTab').onclick=()=>changeTab('short');$('coverTab').onclick=()=>changeTab('cover');$('qty').oninput=()=>{estimate();investorRenderResearch(s.stocks[chosen])};$('submit').onclick=submitOrder;$('search').oninput=render;$('reset').onclick=()=>{if(confirm('确定清空账户并恢复初始 100,000 美元？')){localStorage.removeItem('marketSim');location.reload()}};render();bankRender();const __originalTick=tick;tick=function(){__originalTick();bankRender()};setInterval(tick,2200);</script></body></html>
+$('leverage').onchange=()=>{estimate();investorRenderResearch(s.stocks[chosen])};$('detailLeverage').onchange=updateDetailTrade;$('detailQty').oninput=updateDetailTrade;$('buyTab').onclick=()=>changeTab('buy');$('sellTab').onclick=()=>changeTab('sell');$('shortTab').onclick=()=>changeTab('short');$('coverTab').onclick=()=>changeTab('cover');$('qty').oninput=()=>{estimate();investorRenderResearch(s.stocks[chosen])};$('submit').onclick=submitOrder;$('search').oninput=render;$('reset').onclick=()=>{if(confirm('确定清空账户并恢复初始 100,000 美元？')){localStorage.removeItem('marketSim');location.reload()}};render();bankRender();
+ window.addEventListener('pagehide',()=>save(true));
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')save(true)});
+ const __originalTick=tick;tick=function(){
+  __originalTick();
+  const bankPanel=document.querySelector('[data-page-panel="bank"]');
+  if(bankPanel&&bankPanel.classList.contains('active'))bankRender();
+ };
+ setInterval(tick,2200);</script></body></html>
