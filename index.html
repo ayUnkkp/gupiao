@@ -189,6 +189,7 @@ html{scroll-behavior:auto}
  .detail-dialog .detail-main-chart .detail-price-svg{width:100%}
 }
 /* Give the main price chart a genuinely larger mobile viewing area. */
+.chart-session-tabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0 12px}.chart-session-tabs .btn{padding:7px 10px;font-size:13px;border-radius:8px}.chart-session-tabs .btn.active{background:#1d2732;color:#fff;border-color:#1d2732}#chartSessionStatus{margin-left:auto;font-weight:650}
 .detail-dialog .detail-main-chart{padding:18px 14px 20px!important}
 .detail-dialog .detail-main-chart #lineChart{width:100%!important;margin:0!important}
 .detail-dialog .detail-main-chart .detail-price-svg{display:block;width:100%!important;height:auto!important;max-width:none;min-height:0}
@@ -370,6 +371,14 @@ html{scroll-behavior:auto}
           <button class="btn" data-range="year" onclick="setChartRange('year')">一年</button>
           <button class="btn" data-range="all" onclick="setChartRange('all')">历史</button>
         </div>
+        <div class="chart-session-tabs" role="group" aria-label="当日交易时段">
+          <button class="btn active" data-chart-session="auto" onclick="setChartSession('auto')">当前时段</button>
+          <button class="btn" data-chart-session="premarket" onclick="setChartSession('premarket')">盘前</button>
+          <button class="btn" data-chart-session="regular" onclick="setChartSession('regular')">盘中</button>
+          <button class="btn" data-chart-session="afterhours" onclick="setChartSession('afterhours')">盘后</button>
+          <button class="btn" data-chart-session="overnight" onclick="setChartSession('overnight')">夜盘</button>
+          <span id="chartSessionStatus" class="small muted">当前时段：—</span>
+        </div>
         <div id="lineChart"></div>
         <div id="intradayVolumeChart"></div>
         <div class="chart-legend" id="lineChartLegend"></div>
@@ -486,7 +495,7 @@ s.dividendIncomeTotal=Number(s.dividendIncomeTotal)||0;
 const knownTickers=new Set(s.stocks.map(x=>x.ticker));
 seed.forEach(v=>{if(!knownTickers.has(v[1])){const id=s.stocks.reduce((m,x)=>Math.max(m,Number(x.id)||0),-1)+1;s.stocks.push({id,name:v[0],ticker:v[1],sector:v[2],price:v[3],prev:v[3],dayOpen:v[3],history:[v[3]],dayHistory:[v[3]],news:[],posts:[]});knownTickers.add(v[1]);}});
 s.stocks.forEach(x=>{ensureCompanyCorporate(x);ensureCompanyFinance(x);ensureCompanyMarketProfile(x);ensureCompanyValuation(x);initStockChart(x);if(!Number.isFinite(x.dayOpen))x.dayOpen=x.price;if(!Array.isArray(x.dayHistory))x.dayHistory=[Number(x.dayOpen)||Number(x.price)||.01];ensureLongHistory(x);ensureIntradaySessions(x);ensureDayFlowHistory(x);if(Array.isArray(x.longHistory)&&x.longHistory.length>1500)x.longHistory=x.longHistory.slice(-1500);if(Array.isArray(x.dailyHistory)&&x.dailyHistory.length>1500)x.dailyHistory=x.dailyHistory.slice(-1500);if(!Array.isArray(x.news))x.news=[];x.news=x.news.filter(n=>!['macro','extreme','black'].includes(n.kind));if(!Array.isArray(x.posts)||!x.posts.length)x.posts=createStarterPosts(x);else migrateBlandStarterPosts(x);});
-let chosen=0,side='buy',detailOpen=false,chartRange='day',klinePeriod='week',klineLimit=60;let orderDraft=Object.assign({type:'market',limitPrice:'',stopPrice:'',trailValue:2,trailUnit:'percent'},s.orderDraft||{}),activeOrderExecutionType=null;s.shortHold=s.shortHold||{};s.marginHold=s.marginHold||{};s.hold=s.hold||{};s.trades=s.trades||[];s.marginInterestAccrued=Number(s.marginInterestAccrued)||0;s.bankrupt=!!s.bankrupt;s.marketRegime=s.marketRegime||null;if(!Array.isArray(s.marketNews))s.marketNews=[];if(!Array.isArray(s.sectorNews))s.sectorNews=[];if(!Array.isArray(s.pendingOrders))s.pendingOrders=[];if(!Array.isArray(s.orderHistory))s.orderHistory=[];s.nextOrderId=Math.max(1,Number(s.nextOrderId)||1);const $=id=>document.getElementById(id),fmt=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),fee=n=>Math.max(1,n*.0008);
+let chosen=0,side='buy',detailOpen=false,chartRange='day',chartSession='auto',klinePeriod='week',klineLimit=60;let orderDraft=Object.assign({type:'market',limitPrice:'',stopPrice:'',trailValue:2,trailUnit:'percent'},s.orderDraft||{}),activeOrderExecutionType=null;s.shortHold=s.shortHold||{};s.marginHold=s.marginHold||{};s.hold=s.hold||{};s.trades=s.trades||[];s.marginInterestAccrued=Number(s.marginInterestAccrued)||0;s.bankrupt=!!s.bankrupt;s.marketRegime=s.marketRegime||null;if(!Array.isArray(s.marketNews))s.marketNews=[];if(!Array.isArray(s.sectorNews))s.sectorNews=[];if(!Array.isArray(s.pendingOrders))s.pendingOrders=[];if(!Array.isArray(s.orderHistory))s.orderHistory=[];s.nextOrderId=Math.max(1,Number(s.nextOrderId)||1);const $=id=>document.getElementById(id),fmt=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),fee=n=>Math.max(1,n*.0008);
 function save(){
  const persist=()=>localStorage.setItem('marketSim',JSON.stringify(s));
  try{persist();return}
@@ -1983,7 +1992,8 @@ function ensureLongHistory(x){
  }
  x.longHistory=back.reverse();x.longHistorySeeded=true;x.longHistoryDailyV2=true;
 }
-function setChartRange(range){chartRange=range;updateDetail()}
+function setChartRange(range){chartRange=range;if(range!=='day')chartSession='auto';updateDetail()}
+function setChartSession(session){chartSession=session;chartRange='day';updateDetail()}
 function renderStockNews(x){
  const el=$('stockNews');if(!el)return;
  const own=(Array.isArray(x.news)?x.news:[]).map(n=>({...n,feedScope:'company'}));
