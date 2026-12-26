@@ -5916,7 +5916,6 @@ HISTORICAL_MILESTONES.push(
 {date:'2018-03-22',title:'美联储将联邦基金利率目标区间提高至1.50%—1.75%',detail:'美联储继续渐进加息，融资成本和估值折现率缓慢上升。',policyRate:1.625,market:-.003,sectors:{'金融':.002,'科技':-.002}},
 {date:'2018-06-14',title:'美联储将联邦基金利率目标区间提高至1.75%—2.00%',detail:'美国政策利率继续上行，美元流动性和新兴市场融资条件受到关注。',policyRate:1.875,market:-.003,sectors:{'金融':.002,'建筑':-.003}},
 {date:'2018-09-27',title:'美联储将联邦基金利率目标区间提高至2.00%—2.25%',detail:'美联储在贸易摩擦和全球增长分化背景下继续收紧政策。',policyRate:2.125,market:-.004,sectors:{'金融':.002,'科技':-.003,'汽车':-.002}},
-{date:'2019-10-31',title:'美联储将联邦基金利率目标区间下调至1.50%—1.75%',detail:'美联储完成2019年的第三次预防性降息，强调未来政策取决于经济数据与风险变化。',policyRate:1.625,market:.004,sectors:{'科技':.003,'建筑':.003,'金融':-.002}},
 {date:'2020-03-04',title:'美联储紧急降息50个基点',detail:'美联储在预定会议之间将联邦基金利率目标区间下调至1.00%—1.25%，应对新冠疫情对经济前景的风险。',policyRate:1.125,market:.006,sectors:{'医疗':.004,'交通':-.006,'科技':.002}},
 {date:'2022-03-17',title:'美联储启动本轮加息周期',detail:'美联储将联邦基金利率目标区间提高至0.25%—0.50%，结束疫情后接近零利率的政策阶段。',policyRate:.375,market:-.004,sectors:{'金融':.002,'科技':-.003,'建筑':-.003}},
 {date:'2022-05-05',title:'美联储加息50个基点',detail:'美联储将联邦基金利率目标区间提高至0.75%—1.00%，加快应对高通胀的政策收紧步伐。',policyRate:.875,market:-.006,sectors:{'金融':.002,'科技':-.004,'建筑':-.004}},
@@ -6008,9 +6007,11 @@ function applyHistoricalMonthlyBackdrop(month){
  return true;
 }
 function applyHistoricalMilestone(event){
- const state=historicalThemeState();
- if(state.seenMilestones.includes(event.date))return;
- state.seenMilestones.push(event.date);if(state.seenMilestones.length>240)state.seenMilestones=state.seenMilestones.slice(-240);
+ const state=historicalThemeState(),milestoneKey=event.date+'|'+event.title;
+ // Older saves stored date-only markers. Respect those to avoid replaying a day
+ // that already ran, while allowing multiple distinct historical events on one date.
+ if(state.seenMilestones.includes(milestoneKey)||state.seenMilestones.includes(event.date))return;
+ state.seenMilestones.push(milestoneKey);if(state.seenMilestones.length>240)state.seenMilestones=state.seenMilestones.slice(-240);
  const e=s.economy||{},macro=event.macro||{};
  if(Number.isFinite(Number(event.policyRate))){
   e.policyRate=Number(event.policyRate);e.lastPolicyChangeDay=Number(s.day)||1;
