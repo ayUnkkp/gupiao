@@ -158,7 +158,7 @@
         MM_UST10:{yield:curveValue(curve,'10Y'),duration:8.2,convexity:75},
         MM_UST20:{yield:curveValue(curve,'10Y')+.13,duration:14.1,convexity:225}};
       Object.keys(mapping).forEach(id=>{
-        const a=m.instruments[id],spec=mapping[id],prevYield=num(m.lastYields&&m.lastYields[spec.duration===.24?'3M':'10Y'],spec.yield);
+        const a=m.instruments[id],spec=mapping[id],yieldKey=id==='MM_TBILL'?'3M':'10Y',yieldOffset=id==='MM_UST20'?0.13:0,prevYield=num(m.lastYields&&m.lastYields[yieldKey],spec.yield-yieldOffset)+yieldOffset;
         const deltaYield=(spec.yield-prevYield)/100;
         const convexity=.5*spec.convexity*deltaYield*deltaYield;
         const annualCarry=Math.max(0,spec.yield)/100/(252*273);
@@ -175,6 +175,7 @@
       m.lastTickKey=key;
       const indexNow=Math.max(.01,num(state.index,1000)),indexPrev=Math.max(.01,num(m.lastIndexMark,indexNow));
       const indexReturn=indexNow/indexPrev-1;
+      const currentDay=num(state.day,1),isNewDay=m.lastMarketDay!==null&&num(m.lastMarketDay,currentDay)!==currentDay;
       const broad=m.instruments.MM_INDEX;
       broad.prev=broad.price;broad.price=Math.max(.01,broad.price*(1+indexReturn));broad.lastReturn=indexReturn;broad.change=(broad.price/Math.max(.01,broad.prevClose)-1)*100;
       const stocks=Array.isArray(state.stocks)?state.stocks:[],currentIds=new Set();
@@ -194,7 +195,7 @@
         a.prev=a.price;a.price=Math.max(.01,a.price*(1+ret));a.lastReturn=ret;a.change=(a.price/Math.max(.01,a.prevClose)-1)*100;
       });
       stocks.forEach(x=>{if(x&&x.id!==undefined&&num(x.price)>0)m.stockMarks[String(x.id)]=Math.max(.01,num(x.price));});
-      const vix=updateVix(indexReturn);
+      const vix=updateVix(indexReturn,isNewDay);
       const vol=m.instruments.MM_VOL_ETP,prevVix=Math.max(1,num(m.lastVixBeforeTick,vix));
       const vixLog=log(vix/prevVix),annualCarry=.15+Math.max(0,25-vix)*.008;
       vol.prev=vol.price;vol.price=Math.max(.01,vol.price*Math.exp(clamp(vixLog*.70-annualCarry/(252*273),-.16,.16)));
@@ -204,6 +205,7 @@
       m.lastYields=Object.fromEntries(curve.map(v=>[v.key,v.yield]));
       m.lastVixBeforeTick=vix;
       m.lastIndexMark=indexNow;
+      m.lastMarketDay=currentDay;
       m.lastUpdateDate=(clockFn()||{}).date||null;
       m.turnover++;
       return {updated:true,indexReturn,vix,curve};
