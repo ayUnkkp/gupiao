@@ -88,36 +88,83 @@ if(macroMarketBridge) macroMarketBridge.onMarketClose(closedDay);
 
 ## 5. 风险反馈的三个接线点
 
-这些是有限幅度的反馈，不是第二次宏观价格冲击。
+这些是有限幅度的反馈，不是第二套宏观价格引擎。核心的 `riskTransmission()` 是常数时间读取，不扫描全股票池。
 
-### 合成盘口
+### 合成盘口：扩大点差、降低深度
 
-在 `refreshSyntheticOrderBook(x,force)` 已有的 `spreadMultiplier`、`depthMultiplier` 计算上增加：
-
-```js
-const macroRisk = macroMarketBridge ? macroMarketBridge.riskTransmission() : null;
-// 现有 spreadMultiplier 乘以 (macroRisk ? macroRisk.spreadMultiplier : 1)
-// 现有 depthMultiplier 乘以 (macroRisk ? macroRisk.depthMultiplier : 1)
-```
-
-### 散户 / 机构流量
-
-在 `simulateMarketParticipants(x)` 的信号公式中加入：
-- `retailSignal` 增加 `macroRisk.riskAppetiteSignal * 0.12`
-- `institutionalSignal` 增加 `macroRisk.riskAppetiteSignal * 0.20`
-- 空头开仓率可增加 `Math.max(0,-macroRisk.riskAppetiteSignal) * 0.035`
-
-信号原本已有 `financeClamp`，必须保留原来的上下限。这样高 VIX 会收缩风险偏好、压低盘口深度、扩大报价差；价格波动又会更新 VIX。核心中的乘数都有上限，且使用上一 tick 的 VIX，形成有滞后一拍的稳定反馈，而不是同一 tick 自我递归。
-
-### 个股波动率
-
-在 `tickRegularSession()` 的 `effectiveAnnualVolatility` 原计算结果上乘：
+在 `refreshSyntheticOrderBook(x,force)` 中，`makerPressure` 计算后、原有两个 multiplier 之前：
 
 ```js
-macroMarketBridge ? macroMarketBridge.riskTransmission().volatilityMultiplier : 1
+const macroRisk=macroMarketBridge?macroMarketBridge.riskTransmission():null;
+const macroSpreadMultiplier=macroRisk?macroRisk.spreadMultiplier:1;
+const macroDepthMultiplier=macroRisk?macroRisk.depthMultiplier:1;
+const spreadMultiplier=(session.extended?2.35:session.trading?(session.auction?1.35:1):4.5)
+ *(1+Math.abs(makerPressure)*.12)*macroSpreadMultiplier;
+const depthMultiplier=(session.extended?.24:session.trading?1:.015)*macroDepthMultiplier;
 ```
 
-外层原有的 `financeClamp` 上限仍要保留，避免风险反馈突破主站风险限制。
+保留原来的 spread/depth clamp 和后续盘口五档计算。这样高 VIX 会放大报价差、减少可见深度，玩家大单的冲击会通过主站原有合成订单簿体现。
+
+### 散户、机构和空头行为：复用现有参与者模型
+
+在 `simulateMarketParticipants(x)` 中，`rumorPressure` 之后增加：
+
+```js
+const macroRisk=macroMarketBridge?macroMarketBridge.riskTransmission():null;
+const macroRiskSignal=macroRisk?macroRisk.riskAppetiteSignal:0;
+const macroRiskOff=Math.max(0,-macroRiskSignal);
+```
+
+将现有 retail signal 改为：
+
+```js
+const retailSignal=financeClamp(dayMove*2.1+(Number(x.marketFlowPressure)||0)*.27+
+ valuationSignal*.14+vwapGap*.72+
+ Math.max(-.12,Math.min(.12,(relativeVolume-1)*.045))-
+ rumorPressure*.56+macroRiskSignal*.12,-1,1);
+```
+
+在原有 institutional signal 末尾、随机噪声之前加入 `+macroRiskSignal*.20`，保留原有 clamp：
+
+```js
+...-rumorPressure*.28+macroRiskSignal*.20+(Math.random()-.5)*.20,-1,1);
+```
+
+将空头开仓率中的原有部分：
+
+```js
+...+rumorPressure*.04+(Math.random()*.025)
+```
+
+改为：
+
+```js
+...+rumorPressure*.04+macroRiskOff*.035+(Math.random()*.025)
+```
+
+不要另行增加成交量；这些仍然是原有 tickVolume 中的买卖份额。高 VIX 通过现有 `marketFlowPressure`、`flowDrift`、`liquidityStress` 和价格路径间接反映，避免重复加 volume shock。
+
+### 个股波动率：只放大原有个股随机波动
+
+在 `tickRegularSession()` 的股票 forEach 内，将原有：
+
+```js
+const effectiveAnnualVolatility=financeClamp(
+ (Number(x.dynamicAnnualVolatility)||Number(x.annualVolatility)||.25)*
+ stockMarketPhaseVolatilityMultiplier(behavior.phase),.08,1.12);
+```
+
+改为：
+
+```js
+const macroRisk=macroMarketBridge?macroMarketBridge.riskTransmission():null;
+const effectiveAnnualVolatility=financeClamp(
+ (Number(x.dynamicAnnualVolatility)||Number(x.annualVolatility)||.25)*
+ stockMarketPhaseVolatilityMultiplier(behavior.phase)*
+ (macroRisk?macroRisk.volatilityMultiplier:1),.08,1.12);
+```
+
+`macroRisk` 使用上一 tick 的 VIX；本 tick 价格、指数和个股篮子完成后才调用 `onMarketTick()` 更新 VIX，风险反馈天然滞后一拍，避免同一 tick 自我递归。
 
 ## 6. 账户汇总 / 保证金 / 利息（必须一起接）
 
