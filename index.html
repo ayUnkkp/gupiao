@@ -614,7 +614,9 @@ const seed=[
 ,];
 // Keep the full pre-2015 public-company reference universe, but start the simulation with a curated core.
 const ALL_HISTORICAL_SEED=seed.slice();
-const INITIAL_MARKET_TICKERS=new Set(["AAPL","MSFT","NVDA","AMZN","GOOGL","TSLA","FB","NFLX","KO","MCD","SBUX","WMT","DIS","NKE","PCLN","JPM","GS","BAC","V","AXP","BLK","MA","MS","SCHW","WFC","BA","F","IBM","INTC","CSCO","CRM","ORCL","ADBE","AMD","AVGO","QCOM","TXN","PFE","LLY","ABBV","ABT","BMY","JNJ","MRK","UNH","XOM","CVX","CAT","GE","GM","HON","UPS","COST","PEP","PG","TGT","HD","LOW","DUK","NEE"]);
+// 2015年开局保留50家公司；以下10家保留在完整历史公司池中，后续分批纳入模拟市场。
+const DEFERRED_INITIAL_TICKERS=new Set(["AXP","BLK","MA","SCHW","WFC","TXN","BMY","ABT","HON","LOW"]);
+const INITIAL_MARKET_TICKERS=new Set(["AAPL","MSFT","NVDA","AMZN","GOOGL","TSLA","FB","NFLX","KO","MCD","SBUX","WMT","DIS","NKE","PCLN","JPM","GS","BAC","V","MS","BA","F","IBM","INTC","CSCO","CRM","ORCL","ADBE","AMD","AVGO","QCOM","PFE","LLY","ABBV","JNJ","MRK","UNH","XOM","CVX","CAT","GE","GM","UPS","COST","PEP","PG","TGT","HD","DUK","NEE"]);
 const DEFERRED_HISTORICAL_SEED=ALL_HISTORICAL_SEED.filter(row=>!INITIAL_MARKET_TICKERS.has(row[1]));
 seed.splice(0,seed.length,...ALL_HISTORICAL_SEED.filter(row=>INITIAL_MARKET_TICKERS.has(row[1])));
 
@@ -1033,7 +1035,7 @@ function dedupeSavedStockRecords(){
  return removed;
 }
 const startupDuplicateStockCount=dedupeSavedStockRecords();
-const MARKET_UNIVERSE_VERSION=1;
+const MARKET_UNIVERSE_VERSION=2;
 if(Number(s.marketUniverseVersion||0)<MARKET_UNIVERSE_VERSION){
  const initialIds=new Set(ALL_HISTORICAL_SEED.filter(row=>INITIAL_MARKET_TICKERS.has(row[1])).map(row=>row[1]));
  const protectedIds=new Set();
@@ -7269,7 +7271,7 @@ function listHistoricalCoverageCompany(row,eventDate){
   x.news=x.news.slice(0,40);
  }
  const ipoText=meta.ipoDate?'真实 IPO：'+meta.ipoDate+'。':'该公司的历史 IPO 日期暂未录入。';
- const detail=ipoText+'本次于 '+eventDate+' 纳入模拟市场覆盖，是历史上市公司分批进入本模拟交易池，并非真实 IPO；其 2014 年以前价格仍读取原始历史月度数据，纳入后才开始生成本模拟市场的交易记录。';
+ const detail=ipoText+'本次于 '+eventDate+' 纳入模拟市场覆盖，是历史上市公司分批进入本模拟交易池，并非真实 IPO；其 2014 年以前仅保留可用的月度历史参考，缺失月份不插值，也不伪造完整逐日行情；纳入本模拟交易池后才开始生成逐日模拟记录。历史背景允许采用较粗粒度，不要求补齐每个交易日。';
  pushStockNews(x,'历史市场覆盖','historical-company',x.name+'（'+ticker+'）纳入模拟市场',detail,'中性消息');
  pushEvent('历史市场扩容','macro',x.name+'（'+ticker+'）纳入模拟交易池',detail);
  s.historicalCoverageAdded.push(ticker);
