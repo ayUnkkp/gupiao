@@ -5663,6 +5663,389 @@ function bankMacroSectorDriftPerTick(sector){
  const rates=(Number(e.policyRate||3)-3)*.000052*duration;
  return (growth-inflation-rates)/273;
 }
+
+const HISTORICAL_MONTHLY_NOTES={
+2015:[
+ ['欧元区宽松周期启动','欧洲央行宣布扩大资产购买计划，市场重新评估低利率将持续多久；全球增长仍温和，能源与大宗商品价格处于低位。'],
+ ['美元走强与商品价格承压','美国经济相对稳健、美元偏强，新兴市场面临资本流动和外币债务压力；油价低迷继续压制能源出口国收入。'],
+ ['欧洲央行资产购买正式启动','欧元区资产购买计划进入执行阶段，压低长期融资成本；银行、保险和长期资产估值开始适应低收益率环境。'],
+ ['全球增长温和但地区分化','欧洲宽松政策支持融资，制造业与贸易表现仍不均衡；能源、矿业和原材料企业继续削减资本开支。'],
+ ['希腊债务谈判压力上升','希腊与债权人围绕融资条件和改革安排持续谈判，欧元区主权风险溢价阶段性抬升。'],
+ ['希腊债务危机与资本管制','债务谈判破裂、银行流动性承压，希腊实施资本管制；欧洲金融股与旅游、运输板块出现风险重估。'],
+ ['中国市场波动与全球避险','中国股市剧烈波动引发跨市场风险偏好变化，工业金属和资源股承压，全球投资者更加关注中国需求。'],
+ ['人民币汇率机制调整','人民币中间价形成机制调整引发汇率和资本流动讨论，全球市场波动上升；出口竞争力与外汇风险成为焦点。'],
+ ['美联储推迟加息，市场等待信号','全球增长与金融市场波动令美联储保持谨慎，美元和新兴市场资产围绕加息预期反复定价。'],
+ ['全球贸易与制造业放缓','商品价格疲弱、贸易增长偏慢，企业延后部分投资；低利率继续支持高估值资产，但周期行业盈利承压。'],
+ ['能源与原材料继续低迷','原油和工业原料低价改善部分下游企业成本，却进一步挤压上游生产商现金流和投资计划。'],
+ ['美联储近十年来首次加息','美国联邦基金利率目标区间上调，全球市场进入货币政策分化阶段；美元融资成本和高估值资产折现率受到关注。']
+],
+2016:[
+ ['全球市场在低油价与中国增长忧虑中开年','投资者担忧中国需求、能源企业偿债能力和新兴市场资本流出，避险情绪阶段性升温。'],
+ ['油价触底预期与风险偏好修复','油价从极低水平反弹，能源信用风险有所缓和；全球增长仍弱，市场对央行宽松政策依赖较高。'],
+ ['主要央行继续宽松','欧洲央行扩大宽松措施，日本央行引入负利率政策，低收益率环境进一步延长。'],
+ ['全球增长预期偏弱','国际机构下调部分增长预期，发达经济体和新兴市场表现分化；企业盈利与贸易数据受到关注。'],
+ ['大宗商品反弹但需求仍不稳','油价和金属价格回升改善资源企业情绪，但供应过剩与中国工业需求放缓风险尚未消失。'],
+ ['英国脱欧公投冲击欧洲资产','英国公投决定退出欧盟，英镑、欧洲银行股和跨境业务面临重新定价；不确定性进入多年谈判阶段。'],
+ ['脱欧后央行维稳金融条件','英国央行与欧洲政策制定者采取稳定市场措施，投资者重新评估贸易安排、企业投资和金融机构迁移风险。'],
+ ['低收益率推动资产配置调整','全球债券收益率处于低位，养老金、保险和银行持续寻找收益，股票估值对利率变化更加敏感。'],
+ ['全球制造业温和企稳','部分工业调查和贸易指标改善，但增长仍不均衡；市场等待美国大选与主要央行政策方向。'],
+ ['美国大选前政策不确定性升温','贸易、税收、监管和财政方向成为市场讨论重点，美元及美债收益率围绕政策预期波动。'],
+ ['美国大选后再通胀交易升温','市场提高对财政刺激、基础设施支出和利率上行的预期；金融、工业和传统能源板块相对受关注。'],
+ ['美联储再次加息，商品产油国协调减产','美国继续加息，OPEC及部分非OPEC产油国达成减产安排，美元利率和能源供给预期同步变化。']
+],
+2017:[
+ ['全球同步复苏改善企业信心','主要经济体制造业和贸易活动回升，企业资本开支与盈利预期改善，周期性行业受益。'],
+ ['科技与半导体盈利预期上调','数据中心、智能手机和云服务需求支撑芯片订单，行业资本开支与估值同步上升。'],
+ ['英国正式启动脱欧程序','英国政府正式启动《里斯本条约》第50条程序，未来贸易关系、金融服务准入和供应链安排进入谈判阶段。'],
+ ['欧洲政治风险阶段性缓和','欧洲选举结果降低部分市场对欧元区政治分裂的担忧，但结构性增长和银行资产质量问题仍在。'],
+ ['欧元区经济动能改善','制造业订单与就业表现增强，市场开始讨论欧洲央行未来如何逐步退出非常规宽松。'],
+ ['央行政策正常化预期抬头','美国和欧洲逐步讨论缩减资产负债表或调整购债节奏，长期利率敏感行业开始评估融资成本。'],
+ ['全球扩张延续，风险资产表现较强','经济增长较广泛，企业盈利改善；市场波动偏低，投资者仍需留意估值和杠杆累积。'],
+ ['地缘政治与科技监管成为变量','朝鲜半岛局势、网络安全和大型科技平台监管持续受到关注，避险资产偶有需求。'],
+ ['美联储公布资产负债表正常化计划','美国货币政策正常化进入新阶段，市场关注缩表速度及其对债券收益率和全球美元流动性的影响。'],
+ ['全球制造业扩张保持广度','欧洲、美国和亚洲制造业同步改善，贸易和投资周期支持工业、半导体与运输需求。'],
+ ['美国税改预期推动企业盈利重估','美国企业税率下调预期影响跨国公司现金流、回购与资本配置，政策细节仍可能改变行业受益程度。'],
+ ['美国税改落地，年末风险偏好保持高位','美国税改法案通过，企业税负和海外利润回流预期改善；市场开始评估财政赤字与长期利率影响。']
+],
+2018:[
+ ['全球增长仍强但金融条件收紧','全球扩张延续，主要央行逐步退出宽松；债券收益率、美元和高估值科技股波动增加。'],
+ ['波动率交易引发市场急跌','波动率相关策略平仓放大美股波动，显示低波动环境下杠杆和拥挤交易可能造成非线性冲击。'],
+ ['中美贸易摩擦升级','美国宣布对中国商品采取关税措施，贸易政策不确定性上升，工业、科技硬件和跨境供应链开始计入风险。'],
+ ['贸易政策不确定性影响企业投资','企业评估采购来源、生产地和出口成本，全球制造业信心开始出现分化。'],
+ ['美国退出伊核协议，贸易摩擦继续','能源制裁预期推升地缘政治风险溢价，中美贸易争端扩大，能源进口商和出口商影响不同。'],
+ ['关税措施扩大，汽车与工业链受关注','美国对部分贸易伙伴加征关税，汽车、机械、电子和原材料企业重新评估成本与供应链布局。'],
+ ['增长动能开始分化','美国经济仍有支撑，但欧洲与部分新兴市场增长放缓；美元融资压力对外部脆弱经济体影响明显。'],
+ ['土耳其里拉危机引发新兴市场担忧','土耳其汇率和融资压力上升，投资者重新审视外币负债较高经济体及跨境银行敞口。'],
+ ['中美关税升级与全球制造业放缓','关税清单扩大，企业供应链调整成本上升；半导体、汽车和工业设备订单前景受到影响。'],
+ ['全球股市明显回调','贸易摩擦、美国利率上升和增长担忧叠加，股票估值压缩，信用利差与波动率上升。'],
+ ['油价回落与全球增长忧虑','能源价格回落缓解部分下游成本，但也反映需求预期转弱；企业盈利指引趋于谨慎。'],
+ ['美联储继续加息，市场波动加剧','美国继续收紧货币政策，金融条件趋紧；市场担心政策过紧可能放大下一年的增长下行风险。']
+],
+2019:[
+ ['美联储转向耐心，风险资产反弹','美联储释放暂停加息信号，市场对金融条件进一步收紧的担忧缓和。'],
+ ['全球制造业和贸易仍偏弱','中美贸易争端持续影响企业信心，欧洲汽车和资本品行业承压，服务业表现相对稳健。'],
+ ['收益率曲线倒挂引发衰退讨论','部分美国国债期限利差倒挂，市场关注货币政策、企业投资与未来增长之间的关系。'],
+ ['贸易谈判预期改善风险情绪','美中谈判进展和央行宽松预期支持市场，但关税和技术限制的不确定性仍然存在。'],
+ ['美中关税冲突再度升级','双方加征关税，企业加快库存和采购调整；电子、工业、农业出口链面临更高政策风险。'],
+ ['主要央行转向宽松','全球经济放缓促使央行释放宽松信号，债券收益率走低，利率敏感行业获得支撑。'],
+ ['美联储启动预防性降息','美国开启降息周期以应对增长与贸易不确定性，市场重新评估美元流动性和风险资产估值。'],
+ ['全球债券收益率下行与衰退担忧','贸易紧张和制造业疲弱压低长期收益率，避险需求上升，银行净息差和周期行业盈利成为关注点。'],
+ ['沙特石油设施遇袭与货币市场压力','石油设施遇袭造成供应风险溢价上升；美国隔夜融资市场出现压力，短端美元流动性受到关注。'],
+ ['美联储继续降息，制造业疲软','宽松政策缓解融资条件，但企业资本开支和全球贸易尚未出现全面修复。'],
+ ['贸易协议预期改善','中美双方释放阶段性谈判积极信号，市场降低部分关税升级预期，但结构性科技和产业竞争仍在。'],
+ ['阶段性贸易协议与年末流动性改善','中美宣布第一阶段贸易协议安排，市场风险偏好回升；全球经济增长仍低于前期扩张速度。']
+],
+2020:[
+ ['新型冠状病毒风险进入全球视野','中国出现新型冠状病毒疫情，国际卫生机构持续评估传播风险；旅游、航空和供应链预期开始受到关注。'],
+ ['疫情扩散，风险资产重新定价','疫情在更多国家和地区传播，市场评估停工、旅行限制、企业现金流和全球供应链中断风险。'],
+ ['全球大流行与金融市场急剧波动','世界卫生组织将COVID-19定性为全球大流行，多个经济体实施限制措施；需求冲击和流动性压力同步上升。'],
+ ['封控冲击实体经济，政策托底力度扩大','全球停工与服务业骤降造成深度衰退风险，各国推出财政支持，央行提供流动性和信用支持。'],
+ ['部分经济体逐步重启','复工复产带动部分需求恢复，但疫情反复和社交限制使服务业、旅游业复苏分化。'],
+ ['远程办公与数字基础设施需求提升','云计算、协作软件、电商和数据中心需求增强，线下零售、交通和传统能源仍承受压力。'],
+ ['复苏路径分化，防疫措施反复','制造业恢复快于部分服务行业，劳动力市场和企业现金流仍脆弱；财政支持成为经济修复的重要支柱。'],
+ ['科技平台与数字化投资受益','居家办公、线上消费和云迁移推动科技基础设施投入，但估值和市场集中度逐渐受到讨论。'],
+ ['疫情反弹与疫苗研发进展并存','部分地区感染上升，市场同时评估疫苗研发、医疗资源和再次限制活动的可能性。'],
+ ['复苏不均衡，财政与货币支持延续','大型经济体的工业恢复领先于跨境旅游和线下服务，企业破产与债务压力存在滞后风险。'],
+ ['疫苗有效性消息推动再开放交易','疫苗研发取得重要进展，旅游、航空、能源和传统消费板块出现再开放预期，但交付与接种仍需时间。'],
+ ['疫苗接种启动与英国脱欧过渡期结束','多国开始疫苗接种，英国与欧盟达成未来关系安排；全球经济仍面临疫情和债务遗留影响。']
+],
+2021:[
+ ['疫苗接种与重新开放逐步推进','疫苗接种扩大，服务消费和出行需求恢复预期增强；政策支持仍维持宽松金融条件。'],
+ ['再通胀交易与长端收益率上升','财政刺激和需求恢复预期推动债券收益率走高，成长股估值对折现率变化更加敏感。'],
+ ['美国财政刺激扩大需求预期','大规模财政支持改善家庭现金流和需求前景，同时增加市场对未来通胀和国债供给的关注。'],
+ ['全球重启带动订单回升','制造业、旅游和消费需求恢复，但港口拥堵和零部件短缺使交付周期延长。'],
+ ['通胀与供应链瓶颈成为核心主题','能源、运输和原材料成本上涨，芯片短缺限制汽车与电子产品产量，央行开始讨论通胀持续性。'],
+ ['半导体短缺影响汽车和电子制造','芯片交付周期延长、部分汽车工厂减产，半导体设备与先进制程投资需求上升。'],
+ ['Delta变异株扰乱重启节奏','疫情反复使部分国家调整开放计划，航空、酒店和线下服务复苏路径不均衡。'],
+ ['劳动力短缺与物流瓶颈持续','招聘困难、港口拥堵和运输成本高企，企业通过提高库存和调整供应商来增强韧性。'],
+ ['中国房地产信用压力与能源紧张','房地产开发商融资风险上升，部分地区能源供给紧张，工业生产和大宗商品需求预期出现分化。'],
+ ['能源价格上涨加剧通胀压力','天然气、煤炭和电力成本上升，欧洲高耗能行业利润率受到压缩。'],
+ ['Omicron变异株与美联储加快缩减购债','疫情不确定性再起，美联储宣布加快缩减购债步伐，市场提前评估下一阶段加息。'],
+ ['通胀高位与政策正常化预期延续','能源、住房和供应链成本仍高，债券市场重新定价未来政策利率，成长股波动加大。']
+],
+2022:[
+ ['高通胀与美联储紧缩预期升温','通胀持续高于央行目标，债券收益率上升；成长股、房地产和高杠杆企业对融资成本更加敏感。'],
+ ['俄罗斯全面入侵乌克兰','战争及制裁改变欧洲安全、能源、粮食和贸易格局，避险情绪及大宗商品风险溢价明显上升。'],
+ ['制裁与能源贸易重构','俄罗斯能源出口流向和欧洲采购结构调整，油气、煤炭、化肥、粮食和航运成本受到影响。'],
+ ['通胀扩散与央行加速收紧','能源和食品冲击扩散到核心通胀，央行面临抑制通胀与避免经济硬着陆之间的权衡。'],
+ ['债券收益率上行压缩估值','政策利率预期快速上调，长久期科技股与高负债企业估值承压，银行资产负债表风险上升。'],
+ ['欧洲央行宣布结束净资产购买','欧洲央行计划结束APP净资产购买，货币政策重心转向利率正常化；欧元区融资环境将逐步收紧。'],
+ ['欧洲央行开启加息，能源风险仍高','欧洲央行结束负利率时代，俄罗斯天然气供应削减使欧洲电力和工业成本承压。'],
+ ['欧洲能源危机与冬季储气压力','天然气供应紧张、储气和替代能源采购成为政策重点，高耗能制造业面临成本与减产压力。'],
+ ['美联储连续大幅加息，能源冲击持续','美国大幅加息以压制通胀，欧洲能源安全压力和美元走强同时影响全球资本流动。'],
+ ['英国国债市场波动暴露杠杆风险','英国财政方案引发国债收益率急升，养老金相关策略面临追加抵押品压力，央行临时干预稳定市场。'],
+ ['全球增长下修与中国防疫政策变化','制造业订单放缓，房地产和消费压力仍在；部分地区防疫政策变化带来重新开放预期。'],
+ ['美联储放慢加息步伐但利率维持高位','政策利率达到高位区间，能源价格有所缓和但通胀仍高；企业开始关注融资到期和盈利下修。']
+],
+2023:[
+ ['中国重新开放带来需求修复预期','跨境旅行和服务消费恢复，全球市场评估中国需求回升对能源、原材料和消费行业的拉动。'],
+ ['高利率环境继续压制估值','通胀回落速度不均衡，央行维持紧缩立场，商业地产和高负债企业融资风险仍受关注。'],
+ ['美国地区银行动荡与瑞信危机','硅谷银行进入接管程序，银行债券未实现损失和存款流出引发市场担忧，瑞信压力进一步加剧金融风险讨论。'],
+ ['银行压力缓和但信贷标准趋紧','政策支持降低短期流动性恐慌，银行仍提高贷款审查标准，融资成本可能持续影响中小企业。'],
+ ['美国债务上限谈判牵动市场','财政部现金余额和债务上限谈判进入焦点，短期国债供给、流动性和政治风险受到关注。'],
+ ['债务上限协议达成，央行仍保持谨慎','美国避免技术性违约风险，主要央行继续权衡通胀和经济增长，市场波动围绕利率路径展开。'],
+ ['美联储加息接近阶段性高点','政策利率达到本轮紧缩周期高位区间，市场开始评估高利率维持时间和未来降息条件。'],
+ ['中国房地产风险再度显现','房地产企业债务展期与销售疲弱影响信心，亚洲市场关注开发商、地方融资和银行资产质量的关联。'],
+ ['长端收益率上升，油价波动加剧','国债供给和期限溢价推动长端收益率走高，能源价格反映供给风险与需求预期的拉扯。'],
+ ['中东冲突升级，避险需求回升','以色列与哈马斯冲突升级，投资者关注区域扩散、能源运输和国防安全支出的潜在影响。'],
+ ['红海航运风险开始扰动贸易路线','红海船舶遇袭风险促使部分航运公司考虑绕行，运输时间、保险和燃料成本面临上升压力。'],
+ ['央行暂停加息，AI资本开支成为主线','通胀回落推动市场讨论利率见顶，生成式AI推动数据中心、加速芯片和云基础设施投资。']
+],
+2024:[
+ ['降息预期与AI资本开支并行','市场在通胀回落和经济韧性之间寻找平衡，AI数据中心与半导体投资继续支撑科技产业链。'],
+ ['AI硬件需求扩张，估值集中度上升','大型云厂商增加资本开支，先进芯片和高速网络订单增长；市场也开始关注少数大型科技公司的估值集中。'],
+ ['主要央行等待更多通胀证据','经济数据表现不一，央行保持数据依赖；企业融资成本和消费者购买力仍影响需求。'],
+ ['伊朗与以色列直接交火，地缘风险升温','中东直接军事冲突引发能源运输和区域风险溢价关注，市场评估冲突持续时间及供应影响。'],
+ ['通胀缓和但降息路径仍不确定','服务通胀与工资增长使政策转向保持谨慎，债券收益率对经济数据反应敏感。'],
+ ['欧洲央行启动降息周期','欧洲央行开始下调政策利率，欧元区增长仍偏弱，银行净息差和企业融资条件面临新阶段调整。'],
+ ['贸易与科技政策成为选举议题','美国和欧洲围绕产业补贴、芯片出口限制、数据和竞争政策展开讨论，科技供应链继续调整。'],
+ ['日元套利交易平仓引发全球波动','日本利率预期变化与日元快速升值促使部分杠杆套利交易平仓，全球股票和汇率波动短时放大。'],
+ ['美联储启动降息，降低政策限制程度','美联储首次降息并采取较大幅度调整，市场重新评估经济软着陆、企业融资和估值修复空间。'],
+ ['美国大选前政策不确定性增加','贸易、税收、移民、能源和产业政策成为市场定价变量，跨国企业评估潜在政策变化。'],
+ ['选举结果推动行业政策预期重估','投资者调整对贸易保护、能源、监管和财政政策的预期，不同行业受到的方向性影响并不一致。'],
+ ['央行继续降息但长期收益率仍受关注','通胀趋势改善支持部分央行继续宽松，市场同时评估财政赤字、国债供给和长期融资成本。']
+],
+2025:[
+ ['DeepSeek引发AI成本与芯片需求重估','低成本AI模型挑战市场对昂贵算力需求的部分假设，半导体、云计算和数据中心投资逻辑出现分化。'],
+ ['贸易与产业政策不确定性上升','美国贸易政策调整预期影响跨国采购和企业库存决策，汽车、电子、工业和消费品供应链提前应对。'],
+ ['关税威胁促使企业提前出货','企业为降低未来关税成本调整发货和库存节奏，短期贸易数据可能被提前采购扭曲。'],
+ ['广泛关税冲击引发全球增长下修','美国宣布广泛关税措施并引发贸易伙伴回应，市场重新评估通胀、贸易量、企业利润率和投资计划。'],
+ ['美中贸易紧张阶段性缓和','双方暂时降低部分关税并开展谈判，风险偏好有所修复；政策不确定性和长期产业竞争仍未消失。'],
+ ['中东冲突扰动能源生产与出口','以色列与伊朗冲突影响部分能源生产和出口，油价风险溢价上升，市场关注霍尔木兹海峡运输风险。'],
+ ['关税暂停与谈判降低部分短期压力','部分更高关税措施暂缓，贸易紧张有所降温，但企业仍面对关税成本、政策变化和供应链重新布局。'],
+ ['全球贸易壁垒仍高，产业投资继续调整','企业将供应链韧性、区域化采购和库存安全纳入资本开支规划，部分成本压力转向消费者。'],
+ ['美联储恢复降息，市场关注增长与通胀权衡','利率调整改善部分融资条件，但关税传导和劳动力市场变化使央行政策路径保持数据依赖。'],
+ ['稀土出口管制与关税言论再度扰动市场','关键矿产和出口许可成为产业政策工具，汽车、半导体、国防和新能源链关注材料可得性。'],
+ ['贸易协议前景反复，企业谨慎制定预算','部分贸易安排取得进展，但政策执行和行业豁免仍有不确定性，跨国企业推迟部分长期决策。'],
+ ['美联储降息与关税通胀风险并存','年末政策利率下调，但关税传导、财政和高估值科技投资仍影响2026年增长与通胀预期。']
+],
+2026:[
+ ['全球增长韧性与政策不确定性并存','AI基础设施投资支撑部分科技和资本品需求，但高公共债务、贸易壁垒与能源价格风险限制全球增长。'],
+ ['中东局势升级，能源安全风险上升','区域冲突扩大能源供应和航运风险，油气、保险和运输市场开始计入更高的不确定性。'],
+ ['海湾能源运输受扰，供应链风险扩大','能源出口和关键航道面临限制，能源进口经济体、高耗能制造业和化工产业承受成本压力。'],
+ ['能源价格传导至通胀与企业利润','能源成本上行影响运输、化肥、电力和工业投入，央行需要权衡供给型通胀与增长放缓。'],
+ ['高利率与公共债务约束财政空间','政府融资成本和债务可持续性成为市场关注点，国债收益率可能反过来影响企业折现率。'],
+ ['AI数据中心投资继续扩张','算力、先进芯片、网络设备和电力基础设施需求依旧旺盛，但资本回报、能源供应和估值集中风险并存。'],
+ ['能源冲击与AI投资形成增长分化','AI相关投资支撑美国及部分亚洲科技出口，但能源价格和高利率削弱欧洲及能源进口行业的动能。'],
+ ['债务、能源和科技估值风险累积','高公共债务、长期利率上行与AI资本开支回报不确定性成为全球市场主要风险变量。'],
+ ['OECD提示能源冲击可能拖累2027年增长','能源供给风险与极端天气可能抬高通胀；AI投资暂时支撑增长，但能源约束会影响数据中心和制造业。'],
+ ['IMF警告能源冲击、公共债务与AI估值风险','高能源价格、政府债务和AI投资集中度可能削弱增长韧性，市场重新评估财政空间与科技资本回报。'],
+ ['市场集中度与行业分化继续受到关注','大型科技企业盈利和AI资本支出影响指数表现，能源进口国、传统工业和高负债企业的压力不同。'],
+ ['美联储再次加息，全球政策环境重新定价','美国政策利率目标区间上调，市场评估能源通胀、长期收益率和AI投资风险对2027年经济周期的影响。']
+]
+};
+const HISTORICAL_YEAR_PROFILES={
+2015:{cycle:'温和复苏',targets:{gdp:2.8,inflation:1.2,unemployment:5.3,credit:1.0,supply:12,energy:92,confidence:60},marketBias:.003,sectors:{'科技':.003,'半导体':.005,'金融':.001,'能源':-.006,'工业':.002},legacy:['qe']},
+2016:{cycle:'复苏偏弱',targets:{gdp:2.4,inflation:1.4,unemployment:5.0,credit:1.15,supply:13,energy:84,confidence:56},marketBias:.002,sectors:{'金融':-.002,'能源':.004,'工业':.001,'科技':.002},legacy:['qe','brexit']},
+2017:{cycle:'同步扩张',targets:{gdp:3.1,inflation:2.0,unemployment:4.7,credit:.95,supply:12,energy:100,confidence:68},marketBias:.012,sectors:{'科技':.008,'半导体':.012,'工业':.007,'金融':.004,'能源':.002},legacy:['qe']},
+2018:{cycle:'扩张后段',targets:{gdp:2.8,inflation:2.4,unemployment:4.3,credit:1.25,supply:15,energy:105,confidence:55},marketBias:-.003,sectors:{'科技':-.002,'半导体':-.003,'工业':-.006,'汽车':-.008,'能源':.002},legacy:['trade']},
+2019:{cycle:'增长放缓',targets:{gdp:2.3,inflation:1.8,unemployment:4.8,credit:1.35,supply:15,energy:90,confidence:59},marketBias:.005,sectors:{'科技':.004,'半导体':.003,'工业':-.003,'汽车':-.004,'金融':.001},legacy:['trade','rate_pivot']},
+2020:{cycle:'衰退与紧急宽松',targets:{gdp:-3.1,inflation:1.2,unemployment:7.2,credit:2.0,supply:42,energy:72,confidence:39},marketBias:-.012,sectors:{'医疗':.015,'电商':.012,'科技':.006,'交通':-.025,'零售':-.014,'能源':-.018,'工业':-.012},legacy:['pandemic']},
+2021:{cycle:'重启与再通胀',targets:{gdp:5.7,inflation:4.7,unemployment:5.8,credit:1.2,supply:38,energy:112,confidence:65},marketBias:.012,sectors:{'半导体':.018,'科技':.008,'能源':.012,'工业':.006,'汽车':.002,'交通':.008},legacy:['pandemic','supply']},
+2022:{cycle:'通胀冲击与紧缩',targets:{gdp:3.0,inflation:8.0,unemployment:5.4,credit:1.8,supply:30,energy:155,confidence:45},marketBias:-.012,sectors:{'能源':.035,'交通':-.018,'工业':-.009,'汽车':-.010,'消费':-.008,'半导体':-.012,'金融':-.003},legacy:['pandemic','supply','war_energy','rate_tightening']},
+2023:{cycle:'高利率下的去通胀',targets:{gdp:2.8,inflation:4.1,unemployment:5.2,credit:1.65,supply:19,energy:120,confidence:53},marketBias:.004,sectors:{'科技':.012,'半导体':.022,'金融':-.012,'建筑':-.008,'能源':-.003,'电商':.004},legacy:['war_energy','rate_tightening','ai_capex','trade']},
+2024:{cycle:'软着陆与AI投资扩张',targets:{gdp:2.8,inflation:3.1,unemployment:4.3,credit:1.35,supply:15,energy:108,confidence:62},marketBias:.014,sectors:{'科技':.018,'半导体':.026,'能源':.004,'工业':.004,'金融':.005,'交通':-.002},legacy:['rate_tightening','ai_capex','redsea','trade']},
+2025:{cycle:'贸易摩擦与AI扩散',targets:{gdp:2.8,inflation:3.1,unemployment:4.4,credit:1.5,supply:27,energy:106,confidence:49},marketBias:-.004,sectors:{'半导体':-.004,'科技':.008,'工业':-.012,'汽车':-.014,'消费':-.008,'能源':.003},legacy:['ai_capex','trade','tariff']},
+2026:{cycle:'AI投资与能源地缘风险并存',targets:{gdp:2.9,inflation:3.8,unemployment:4.4,credit:1.6,supply:29,energy:132,confidence:50},marketBias:-.006,sectors:{'科技':.012,'半导体':.016,'能源':.025,'工业':-.006,'交通':-.014,'消费':-.004},legacy:['ai_capex','trade','tariff','energy_security']}
+};
+const HISTORICAL_LEGACY_THEMES={
+ qe:{decay:.965,market:.001,sectors:{'科技':.002,'半导体':.001,'建筑':.001,'金融':-.0005},macro:{credit:-.003}},
+ brexit:{decay:.975,market:-.0005,sectors:{'金融':-.002,'工业':-.0005,'交通':-.0005},macro:{confidence:-.2}},
+ trade:{decay:.985,market:-.0008,sectors:{'半导体':-.0015,'科技':-.001,'汽车':-.0015,'工业':-.001},macro:{supply:.10}},
+ rate_pivot:{decay:.95,market:.0005,sectors:{'科技':.001,'建筑':.001,'金融':-.0005},macro:{credit:-.005}},
+ pandemic:{decay:.975,market:.0002,sectors:{'医疗':.0015,'电商':.0015,'交通':-.001,'零售':-.0005},macro:{supply:.18,health:.08}},
+ supply:{decay:.975,market:-.0004,sectors:{'半导体':.001,'汽车':-.001,'工业':-.0008,'交通':-.0006},macro:{supply:.22,inflation:.04}},
+ war_energy:{decay:.98,market:-.0005,sectors:{'能源':.0025,'交通':-.0015,'工业':-.0008,'农业':-.0005},macro:{energy:.15,inflation:.08}},
+ rate_tightening:{decay:.98,market:-.0005,sectors:{'金融':.0008,'科技':-.001,'建筑':-.0015,'汽车':-.0008},macro:{credit:.05}},
+ ai_capex:{decay:.985,market:.0004,sectors:{'半导体':.002,'科技':.0015,'能源':.001,'工业':.0007},macro:{growth:.04}},
+ redsea:{decay:.965,market:-.0002,sectors:{'交通':-.0015,'工业':-.0007,'能源':.0005},macro:{supply:.12}},
+ tariff:{decay:.985,market:-.0006,sectors:{'汽车':-.0015,'工业':-.0012,'半导体':-.001,'消费':-.0006},macro:{supply:.18,inflation:.04}},
+ energy_security:{decay:.985,market:-.0003,sectors:{'能源':.0015,'工业':-.0007,'交通':-.0008},macro:{energy:.12,supply:.06}}
+};
+const HISTORICAL_MILESTONES=[
+{date:'2015-01-22',title:'欧洲央行宣布扩大资产购买计划',detail:'欧洲央行宣布扩大资产购买计划，计划自2015年3月起每月购买约600亿欧元公共和私人部门证券。该政策旨在压低长期收益率、改善融资条件；模拟市场将体现为利率敏感资产估值支持与银行息差压力并存。',market:.012,sectors:{'金融':-.006,'科技':.004,'建筑':.006},legacy:['qe']},
+{date:'2015-03-09',title:'欧洲央行资产购买计划开始执行',detail:'欧元体系开始执行扩大后的资产购买计划。宽松流动性对债券、银行融资和长期资产估值产生持续影响，但并不意味着实体经济需求立即同步恢复。',market:.008,sectors:{'金融':-.003,'建筑':.004}},
+{date:'2015-12-17',title:'美联储近十年来首次加息',detail:'美国联邦基金利率目标区间上调至0.25%—0.50%，标志着金融危机后超低利率阶段开始转向正常化。美元融资成本和高估值资产折现率受到关注。',policyRate:.375,market:-.010,sectors:{'金融':.003,'科技':-.004,'建筑':-.004}},
+{date:'2016-06-23',title:'英国脱欧公投结果公布',detail:'英国公投决定退出欧盟。英镑和欧洲资产短期波动，银行、跨境贸易、金融服务和长期投资安排进入多年不确定期。',market:-.025,sectors:{'金融':-.018,'工业':-.006,'交通':-.004},macro:{confidence:-2,credit:.12},legacy:['brexit']},
+{date:'2017-03-29',title:'英国正式启动《里斯本条约》第50条程序',detail:'英国正式通知启动退出欧盟程序，脱欧谈判进入正式阶段。市场影响从短期汇率波动转向贸易规则、金融护照和企业迁址等中长期问题。',market:-.003,sectors:{'金融':-.004,'工业':-.002},legacy:['brexit']},
+{date:'2018-03-22',title:'美国宣布对中国商品采取关税措施',detail:'美国宣布对中国商品采取关税措施，中美贸易摩擦升级。市场开始评估供应链转移、进口成本、出口订单和科技产业限制的长期影响。',market:-.018,sectors:{'半导体':-.012,'科技':-.006,'工业':-.010,'汽车':-.008},macro:{growth:-.10,supply:2,confidence:-1},legacy:['trade']},
+{date:'2018-12-20',title:'美联储继续加息，金融条件收紧',detail:'美联储将联邦基金利率目标区间上调至2.25%—2.50%。在全球增长放缓和贸易摩擦背景下，市场开始担忧紧缩速度与经济承受能力。',policyRate:2.375,market:-.015,sectors:{'金融':.002,'科技':-.006,'建筑':-.008,'汽车':-.006},macro:{credit:.10}},
+{date:'2019-08-01',title:'美联储启动预防性降息',detail:'美联储下调联邦基金利率目标区间，以应对全球增长放缓和贸易政策不确定性。市场重新评估融资成本与未来盈利预期。',policyRate:2.125,market:.010,sectors:{'科技':.006,'建筑':.006,'金融':-.002}},
+{date:'2019-09-14',title:'沙特石油设施遇袭，全球能源供应风险上升',detail:'沙特关键石油设施遇袭，市场短期担忧全球原油供应中断。能源价格和运输保险风险溢价上升，能源生产商与能源进口行业受到不同方向的影响。',market:-.006,sectors:{'能源':.025,'交通':-.008,'工业':-.004},macro:{energy:.12,inflation:.08}},
+{date:'2019-09-19',title:'美联储再次下调政策利率',detail:'美联储再次下调联邦基金利率目标区间，延续对增长和贸易不确定性的预防性应对。',policyRate:1.875,market:.006,sectors:{'科技':.003,'建筑':.004}},
+{date:'2019-10-31',title:'美联储第三次预防性降息',detail:'美联储将联邦基金利率目标区间下调至1.50%—1.75%，强调未来政策将取决于经济数据和风险变化。',policyRate:1.625,market:.004,sectors:{'科技':.002,'建筑':.003}},
+{date:'2020-01-30',title:'世界卫生组织宣布COVID-19构成国际关注的突发公共卫生事件',detail:'世界卫生组织宣布新冠疫情构成国际关注的突发公共卫生事件。市场开始评估跨境旅行、消费服务、劳动力供给和全球供应链的潜在中断。',market:-.018,sectors:{'医疗':.012,'交通':-.012,'零售':-.008,'电商':.006},macro:{health:8,supply:3,confidence:-1},legacy:['pandemic']},
+{date:'2020-03-11',title:'世界卫生组织将COVID-19定性为全球大流行',detail:'世界卫生组织将COVID-19定性为全球大流行。多国随后采取限制人员流动和经济活动的措施，线下服务、旅行和能源需求遭受急剧冲击。',market:-.060,sectors:{'医疗':.025,'电商':.018,'交通':-.035,'能源':-.025,'零售':-.020,'工业':-.018},macro:{growth:-.55,unemployment:.45,credit:.45,bank:4,supply:9,health:18,confidence:-7},legacy:['pandemic','supply']},
+{date:'2020-03-16',title:'美联储紧急降息至接近零利率',detail:'美联储将联邦基金利率目标区间下调至0%—0.25%，并采取额外流动性和资产购买措施以稳定金融条件。',policyRate:.125,market:.018,sectors:{'金融':-.005,'科技':.006,'建筑':.008},macro:{credit:-.20,confidence:2}},
+{date:'2020-11-09',title:'新冠疫苗试验结果带来再开放预期',detail:'大型疫苗研发项目公布积极的早期有效性结果，市场开始重新定价航空、旅游、能源和线下消费复苏前景。疫苗生产、审批和接种仍需要时间。',market:.028,sectors:{'交通':.030,'能源':.018,'零售':.012,'电商':-.006,'医疗':.006},macro:{confidence:3}},
+{date:'2021-11-03',title:'美联储宣布开始缩减资产购买规模',detail:'美联储宣布开始逐步缩减资产购买规模，疫情期间的极度宽松政策进入退出阶段。市场关注金融条件收紧节奏以及通胀是否具有持续性。',market:-.006,sectors:{'金融':.002,'科技':-.003,'建筑':-.003},legacy:['rate_tightening']},
+{date:'2022-02-24',title:'俄罗斯全面入侵乌克兰',detail:'俄罗斯对乌克兰发动全面军事行动，欧洲安全格局、能源贸易、粮食和化肥供应受到重大冲击。市场风险溢价上升，能源和农业与进口成本敏感行业走势分化。',market:-.040,sectors:{'能源':.040,'农业':.016,'交通':-.018,'工业':-.012,'消费':-.008},macro:{growth:-.18,inflation:.28,credit:.18,bank:2,supply:5,energy:18,confidence:-3},legacy:['war_energy','energy_security']},
+{date:'2022-06-09',title:'欧洲央行宣布结束APP净资产购买',detail:'欧洲央行决定自2022年7月1日起结束资产购买计划下的净资产购买，为随后加息作准备。欧元区长期融资成本进入重新定价阶段。',market:-.006,sectors:{'金融':.002,'建筑':-.004,'工业':-.002},legacy:['rate_tightening']},
+{date:'2022-07-21',title:'欧洲央行十余年来首次加息',detail:'欧洲央行将三项关键利率上调50个基点，结束负利率时代。高通胀和能源供应风险使欧元区面临增长放缓与物价压力并存的局面。',market:-.008,sectors:{'金融':.003,'建筑':-.005,'消费':-.003},macro:{credit:.10}},
+{date:'2022-09-22',title:'美联储连续第三次加息75个基点',detail:'美联储将联邦基金利率目标区间上调至3.00%—3.25%，继续以较快速度收紧政策。美元走强和全球融资条件收紧影响新兴市场与高负债企业。',policyRate:3.125,market:-.018,sectors:{'金融':.002,'科技':-.008,'建筑':-.008,'汽车':-.005},macro:{credit:.15}},
+{date:'2022-12-15',title:'美联储将利率提高至4.25%—4.50%',detail:'美联储继续加息但单次幅度放缓，联邦基金利率目标区间升至4.25%—4.50%。高利率对房地产、企业融资和长期估值的滞后影响仍在累积。',policyRate:4.375,market:-.008,sectors:{'金融':.003,'科技':-.004,'建筑':-.006},macro:{credit:.08}},
+{date:'2023-03-10',title:'硅谷银行进入接管程序',detail:'硅谷银行被监管机构接管。快速存款流出与利率上升造成的证券未实现损失暴露出银行资产负债管理风险，中小银行和商业地产融资受到关注。',market:-.025,sectors:{'金融':-.035,'科技':-.006,'建筑':-.010},macro:{credit:.55,bank:12,confidence:-4},legacy:['rate_tightening']},
+{date:'2023-05-05',title:'世界卫生组织结束COVID-19国际关注的突发公共卫生事件状态',detail:'世界卫生组织宣布COVID-19不再构成国际关注的突发公共卫生事件。这并不意味着疫情消失，但全球公共卫生紧急状态转入长期管理阶段。',market:.006,sectors:{'交通':.006,'零售':.003,'医疗':-.002},macro:{health:-3,confidence:1}},
+{date:'2023-10-07',title:'以色列与哈马斯冲突升级',detail:'以色列与哈马斯冲突升级，市场关注地区冲突扩大、能源运输和中东安全风险。能源和防务相关预期上升，但区域外溢程度仍存在不确定性。',market:-.010,sectors:{'能源':.012,'交通':-.004,'工业':-.003},macro:{confidence:-1,energy:3}},
+{date:'2023-11-26',title:'红海航运安全风险开始影响国际贸易路线',detail:'自2023年11月下旬起，红海船舶遇袭风险促使部分航运公司绕行好望角，延长航程并提高燃油、保险和运费成本。',market:-.006,sectors:{'交通':-.012,'工业':-.004,'能源':.003,'零售':-.003},macro:{supply:3,inflation:.06},legacy:['redsea']},
+{date:'2024-04-13',title:'伊朗与以色列发生直接军事打击',detail:'伊朗与以色列之间出现直接军事打击，区域风险溢价升高。全球市场关注能源设施和重要航道是否受到持续影响。',market:-.012,sectors:{'能源':.020,'交通':-.006,'工业':-.003},macro:{energy:5,confidence:-1}},
+{date:'2024-06-06',title:'欧洲央行开始降息',detail:'欧洲央行下调关键政策利率，开启本轮宽松调整。欧元区通胀有所回落，但经济增长、工资和服务价格仍影响后续降息节奏。',market:.008,sectors:{'建筑':.006,'工业':.003,'金融':-.002}},
+{date:'2024-08-05',title:'日元套利交易平仓引发全球市场波动',detail:'日元快速升值和日本政策预期变化触发部分杠杆套利交易平仓，全球股票、汇率和波动率短时间大幅波动。',market:-.020,sectors:{'金融':-.006,'科技':-.008,'工业':-.006},macro:{confidence:-2,credit:.08}},
+{date:'2024-09-19',title:'美联储开始降息并下调50个基点',detail:'美联储将联邦基金利率目标区间下调50个基点至4.75%—5.00%，货币政策从紧缩阶段转向宽松调整，市场关注就业和通胀风险。',policyRate:4.875,market:.016,sectors:{'科技':.008,'建筑':.008,'金融':-.002}},
+{date:'2025-01-27',title:'DeepSeek引发全球AI产业链重新定价',detail:'低成本AI模型引发市场重新评估训练和推理所需算力、先进芯片及数据中心资本开支。芯片硬件短期承压，AI应用普及和算力成本下降又可能扩大长期需求。',market:-.008,sectors:{'半导体':-.035,'科技':-.018,'工业':-.006,'能源':-.004},macro:{confidence:-1},legacy:['ai_capex','trade']},
+{date:'2025-04-02',title:'美国宣布广泛关税措施，贸易摩擦升级',detail:'美国宣布覆盖多个贸易伙伴的广泛关税措施，贸易伙伴随后回应。企业面临进口成本、供应链调整、库存提前安排和政策不确定性上升。',market:-.040,sectors:{'工业':-.018,'汽车':-.020,'半导体':-.012,'消费':-.012,'零售':-.010,'能源':-.003},macro:{growth:-.22,inflation:.22,credit:.12,supply:6,confidence:-4},legacy:['tariff','trade']},
+{date:'2025-05-12',title:'美中暂时降低部分关税，贸易紧张阶段性缓和',detail:'美中达成阶段性关税降温安排，部分高额关税暂缓实施。市场风险偏好有所修复，但政策不确定性和长期产业竞争仍未消除。',market:.022,sectors:{'工业':.010,'汽车':.009,'半导体':.012,'消费':.006},macro:{growth:.08,confidence:2,supply:-2},legacy:['tariff']},
+{date:'2025-06-17',title:'以色列与伊朗冲突扰动能源生产和出口',detail:'冲突对双方部分能源生产和出口造成扰动，布伦特原油风险溢价上升。市场重点关注霍尔木兹海峡航运是否进一步受影响。',market:-.010,sectors:{'能源':.026,'交通':-.008,'工业':-.006,'消费':-.003},macro:{inflation:.16,energy:8,supply:2},legacy:['energy_security']},
+{date:'2025-09-18',title:'美联储恢复降息',detail:'美联储下调联邦基金利率目标区间，市场评估就业放缓与通胀黏性之间的权衡。',policyRate:4.125,market:.008,sectors:{'科技':.004,'建筑':.006,'金融':-.001}},
+{date:'2025-12-11',title:'美联储再次降息',detail:'美联储将联邦基金利率目标区间下调至3.50%—3.75%，但关税传导和财政融资成本仍是未来通胀与市场利率的重要变量。',policyRate:3.625,market:.006,sectors:{'科技':.003,'建筑':.004}},
+{date:'2026-09-17',title:'美联储将利率目标区间上调至3.75%—4.00%',detail:'美联储上调政策利率，反映通胀与金融条件风险重新进入政策权衡。市场重新评估高能源成本、AI资本开支和长期债券收益率的影响。',policyRate:3.875,market:-.012,sectors:{'金融':.003,'科技':-.006,'建筑':-.006,'工业':-.003},macro:{credit:.10}},
+{date:'2026-12-10',title:'美联储再次加息，利率目标区间升至4.00%—4.25%',detail:'美联储将联邦基金利率目标区间提高至4.00%—4.25%。能源价格压力、公共债务和AI投资回报的不确定性使2027年增长与通胀前景更加复杂。',policyRate:4.125,market:-.014,sectors:{'金融':.004,'科技':-.008,'半导体':-.006,'建筑':-.007,'工业':-.003},macro:{credit:.12,confidence:-2}}
+];
+const HISTORICAL_MONTH_RECORDS=Object.keys(HISTORICAL_MONTHLY_NOTES).sort().flatMap(year=>{
+ return HISTORICAL_MONTHLY_NOTES[year].map((item,index)=>{
+  const month=year+'-'+String(index+1).padStart(2,'0'),parts=item.split('|'),profile=HISTORICAL_YEAR_PROFILES[Number(year)];
+  return {month,title:parts[0],detail:parts[1],cycle:profile.cycle,profile};
+ });
+});
+function historicalTimelineActive(){
+ const date=simulationClock().date;
+ return date>='2015-01-01'&&date<='2026-12-31';
+}
+function historicalThemeState(){
+ if(!s.historicalTimeline||typeof s.historicalTimeline!=='object')s.historicalTimeline={version:1,lastMonth:'',seenMilestones:[],legacy:{}};
+ if(!Array.isArray(s.historicalTimeline.seenMilestones))s.historicalTimeline.seenMilestones=[];
+ if(!s.historicalTimeline.legacy||typeof s.historicalTimeline.legacy!=='object')s.historicalTimeline.legacy={};
+ return s.historicalTimeline;
+}
+function historicalLegacySectorBias(sector){
+ const state=historicalThemeState().legacy;let total=0;
+ Object.keys(state).forEach(id=>{
+  const theme=HISTORICAL_LEGACY_THEMES[id];if(theme)total+=(Number(state[id])||0)*(Number(theme.sectors&&theme.sectors[sector])||0);
+ });
+ return total;
+}
+function historicalLegacyMarketBias(){
+ const state=historicalThemeState().legacy;let total=0;
+ Object.keys(state).forEach(id=>{
+  const theme=HISTORICAL_LEGACY_THEMES[id];if(theme)total+=(Number(state[id])||0)*(Number(theme.market)||0);
+ });
+ return total;
+}
+function decayHistoricalLegacy(){
+ const state=historicalThemeState().legacy;
+ Object.keys(state).forEach(id=>{
+  const theme=HISTORICAL_LEGACY_THEMES[id],decay=theme?Number(theme.decay)||.97:.95;
+  state[id]=(Number(state[id])||0)*decay;
+  if(state[id]<.018)delete state[id];
+ });
+}
+function applyHistoricalMonthlyBackdrop(month){
+ const record=HISTORICAL_MONTH_RECORDS.find(x=>x.month===month);
+ if(!record)return false;
+ const profile=record.profile,e=s.economy||{},state=historicalThemeState();
+ decayHistoricalLegacy();
+ (profile.legacy||[]).forEach(id=>{state.legacy[id]=Math.min(1,(Number(state.legacy[id])||0)+.075)});
+ const legacyMacro={growth:0,inflation:0,credit:0,supply:0,energy:0,health:0};
+ Object.keys(state.legacy).forEach(id=>{
+  const theme=HISTORICAL_LEGACY_THEMES[id];if(!theme||!theme.macro)return;
+  Object.keys(legacyMacro).forEach(k=>legacyMacro[k]+=(Number(state.legacy[id])||0)*(Number(theme.macro[k])||0));
+ });
+ s.historicalBackdrop={
+  month,cycle:profile.cycle,marketBias:profile.marketBias,
+  sectorBias:Object.assign({},profile.sectors),
+  targets:{
+   gdp:financeClamp(profile.targets.gdp+legacyMacro.growth,-8,10),
+   inflation:financeClamp(profile.targets.inflation+legacyMacro.inflation,-1.5,18),
+   unemployment:financeClamp(profile.targets.unemployment,1.5,25),
+   credit:financeClamp(profile.targets.credit+legacyMacro.credit,.4,10),
+   supply:financeClamp(profile.targets.supply+legacyMacro.supply,0,100),
+   energy:financeClamp(profile.targets.energy*(1+legacyMacro.energy/100),35,400),
+   confidence:financeClamp(profile.targets.confidence,0,100),
+   health:financeClamp(5+legacyMacro.health,0,100)
+  }
+ };
+ if(!e.historicalStartRateApplied&&month==='2015-01'){
+  e.policyRate=.125;e.lastPolicyChangeDay=Number(s.day)||1;e.historicalStartRateApplied=true;
+ }
+ state.lastMonth=month;
+ pushEvent('历史月度背景','macro',record.month+' · '+record.title,record.detail+' 本月历史经济周期：'+profile.cycle+'。该条目记录当时的宏观背景；市场指数和行业反应由模拟器根据风险、利率、供需与企业敏感度计算，并非逐点复制真实指数涨跌。');
+ return true;
+}
+function applyHistoricalMilestone(event){
+ const state=historicalThemeState();
+ if(state.seenMilestones.includes(event.date))return;
+ state.seenMilestones.push(event.date);if(state.seenMilestones.length>240)state.seenMilestones=state.seenMilestones.slice(-240);
+ const e=s.economy||{},macro=event.macro||{};
+ if(Number.isFinite(Number(event.policyRate))){
+  e.policyRate=Number(event.policyRate);e.lastPolicyChangeDay=Number(s.day)||1;
+  e.lastHistoricalPolicyDate=event.date;
+ }
+ e.gdpGrowth=financeClamp((Number(e.gdpGrowth)||2)+(Number(macro.growth)||0),-8,10);
+ e.inflation=financeClamp((Number(e.inflation)||2)+(Number(macro.inflation)||0),-1.5,18);
+ e.unemployment=financeClamp((Number(e.unemployment)||5)+(Number(macro.unemployment)||0),1.5,25);
+ e.creditSpread=financeClamp((Number(e.creditSpread)||1)+(Number(macro.credit)||0),.4,10);
+ e.bankStress=financeClamp((Number(e.bankStress)||7)+(Number(macro.bank)||0),0,100);
+ e.supplyChainPressure=financeClamp((Number(e.supplyChainPressure)||12)+(Number(macro.supply)||0),0,100);
+ e.healthSystemPressure=financeClamp((Number(e.healthSystemPressure)||5)+(Number(macro.health)||0),0,100);
+ e.energyPriceIndex=financeClamp((Number(e.energyPriceIndex)||100)*(1+(Number(macro.energy)||0)/100),35,400);
+ e.marketConfidence=financeClamp((Number(e.marketConfidence)||60)+(Number(macro.confidence)||0),0,100);
+ if(Number(event.market))queueEventPricePath(s,'marketPriceShocks',Number(event.market),'historical');
+ Object.keys(event.sectors||{}).forEach(sector=>{
+  const move=Number(event.sectors[sector])||0;if(!move)return;
+  s.stocks.filter(x=>x.sector===sector&&!isCompanyPriceFrozen(x)).forEach(x=>queueEventPricePath(x,'eventPriceShocks',move,'historical'));
+ });
+ (event.legacy||[]).forEach(id=>{state.legacy[id]=Math.min(1,(Number(state.legacy[id])||0)+.24)});
+ pushEvent('历史重大事件','macro',event.title,event.detail+' 模拟传导：市场指数、相关行业、通胀、供应链、融资成本和信心按各自敏感度调整；冲击将分阶段传导并逐步衰减，不代表复刻真实市场的精确单日收益。');
+}
+function updateHistoricalTimeline(){
+ const clock=simulationClock(),date=clock.date,month=date.slice(0,7),state=historicalThemeState();
+ if(state.lastMonth!==month){
+  if(date>='2015-01-01'&&date<='2026-12-31')applyHistoricalMonthlyBackdrop(month);
+  else{
+   decayHistoricalLegacy();
+   s.historicalBackdrop={month,cycle:'自由模拟',marketBias:0,sectorBias:{},targets:null};
+   state.lastMonth=month;
+  }
+ }
+ if(date>='2015-01-01'&&date<='2026-12-31'){
+  HISTORICAL_MILESTONES.forEach(event=>{if(event.date===date)applyHistoricalMilestone(event)});
+ }
+}
+function applyHistoricalDailyMacro(){
+ if(!historicalTimelineActive())return;
+ const target=s.historicalBackdrop&&s.historicalBackdrop.targets,e=s.economy;
+ if(!target||!e)return;
+ const converge=(key,targetValue,rate,min,max)=>{
+  const current=Number(e[key]);if(Number.isFinite(targetValue)&&Number.isFinite(current))e[key]=financeClamp(current+(targetValue-current)*rate,min,max);
+ };
+ converge('gdpGrowth',target.gdp,.018,-8,10);
+ converge('inflation',target.inflation,.018,-1.5,18);
+ converge('unemployment',target.unemployment,.012,1.5,25);
+ converge('creditSpread',target.credit,.018,.4,10);
+ converge('supplyChainPressure',target.supply,.018,0,100);
+ converge('energyPriceIndex',target.energy,.008,35,400);
+ converge('marketConfidence',target.confidence,.018,0,100);
+ converge('healthSystemPressure',target.health,.012,0,100);
+}
+function renderHistoricalArchive(){
+ const select=$('historicalArchiveYear'),list=$('historicalArchiveList');
+ if(!select||!list)return;
+ const currentDate=simulationClock().date,currentMonth=currentDate.slice(0,7);
+ if(!select.options.length){
+  select.innerHTML=Array.from({length:12},(_,i)=>'<option value="'+(2015+i)+'">'+(2015+i)+'年</option>').join('');
+ }
+ const defaultYear=Math.max(2015,Math.min(2026,Number(currentDate.slice(0,4))||2015));
+ if(!select.dataset.ready){select.value=String(defaultYear);select.dataset.ready='1';}
+ let year=Number(select.value)||defaultYear;
+ const months=HISTORICAL_MONTH_RECORDS.filter(x=>x.month.slice(0,4)===String(year)&&x.month<=currentMonth);
+ const cards=months.slice().reverse().map(record=>{
+  const events=HISTORICAL_MILESTONES.filter(x=>x.date.slice(0,7)===record.month&&x.date<=currentDate);
+  const eventHtml=events.map(x=>'<div class="historical-milestone"><div class="historical-milestone-date">'+x.date+'</div><div class="historical-milestone-title">'+x.title+'</div><div class="historical-milestone-detail">'+x.detail+'</div></div>').join('');
+  return '<article class="historical-month-card"><div class="historical-month-head"><span class="historical-month-date">'+record.month+'</span><span class="historical-cycle-tag">'+record.cycle+'</span></div><div class="historical-month-title">'+record.title+'</div><div class="historical-month-detail">'+record.detail+'</div>'+eventHtml+'</article>';
+ }).join('');
+ list.innerHTML=cards||'<div class="muted small">该年份尚未进入模拟时间，历史事件不会提前显示。</div>';
+}
+
 function bankUpdateCycle(){
  const e=s.economy;
  const contractionSignals=[
