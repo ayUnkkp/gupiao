@@ -2486,7 +2486,11 @@ function marketHomeQuote(x){
  return {price,reference,change,regular,phase,indicative:!regular};
 }
 function sparkline(x){
- const quote=marketHomeQuote(x),phase=quote.phase,day=Math.max(1,Number(s.day)||1);
+ const quote=marketHomeQuote(x);
+ // The homepage must stay blank outside regular trading: no premarket,
+ // after-hours, midnight, overnight or weekend mini-chart.
+ if(!quote.regular)return '';
+ const phase=quote.phase,day=Math.max(1,Number(s.day)||1);
  let points=[];
  const addFixedPoints=(items,getProgress)=>items.forEach(item=>{
   const price=Number(item&&item.price),progress=getProgress(item);
