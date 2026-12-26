@@ -38,11 +38,14 @@
     function macro(){
       if(!state.macroMarket||typeof state.macroMarket!=='object'||Number(state.macroMarket.version)!==VERSION){
         const old=state.macroMarket&&typeof state.macroMarket==='object'?state.macroMarket:{};
-        state.macroMarket=Object.assign({version:VERSION,instruments:{},stockMarks:{},marketReturns:[],lastTickKey:null,lastIndexMark:null,lastVix:19,lastYields:null,lastCloseDay:0,turnover:0,realizedVol:19},old,{version:VERSION});
+        state.macroMarket=Object.assign({version:VERSION,instruments:{},stockMarks:{},marketReturns:[],intradayReturns:[],overnightReturns:[],lastMarketDay:null,lastTickKey:null,lastIndexMark:null,lastVix:19,lastYields:null,lastCloseDay:0,turnover:0,realizedVol:19},old,{version:VERSION});
       }
       const m=state.macroMarket;
       m.instruments=safeMap(m.instruments);m.stockMarks=safeMap(m.stockMarks);
       if(!Array.isArray(m.marketReturns))m.marketReturns=[];
+      if(!Array.isArray(m.intradayReturns))m.intradayReturns=[];
+      if(!Array.isArray(m.overnightReturns))m.overnightReturns=[];
+      if(m.lastMarketDay===undefined)m.lastMarketDay=null;
       return m;
     }
     function sectorNames(){
