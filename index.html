@@ -548,10 +548,12 @@ function investorCompanyQuality(x){
  const rev=Math.max(1,Number(latest.revenue)||annual/240);
  const cfRate=Number(latest.operatingCashFlow||0)/rev;
  const cashScore=financeClamp(55+cfRate*110,10,95);
+ const fcfRate=Number(latest.freeCashFlow||0)/rev,fcfScore=financeClamp(55+fcfRate*120,8,96);
+ const modelScore=financeClamp(48+(Number(f.recurringRevenueShare)||.4)*18+(Number(f.pricingPower)||.5)*12-(Number(f.customerConcentration)||.3)*10,20,88);
  const technology=financeClamp(Number(f.technologyValueFactor)||1,1,8);
  const techScore=financeClamp(48+(technology-1)*5,40,83);
  const penalty=Math.min(32,Math.max(0,Number(f.distressDays)||0)*.75);
- return financeClamp(growthScore*.25+marginScore*.22+debtScore*.20+cashScore*.21+techScore*.12-penalty,5,98);
+ return financeClamp(growthScore*.22+marginScore*.18+debtScore*.16+cashScore*.16+fcfScore*.12+modelScore*.08+techScore*.08-penalty,5,98);
 }
 function investorMomentum(x){
  const a=Array.isArray(x.dailyHistory)&&x.dailyHistory.length?x.dailyHistory:(Array.isArray(x.longHistory)?x.longHistory:[]);
@@ -1217,11 +1219,19 @@ function refreshCompanyValuation(x,dayNumber){
  const leverageFactor=financeClamp(1-Math.max(0,debtRatio-v.baseDebtRatio)*.48+Math.max(0,v.baseDebtRatio-debtRatio)*.15,.72,1.12);
  const liquidityFactor=financeClamp(1+(cashRatio-v.baseCashRatio)*.12,.90,1.10);
  const technologyFactor=Math.pow(financeClamp(Number(f.technologyValueFactor)||1,1,8),.28);
- const ratio=financeClamp(revenueFactor*marginFactor*growthFactor*demandFactor*leverageFactor*liquidityFactor*technologyFactor,.30,4.2);
+ const trailingFcf=useTrailing?recent.reduce((a,r)=>a+Number(r.freeCashFlow||0),0)/recent.length*240:Number(f.lastDaily&&f.lastDaily.freeCashFlow||0)*240;
+ const fcfMargin=trailingFcf/annualRevenue;
+ const cashflowQuality=financeClamp(1+fcfMargin*.22,.84,1.10);
+ const cashConversion=Number(f.cashConversionRatio);
+ const conversionQuality=Number.isFinite(cashConversion)?financeClamp(1+(cashConversion-1)*.035,.94,1.05):1;
+ const recurringPremium=financeClamp(1+((Number(f.recurringRevenueShare)||.4)-.4)*.045,.975,1.03);
+ const capitalEfficiency=financeClamp(1+(.10-(Number(f.capexRate)||.05))*.12,.96,1.05);
+ const concentrationRisk=financeClamp(1-Math.max(0,(Number(f.customerConcentration)||.3)-.35)*.045,.965,1);
+ const ratio=financeClamp(revenueFactor*marginFactor*growthFactor*demandFactor*leverageFactor*liquidityFactor*technologyFactor*cashflowQuality*conversionQuality*recurringPremium*capitalEfficiency*concentrationRisk,.30,4.2);
  v.targetPrice=Math.max(.01,v.anchorPrice*ratio);
  v.annualizedRevenue=annualRevenue;
  v.annualizedNetIncome=trailingIncome;
- v.profitMargin=actualMargin;
+ v.profitMargin=actualMargin;v.freeCashFlowMargin=fcfMargin;v.cashflowQuality=cashflowQuality;v.capitalEfficiency=capitalEfficiency;
  v.valuationRatio=ratio;
  v.lastUpdatedDay=Number(dayNumber)||Number(s.day)||1;
 }
@@ -1272,6 +1282,18 @@ function processCompanyCapitalAction(x,q,dayNumber){
   const detail='公司现金储备或融资能力承压，董事会通过折价增发普通股募集约 '+fmt(raise)+'。新增股份扩大股本并稀释原股东持股比例，募集资金将用于营运资金、偿债及维持业务运营。发行价格包含约 '+(discount*100).toFixed(1)+'% 折价。';
   recordCorporateEvent(x,'股权融资','corporate',x.name+'完成折价股权融资',detail,'负面消息');
   return true;
+ }
+ if(cashDays<22&&Number(f.assetIntensity||0)>1.05&&Number(b.fixedAssets||0)>annual*.32&&Math.random()<.07){
+  const bookValue=Math.min(Number(b.fixedAssets)||0,annual*(.025+Math.random()*.045));
+  const proceeds=bookValue*(.88+Math.random()*.22),gain=proceeds-bookValue;
+  if(bookValue>0&&proceeds>0){
+   b.fixedAssets=Math.max(0,b.fixedAssets-bookValue);b.cash+=proceeds;
+   b.assets=b.cash+(Number(b.receivables)||0)+(Number(b.inventory)||0)+b.fixedAssets;
+   b.liabilities=(Number(b.debt)||0)+(Number(b.payables)||0);b.equity=b.assets-b.liabilities;
+   f.lastCapitalActionDay=dayNumber;f.lastAssetSaleProceeds=proceeds;
+   const detail='公司在现金储备偏低、固定资产占比较高的情况下出售部分非核心设备或物业，收到约 '+fmt(proceeds)+'。该款项属于资产处置现金流，不计入经营活动现金流；若出售价格低于账面价值，差额会形成处置损失。';
+   recordCorporateEvent(x,'资产处置','corporate',x.name+'出售部分非核心资产补充流动性',detail,gain>=0?'中性消息':'负面消息');return true;
+  }
  }
  if(Number(q.netIncome)>0&&Number(q.operatingCashFlow)>0&&cashDays>48&&debtRatio<.32&&(Number(f.growthRate)||0)<.12&&Math.random()<.035){
   const ratio=.0025+Math.random()*.0075,cost=marketCap*ratio;
@@ -1621,14 +1643,23 @@ function renderCompanyFinance(x){
   :'';
 
  const profitPerYear=p.days>0?p.netIncome/p.days*240:(q&&q.days>0?q.netIncome/q.days*240:0);
- el.innerHTML='<div class="finance-grid">'+
+ const model=f.businessModel||businessModelProfiles.manufacturer,cashSource=p.days>0?p:(q||{});
+ const cfo=Number(cashSource.operatingCashFlow)||0,fcf=Number(cashSource.freeCashFlow)||0,capex=Number(cashSource.capex)||0;
+ const cashConversion=Number(cashSource.netIncome)>0?cfo/Number(cashSource.netIncome):null;
+ const capitalLabel=model.assetLight?'资本轻型':(Number(f.capexRate)>.12?'重资产型':'中等资本强度');
+ el.innerHTML='<div class="small muted" style="margin:-2px 0 10px">商业模式：<b>'+(f.businessModelLabel||model.label)+'</b> · '+capitalLabel+' · 经常性收入约 '+(Number(f.recurringRevenueShare||0)*100).toFixed(0)+'% · CapEx / 年收入 '+(Number(f.capexRate||0)*100).toFixed(1)+'%</div><div class="finance-grid">'+
   '<div class="finance-metric"><span>本季度营业收入</span><b>'+currency(p.revenue)+'</b></div>'+
   '<div class="finance-metric"><span>本季度净利润</span><b class="'+(p.netIncome>=0?'green':'red')+'">'+currency(p.netIncome)+'</b></div>'+
   '<div class="finance-metric"><span>现金储备</span><b>'+currency(b.cash)+'</b></div>'+
   '<div class="finance-metric"><span>有息债务</span><b>'+currency(b.debt)+'</b></div>'+
   '<div class="finance-metric"><span>净资产</span><b>'+currency(b.equity)+'</b></div>'+
   '<div class="finance-metric"><span>员工人数</span><b>'+f.employees.toLocaleString('en-US')+'</b></div>'+
- '</div><div class="small muted" style="margin-top:8px">'+periodLabel+' · 估算市盈率 '+(profitPerYear>0?(x.price*f.sharesOutstanding/profitPerYear).toFixed(1)+'x':'亏损 / 待积累')+' · 经营压力 '+(f.distressDays>0?'需关注':'正常')+'</div>'+last+surprise+
+ '</div><div class="finance-grid" style="margin-top:10px">'+
+  '<div class="finance-metric"><span>经营现金流 CFO</span><b class="'+(cfo>=0?'green':'red')+'">'+currency(cfo)+'</b></div>'+
+  '<div class="finance-metric"><span>自由现金流 FCF</span><b class="'+(fcf>=0?'green':'red')+'">'+currency(fcf)+'</b></div>'+
+  '<div class="finance-metric"><span>资本开支 CapEx</span><b>'+currency(capex)+'</b></div>'+
+  '<div class="finance-metric"><span>现金转化率 CFO / 净利润</span><b>'+(cashConversion===null?'暂不可比':(cashConversion*100).toFixed(1)+'%')+'</b></div>'+
+ '</div><div class="small muted" style="margin-top:8px">'+periodLabel+' · 估算市盈率 '+(profitPerYear>0?(x.price*f.sharesOutstanding/profitPerYear).toFixed(1)+'x':'亏损 / 待积累')+' · 经营压力 '+(f.distressDays>0?'需关注':'正常')+' · 营运资本 '+currency(f.netWorkingCapital||0)+'</div>'+last+surprise+
  '<div class="small muted" style="margin-top:6px">资产负债核对误差：'+currency(f.lastBalanceCheck||0)+' · 本地模拟财务数据</div>'+
  '<div class="finance-grid" style="margin-top:10px">'+
   '<div class="finance-metric"><span>基本面参考价</span><b>'+currency((f.valuation&&f.valuation.targetPrice)||x.price)+'</b></div>'+
@@ -4587,13 +4618,22 @@ function simulateMarketParticipants(x){
  const randomActivity=.82+Math.random()*.36;
  const tickVolume=Math.max(1,adv/273*sessionActivity*randomActivity);
  const dayMove=(Number(x.price)||1)/Math.max(.01,Number(x.dayOpen)||Number(x.price)||1)-1;
+ const elapsed=Math.max(.06,sessionProgress),relativeVolume=Math.max(0,Number(x.volumeToday)||0)/(adv*elapsed);
+ const vwap=Number(x.dayVwapHistory&&x.dayVwapHistory[x.dayVwapHistory.length-1])||Number(x.dayOpen)||Number(x.price)||1;
+ const vwapGap=financeClamp(Math.log(Math.max(.01,Number(x.price)||.01)/Math.max(.01,vwap)),-.12,.12);
+ const book=x.orderBook||{},spreadBps=Number(book.spreadBps)||0;
+ const depthRatio=(Math.max(0,Number(book.bidDepth)||0)+Math.max(0,Number(book.askDepth)||0))/Math.max(1,adv/273);
+ const liquidityStress=financeClamp((spreadBps/70)*.55+Math.max(0,1-depthRatio)*.65,0,2.2);
+ const latest=x.fin&&x.fin.lastDaily||{},revenue=Math.max(1,Number(latest.revenue)||1);
+ const cashFlowSignal=financeClamp((Number(latest.operatingCashFlow)||0)/revenue*.85+(Number(latest.freeCashFlow)||0)/revenue*.55,-.55,.55);
+ const businessModel=x.fin&&x.fin.businessModel||{};
  const targetPrice=Number(x.fin&&x.fin.valuation&&x.fin.valuation.targetPrice)||Number(x.price)||1;
  const valuationSignal=financeClamp(Math.log(targetPrice/Math.max(.01,Number(x.price)||.01)),-1.2,1.2);
  const qualitySignal=financeClamp((investorCompanyQuality(x)-50)/50,-1,1);
  const shortPct=x.shortInterestShares/floatShares;
 
  // Retail traders: buy/sell participation is a split of this interval's traded volume.
- const retailSignal=financeClamp(dayMove*2.4+(Number(x.marketFlowPressure)||0)*.30+valuationSignal*.16,-1,1);
+ const retailSignal=financeClamp(dayMove*2.1+(Number(x.marketFlowPressure)||0)*.27+valuationSignal*.14+vwapGap*.72+Math.max(-.12,Math.min(.12,(relativeVolume-1)*.045)),-1,1);
  const retailBuyRate=financeClamp(.22+Math.max(0,retailSignal)*.16+Math.random()*.12,.06,.52);
  const retailSellRate=financeClamp(.22+Math.max(0,-retailSignal)*.16+Math.random()*.12,.06,.52);
  const retailBuy=tickVolume*retailBuyRate;
@@ -4601,7 +4641,7 @@ function simulateMarketParticipants(x){
  const retailNet=retailBuy-retailSell;
 
  // Institutions: slower flows driven mainly by valuation, company quality and risk appetite.
- const institutionalSignal=financeClamp(valuationSignal*.48+qualitySignal*.28+(Number(x.marketFlowPressure)||0)*.10+getSectorCapitalRotationSignal(x.sector)*.22+(Math.random()-.5)*.24,-1,1);
+ const institutionalSignal=financeClamp(valuationSignal*.40+qualitySignal*.22+cashFlowSignal*.22+vwapGap*.14+(Number(x.marketFlowPressure)||0)*.09+getSectorCapitalRotationSignal(x.sector)*.18+(Number(businessModel.recurringRevenueShare)||.4)*.035-Math.max(0,(Number(businessModel.customerConcentration)||.3)-.45)*.12+(Math.random()-.5)*.20,-1,1);
  const institutionalBuyRate=financeClamp(.20+Math.max(0,institutionalSignal)*.18+Math.random()*.08,.05,.50);
  const institutionalSellRate=financeClamp(.20+Math.max(0,-institutionalSignal)*.18+Math.random()*.08,.05,.50);
  const institutionalBuy=tickVolume*institutionalBuyRate;
@@ -4633,12 +4673,14 @@ function simulateMarketParticipants(x){
  x.shortOpenedToday+=shortOpen;
  x.shortCoveredToday+=voluntaryCover+forcedCover;
  const dailyVolatility=financeClamp(Number(x.dynamicAnnualVolatility)||Number(x.annualVolatility)||.25,.08,.98)/Math.sqrt(252);
- const flowDrift=financeClamp(normalized*dailyVolatility*.0008,-.00008,.00008);
+ const flowDrift=financeClamp(normalized*dailyVolatility*.0008*(1+liquidityStress*.24),-.00012,.00012);
+ const vwapDrift=financeClamp(vwapGap*.000035,-.000012,.000012);
+ const liquidityImpact=financeClamp(Math.sign(normalized)*liquidityStress*.0000025,-.000006,.000006);
  if(forcedCover>tickVolume*.08&&squeezeRisk>.12&&Number(x.lastSqueezeDay)!==Number(s.day)){
   x.lastSqueezeDay=Number(s.day)||1;
   if(Math.random()<.035)pushStockNews(x,'市场交易','market','空头回补压力上升','模拟市场中部分空头仓位开始回补，买入需求短时增加。该信号不保证股价上涨，后续仍取决于市场供需与公司基本面。','偏多消息',true);
  }
- return {flowDrift,volume:tickVolume,retailNet,institutionalNet,shortPct:x.shortInterestShares/floatShares,squeezeRisk,normalizedFlow:Math.abs(normalized)};
+ return {flowDrift,vwapDrift,liquidityImpact,volume:tickVolume,retailNet,institutionalNet,shortPct:x.shortInterestShares/floatShares,squeezeRisk,normalizedFlow:Math.abs(normalized),relativeVolume,vwapGap,spreadBps,depthRatio,liquidityStress,cashFlowSignal};
 }
 const EXTENDED_SESSION_TICKS={premarket:82,afterhours:82,midnight:60,overnight:82,weekend:90};
 function setMarketSession(phase){s.sessionPhase=phase;s.sessionTicks=0;}
@@ -4824,6 +4866,26 @@ function tickClosedMarketSession(phase){
   }
  }
 }
+function recordMarketMicrostructureSignals(x,micro){
+ if(!x||!micro)return;
+ const tick=Math.max(0,Number(s.dayTicks)||0),day=Math.max(1,Number(s.day)||1);
+ if(Number(x.lastMicrostructureNewsDay)===day&&tick-Number(x.lastMicrostructureNewsTick||0)<42)return;
+ const move=(Number(x.price)||1)/Math.max(.01,Number(x.dayOpen)||Number(x.price)||1)-1;
+ const vwapGap=Number(micro.vwapGap)||0,rv=Number(micro.relativeVolume)||0;
+ let title='',detail='',sentiment='中性消息';
+ if(vwapGap<-.012&&rv>1.35&&move<-.004){
+  title='盘中放量跌破 VWAP';detail='当前价格低于成交量加权均价，且按已过交易时间调整后的相对成交量约为 '+rv.toFixed(2)+' 倍。卖压和成交活跃度同步上升，但仍需观察后续能否收复均价线。';sentiment='负面消息';
+ }else if(vwapGap>.012&&rv>1.35&&move>.004){
+  title='盘中放量站上 VWAP';detail='当前价格高于成交量加权均价，且相对成交量约为 '+rv.toFixed(2)+' 倍。买方参与度增强，但后续能否维持在均价线上方仍是关键。';sentiment='正向消息';
+ }else if(rv>2.1&&Math.abs(move)<.0035){
+  title='高换手但价格窄幅震荡';detail='相对成交量约为 '+rv.toFixed(2)+' 倍，但股价较开盘变化不足 0.35%。大量订单在有限区间内交换，可能是买卖吸收或仓位转移，单凭成交量无法判断方向。';
+ }else if(Number(micro.spreadBps)>65&&Number(micro.depthRatio)<.75){
+  title='盘口流动性明显变薄';detail='模拟买卖价差扩大至约 '+Number(micro.spreadBps).toFixed(1)+' 个基点，盘口深度相对常态偏低。此时较大的市价单可能产生更明显的价格冲击，少量订单也可能放大短时波动。';sentiment='负面消息';
+ }else return;
+ x.lastMicrostructureNewsDay=day;x.lastMicrostructureNewsTick=tick;
+ pushStockNews(x,'市场微观结构','market',x.name+'：'+title,detail,sentiment,true);
+}
+
 function tickRegularSession(){
  rollCommunityPost();
  s.stocks.forEach(x=>{if(!Number.isFinite(Number(x.luldBandTicks)))x.luldBandTicks=0;if(!Number.isFinite(Number(x.luldReferenceTicks)))x.luldReferenceTicks=0;if(!Number.isFinite(Number(x.haltTicks)))x.haltTicks=0;});
@@ -4857,7 +4919,7 @@ function tickRegularSession(){
    const participantFlow=simulateMarketParticipants(x);
    const behaviorDrift=stockMarketPhaseDrift(x,behavior);
    const priceBeforeTick=Math.max(.01,Number(x.price)||.01);
-   x.price=Math.max(.01,x.price*Math.exp(Number(x.marketBeta||1)*marketLogMove+individualMove+followThrough+fundamentalDrift+regimeDrift+behaviorDrift+eventDrift+participantFlow.flowDrift+bankMacroSectorDriftPerTick(x.sector)+crisisSectorDriftPerTick(x.sector)));
+   x.price=Math.max(.01,x.price*Math.exp(Number(x.marketBeta||1)*marketLogMove+individualMove+followThrough+fundamentalDrift+regimeDrift+behaviorDrift+eventDrift+participantFlow.flowDrift+(participantFlow.vwapDrift||0)+(participantFlow.liquidityImpact||0)+bankMacroSectorDriftPerTick(x.sector)+crisisSectorDriftPerTick(x.sector)));
    const realizedAbsMove=Math.abs(Math.log(Math.max(.01,x.price)/priceBeforeTick));
    const expectedTickSigma=Math.max(.00015,effectiveAnnualVolatility/Math.sqrt(252*273));
    const shockRatio=realizedAbsMove/expectedTickSigma;
@@ -4871,6 +4933,7 @@ function tickRegularSession(){
    x.marketParticipantVolume=(Number(x.marketParticipantVolume)||0)+tradedShares;
    x.volumeToday=(Number(x.volumeToday)||0)+tradedShares;
    refreshSyntheticOrderBook(x,true);
+   recordMarketMicrostructureSignals(x,participantFlow);
   });
   if(regime){
    regime.remainingTicks--;
