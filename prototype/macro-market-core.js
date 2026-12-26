@@ -39,6 +39,8 @@
     const clockFn=typeof opt.clock==='function'?opt.clock:(()=>({label:String(state.simDate||state.day||''),date:String(state.simDate||'')}));
     const sessionFn=typeof opt.marketSession==='function'?opt.marketSession:(()=>({phase:state.sessionPhase||'regular',trading:(state.sessionPhase||'regular')==='regular',continuous:(state.sessionPhase||'regular')==='regular'}));
     const clampFn=typeof opt.clamp==='function'?opt.clamp:clamp;
+    const frozenFn=typeof opt.isPriceFrozen==='function'?opt.isPriceFrozen:(x=>['restructuring','liquidated','acquired'].includes(String(x&&x.corporate&&x.corporate.status||'')));
+    function isActiveConstituent(x){try{return !!x&&!!x.sector&&!frozenFn(x);}catch(_){return !!x&&!!x.sector;}}
     function econ(){
       if(!state.economy||typeof state.economy!=='object')state.economy=Object.assign({},DEFAULT_ECONOMY);
       return state.economy;
@@ -59,7 +61,7 @@
     }
     function sectorNames(){
       const names=new Set();
-      (Array.isArray(state.stocks)?state.stocks:[]).forEach(x=>{if(x&&x.sector)names.add(String(x.sector));});
+      (Array.isArray(state.stocks)?state.stocks:[]).forEach(x=>{if(isActiveConstituent(x))names.add(String(x.sector));});
       return Array.from(names).sort((a,b)=>a.localeCompare(b,'zh-CN'));
     }
     function createInstrument(meta){
@@ -212,7 +214,7 @@
       const stocks=Array.isArray(state.stocks)?state.stocks:[];
       const grouped=Object.create(null);
       stocks.forEach(x=>{
-        if(!x||x.id===undefined||!x.sector||num(x.price)<=0)return;
+        if(!x||x.id===undefined||!isActiveConstituent(x)||num(x.price)<=0)return;
         const id=String(x.id),price=Math.max(.01,num(x.price)),prev=Math.max(.01,num(m.stockMarks[id],price));
         (grouped[String(x.sector)]||(grouped[String(x.sector)]=[])).push({x,prev,price});
       });
@@ -267,7 +269,7 @@
       const sectors=sectorNames().map(sector=>{
         const a=m.instruments['MM_SECTOR_'+sectorToken(sector)];
         const rotation=state.sectorCapitalRotation&&state.sectorCapitalRotation.flows;
-        const members=(state.stocks||[]).filter(x=>x&&x.sector===sector);
+        const members=(state.stocks||[]).filter(x=>isActiveConstituent(x)&&x.sector===sector);
         return {sector,id:a&&a.id,price:a?num(a.price):null,change:a?num(a.change):0,flow:clamp(num(rotation&&rotation[sector]),-1,1),companies:members.length,marketCap:members.reduce((sum,x)=>sum+Math.max(0,num(x.price))*Math.max(0,num(x.sharesOutstanding)),0)};
       }).sort((a,b)=>b.flow-a.flow);
       return {version:VERSION,asOf:(clockFn()||{}).date||null,cash:num(state.cash),macroPortfolio:portfolioContributions(),marketIndex:num(state.index),marketIndexChange:instruments().find(a=>a.id==='MM_INDEX')?.change||0,
@@ -433,12 +435,21 @@
       const afterhoursExposureNotLocked=!extAdapter.hasLockedExposure();
       const afterhoursLiquidation=extAdapter.liquidateToMaintenance();
       const afterhoursMarginCanClose=afterhoursLiquidation.length===1&&!extState.shortHold.MM_VOL_ETP;
+      const indexFixture={cash:10000,index:1000,day:1,calendarDay:1,dayTicks:1,economy:Object.assign({},DEFAULT_ECONOMY),stocks:[
+        {id:21,sector:'科技',price:100,sharesOutstanding:1000000},
+        {id:22,sector:'科技',price:100,sharesOutstanding:1000000}
+      ],hold:{},shortHold:{},marginHold:{},trades:[]};
+      const indexAdapter=createAdapter({state:indexFixture,isPriceFrozen:x=>['restructuring','liquidated','acquired'].includes(String(x.corporate&&x.corporate.status||'')),marketSession:()=>({phase:'continuous',trading:true,continuous:true})});
+      indexAdapter.ensure();const initialIndustry=indexAdapter.instruments().find(x=>x.sector==='科技').price;
+      indexFixture.stocks[1].corporate={status:'acquired'};indexFixture.stocks[1].price=.01;indexFixture.stocks[0].price=110;indexFixture.dayTicks++;
+      indexAdapter.onMarketTick();
+      const frozenConstituentExcluded=Math.abs(indexAdapter.instruments().find(x=>x.sector==='科技').price/initialIndustry-1-.10)<1e-8;
       const gapState={cash:10000,index:1000,day:1,calendarDay:1,dayTicks:0,sessionPhase:'regular',economy:Object.assign({},DEFAULT_ECONOMY),stocks:[],hold:{},shortHold:{},marginHold:{},trades:[]};
       const gapAdapter=createAdapter({state:gapState,marketSession:()=>({phase:'continuous',trading:true,continuous:true})});gapAdapter.ensure();gapAdapter.onMarketTick();
       gapState.day=2;gapState.calendarDay=2;gapState.index*=.95;gapAdapter.onMarketTick();
       const gapVolatilitySeparated=gapState.macroMarket.overnightReturns.length===1&&gapState.macroMarket.intradayReturns.length===1&&gapState.macroMarket.realizedVol<120;
       gapState.marketHaltTicks=2;gapState.dayTicks++;const haltResult=gapAdapter.onMarketTick();const haltSafe=haltResult.skipped==='market-halt';
-      const checks={hostContinuousSessionAccepted:fixture.macroMarket.lastTickKey!==null,universeSyncIsCached:universeCacheWorks,newIPOAddsSectorInstrument:newSectorDiscovered,
+      const checks={hostContinuousSessionAccepted:fixture.macroMarket.lastTickKey!==null,frozenAcquisitionExcludedFromSectorETF:frozenConstituentExcluded,universeSyncIsCached:universeCacheWorks,newIPOAddsSectorInstrument:newSectorDiscovered,
         broadIndexFollowsHostIndex:broadLinked,sectorETFTracksHostStocks:sectorLinked,hostStocksAndIndexNotMutated:rootStateUnchanged,
         noInitialLongBondYieldJump:initialBondStable,bondRespondsToPolicyRate:bondRateLinked,yieldCurveCanInvert:yieldCurveInversionWorks,usesHostCashAndPositionMaps:ledgerLinked,
         macroPositionsEnterPortfolioTotals:accountLinked,macroPositionCostBasisAndPnl:positionCostBasisLinked,sectorRotationReadOnly:noDoubleCount,riskFeedbackChangesMarketRisk:riskFeedbackFinite,energyShockRaisesMarketRisk:energyStressMovesVix,
