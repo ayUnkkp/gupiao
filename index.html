@@ -2285,7 +2285,7 @@ function generateDailyCompanyNews(dayNumber){
   const status=ensureCompanyCorporate(x).status;
   return status!=='liquidated'&&status!=='acquired'&&status!=='restructuring'&&Number(x.dailyBulletinDay)!==day;
  });
- if(!active.length)return;
+ if(!active.length){generateFutureIPOCompanyEvents(day);return;}
  // A small number of firms receive routine operating updates each simulated trading day.
  // Major and sporadic events remain governed by the existing probability engine.
  const count=Math.min(active.length,1+Math.floor(Math.random()*3));
@@ -2303,6 +2303,7 @@ function generateDailyCompanyNews(dayNumber){
   applyCompanyEventNetwork(x,event,move,'routine');
   x.dailyBulletinDay=day;
  });
+ generateFutureIPOCompanyEvents(day);
 }
 
 function renderTechnologyProjectSummary(x){
@@ -5123,6 +5124,151 @@ function listNewCompany(){
  pushStockNews(x,'新股上市','ipo',x.name+'（'+x.ticker+'）正式加入美股模拟市场',
   '公司在美国模拟证券市场完成上市，所属板块为'+sector+'，细分行业为'+(x.industrySubsector||'综合业务')+'，主营方向为'+product+'。本次模拟发行价为 $'+price.toFixed(2)+'，发行时参考市值约 '+fmt(marketCap)+'，总股本约 '+fmt(shares)+' 股，公众流通股约 '+fmt(floatShares)+' 股（'+(x.freeFloatPct*100).toFixed(1)+'%）。参考年度营业收入约 '+fmt(scale.annualRevenue)+'，员工规模约 '+scale.employees.toLocaleString('en-US')+' 人；收入依据：'+scale.revenueBasis+'。上市估值、发行定价和交易条件均为模拟设定；现实公司候选的后续型号与经营事件也由模拟系统生成。',
   '中性消息');
+}
+
+
+const FUTURE_IPO_PRODUCT_MODEL_RULES={
+ 'AI模型与应用':{names:['Astra','Nova','Orion','Helix','Atlas'],kind:'AI模型与智能体',cadence:[48,105]},
+ '数据平台与基础设施':{names:['Lake','Vector','Nexus','DataCore','Prism'],kind:'数据平台与算力软件',cadence:[65,135]},
+ '企业软件与云服务':{names:['Flow','Workplace','Command','CloudSuite','Ops'],kind:'企业软件平台',cadence:[55,125]},
+ '网络安全与身份验证':{names:['Sentinel','Shield','ZeroGate','Cipher','Guardian'],kind:'网络安全产品',cadence:[65,145]},
+ 'GPU与AI加速器':{names:['AX','VX','Tensor','Aquila','Matrix'],kind:'AI加速器芯片',cadence:[130,250]},
+ '通用计算与通信芯片':{names:['RISC','Core','Wave','Link','Edge'],kind:'CPU与通信芯片',cadence:[120,240]},
+ '先进封装与电子材料':{names:['Photon','Stack','Interlink','Silica','Bridge'],kind:'先进封装与互连产品',cadence:[140,270]},
+ '半导体制造设备':{names:['Litho','Etch','Depo','Inspect','Fab'],kind:'晶圆制造设备平台',cadence:[150,300]},
+ '生物技术与创新药':{names:['BIO','Thera','Molecule','Immuno','Gene'],kind:'药物研发项目',cadence:[130,270]},
+ '诊断与实验室工具':{names:['Dx','LabCore','Path','Omni','Cell'],kind:'诊断与实验室设备',cadence:[110,230]},
+ '医疗器械与耗材':{names:['Surgi','MedTech','Pulse','Assist','Care'],kind:'医疗器械型号',cadence:[120,240]},
+ '可穿戴健康设备':{names:['Ring','Band','Pulse','Sense','Recovery'],kind:'可穿戴健康设备',cadence:[85,180]},
+ '金融科技与企业支付':{names:['Pay','Treasury','Ledger','Card','Flow'],kind:'支付与金融软件平台',cadence:[65,145]},
+ '数字资产与交易平台':{names:['Custody','Exchange','Prime','Vault','Chain'],kind:'数字资产交易与托管服务',cadence:[70,155]},
+ '社交网络与在线社区':{names:['Community','Creator','Live','Connect','Groups'],kind:'社区与创作者平台版本',cadence:[55,120]},
+ '游戏与互动娱乐':{names:['Engine','World','CreatorKit','Online','Studio'],kind:'游戏与互动娱乐产品',cadence:[90,190]},
+ '影视与流媒体':{names:['Stream','Studio','Cinema','Play','Premium'],kind:'流媒体与内容服务版本',cadence:[90,190]},
+ '数字广告与创意工具':{names:['Studio','Design','Canvas','Brand','Creator'],kind:'创意设计与广告软件',cadence:[55,125]},
+ '服饰鞋履与运动品牌':{names:['Performance','Motion','Trail','Core','Studio'],kind:'运动服饰与装备系列',cadence:[85,180]},
+ '饮料与包装食品':{names:['Fresh','Active','Zero','Reserve','Daily'],kind:'食品饮料新品系列',cadence:[75,165]},
+ '家庭与个人护理':{names:['Care','Pure','Daily','Pro','Sensitive'],kind:'个人护理新品系列',cadence:[80,175]},
+ '餐饮与休闲品牌':{names:['Kitchen','Express','Signature','Fresh','Value'],kind:'餐饮产品与门店服务系列',cadence:[75,165]},
+ '自动驾驶与出行平台':{names:['Driver','Pilot','Fleet','Sensor','Urban'],kind:'自动驾驶系统与车队版本',cadence:[120,250]},
+ '电动汽车整车':{names:['E','GT','Urban','Touring','Performance'],kind:'电动车型',cadence:[150,290]},
+ '工业自动化与机器人':{names:['R','Atlas','Flex','Workcell','Autonomy'],kind:'工业机器人与自动化设备',cadence:[130,270]},
+ '国防与自主系统':{names:['Interceptor','Sentinel','Autonomy','Scout','Guardian'],kind:'无人系统与自主防务平台',cadence:[140,290]},
+ '航空航天制造':{names:['Cargo','Orbital','Aero','Launch','Explorer'],kind:'航空航天平台型号',cadence:[160,320]},
+ '储能与电池材料':{names:['GridPack','Cell','LongStore','Volt','Stack'],kind:'储能与电池系统型号',cadence:[130,280]},
+ '可再生能源开发':{names:['SolarGrid','Geo','WindCore','Storage','PowerHub'],kind:'能源项目与电力系统方案',cadence:[145,300]},
+ '电力与能源基础设施':{names:['GridOS','PowerLink','FlexGrid','StorageHub','Control'],kind:'电网与能源管理平台',cadence:[140,280]},
+ '物流快递与供应链':{names:['CargoOS','Route','Fleet','Fulfill','Track'],kind:'物流与供应链软件版本',cadence:[85,180]},
+ '无人机配送与新型运输':{names:['P','Air','Swift','Lift','Autonomy'],kind:'无人机与配送系统型号',cadence:[120,245]},
+ '住宅租赁与公寓':{names:['Living','Resident','SmartHome','Community','Urban'],kind:'住宅运营与物业服务平台',cadence:[140,280]},
+ '数据中心地产':{names:['Campus','PowerBlock','Cooling','ComputeHall','Rack'],kind:'数据中心基础设施项目',cadence:[145,300]}
+};
+function futureIPOProductRule(x){
+ const sub=String(x.industrySubsector||'');
+ if(FUTURE_IPO_PRODUCT_MODEL_RULES[sub])return FUTURE_IPO_PRODUCT_MODEL_RULES[sub];
+ const sector=String(x.sector||'');
+ const defaults={
+  科技:{names:['Platform','Cloud','Studio','Agent','Core'],kind:'软件与数字服务版本',cadence:[55,135]},
+  半导体:{names:['X','Core','Edge','AI','Process'],kind:'芯片与半导体产品型号',cadence:[130,270]},
+  医疗:{names:['Med','Dx','Care','Bio','Clinical'],kind:'医疗产品与研发项目',cadence:[120,260]},
+  金融:{names:['Pay','Ledger','Treasury','Global','Prime'],kind:'金融科技服务版本',cadence:[65,155]},
+  工业:{names:['Series','Autonomy','Pro','Systems','Works'],kind:'工业设备与工程系统型号',cadence:[130,290]},
+  汽车:{names:['Model','Drive','Touring','Urban','Performance'],kind:'车辆与驾驶系统型号',cadence:[145,290]},
+  能源:{names:['Grid','Cell','Power','Storage','Flex'],kind:'能源与储能系统型号',cadence:[130,280]},
+  公用事业:{names:['Reactor','Grid','Power','Storage','Control'],kind:'电力系统与能源项目',cadence:[160,320]},
+  消费:{names:['Series','Select','Daily','Pro','Fresh'],kind:'消费产品系列',cadence:[75,175]},
+  零售:{names:['StoreOS','Fulfill','Select','Home','Express'],kind:'零售服务与产品系列',cadence:[75,175]},
+  电商:{names:['Market','Commerce','Fulfill','Seller','Express'],kind:'电商平台与履约版本',cadence:[65,150]},
+  传媒:{names:['Studio','Creator','Stream','World','Plus'],kind:'数字内容与平台版本',cadence:[65,155]},
+  交通:{names:['Fleet','Cargo','Route','Air','Network'],kind:'运输与物流系统型号',cadence:[100,210]},
+  房地产:{names:['Campus','Living','Smart','Property','Connect'],kind:'地产运营与基础设施产品',cadence:[150,300]}
+ };
+ return defaults[sector]||{names:['Series','Platform','Next','Core','Pro'],kind:'新产品与服务版本',cadence:[90,210]};
+}
+function futureIPOModelName(x,rule,sequence){
+ const prefix=rule.names[Math.floor(Math.random()*rule.names.length)];
+ const generation=Math.max(1,Math.floor((sequence+1)/2)),variant=String(1+Math.floor(Math.random()*9));
+ const version=(1+Math.floor((sequence-1)/3))+'.'+variant;
+ const code=String(x.ticker||'').replace(/[^A-Z0-9]/g,'').slice(0,4)||'NOVA';
+ if(/药物研发/.test(rule.kind))return prefix+'-'+code+'-'+(210+Math.floor(Math.random()*780))+' 候选项目';
+ if(/芯片|晶圆制造设备|先进封装/.test(rule.kind))return prefix+'-'+(100+generation*20+Math.floor(Math.random()*80))+' '+rule.kind;
+ if(/车型/.test(rule.kind))return prefix+' '+(2028+generation)+' '+rule.kind;
+ if(/机器人|防务|无人系统/.test(rule.kind))return prefix+'-'+(2+generation)+'.'+variant+' '+rule.kind;
+ if(/可穿戴/.test(rule.kind))return prefix+' Gen '+(3+generation)+' '+rule.kind;
+ return prefix+' '+version+' '+rule.kind;
+}
+function futureIPOCompanyOperatingEvent(x){
+ const events={
+  科技:[['新增大型企业客户合同','公司与一家跨区域企业客户签署多年期服务合同，首批部署覆盖多个业务部门。'],['扩大数据中心与研发投入','公司批准扩充计算、存储和研发基础设施，新增设备将分批部署。'],['推出开发者合作计划','公司开放新的开发者合作计划，向合作伙伴提供接口、测试环境和技术支持。'],['服务出现短时中断','部分客户在高峰时段遇到服务响应延迟，公司启用备用系统并启动事故复盘。']],
+  半导体:[['新芯片完成流片','公司完成一款新芯片的首次流片，工程样片进入实验室验证阶段。'],['关键客户启动样品验证','一家设备或云计算客户开始对新一代芯片样品进行兼容性与可靠性测试。'],['封装与测试产能扩建','公司批准扩充先进封装或测试产线，新增设备将分阶段安装调试。'],['芯片验证进度延后','部分工程样片未达到原定功耗或稳定性指标，公司调整验证批次与交付安排。']],
+  医疗:[['研发项目进入下一临床阶段','公司公布一项研发项目完成阶段性数据审查，并提交下一阶段临床试验申请。'],['诊断产品获得监管许可','公司收到监管机构对一款诊断产品的许可文件，首批商业化准备同步启动。'],['医院合作网络扩大','公司与新的医院或医疗服务网络签署合作协议，逐步开展设备部署或临床工作流接入。'],['临床试验调整入组计划','公司根据研究中心进度和患者筛选情况，调整临床试验入组时间表。']],
+  金融:[['支付网络扩展至新市场','公司完成新地区的支付与结算系统接入，相关服务将按当地监管要求分阶段推出。'],['新增银行或商户合作伙伴','公司与新的金融机构或大型商户签署合作协议，扩大产品接入范围。'],['推出企业资金管理服务','公司上线新的企业资金管理与对账功能，首批客户开始试用。'],['监管审查要求补充材料','监管机构要求公司就部分业务流程补充合规材料，相关团队已提交说明并配合审查。']],
+  工业:[['新生产线进入试运行','公司完成新生产线安装，设备进入试运行和首批产品质量验证阶段。'],['获得多年期设备采购合同','公司与大型客户签订多年期设备采购合同，首批交付进入排产阶段。'],['区域制造与售后网络扩张','公司在新的区域增加制造、维修或备件服务能力，以支持客户交付。'],['关键部件供应延迟','部分关键部件交付时间延长，公司调整排产顺序并启用替代供应商评估。']],
+  汽车:[['新车型启动道路验证','公司启动新车型的道路与耐久性验证，测试覆盖城市、高速和不同气候条件。'],['新增电池或零部件供应协议','公司与供应商签订新一轮电池、动力系统或车载电子采购协议。'],['新工厂进入设备安装阶段','公司完成新工厂主体工程，生产设备开始分批安装。'],['新车型量产时间调整','公司对新车型部分零部件进行重新验证，量产排期相应调整。']],
+  能源:[['大型能源项目获得融资','公司为一项储能、发电或能源基础设施项目落实长期融资安排。'],['新项目完成并网测试','公司完成一处能源项目的并网测试，开始进行连续运行验证。'],['签署长期供电或储能合同','公司与企业或电力机构签订长期供电、储能容量或设备供应协议。'],['项目建设进度延后','设备交付或许可流程影响项目施工，公司调整阶段性投运计划。']],
+  消费:[['新产品进入全国零售渠道','公司与主要零售渠道完成上架安排，新产品将分批进入重点市场。'],['扩展产品线与新消费人群','公司推出新的产品规格与包装组合，覆盖新的价格区间和消费场景。'],['新增区域经销商合作','公司与新的区域经销商签署供货协议，扩大门店覆盖范围。'],['原材料成本推动产品配方调整','公司调整部分产品的采购和生产配方，以应对原材料供应变化。']],
+  零售:[['新配送中心投入运营','公司启用新的区域配送中心，新增仓储和订单分拣能力。'],['新增门店与数字渠道','公司在新的城市开设门店，并同步扩展线上订单与门店自提服务。'],['与品牌方扩大独家商品合作','公司与供应商签署新的独家商品与采购协议。'],['库存周转低于内部目标','部分品类销售速度低于预期，公司减少补货并增加库存促销。']],
+  电商:[['开放新的跨境销售市场','公司完成新市场的本地支付和物流接入，商家开始分批入驻。'],['推出商家履约服务','公司上线新的仓配与订单管理工具，首批商家开始迁移订单。'],['新增大型品牌商户','公司与多个品牌商户签署合作协议，扩大平台商品覆盖。'],['物流网络扩张延期','部分仓储或配送节点未按计划启用，公司调整区域履约节奏。']],
+  传媒:[['推出创作者变现工具','公司向创作者开放新的订阅、内容分发或收益管理功能。'],['与内容版权方达成合作','公司与内容版权方签署新授权协议，新增内容将分阶段上线。'],['推出新的社区与游戏功能','公司发布新的互动功能，逐步向部分用户开放测试。'],['内容审核系统升级延期','公司延后部分审核工具上线，以完成额外的安全与稳定性测试。']],
+  交通:[['新物流枢纽开始运营','公司启用新的物流或配送节点，增加区域分拣与转运能力。'],['新增企业运输合同','公司与制造商或零售商签署长期运输和供应链服务合同。'],['自动化车队进入试运营','公司在限定区域开展新一轮自动化车辆或无人机运营试点。'],['设备维护影响部分运力','部分运输设备进行额外维护，运营团队调整线路和交付时段。']]
+ };
+ const list=events[x.sector]||events['工业'],item=list[Math.floor(Math.random()*list.length)];
+ return {headline:item[0],detail:item[1],bias:/延后|延期|中断|低于|调整入组|成本推动|要求补充/.test(item[0])?-1:1};
+}
+function futureIPOProductEvent(x,day){
+ const meta=x.ipoMeta,rule=futureIPOProductRule(x),sequence=(Number(meta.productEventSequence)||0)+1;
+ meta.productEventSequence=sequence;
+ const model=futureIPOModelName(x,rule,sequence),roll=Math.random();
+ let headline='',detail='',sentiment='正向消息',tier='sporadic',impact={duration:45,demandPct:.012,growthDelta:.001,recurringRevenueDelta:.002};
+ if(roll<.48){
+  headline=x.name+'发布'+model;
+  detail=x.name+'在本模拟时间线中推出'+model+'，产品方向围绕'+(meta.product||x.identity&&x.identity.product||'主营业务')+'展开。首批产品将面向指定客户或渠道分阶段开放，具体规格、价格和交付范围由模拟经营系统生成。本型号属于模拟器虚构的后续产品，不代表现实世界已发布产品。';
+ }else if(roll<.70){
+  headline=x.name+'启动'+model+'客户试点';
+  detail=x.name+'开始向首批合作客户提供'+model+'试用或工程样品，测试内容包括实际场景适配、稳定性、交付成本和用户反馈。本型号及试点安排为模拟器生成的后续经营事件。';
+  impact={duration:38,demandPct:.006,growthDelta:.0005,capexPct:.025};
+ }else if(roll<.82){
+  headline=x.name+'的'+model+'完成阶段性认证';
+  detail=x.name+'公布'+model+'已完成一轮内部或第三方验证，相关团队正在整理测试记录、合规文件与量产或正式上线准备。本型号与认证进度为模拟时间线生成内容。';
+  impact={duration:55,demandPct:.014,growthDelta:.0012,capexPct:.018};
+ }else if(roll<.92){
+  headline=x.name+'调整'+model+'的上市或交付时间';
+  detail=x.name+'在产品验证和供应链复核后，决定调整'+model+'的上市或交付安排。公司正在重新确认关键部件、质量测试和客户验收节点。本事件属于模拟经营情景。';
+  sentiment='负面消息';impact={duration:48,demandPct:-.012,cogsRateDelta:.012,sgaPct:.025,growthDelta:-.0008};
+ }else{
+  headline=x.name+'暂停'+model+'的部分测试批次';
+  detail=x.name+'在阶段性测试中发现部分指标仍需复核，决定暂缓'+model+'的部分测试批次，并由质量与研发团队重新检查相关设计和验证记录。本事件属于模拟经营情景，不对应现实世界中的召回公告。';
+  sentiment='负面消息';tier='major';impact={duration:60,demandPct:-.018,cogsRateDelta:.018,sgaPct:.035,oneOffExpenseRate:.0006};
+ }
+ applyNewsMarketReaction(x,sentiment,.004,sentiment==='负面消息'?.022:.025,5,14,tier);
+ registerOperatingEvent(x,{label:headline,category:'product',duration:impact.duration,demandPct:impact.demandPct,cogsRateDelta:impact.cogsRateDelta,sgaPct:impact.sgaPct,growthDelta:impact.growthDelta,capexPct:impact.capexPct,recurringRevenueDelta:impact.recurringRevenueDelta,oneOffExpenseRate:impact.oneOffExpenseRate});
+ pushStockNews(x,'产品与研发','product',headline,detail,sentiment);
+ meta.lastProductEventDay=Number(day)||Number(s.day)||1;
+}
+function futureIPOOperationalMilestone(x,day){
+ const item=futureIPOCompanyOperatingEvent(x),negative=item.bias<0,sentiment=negative?'负面消息':'正向消息';
+ applyNewsMarketReaction(x,sentiment,.003,negative?.018:.019,4,12,'sporadic');
+ const impact=negative?{duration:35,demandPct:-.012,sgaPct:.025,growthDelta:-.0008}:{duration:48,demandPct:.009,growthDelta:.0009};
+ registerOperatingEvent(x,{label:item.headline,category:'ipo-milestone',duration:impact.duration,demandPct:impact.demandPct,sgaPct:impact.sgaPct,growthDelta:impact.growthDelta,capexPct:/扩建|扩充|新工厂|配送中心|新枢纽/.test(item.headline)?.035:0,oneOffExpenseRate:negative?.0004:0});
+ pushStockNews(x,'公司经营进展','milestone',x.name+'：'+item.headline,item.detail,sentiment);
+ if(x.ipoMeta)x.ipoMeta.lastMilestoneDay=Number(day)||Number(s.day)||1;
+}
+function generateFutureIPOCompanyEvents(dayNumber){
+ const day=Math.max(1,Number(dayNumber)||Number(s.day)||1);
+ const eligible=s.stocks.filter(x=>x&&x.ipoMeta&&x.ipoMeta.independent&&x.ipoMeta.ipoSignal!=='historical'&&['real','virtual'].includes(x.ipoMeta.companyOrigin)&&!['liquidated','acquired','restructuring'].includes(ensureCompanyCorporate(x).status));
+ const due=[];
+ eligible.forEach(x=>{
+  const meta=x.ipoMeta,rule=futureIPOProductRule(x);
+  if(!Number(meta.nextCompanyMilestoneDay)){meta.nextCompanyMilestoneDay=day+Math.floor(futureIPORandomBetween(rule.cadence)*(.55+Math.random()*.45));return;}
+  if(day>=Number(meta.nextCompanyMilestoneDay))due.push(x);
+ });
+ for(let i=due.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[due[i],due[j]]=[due[j],due[i]];}
+ const dailyLimit=Math.min(due.length,1+Math.floor(Math.random()*2));
+ due.slice(0,dailyLimit).forEach(x=>{
+  if(Math.random()<.68)futureIPOProductEvent(x,day);else futureIPOOperationalMilestone(x,day);
+  const cadence=futureIPORandomBetween(futureIPOProductRule(x).cadence);
+  x.ipoMeta.nextCompanyMilestoneDay=day+Math.max(28,Math.round(cadence*(.78+Math.random()*.44)));
+ });
 }
 
 function triggerViralShock(){
