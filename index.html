@@ -605,6 +605,11 @@ const seed=[
  ['Public Storage','PSA','房地产',0],
  ['Welltower','WELL','房地产',0]
 ,];
+// Collapse repeated legacy additions by ticker; the latest row supplies the preferred display name.
+const __openingUniverseByTicker=new Map();
+seed.forEach(row=>__openingUniverseByTicker.set(row[1],row));
+seed.splice(0,seed.length,...__openingUniverseByTicker.values());
+
 
 // Yahoo Finance auto_adjust=True monthly close history (split/dividend adjusted; total-return basis), available through 2014-12.
 // Missing months remain absent; no pre-IPO or unavailable observations are fabricated.
@@ -963,14 +968,14 @@ function applyIndustryFinanceProfile(x,base){
 }
 
 // One-time reset for the 2015 historical universe. Back up first; never delete the live save unless the backup was written successfully.
-const MARKET_SIM_RESET_VERSION=9;
+const MARKET_SIM_RESET_VERSION=10;
 const marketSimResetVersion=Number(localStorage.getItem('marketSimResetVersion')||0);
 let forceFreshMarketStart=marketSimResetVersion<MARKET_SIM_RESET_VERSION;
 if(forceFreshMarketStart){
  const priorMarketSave=localStorage.getItem('marketSim');
  if(priorMarketSave){
-  let backupKey='marketSim_backup_pre_history_v9',suffix=1;
-  while(localStorage.getItem(backupKey)){suffix++;backupKey='marketSim_backup_pre_history_v8_'+suffix;}
+  let backupKey='marketSim_backup_pre_history_v10',suffix=1;
+  while(localStorage.getItem(backupKey)){suffix++;backupKey='marketSim_backup_pre_history_v10_'+suffix;}
   try{
    localStorage.setItem(backupKey,priorMarketSave);
    localStorage.removeItem('marketSim');
@@ -6020,6 +6025,8 @@ function usEquityMarketHoliday(dateText){
   new Date(Date.UTC(year,8,nthWeekdayOfMonth(year,9,1,1))).toISOString().slice(0,10),
   new Date(Date.UTC(year,10,nthWeekdayOfMonth(year,11,4,4))).toISOString().slice(0,10)
  ]);
+ holidays.add('2018-12-05');
+ holidays.add('2025-01-09');
  return weekday!==0&&weekday!==6&&holidays.has(dateText);
 }
 function skipToNextEquitySession(holidayDate){
@@ -6912,14 +6919,22 @@ function applyHistoricalCompanyMilestone(event){
  const key=event.date+'|'+event.ticker+'|'+event.title;
  if(state.seenCompanyMilestones.includes(key))return false;
  const x=s.stocks.find(v=>v.ticker===event.ticker);
- if(!x)return false;
+ if(!x||isCompanyPriceFrozen(x))return false;
  state.seenCompanyMilestones.push(key);
- if(event.newName)x.name=String(event.newName);
- if(event.newTicker)x.ticker=String(event.newTicker);
  if(state.seenCompanyMilestones.length>600)state.seenCompanyMilestones=state.seenCompanyMilestones.slice(-600);
  if(event.operating)registerOperatingEvent(x,Object.assign({label:event.title,category:'historical',duration:60},event.operating));
- if(Number.isFinite(Number(event.move))&&Number(event.move)!==0)queueEventPricePath(x,'eventPriceShocks',Number(event.move),event.tier||'sporadic');
+ const expected=Number(event.move)||0,tier=event.tier||'sporadic';
+ let realisedMove=0;
+ if(Math.abs(expected)>.0001){
+  const magnitude=Math.abs(expected),minMove=Math.max(.0015,magnitude*.45),maxMove=Math.min(.12,Math.max(minMove+.001,magnitude*1.55));
+  const sentiment=expected>0?'正向消息':'负面消息',ticks=tier==='historical'?[24,60]:tier==='major'?[10,30]:[4,16];
+  // Historical catalysts tilt the odds; the market regime and independent random path determine the realized move.
+  realisedMove=applyNewsMarketReaction(x,sentiment,minMove,maxMove,ticks[0],ticks[1],tier);
+  applyCompanyEventNetwork(x,{headline:event.title,bias:Math.sign(expected)},realisedMove,tier==='historical'?'major':tier==='major'?'major':'sporadic');
+ }
  pushStockNews(x,'公司历史事件','historical-company',event.title,event.detail,'中性消息');
+ if(event.newName)x.name=String(event.newName);
+ if(event.newTicker)x.ticker=String(event.newTicker);
  if(event.renameTo){
   x.companyHistoryTicker=x.companyHistoryTicker||event.ticker;
   if(event.renameTo.name)x.name=event.renameTo.name;
@@ -6928,7 +6943,6 @@ function applyHistoricalCompanyMilestone(event){
  }
  return true;
 }
-
 HISTORICAL_MILESTONES.sort((a,b)=>a.date.localeCompare(b.date));
 const HISTORICAL_MONTH_RECORDS=Object.keys(HISTORICAL_MONTHLY_NOTES).sort().flatMap(year=>{
  return HISTORICAL_MONTHLY_NOTES[year].map((item,index)=>{
