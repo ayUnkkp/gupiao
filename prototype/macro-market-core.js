@@ -78,16 +78,17 @@
       m.instruments[meta.id]=item;
       return item;
     }
+    function ensureSectorInstrument(sector){
+      const id='MM_SECTOR_'+sectorToken(sector);
+      return createInstrument({id,ticker:sectorTicker(sector),name:sector+' 行业 ETF',kind:'行业指数',class:'sector-etf',sector,seed:100,tradable:true,spreadBps:12});
+    }
     function ensure(){
       econ();
       const m=macro(),stocks=Array.isArray(state.stocks)?state.stocks:[];
       const syncKey=[stocks.length,num(state.marketUniverseVersion,0)].join('|');
       if(m.universeSyncKey!==syncKey){
         BASE_ASSETS.forEach(createInstrument);
-        sectorNames().forEach(sector=>{
-          const id='MM_SECTOR_'+sectorToken(sector);
-          createInstrument({id,ticker:sectorTicker(sector),name:sector+' 行业 ETF',kind:'行业指数',class:'sector-etf',sector,seed:100,tradable:true,spreadBps:12});
-        });
+        sectorNames().forEach(ensureSectorInstrument);
         stocks.forEach(x=>{
           if(!x||x.id===undefined)return;
           const id=String(x.id),price=Math.max(.01,num(x.price,.01));
@@ -213,13 +214,14 @@
       broad.prev=broad.price;broad.price=Math.max(.01,broad.price*(1+indexReturn));broad.lastReturn=indexReturn;broad.change=(broad.price/Math.max(.01,broad.prevClose)-1)*100;
       const stocks=Array.isArray(state.stocks)?state.stocks:[];
       const grouped=Object.create(null);
+      Object.values(m.instruments).forEach(a=>{if(a&&a.class==='sector-etf')a.tradable=false;});
       stocks.forEach(x=>{
         if(!x||x.id===undefined||!isActiveConstituent(x)||num(x.price)<=0)return;
         const id=String(x.id),price=Math.max(.01,num(x.price)),prev=Math.max(.01,num(m.stockMarks[id],price));
         (grouped[String(x.sector)]||(grouped[String(x.sector)]=[])).push({x,prev,price});
       });
       Object.keys(grouped).forEach(sector=>{
-        const a=m.instruments['MM_SECTOR_'+sectorToken(sector)];if(!a)return;
+        const a=ensureSectorInstrument(sector);a.tradable=true;
         const rows=grouped[sector].map(r=>({prev:r.prev,price:r.price,weight:Math.max(1,r.prev*Math.max(1,num(r.x.sharesOutstanding,num(r.x.freeFloatShares,1))))}));
         const total=rows.reduce((sum,r)=>sum+r.weight,0);
         const weightedLog=rows.reduce((sum,r)=>sum+(r.weight/Math.max(1,total))*log(r.price/r.prev),0);
