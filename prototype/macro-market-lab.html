@@ -21,6 +21,7 @@
 <section class="panel"><div class="ph">宏观事件流 <span class="pill">动态传导</span></div><div class="pb" id="news"></div></section>
 </aside></div>
 <section class="panel wide"><div class="ph">板块轮动与市场广度 <span class="sub">行业 ETF 日涨跌</span></div><div class="pb"><div class="sector-list" id="sectors"></div></div></section>
+<section class="panel wide"><div class="ph">VIX 风险反馈链 <span class="sub">风险升温会影响波动率、盘口深度与报价差</span></div><div class="pb"><div class="yieldcurve" id="riskLink"></div><p class="note" style="margin-bottom:0">反馈关系：市场压力上升 → VIX 上行 → 风险偏好下降、个股波动率上升、报价差扩大、盘口深度下降 → 参与者资金流改变 → 新的市场波动继续反映到 VIX。反馈幅度有上限，并滞后一 tick 生效。</p></div></section>
 <section class="panel wide"><div class="ph">利率与收益率曲线 <span class="sub">政策利率会传导至估值和融资成本</span></div><div class="pb"><div class="yieldcurve" id="curve"></div><div class="controls" style="margin-top:13px"><button class="btn" id="cutBtn">央行降息 25bp</button><button class="btn" id="hikeBtn">央行加息 25bp</button><button class="btn" id="inflationBtn">通胀意外上行</button><button class="btn" id="recessionBtn">衰退冲击</button></div><p class="note" style="margin-bottom:0">利率变化通过折现率、债务再融资成本、信用利差和行业久期影响资产；不是给所有股票统一乘一个涨跌幅。波动率合约按模拟 VIX 指数定价，并非真实 VIX 期货。</p></div></section>
 <div class="footer">这是独立原型：使用内置模拟数据和简化定价模型，不连接正式账户、真实行情或原网站数据库。</div>
 </main>
