@@ -2561,7 +2561,7 @@ function sparkline(x){
  const max=Math.max(1,...grouped.map(v=>v.volume)),step=(w-padL-padR)/grouped.length,bw=Math.max(1.6,step*.82),plotH=h-padT-padB;
  const grid='<line x1="'+padL+'" y1="'+(h-padB)+'" x2="'+(w-padR)+'" y2="'+(h-padB)+'" stroke="#dfe4e9" stroke-width="1.2"/>';
  const bars=grouped.map((item,i)=>{
-  const x=padL+i*step+(step-bw)/2,marketH=item.market>0?item.market/max*plotH:0,playerH=item.player>0?item.player/max*plotH:0;
+  const x=padL+i*step+(step-bw)/2,barH=item.volume>0?Math.max(2,Math.sqrt(item.volume/max)*plotH):0,marketH=item.volume>0?barH*(item.market/item.volume):0,playerH=Math.max(0,barH-marketH);
   const marketY=h-padB-marketH,playerY=h-padB-marketH-playerH,marketColor=item.up?'#d85b68':'#159568';
   const marketRect=marketH>0?'<rect x="'+x.toFixed(2)+'" y="'+marketY.toFixed(2)+'" width="'+bw.toFixed(2)+'" height="'+marketH.toFixed(2)+'" fill="'+marketColor+'" opacity=".88" rx=".7"/>':'';
   const playerRect=playerH>0?'<rect x="'+x.toFixed(2)+'" y="'+playerY.toFixed(2)+'" width="'+bw.toFixed(2)+'" height="'+playerH.toFixed(2)+'" fill="#5274c8" opacity=".96" rx=".7"/>':'';
@@ -3206,7 +3206,7 @@ function refreshSyntheticOrderBook(x,force){
  const depthFactor=financeClamp((.70+floatPct*.55)*(1-vol*.48)*(otc?.38:1)*depthMultiplier,.01,1.35);
  const bidReplenishment=financeClamp(1-Math.max(0,-makerPressure)*.28,.45,1);
  const askReplenishment=financeClamp(1-Math.max(0,makerPressure)*.28,.45,1);
- const weights=[.0020,.0028,.0038,.0051,.0065];
+ const weights=[.0024,.0033,.0045,.0060,.0078];
  const sizeNoise=.94+((Math.abs(Number(x.id)||1)*17+day*11+tick*7)%17)/140;
  const tickSize=price>=1?.01:price>=.1?.001:.0001;
  const halfSpread=price*baseSpreadBps/20000;
