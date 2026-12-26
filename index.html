@@ -2997,6 +2997,7 @@ function updateDetail(){
    chartBase=chartValues[0]||x.price;
   }
  }
+ let selectedAxisPositions=null;
  if(chartRange==='day'){
   const phase=session.phase;
   const regularSessionActive=['opening-auction','continuous','closing-auction'].includes(phase);
@@ -3006,7 +3007,6 @@ function updateDetail(){
   const statusNames={premarket:'盘前',regular:'盘中',afterhours:'盘后',overnight:'夜盘 / 隔夜'};
   selectedChartSessionLabel=statusNames[selected]||'盘中';
   const anchor=Math.max(.01,Number(x.lastRegularClose)||Number(x.dayOpen)||Number(x.price)||.01);
-  let selectedAxisPositions=null;
   if(selected==='premarket'){
    const tape=(Array.isArray(x.premarketTape)?x.premarketTape:[]).filter(v=>Number(v.day)===Number(s.day));
    chartValues=[anchor,...tape.map(v=>Number(v.price)).filter(v=>Number.isFinite(v)&&v>0)];
