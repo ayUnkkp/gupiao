@@ -319,7 +319,7 @@ function macroPositionAction(id,side){
 
 ## 8. 合并前必须通过的测试
 
-核心自测位于 `MacroMarketCore.createAdapter(...).selfTest()`。当前 25 项检查覆盖：
+核心自测位于 `MacroMarketCore.createAdapter(...).selfTest()`。当前 26 项检查覆盖：
 - 主站连续交易 session 状态兼容；
 - 宽基跟踪主站指数；
 - 行业 ETF 跟踪个股篮子；
@@ -332,7 +332,7 @@ function macroPositionAction(id,side){
 - tick/close 幂等；
 - 隔夜 gap 与盘中波动分开；
 - 盘前/盘后报价跟随底层行情、主动交易仍受连续交易阶段限制、扩展时段保证金强平可执行；
-- 被收购、清算或破产重组冻结的证券从行业 ETF 成分篮子中剔除，不制造虚假负收益。
+- 被收购、清算或破产重组冻结的证券从行业 ETF 成分篮子中剔除，不制造虚假负收益；空篮子自动停用，新行业自动生成。
 - 熔断期间不更新行情；
 - 证券池同步只在 universe 变化时扫描一次；新 IPO / 新行业会自动生成对应 ETF，行业代码使用固定映射或哈希后缀以避免 ticker 冲突。
 
