@@ -2428,29 +2428,42 @@ function ensureIntradaySessions(x){
   const today=(Array.isArray(x.dayHistory)?x.dayHistory:[]).map(Number).filter(v=>Number.isFinite(v)&&v>0).slice(-274);
   history.push({day,prices:today.length?today:[Number(x.price)||.01],complete:false,current:true,source:'live'});
   x.intradaySessions=history.slice(-7);x.intradaySessionsVersion=2;
- }else if(!isIndependentIPO(x)&&(!Array.isArray(x.intradaySessions)||x.intradaySessionsVersion!==4)){
-  // Original launch companies may have a simulated pre-game market history.
-  // Build six historical intraday sessions from their seeded longHistory, then append today's live tape.
+ }else if(!isIndependentIPO(x)&&(!Array.isArray(x.intradaySessions)||x.intradaySessionsVersion!==5)){
+  // Restore short-range sessions from actual saved daily closes. Older states may have
+  // dailyHistory without a matching longHistory, so use it as the fallback source.
   const long=(Array.isArray(x.longHistory)?x.longHistory:[]).map(Number).filter(v=>Number.isFinite(v)&&v>0);
-  const completedDays=Array.isArray(x.dailyHistory)?x.dailyHistory.length:0;
-  const past=completedDays>0?long:long.slice(0,-1);
-  const closes=past.slice(-6),sessions=[];
+  const daily=(Array.isArray(x.dailyHistory)?x.dailyHistory:[]).map(Number).filter(v=>Number.isFinite(v)&&v>0);
+  const savedCloses=long.length?long:daily;
+  const past=daily.length>0?savedCloses:savedCloses.slice(0,-1);
+  const closes=past.slice(-6),sessions=Array.isArray(x.intradaySessions)
+   ?x.intradaySessions.filter(v=>v&&Array.isArray(v.prices))
+   :[];
+  const knownDays=new Set(sessions.map(v=>Number(v.day)).filter(Number.isFinite));
   const baseStart=Math.max(0,past.length-closes.length);
   closes.forEach((close,i)=>{
+   const sessionDay=Math.max(1,day-closes.length+i);
+   if(knownDays.has(sessionDay))return;
    const previousIndex=baseStart+i-1;
    const open=previousIndex>=0?past[previousIndex]:close/(1+((Number(x.id)||1)%2?.006:-.006));
-   const sessionDay=day-closes.length+i;
    sessions.push({
     day:sessionDay,
     prices:buildSimulatedHistoricalIntraday(open,close,x.id,sessionDay),
     complete:true,current:false,closeOnly:false,simulatedHistory:true,
-    source:'simulated-prelaunch-history'
+    source:'saved-daily-close-replay'
    });
+   knownDays.add(sessionDay);
   });
   const today=(Array.isArray(x.dayHistory)?x.dayHistory:[]).map(Number).filter(v=>Number.isFinite(v)&&v>0).slice(-274);
-  sessions.push({day,prices:today.length?today:[Number(x.price)||.01],complete:false,current:true,simulatedHistory:false,source:'live'});
+  const current=sessions.find(v=>Number(v.day)===day);
+  if(current){
+   if(today.length)current.prices=today;
+   current.complete=false;current.current=true;current.source='live';
+  }else{
+   sessions.push({day,prices:today.length?today:[Number(x.price)||.01],complete:false,current:true,source:'live'});
+  }
+  sessions.sort((a,b)=>(Number(a.day)||0)-(Number(b.day)||0));
   x.intradaySessions=sessions.slice(-7);
-  x.intradaySessionsVersion=4;
+  x.intradaySessionsVersion=5;
  }else if(!Array.isArray(x.intradaySessions)){
   x.intradaySessions=[{day,prices:[Number(x.price)||.01],complete:false,current:true}];
  }
