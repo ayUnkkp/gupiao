@@ -524,9 +524,9 @@ function compactMarketStateForStorage(){
 }
 function save(force){
  const now=Date.now(),urgent=force!==false;
- if(now<storageWriteBlockedUntil)return false;
- const minGap=urgent?1200:15000;
- if(now-lastSaveAt<minGap)return false;
+ if(now<storageWriteBlockedUntil&&!urgent)return false;
+ // Urgent saves (session transitions, pagehide) must never be dropped by the normal write throttle.
+ if(!urgent&&now-lastSaveAt<15000)return false;
  lastSaveAt=now;
  try{
   localStorage.setItem('marketSim',JSON.stringify(s));
@@ -5499,11 +5499,15 @@ function tickRegularSession(){
  if(s.dayTicks>=273)finishRegularSession();
 }
 function tick(){
- const phase=s.sessionPhase||'regular';
- if(phase==='regular')tickRegularSession();
- else if(phase==='premarket'||phase==='afterhours')tickTradableExtendedSession(phase);
- else tickClosedMarketSession(phase);
- save(false);render();
+ const phaseBefore=s.sessionPhase||'regular';
+ if(phaseBefore==='regular')tickRegularSession();
+ else if(phaseBefore==='premarket'||phaseBefore==='afterhours')tickTradableExtendedSession(phaseBefore);
+ else tickClosedMarketSession(phaseBefore);
+ const phaseAfter=s.sessionPhase||'regular';
+ // Persist the complete market state immediately when the simulated session changes.
+ if(phaseAfter!==phaseBefore)save(true);
+ else save(false);
+ render();
 }
 function ensureBankSystem(){
  const defaults={policyRate:4.25,targetInflation:2,inflation:2.4,gdpGrowth:2.1,unemployment:5.2,creditSpread:.9,bankStress:7,productivityIndex:100,educationIndex:100,healthIndex:100,infrastructureIndex:100,livingStandardIndex:100,socialDevelopment:100,marketConfidence:65,publicDebtRatio:98,supplyChainPressure:12,healthSystemPressure:5,energyPriceIndex:100,foodPriceIndex:100,realIncomeIndex:100,industrialProductionIndex:100,fiscalImpulse:0,crisisCreditPremium:0,recessionSignalDays:0,recoverySignalDays:0,industrialProductionMomentum:0,realIncomeMomentum:0,cycle:'moderate',lastPolicyChangeDay:0,lastSocialUpdateDay:0,lastEconomicDay:0};
