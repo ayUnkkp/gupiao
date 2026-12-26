@@ -253,7 +253,28 @@ if(macroMarketBridge){
 }
 ```
 
-2. 在 `render()` 生成完个股 `rows` 后、写入 `$('positions').innerHTML` 之前，把 `macroMarketBridge.positionRows()` 中的多头和空头分别追加到同一张持仓表。多头行读取 `longQty / longAvg / longValue / longPnl`，操作按钮调用 `macroPositionAction(id,'sell')`；空头行读取 `shortQty / shortAvg / shortLiability / shortPnl`，操作按钮调用 `macroPositionAction(id,'cover')`。
+2. 在 `render()` 生成完个股 `rows` 后、写入 `$('positions').innerHTML` 之前，把宏观多头和空头分别追加到同一张持仓表：
+
+```js
+if(macroMarketBridge){
+  macroMarketBridge.positionRows().forEach(p=>{
+    if(p.longQty>0){
+      rows.push('<tr><td>'+p.name+' <span class="event-tag macro">指数 / ETF 多仓</span></td>'+
+        '<td>'+p.longQty+' 份</td><td>'+fmt(p.longAvg)+'</td><td>'+fmt(p.price)+'</td>'+
+        '<td>'+fmt(p.longValue)+'</td><td class="'+(p.longPnl>=0?'green':'red')+'">'+fmt(p.longPnl)+'</td>'+
+        '<td><button class="btn position-sell" onclick="macroPositionAction(\''+p.id+'\',\'sell\')">卖出</button></td></tr>');
+    }
+    if(p.shortQty>0){
+      rows.push('<tr><td>'+p.name+' <span class="event-tag major">指数 / ETF 空头</span></td>'+
+        '<td>'+p.shortQty+' 份</td><td>'+fmt(p.shortAvg)+'</td><td>'+fmt(p.price)+'</td>'+
+        '<td>'+fmt(p.shortLiability)+'</td><td class="'+(p.shortPnl>=0?'green':'red')+'">'+fmt(p.shortPnl)+'</td>'+
+        '<td><button class="btn position-sell" onclick="macroPositionAction(\''+p.id+'\',\'cover\')">回补</button></td></tr>');
+    }
+  });
+}
+```
+
+多头行读取 `longQty / longAvg / longValue / longPnl`；空头行读取 `shortQty / shortAvg / shortLiability / shortPnl`。
 
 ```js
 function macroPositionAction(id,side){
@@ -269,7 +290,7 @@ function macroPositionAction(id,side){
 }
 ```
 
-3. 主站成交记录把固定的 `股` 改为 `(t.unit||'股')`。宏观资产的订单与强平记录会写 `unit:'份'`，个股旧记录没有该字段时仍显示 `股`。
+3. 主站成交记录将原来的 `t.q+' 股'` 改成 `t.q+' '+(t.unit||'股')`。宏观资产的订单与强平记录会写 `unit:'份'`，个股旧记录没有该字段时仍显示 `股`。
 
 `macro-market-host-ui.js` 是已经单独实现的可嵌入面板：资产列表、走势图、交易台、宏观指标、收益率曲线、VIX 风险传导、行业轮动和宏观仓位都从同一个 adapter 读取；订单执行通过 `executeOrder()` 进入主站账本。它不依赖独立演示页的临时状态。
 
