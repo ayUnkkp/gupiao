@@ -73,7 +73,7 @@
    }
    const liveDate=String(chartAsOf||a&&(a.intradayHistoryDate||a.lastUpdateDate)||'');
    const liveOrdinal=chartDateOrdinal(liveDate),livePrice=Number(a&&a.price);
-   if(Number.isFinite(liveOrdinal)&&Number.isFinite(livePrice)&&livePrice>0){
+   if(Number.isFinite(liveOrdinal)&&Number.isFinite(livePrice)&&livePrice>0&&((a&&a.tradable)||byDate.has(liveDate)||(a&&a.class==='crypto-spot'))){
     const current=byDate.get(liveDate);
     if(current)current.value=livePrice;
     else byDate.set(liveDate,{date:liveDate,ordinal:liveOrdinal,value:livePrice});
