@@ -413,11 +413,11 @@
    m.lastTickKey=key;
    const timestamp=num(clockState.timestamp,NaN),e=state.economy||{};
    const noise=()=>{let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);};
-   const index=Math.max(1,num(state.index,1000));
+   const pendingOvernight=num(state.pendingOvernightIndexLogReturn);
+   const index=Math.max(1,num(state.index,1000)*Math.exp(clamp(pendingOvernight,-1.5,1.5)));
    const energy=num(e.energyPriceIndex,100),industrial=num(e.industrialProductionIndex,100),food=num(e.foodPriceIndex,100);
    const confidence=num(e.marketConfidence,65),riskOff=clamp((50-confidence)/50,0,1.2);
    const realYield=num(state.macroMarket&&state.macroMarket.lastYields&&state.macroMarket.lastYields['10Y'],num(e.policyRate,4.25)) - num(e.inflation,2.4);
-   const pendingOvernight=num(state.pendingOvernightIndexLogReturn);
    const techReturn=sectorReturn(['科技','半导体']),energySectorReturn=sectorReturn(['能源']),industrialSectorReturn=sectorReturn(['工业','材料']),agriSectorReturn=sectorReturn(['农业']);
    const macroCrypto=state.macroMarket&&state.macroMarket.instruments&&state.macroMarket.instruments.MM_CRYPTO_BTC;
    const cryptoTickReturn=num(macroCrypto&&macroCrypto.lastReturn);
@@ -456,10 +456,9 @@
     const industrialReturn=industrial/Math.max(1,num(fm.industrial,industrial))-1;
     const foodReturn=food/Math.max(1,num(fm.food,food))-1;
     const realYieldChange=realYield-num(fm.realYield,realYield);
-    const overnightDelta=pendingOvernight>=num(fm.pendingOvernight,0)?pendingOvernight-num(fm.pendingOvernight,0):0;
     const cryptoReturn=cryptoTickReturn-num(fm.cryptoReturn,cryptoTickReturn);
     let driver=0;
-    if(spec.id==='ES')driver=indexReturn*.92+overnightDelta*.72+cryptoReturn*.025;
+    if(spec.id==='ES')driver=indexReturn*.92+cryptoReturn*.025;
     else if(spec.id==='NQ')driver=indexReturn*1.10+techReturn*.22+industrialSectorReturn*.04+cryptoReturn*.055;
     else if(spec.id==='CL')driver=clamp(energyReturn*.42+energySectorReturn*.10+(num(e.supplyChainPressure,12)-12)*.0000015+(num(e.gdpGrowth,2)-2)*.00004,-.025,.025);
     else if(spec.id==='GC')driver=-realYieldChange*.0065+num(e.inflation,2.4)*.0000008+riskOff*.000028;
