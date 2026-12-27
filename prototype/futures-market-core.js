@@ -544,7 +544,7 @@
    const contractCodes=by('ES')&&by('ES').contractCode==='H15'&&by('NQ').contractCode==='H15'&&
     by('CL').contractCode==='G15'&&by('GC').contractCode==='F15'&&by('NG').contractCode==='G15'&&
     by('HG').contractCode==='F15'&&by('ZC').contractCode==='H15';
-   const expiryRules=by('ES').expiryDate==='2015-03-20'&&by('CL').expiryDate==='2015-01-21'&&
+   const expiryRules=by('ES').expiryDate==='2015-03-20'&&by('CL').expiryDate==='2015-01-20'&&
     by('GC').expiryDate==='2015-01-28'&&by('ZC').expiryDate==='2015-03-13';
    bridge.onTick(); // establish pre-event and pre-move factor marks
    const before=fixture.cash,long=bridge.executeOrder({id:'ES',side:'long',quantity:1});
