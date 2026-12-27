@@ -8291,7 +8291,6 @@ function startGlobalCrisis(scenarioId){
  const active={id:e.id,title:e.title,reference:e.reference,channel:e.channel,severity,phase:'acute',phaseDay:0,age:0,startDay:day,duration,policySupport:0,marketShock:drop,startedMetrics,metricHistory:[],resolutionReason:null};
  g.active=active;g.lastTriggerDay=day;
  g.risk[e.id]=Math.max(8,(Number(g.risk[e.id])||20)*.48);
- s.index=Math.max(300,s.index*(1+drop));
  macro.gdpGrowth=financeClamp(macro.gdpGrowth-e.gdpShock*severity,-8,10);
  macro.unemployment=financeClamp(macro.unemployment+e.unemploymentShock*severity,1.5,25);
  macro.inflation=financeClamp(macro.inflation+e.inflationShock*severity,-1.5,18);
@@ -8325,7 +8324,8 @@ function startGlobalCrisis(scenarioId){
   const durationDays=Math.min(150,duration.acute+duration.recession);
   registerOperatingEvent(x,{label:e.title,category:'systemic_crisis',duration:durationDays,demandPct:demand,cogsRateDelta:financeClamp(supplyInput+energyInput+foodInput,0,.065),collectionDelta:collection,sgaPct:e.id==='cyber'&&cyclicalLoser?.035*severity:0,capexPct:e.id==='cyber'&&cyclicalLoser?.08*severity:0});
  });
- const detail=e.title+'开始影响美国上市市场。首轮指数冲击约 '+(drop*100).toFixed(1)+'%；模拟严重程度 '+Math.round(severity*100)+'/100。传导渠道：'+e.channel+'。历史机制参照：'+e.reference+'。行业差异同时考虑相对防御性、实际需求受益、公司杠杆和现金跑道。后续冲击将传导到信贷、供应链、企业成本、就业与政策响应。';
+ updateWeightedMarketIndex();
+ const detail=e.title+'开始影响美国上市市场.首轮指数冲击约 '+(drop*100).toFixed(1)+'%；模拟严重程度 '+Math.round(severity*100)+'/100。传导渠道：'+e.channel+'。历史机制参照：'+e.reference+'。行业差异同时考虑相对防御性、实际需求受益、公司杠杆和现金跑道。后续冲击将传导到信贷、供应链、企业成本、就业与政策响应。';
  pushEvent('全球系统性危机','black',e.title,detail);
  return true;
 }
