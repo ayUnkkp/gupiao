@@ -2750,7 +2750,7 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
    const capacity=Math.max(arr.length,Number(historyCapacity)||arr.length);
    const offset=isIPO&&range!=='day'&&capacity>arr.length?(capacity-arr.length)/capacity:0;
    const hasDatePositions=dateRange&&Array.isArray(axisPositionsOverride)&&axisPositionsOverride.length===arr.length;
-   const sessionTicks=chartSessionView==='regular'?273:(chartSessionView==='overnight'?224:(Number(EXTENDED_SESSION_TICKS&&EXTENDED_SESSION_TICKS[chartSessionView])||82));
+   const sessionTicks=chartSessionView==='regular'?regularSessionTickCount():(chartSessionView==='overnight'?(isEquity23x5Active(simulationClock().date)?143:224):extendedSessionTickCount(chartSessionView,simulationClock().date));
    const position=hasDatePositions?financeClamp(Number(axisPositionsOverride[i])||0,0,1):(range==='day'?Math.min(1,i/Math.max(1,sessionTicks)):offset+(1-offset)*i/Math.max(1,arr.length-1));
    if(hasDatePositions&&isIPO&&i===0)ipoOffset=position;
    const group=Array.isArray(axisSegmentsOverride)&&axisSegmentsOverride.length===arr.length?Number(axisSegmentsOverride[i])||0:0;
@@ -7205,7 +7205,7 @@ function recordExtendedSessionQuote(x,phase){
  if(!Array.isArray(x[key]))x[key]=[];
  x[key].push({day:Number(s.day)||1,tick:Number(s.sessionTicks)||0,price:Number(x.price)||.01});
  // Preserve the full extended session so its sparkline can start at the left edge.
- if(x[key].length>90)x[key]=x[key].slice(-90);
+ if(x[key].length>180)x[key]=x[key].slice(-180);
 }
 function tickTradableExtendedSession(phase){
  const clockState=simulationClock(),overnight=phase==='overnight'&&isEquity23x5Active(clockState.date);
