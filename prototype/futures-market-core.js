@@ -456,6 +456,11 @@
    const liquidated=liquidateToMaintenance();
    return {settled,liquidated};
   }
+  function settlements(limit){
+   ensure();
+   const rows=Array.isArray(state.futuresSettlementHistory)?state.futuresSettlementHistory:[];
+   return rows.slice(0,Math.max(1,Math.min(100,Math.floor(num(limit,20))))).map(row=>Object.assign({},row));
+  }
   function dashboard(){
    const rows=positions(),contrib=portfolioContributions();
    return {cash:num(state.cash),collateral:contrib.collateral,notional:contrib.notional,maintenance:contrib.maintenanceMargin,
@@ -534,7 +539,7 @@
    const checks={contractCodes,expiryRules,marginFunded,variationMarked,dailySettlement,closed,sessionRules,dynamicMargin,eventLinked,partialVariation};
    return {ok:Object.values(checks).every(Boolean),checks};
   }
-  return {version:VERSION,ensure,instruments,quote,positions,portfolioContributions,executeOrder,onTick,onMacroEvent,onMarketClose,liquidateToMaintenance,dashboard,isOpen,isContractOpen,selfTest};
+  return {version:VERSION,ensure,instruments,quote,positions,settlements,portfolioContributions,executeOrder,onTick,onMacroEvent,onMarketClose,liquidateToMaintenance,dashboard,isOpen,isContractOpen,selfTest};
  }
  return {VERSION,createAdapter};
 });
