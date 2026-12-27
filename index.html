@@ -2291,9 +2291,11 @@ function generateDailyCompanyNews(dayNumber){
   return status!=='liquidated'&&status!=='acquired'&&status!=='restructuring'&&Number(x.dailyBulletinDay)!==day;
  });
  if(!active.length){generateFutureIPOCompanyEvents(day);return;}
- // A small number of firms receive routine operating updates each simulated trading day.
+ // Routine coverage scales with the active US-listed company universe.
+ // The random daily share is 10%-18%, with a floor of 5 firms and a cap of 18.
  // Major and sporadic events remain governed by the existing probability engine.
- const count=Math.min(active.length,1+Math.floor(Math.random()*3));
+ const coverageRate=.10+Math.random()*.08;
+ const count=Math.min(active.length,Math.max(5,Math.min(18,Math.ceil(active.length*coverageRate))));
  for(let i=active.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[active[i],active[j]]=[active[j],active[i]];}
  active.slice(0,count).forEach(x=>{
   ensureCompanyIdentity(x);
