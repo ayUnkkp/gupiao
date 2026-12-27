@@ -9082,12 +9082,12 @@ function processQuarterlyDividend(x,q,dayNumber) {
  const distribution=Math.min(Number(q.netIncome)*payoutRatio,surplus*.22);
  if(!(distribution>Math.max(1,Number(f.annualRevenue||1)*.00002)))return 0;
  const dps=distribution/shares,day=Number(dayNumber)||Number(s.day)||1;
- const date=simulationClock().date,settlementLag=date>='2024-05-28'?1:date>='2017-09-05'?2:3;
+ const date=simulationClock().date,settlementLag=date>='2024-05-28'?0:date>='2017-09-05'?1:2;
  if(!Array.isArray(f.dividendDeclarations))f.dividendDeclarations=[];
  f.dividendDeclarations.push({id:s.nextDividendSettlementId++,declaredDay:day,exDay:day+1,recordDay:day+1+settlementLag,payDay:day+11,distribution,perShare:dps,status:'declared'});
  if(f.dividendDeclarations.length>20)f.dividendDeclarations=f.dividendDeclarations.slice(-20);
  pushStockNews(x,'现金分红公告','dividend',x.name+'宣布季度现金分红',
-  '董事会批准每股约 '+fmtPrice(dps)+' 的现金股息，总派息约 '+fmt(distribution)+'。模拟除息日为下一交易日，持有人资格按除息日开盘时的持仓确定；预计在第 '+(day+11)+' 个模拟交易日支付。除息日股价将进行每股股息的理论调整。','正向消息');
+  '董事会批准每股约 '+fmtPrice(dps)+' 的现金股息，总派息约 '+fmt(distribution)+'。模拟除息日为下一交易日，登记日按当时的证券结算周期安排；预计在第 '+(day+11)+' 个模拟交易日支付。除息日股价将进行每股股息的理论调整。','正向消息');
  return distribution;
 }
 function applyDeclaredDividendExDates(dayNumber) {
@@ -9097,16 +9097,13 @@ function applyDeclaredDividendExDates(dayNumber) {
    if(d.status!=='declared'||Number(d.exDay)>Number(dayNumber))return;
    if(isCompanyPriceFrozen(x)){d.status='cancelled';d.cancelledDay=dayNumber;return;}
    const dps=Math.max(0,Number(d.perShare)||0),distribution=Math.max(0,Number(d.distribution)||0);
-   if(!(dps>0&&distribution>0)||Number(b.cash)<distribution){
+   if(!(dps>0&&distribution>0)){
     d.status='cancelled';d.cancelledDay=dayNumber;
     pushStockNews(x,'股息调整','dividend',x.name+'调整此前宣布的现金股息','除息日前公司现金状况发生变化，董事会未能按原计划执行全部派息安排。公司暂未进行除息价格调整。','负面消息');
     return;
    }
    const long=s.hold&&s.hold[x.id],short=s.shortHold&&s.shortHold[x.id];
    const longQty=Math.max(0,Number(long&&long.q)||0),shortQty=Math.max(0,Number(short&&short.q)||0);
-   b.cash-=distribution;
-   b.assets=Number(b.cash||0)+Number(b.receivables||0)+Number(b.inventory||0)+Number(b.fixedAssets||0);
-   b.liabilities=Number(b.debt||0)+Number(b.payables||0);b.equity=b.assets-b.liabilities;
    const oldPrice=Math.max(.01,Number(x.price)||.01);
    x.prev=oldPrice;x.price=Math.max(.01,oldPrice-dps);
    if(f.valuation){f.valuation.anchorPrice=Math.max(.01,(Number(f.valuation.anchorPrice)||oldPrice)-dps);f.valuation.targetPrice=Math.max(.01,(Number(f.valuation.targetPrice)||oldPrice)-dps);}
@@ -9115,7 +9112,7 @@ function applyDeclaredDividendExDates(dayNumber) {
    if(!Array.isArray(f.dividendHistory))f.dividendHistory=[];
    f.dividendHistory.unshift({day:dayNumber,amount:distribution,perShare:dps,shares:x.sharesOutstanding,exDay:dayNumber,payDay:Number(d.payDay)||dayNumber+10});
    f.dividendHistory=f.dividendHistory.slice(0,20);
-   s.dividendSettlements.push({id:d.id,stockId:x.id,company:x.name,perShare:dps,longQty,shortQty,dueDay:Number(d.payDay)||dayNumber+10,status:'pending'});
+   s.dividendSettlements.push({id:d.id,stockId:x.id,company:x.name,perShare:dps,distribution,longQty,shortQty,dueDay:Number(d.payDay)||dayNumber+10,status:'pending'});
   });
  });
 }
@@ -9125,6 +9122,15 @@ function settleDueDividendPayments(dayNumber) {
   const longPayment=Math.max(0,Number(d.longQty)||0)*Math.max(0,Number(d.perShare)||0);
   const shortPayment=Math.max(0,Number(d.shortQty)||0)*Math.max(0,Number(d.perShare)||0);
   const net=longPayment-shortPayment;
+  const company=(s.stocks||[]).find(x=>String(x.id)===String(d.stockId));
+  if(company&&company.fin&&company.fin.balance){
+   const balance=company.fin.balance;
+   balance.cash=(Number(balance.cash)||0)-Math.max(0,Number(d.distribution)||0);
+   balance.assets=Number(balance.cash||0)+Number(balance.receivables||0)+Number(balance.inventory||0)+Number(balance.fixedAssets||0);
+   balance.liabilities=Number(balance.debt||0)+Number(balance.payables||0);
+   balance.equity=balance.assets-balance.liabilities;
+   company.fin.lastDividendPaymentDay=Number(dayNumber)||Number(s.day)||1;
+  }
   s.cash+=net;s.dividendIncomeTotal=(Number(s.dividendIncomeTotal)||0)+net;
   d.status='paid';d.paidDay=Number(dayNumber)||Number(s.day)||1;d.netPayment=net;
  });
