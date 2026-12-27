@@ -3652,9 +3652,11 @@ function submitOrder(){
  s.pendingOrders.unshift(order);s.pendingOrders=s.pendingOrders.slice(0,100);save();render();alert('订单已提交，达到条件后将自动执行。可在「我的账户 → 待成交订单」查看或撤销。');return true;
 }
 function processPendingOrders(){
- if((s.marketHaltTicks||0)>0||s.marketResumePending||s.bankrupt||!s.pendingOrders.length||!marketSessionInfo().trading)return;
+ const currentSession=marketSessionInfo();
+ if((s.marketHaltTicks||0)>0||s.marketResumePending||s.bankrupt||!s.pendingOrders.length||!currentSession.trading)return;
  for(let i=s.pendingOrders.length-1;i>=0;i--){
   const order=s.pendingOrders[i],x=s.stocks.find(z=>z.id===order.stockId);
+  if(currentSession.phase==='overnight'&&order.type!=='limit')continue;
   if(!x){s.pendingOrders.splice(i,1);continue}
   if(Number(order.expiresDay)>0&&(Number(s.day)||1)>=Number(order.expiresDay)){
    s.pendingOrders.splice(i,1);
@@ -7177,7 +7179,7 @@ function finishRegularSession(){
  settleBusinessDay(closedDay);generateDailyCompanyNews(closedDay);chargeMarginInterest();
  updateWeightedMarketIndex();
  updateSectorCapitalRotation(closedDay);
- if(macroMarketBridge)macroMarketBridge.onMarketClose(closedDay);
+ if(macroMarketBridge&&!isEquity23x5Active(closedDate))macroMarketBridge.onMarketClose(closedDay);
  s.marketDayPath=null;s.indexDayOpen=Math.max(1,Number(s.index)||1);
  pushEvent('交易日','', '模拟市场第 '+closedDay+' 个交易日收盘',
   '正常交易结束，排行榜、企业经营账本、银行和宏观数据已完成日结。盘后交易仍会产生独立的扩展时段价格，不会改写刚刚归档的日K。');
@@ -7246,7 +7248,10 @@ function tickTradableExtendedSession(phase){
  if(s.sessionTicks>=duration){
   if(phase==='premarket')beginRegularSession();
   else if(phase==='afterhours'){
-   if(isEquity23x5Active(simulationClock().date)){setMarketSession('maintenance');pushEvent('交易所维护','','进入每日交易维护暂停','美股全球交易时段在 20:00–21:00 ET 暂停。期货和加密货币仍按各自市场日历运行。');}
+   if(isEquity23x5Active(simulationClock().date)){
+    if(macroMarketBridge)macroMarketBridge.onMarketClose(Number(s.day)||1);
+    setMarketSession('maintenance');pushEvent('交易所维护','','进入每日交易维护暂停','美股全球交易时段在 20:00–21:00 ET 暂停。期货和加密货币仍按各自市场日历运行。');
+   }
    else{s.overnightSegment=0;setMarketSession('overnight');pushEvent('隔夜休市','', '盘后交易结束，进入隔夜时段','股票不再撮合；风险与事件继续积累。');}
   }else if(phase==='overnight'&&overnight){
    if(Number(s.overnightSegment)===0){s.overnightSegment=1;setMarketSession('overnight');}
