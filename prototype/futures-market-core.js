@@ -50,9 +50,11 @@
   const reservedCashFn=typeof opt.reservedCash==='function'?opt.reservedCash:()=>0;
   function market(){
    if(!state.futuresMarket||typeof state.futuresMarket!=='object'||Number(state.futuresMarket.version)!==VERSION){
-    state.futuresMarket=Object.assign({version:VERSION,instruments:{},lastTickKey:'',lastIndex: num(state.index,1000),lastEnergy:100,lastIndustrial:100,lastInflation:2.4,lastPolicy:4.25,turnover:0},state.futuresMarket||{},{version:VERSION});
+    state.futuresMarket=Object.assign({version:VERSION,instruments:{},lastTickKey:'',lastIndex:num(state.index,1000),lastEnergy:100,lastIndustrial:100,lastFood:100,lastInflation:2.4,lastPolicy:4.25,lastRealYield:0,lastPendingOvernightIndex:0,lastClockTimestamp:null,pendingEventReturns:{},eventKeys:[],lastSettlementDay:0,turnover:0},state.futuresMarket||{},{version:VERSION});
    }
    state.futuresMarket.instruments=map(state.futuresMarket.instruments);
+   state.futuresMarket.pendingEventReturns=map(state.futuresMarket.pendingEventReturns);
+   if(!Array.isArray(state.futuresMarket.eventKeys))state.futuresMarket.eventKeys=[];
    return state.futuresMarket;
   }
   function ensure(){
@@ -117,11 +119,20 @@
   }
   function quote(id){
    ensure();const a=market().instruments[String(id||'')];if(!a)return null;
-   const tickSize=Math.max(.0000001,num(a.tickSize,.01)),half=Math.max(tickSize/2,a.price*num(a.spreadBps)/20000);
-   const bid=Math.max(tickSize,Math.floor((a.price-half)/tickSize)*tickSize),ask=Math.ceil((a.price+half)/tickSize)*tickSize;
+   const rates=marginRates(a),tickSize=Math.max(.0000001,num(a.tickSize,.01));
+   const clockState=clock()||{},date=String(clockState.date||'');
+   const sessionOpen=isContractOpen(a,date);
+   let liquidityMultiplier=1;
+   if(a.sessionType==='grains'&&sessionOpen)liquidityMultiplier=.92;
+   const half=Math.max(tickSize/2,a.price*num(a.spreadBps)/20000*liquidityMultiplier);
+   const bid=Math.max(tickSize,Math.floor((a.price-half)/tickSize+1e-9)*tickSize);
+   const ask=Math.ceil((a.price+half)/tickSize-1e-9)*tickSize;
    return Object.assign({},a,{bid,ask,notional:a.price*a.multiplier,
-    initialMarginPerContract:a.price*a.multiplier*a.initialMargin,
-    maintenancePerContract:a.price*a.multiplier*a.maintenance,tradable:isOpen((clock()||{}).date)});
+    initialMargin:rates.initial,maintenance:rates.maintenance,marginStress:rates.stress,
+    initialMarginRate:rates.initial,maintenanceMarginRate:rates.maintenance,
+    initialMarginPerContract:a.price*a.multiplier*rates.initial,
+    maintenancePerContract:a.price*a.multiplier*rates.maintenance,
+    tradable:!!sessionOpen});
   }
   function instruments(){
    ensure();return FUTURES.map(x=>quote(x.id)).filter(Boolean);
