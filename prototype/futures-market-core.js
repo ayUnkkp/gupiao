@@ -462,15 +462,77 @@
     positions:rows.length,contracts:rows.reduce((v,p)=>v+p.quantity,0),unrealizedPnl:contrib.unrealizedPnl,marketOpen:isOpen((clock()||{}).date)};
   }
   function selfTest(){
-   const fixture={cash:100000,day:1,index:2050,sessionPhase:'regular',economy:{policyRate:4.25,inflation:2.4,gdpGrowth:2.1,unemployment:5.2,marketConfidence:65,energyPriceIndex:100,industrialProductionIndex:100,foodPriceIndex:100,supplyChainPressure:12},futuresPositions:{},futuresCollateral:0,trades:[]};
-   const bridge=createAdapter({state:fixture,clock:()=>({date:'2015-01-05',label:'2015-01-05'})});
+   const makeState=()=>({cash:100000,index:2050,day:1,calendarDay:4,sessionPhase:'regular',
+    economy:{policyRate:4.25,inflation:2.4,gdpGrowth:2.1,unemployment:5.2,marketConfidence:65,
+     creditSpread:.9,bankStress:7,energyPriceIndex:100,industrialProductionIndex:100,foodPriceIndex:100,supplyChainPressure:12},
+    macroMarket:{lastYields:{'10Y':4.3},instruments:{MM_VIX:{price:19},MM_CRYPTO_BTC:{change:0}}},
+    futuresPositions:{},futuresCollateral:0,trades:[]});
+   let now={date:'2015-01-05',time:'16:58',timestamp:Date.parse('2015-01-05T21:58:00Z'),label:'2015-01-05 16:58'};
+   const fixture=makeState();
+   const bridge=createAdapter({state:fixture,clock:()=>now,marketSession:()=>({phase:fixture.sessionPhase,trading:true,continuous:true}),isHoliday:d=>d==='2015-01-19'});
+   const contracts=bridge.instruments(),by=ticker=>contracts.find(v=>v.ticker===ticker);
+   const contractCodes=by('ES')&&by('ES').contractCode==='H15'&&by('NQ').contractCode==='H15'&&
+    by('CL').contractCode==='G15'&&by('GC').contractCode==='F15'&&by('NG').contractCode==='G15'&&
+    by('HG').contractCode==='F15'&&by('ZC').contractCode==='H15';
+   const expiryRules=by('ES').expiryDate==='2015-03-20'&&by('CL').expiryDate==='2015-01-21'&&
+    by('GC').expiryDate==='2015-01-28'&&by('ZC').expiryDate==='2015-03-13';
+   bridge.onTick(); // establish pre-event and pre-move factor marks
    const before=fixture.cash,long=bridge.executeOrder({id:'ES',side:'long',quantity:1});
    const marginFunded=long.ok&&fixture.cash<before&&fixture.futuresCollateral>0&&fixture.futuresPositions.ES.contracts===1;
-   fixture.day++;fixture.index*=1.01;bridge.onTick();
-   const variation=fixture.futuresPositions.ES&&fixture.futuresPositions.ES.cumulativePnl!==0;
+   fixture.index*=1.01;
+   now={date:'2015-01-05',time:'16:59',timestamp:Date.parse('2015-01-05T21:59:00Z'),label:'2015-01-05 16:59'};
+   bridge.onTick();
+   const p=fixture.futuresPositions.ES,variation=p&&num(p.dailyVariation);
+   const variationMarked=!!p&&Number.isFinite(variation)&&Math.abs(variation)>.01;
+   const beforeSettlementEquity=fixture.cash+fixture.futuresCollateral;
+   now={date:'2015-01-05',time:'17:00',timestamp:Date.parse('2015-01-05T22:00:00Z'),label:'2015-01-05 17:00'};
+   const closeTick=bridge.onTick(),afterSettlementEquity=fixture.cash+fixture.futuresCollateral;
+   const dailySettlement=closeTick.updated&&Math.abs(afterSettlementEquity-beforeSettlementEquity)<.01&&
+    fixture.futuresPositions.ES.dailyVariation===0&&fixture.futuresPositions.ES.lastSettlementPrice===fixture.futuresMarket.instruments.ES.price;
+   now={date:'2015-01-06',time:'12:00',timestamp:Date.parse('2015-01-06T17:00:00Z'),label:'2015-01-06 12:00'};
    const close=bridge.executeOrder({id:'ES',side:'close',quantity:1});
    const closed=close.ok&&!fixture.futuresPositions.ES&&fixture.futuresCollateral===0;
-   return {ok:marginFunded&&variation&&closed,checks:{marginFunded,variation,closed}};
+   // Check contract-specific trading windows, including Sunday reopening despite the equity-weekend flag.
+   fixture.sessionPhase='weekend';
+   now={date:'2015-01-11',time:'17:59',timestamp:Date.parse('2015-01-11T22:59:00Z'),label:'Sunday'};
+   const sundayBefore=bridge.isContractOpen(by('ES'),'2015-01-11')===false;
+   now={date:'2015-01-11',time:'18:00',timestamp:Date.parse('2015-01-11T23:00:00Z'),label:'Sunday'};
+   const sundayOpen=bridge.isContractOpen(by('ES'),'2015-01-11')===true;
+   now={date:'2015-01-11',time:'20:00',timestamp:Date.parse('2015-01-12T01:00:00Z'),label:'Sunday'};
+   const cornSundayOpen=bridge.isContractOpen(by('ZC'),'2015-01-11')===true;
+   now={date:'2015-01-12',time:'08:45',timestamp:Date.parse('2015-01-12T13:45:00Z'),label:'Monday'};
+   const cornPause=bridge.isContractOpen(by('ZC'),'2015-01-12')===false;
+   now={date:'2015-01-12',time:'09:30',timestamp:Date.parse('2015-01-12T14:30:00Z'),label:'Monday'};
+   const cornReopen=bridge.isContractOpen(by('ZC'),'2015-01-12')===true;
+   now={date:'2015-01-19',time:'12:00',timestamp:Date.parse('2015-01-19T17:00:00Z'),label:'Holiday'};
+   const holidayClosed=bridge.isContractOpen(by('ES'),'2015-01-19')===false;
+   const sessionRules=sundayBefore&&sundayOpen&&cornSundayOpen&&cornPause&&cornReopen&&holidayClosed;
+   // A changing VIX, credit spread, bank stress and crypto shock raise the margin schedule.
+   const baseMargin=bridge.quote('ES').initialMargin;
+   fixture.economy.creditSpread=4.5;fixture.economy.bankStress=80;fixture.economy.marketConfidence=15;
+   fixture.globalCrisis={active:{severity:.9}};fixture.macroMarket.instruments.MM_VIX.price=80;fixture.macroMarket.instruments.MM_CRYPTO_BTC.change=-25;
+   const stressedMargin=bridge.quote('ES').initialMargin;
+   const dynamicMargin=stressedMargin>baseMargin;
+   const event=bridge.onMacroEvent({date:'2020-03-16',title:'Self-test systemic event',market:-.08,
+    macro:{growth:-2,inflation:-.4,energy:.1},sectors:{'科技':-.08,'能源':-.06},
+    crossAsset:{vixPoints:18,yieldsBps:{'2Y':18,'10Y':25},halfLifeDays:4}});
+   const eventLinked=event.queued&&num(fixture.futuresMarket.pendingEventReturns.ES)<0&&
+    num(fixture.futuresMarket.pendingEventReturns.GC)>0&&num(fixture.futuresMarket.pendingEventReturns.CL)!==0;
+   // Partial closes must leave only the remaining contracts' daily variation in the ledger.
+   const partialState=makeState();
+   let partialNow={date:'2015-01-05',time:'12:00',timestamp:Date.parse('2015-01-05T17:00:00Z'),label:'12:00'};
+   const partialBridge=createAdapter({state:partialState,clock:()=>partialNow,marketSession:()=>({phase:'regular',trading:true}),isHoliday:()=>false});
+   partialBridge.ensure();partialBridge.onTick();
+   const partialOpen=partialBridge.executeOrder({id:'ES',side:'long',quantity:2});
+   partialState.index*=1.02;
+   partialNow={date:'2015-01-05',time:'12:01',timestamp:Date.parse('2015-01-05T17:01:00Z'),label:'12:01'};
+   partialBridge.onTick();
+   const varBefore=num(partialState.futuresPositions.ES&&partialState.futuresPositions.ES.dailyVariation);
+   const partialClose=partialBridge.executeOrder({id:'ES',side:'close',quantity:1});
+   const varAfter=num(partialState.futuresPositions.ES&&partialState.futuresPositions.ES.dailyVariation);
+   const partialVariation=partialOpen.ok&&partialClose.ok&&Math.abs(varAfter-varBefore*.5)<.02;
+   const checks={contractCodes,expiryRules,marginFunded,variationMarked,dailySettlement,closed,sessionRules,dynamicMargin,eventLinked,partialVariation};
+   return {ok:Object.values(checks).every(Boolean),checks};
   }
   return {version:VERSION,ensure,instruments,quote,positions,portfolioContributions,executeOrder,onTick,onMacroEvent,onMarketClose,liquidateToMaintenance,dashboard,isOpen,isContractOpen,selfTest};
  }
