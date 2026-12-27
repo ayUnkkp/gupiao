@@ -146,7 +146,7 @@
         const bootstrapCount=legacyCryptoBootstrapCount(meta,createdDate);
         const rebuilt=bootstrapCryptoPrice(meta,createdDate);
         const tail=a.history.slice(Math.min(bootstrapCount,a.history.length));
-        const tailDates=dateRange(createdDate,clockDate).slice(0,tail.length);
+        const tailDates=dateRange(createdDate,clockDate).slice(-tail.length);
         const points=new Map();
         rebuilt.history.forEach((value,index)=>points.set(rebuilt.historyDates[index],value));
         tail.forEach((value,index)=>{
@@ -176,7 +176,10 @@
         if(!Array.isArray(old.history))old.history=[old.price];
         if(!Number.isFinite(Number(old.prevClose)))old.prevClose=old.price;
         if(!Number.isFinite(Number(old.createdAtDay)))old.createdAtDay=num(state.day,1);
-        if(!old.createdAtDate)old.createdAtDate=currentDate;
+        if(!old.createdAtDate){
+          const savedDates=Array.isArray(state.simulatedDayDates)?state.simulatedDayDates:[];
+          old.createdAtDate=String(savedDates[Math.max(0,Math.floor(num(old.createdAtDay,1))-1)]||'2015-01-01');
+        }
         migrateInstrumentHistory(old,meta);
         return old;
       }
