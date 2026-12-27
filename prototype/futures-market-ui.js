@@ -10,7 +10,7 @@
  const sign=v=>Number(v)>=0?'fu-up':'fu-down';
  function mount(container,bridge,options){
   if(!container||!bridge)throw new Error('FuturesMarketUI requires a container and bridge.');
-  const opt=options||{};let selectedId='MES',lastError='',disposed=false,detailOpen=false,chartRange='3d',chartAsOf='',chartTime='';
+  const opt=options||{};let selectedId='MES',lastError='',disposed=false,detailOpen=false,chartRange='day',chartAsOf='',chartTime='';
   const css='<style>'+
    '.fu-root{color:#17202b;font:13px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif}.fu-root *{box-sizing:border-box}.fu-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px}.fu-title{font-size:21px;font-weight:850}.fu-note{font-size:11px;color:#7b8794;margin-top:3px}.fu-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.fu-card,.fu-panel{background:#fff!important;color:#17202b;border:1px solid #e8ecf0;border-radius:12px;min-width:0}.fu-card{padding:12px}.fu-card span{display:block;color:#9aa3ae;font-size:11px}.fu-card b{display:block;font-size:19px;margin-top:4px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.fu-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(270px,.85fr);gap:10px;margin-top:12px}.fu-head{padding:12px 14px;border-bottom:1px solid #e8ecf0;font-weight:800;display:flex;align-items:center;justify-content:space-between;gap:9px}.fu-body{padding:12px 14px}.fu-table-wrap{overflow:auto}.fu-table{width:100%;border-collapse:collapse}.fu-table th,.fu-table td{padding:10px 9px;border-bottom:1px solid #e8ecf0;text-align:right;font-size:12px;white-space:nowrap}.fu-table th:first-child,.fu-table td:first-child{text-align:left}.fu-table th{color:#9aa3ae;font-size:10px}.fu-asset-row{cursor:pointer;transition:background .12s}.fu-asset-row:hover,.fu-asset-row:focus{background:#f8fafc;outline:none}.fu-price-cell{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:132px}.fu-row-spark{display:block;width:70px;height:30px;flex:none}.fu-row-price{font-weight:750;font-variant-numeric:tabular-nums}.fu-muted{color:#7b8794;font-size:11px}.fu-symbol{font-weight:800}.fu-tag{display:inline-block;padding:3px 7px;border-radius:6px;background:#f0f3f6;color:#66717d;font-size:10px}.fu-btn{border:1px solid #dfe4e9;background:#fff;color:#263746;border-radius:8px;padding:8px 11px;font:inherit;cursor:pointer}.fu-btn:disabled{opacity:.42;cursor:not-allowed}.fu-btn.active{background:#eaf3ff;border-color:#b9d4f1;color:#2468a8}.fu-long{background:#eff8f3;border-color:#b9dfcd;color:#147b56}.fu-short{background:#fff1f2;border-color:#ecc7cb;color:#b43e49}.fu-close{background:#f3f5f7}.fu-select,.fu-input{width:100%;border:1px solid #dfe4e9;background:#fff;color:#17202b;border-radius:8px;padding:9px;margin:5px 0 11px;font:inherit}.fu-form{display:grid;grid-template-columns:1fr 1fr;gap:8px}.fu-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.fu-status{min-height:20px;margin:8px 0;font-size:11px;color:#9aa3ae}.fu-status.error{color:#f07a87}.fu-status.success{color:#50ca9b}.fu-chart{display:block;width:100%;height:auto}.fu-position{padding:11px 0;border-bottom:1px solid #e8ecf0}.fu-position:last-child{border:0}.fu-row{display:flex;align-items:center;justify-content:space-between;gap:9px}.fu-up{color:#159568}.fu-down{color:#d83252}.fu-small{font-size:10px;color:#7b8794}.fu-explain{margin-top:9px;font-size:10px;line-height:1.55;color:#87919c}@media(max-width:760px){.fu-layout{grid-template-columns:1fr}.fu-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.fu-body{padding:11px}.fu-card b{font-size:17px}}'+
    '</style>';
@@ -19,7 +19,7 @@
    '<div class="fu-grid" data-fu="metrics"></div>'+
    '<div class="fu-layout"><div style="display:grid;gap:10px;align-content:start">'+
    '<section class="fu-panel"><div class="fu-head"><span>连续主力合约</span><span class="fu-muted">模拟前月 / 现金结算</span></div><div class="fu-table-wrap"><table class="fu-table"><thead><tr><th>合约</th><th>最新价 / 走势</th><th>涨跌</th><th>到期日</th></tr></thead><tbody data-fu="table"></tbody></table></div></section>'+
-   '<section class="fu-panel"><div class="fu-head"><span data-fu="chartTitle">合约走势</span><div class="fu-detail-actions" style="display:flex;align-items:center;gap:4px;margin:0;max-width:170px"><button class="fu-btn" type="button" data-fu-range="3d">3天</button><button class="fu-btn" type="button" data-fu-range="month">一个月</button><button class="fu-btn" type="button" data-fu-range="year">一年</button><button class="fu-btn" type="button" data-fu-range="all">历史</button></div></div><div class="fu-body"><svg class="fu-chart" data-fu="chart" viewBox="0 0 720 220" role="img" aria-label="期货价格历史走势"></svg></div></section>'+
+   '<section class="fu-panel"><div class="fu-head"><span data-fu="chartTitle">合约走势</span><div class="fu-detail-actions" style="display:flex;align-items:center;gap:4px;margin:0;max-width:170px"><button class="fu-btn" type="button" data-fu-range="day">当天</button><button class="fu-btn" type="button" data-fu-range="3d">3天</button><button class="fu-btn" type="button" data-fu-range="month">一个月</button><button class="fu-btn" type="button" data-fu-range="year">一年</button><button class="fu-btn" type="button" data-fu-range="all">历史</button></div></div><div class="fu-body"><svg class="fu-chart" data-fu="chart" viewBox="0 0 720 220" role="img" aria-label="期货价格历史走势"></svg></div></section>'+
    '<section class="fu-panel"><div class="fu-head">合约规格</div><div class="fu-body" data-fu="specs"></div></section>'+
    '</div><div style="display:grid;gap:10px;align-content:start">'+
    '<section class="fu-panel"><div class="fu-head">期货交易台 <span class="fu-muted">共用账户</span></div><div class="fu-body">'+
@@ -35,7 +35,7 @@
    '</div></div></section>';
   let detailOverlay=null;
   const root=container.querySelector('[data-fu-root]'),one=k=>k==='detailOverlay'?detailOverlay:k.indexOf('detail')===0&&detailOverlay?detailOverlay.querySelector('[data-fu="'+k+'"]'):root.querySelector('[data-fu="'+k+'"]');
-  root.insertAdjacentHTML('beforeend','<style>.fu-detail-overlay{position:fixed;inset:0;z-index:9999;display:flex;justify-content:center;background:rgba(23,32,43,.35)}.fu-detail-overlay[hidden]{display:none!important}.fu-detail-sheet{width:min(920px,100%);height:100%;overflow:auto;background:#fff;color:#17202b;border-left:1px solid #e8ecf0;border-right:1px solid #e8ecf0}.fu-detail-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;padding:13px 16px;background:rgba(255,255,255,.97);border-bottom:1px solid #e8ecf0;backdrop-filter:blur(14px)}.fu-detail-back{border:0;background:transparent;color:#17202b;font-size:25px;padding:0 6px}.fu-detail-head b{font-size:17px}.fu-detail-head small{display:block;color:#7b8794}.fu-detail-body{padding:15px}.fu-detail-quote{font-size:31px;font-weight:850;font-variant-numeric:tabular-nums}.fu-detail-change{font-weight:750;margin-left:9px}.fu-detail-meta{font-size:11px;color:#7b8794;margin-top:6px}.fu-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:14px 0}.fu-detail-cell{border:1px solid #e8ecf0;background:#f6f8fa;border-radius:9px;padding:10px;min-width:0}.fu-detail-cell span{display:block;color:#7b8794;font-size:10px;margin-bottom:5px}.fu-detail-cell b{font-size:14px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.fu-detail-chartbox,.fu-detail-order{border:1px solid #e8ecf0;background:#f6f8fa;border-radius:11px;padding:12px;margin:12px 0}.fu-detail-chartbox svg{width:100%;height:auto;display:block}.fu-detail-order h3{margin:0 0 10px;font-size:14px}.fu-detail-order label{display:block;color:#7b8794;font-size:11px;margin:8px 0 4px}.fu-detail-order input{width:100%;padding:11px;border:1px solid #dfe4e9;border-radius:8px;background:#fff;color:#17202b}.fu-detail-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}.fu-detail-actions button{padding:11px;border-radius:9px;border:1px solid #dfe4e9;background:#fff;color:#263746;font:inherit;font-weight:750}.fu-detail-actions [data-fu-detail-action="long"]{background:#eff8f3;border-color:#b9dfcd;color:#147b56}.fu-detail-actions [data-fu-detail-action="short"]{background:#fff1f2;border-color:#ecc7cb;color:#b43e49}.fu-detail-note{font-size:10px;line-height:1.55;color:#7b8794;margin-top:10px}@media(max-width:600px){.fu-detail-body{padding:12px}.fu-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.fu-detail-quote{font-size:27px}}</style><div class="fu-detail-overlay" data-fu="detailOverlay" hidden><section class="fu-detail-sheet"><header class="fu-detail-head"><button class="fu-detail-back" type="button" data-fu-detail-close aria-label="返回">‹</button><div style="flex:1"><b data-fu="detailName">合约详情</b><small data-fu="detailCode"></small></div><span class="fu-muted" data-fu="detailDate"></span></header><div class="fu-detail-body"><div><span class="fu-detail-quote" data-fu="detailPrice">—</span><span class="fu-detail-change" data-fu="detailChange"></span></div><div class="fu-detail-meta" data-fu="detailMeta"></div><div class="fu-detail-grid" data-fu="detailGrid"></div><section class="fu-detail-chartbox"><div class="fu-head" style="padding:0 0 10px;border:0">连续合约走势 <div class="fu-detail-actions" style="display:flex;align-items:center;gap:4px;margin:0;max-width:170px"><button class="fu-btn" type="button" data-fu-detail-range="3d">3天</button><button class="fu-btn" type="button" data-fu-detail-range="month">一个月</button><button class="fu-btn" type="button" data-fu-detail-range="year">一年</button><button class="fu-btn" type="button" data-fu-detail-range="all">历史</button></div></div><svg data-fu="detailChart" viewBox="0 0 720 240" role="img" aria-label="期货合约走势"></svg></section><section class="fu-detail-order"><h3>期货交易</h3><label>合约张数</label><input data-fu="detailQuantity" type="number" min="1" max="1000" step="1" value="1"><div class="fu-detail-actions"><button type="button" data-fu-detail-action="long">开多</button><button type="button" data-fu-detail-action="short">开空</button><button type="button" data-fu-detail-action="close">平仓</button></div><div class="fu-status" data-fu="detailMessage" aria-live="polite"></div><div class="fu-detail-note">合约详情展示连续主力合约的当前月份合约代码、到期日、乘数、保证金和展期成本。开仓及平仓仍使用同一个主站账户。</div></section></div></section></div>');
+  root.insertAdjacentHTML('beforeend','<style>.fu-detail-overlay{position:fixed;inset:0;z-index:9999;display:flex;justify-content:center;background:rgba(23,32,43,.35)}.fu-detail-overlay[hidden]{display:none!important}.fu-detail-sheet{width:min(920px,100%);height:100%;overflow:auto;background:#fff;color:#17202b;border-left:1px solid #e8ecf0;border-right:1px solid #e8ecf0}.fu-detail-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;padding:13px 16px;background:rgba(255,255,255,.97);border-bottom:1px solid #e8ecf0;backdrop-filter:blur(14px)}.fu-detail-back{border:0;background:transparent;color:#17202b;font-size:25px;padding:0 6px}.fu-detail-head b{font-size:17px}.fu-detail-head small{display:block;color:#7b8794}.fu-detail-body{padding:15px}.fu-detail-quote{font-size:31px;font-weight:850;font-variant-numeric:tabular-nums}.fu-detail-change{font-weight:750;margin-left:9px}.fu-detail-meta{font-size:11px;color:#7b8794;margin-top:6px}.fu-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:14px 0}.fu-detail-cell{border:1px solid #e8ecf0;background:#f6f8fa;border-radius:9px;padding:10px;min-width:0}.fu-detail-cell span{display:block;color:#7b8794;font-size:10px;margin-bottom:5px}.fu-detail-cell b{font-size:14px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.fu-detail-chartbox,.fu-detail-order{border:1px solid #e8ecf0;background:#f6f8fa;border-radius:11px;padding:12px;margin:12px 0}.fu-detail-chartbox svg{width:100%;height:auto;display:block}.fu-detail-order h3{margin:0 0 10px;font-size:14px}.fu-detail-order label{display:block;color:#7b8794;font-size:11px;margin:8px 0 4px}.fu-detail-order input{width:100%;padding:11px;border:1px solid #dfe4e9;border-radius:8px;background:#fff;color:#17202b}.fu-detail-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}.fu-detail-actions button{padding:11px;border-radius:9px;border:1px solid #dfe4e9;background:#fff;color:#263746;font:inherit;font-weight:750}.fu-detail-actions [data-fu-detail-action="long"]{background:#eff8f3;border-color:#b9dfcd;color:#147b56}.fu-detail-actions [data-fu-detail-action="short"]{background:#fff1f2;border-color:#ecc7cb;color:#b43e49}.fu-detail-note{font-size:10px;line-height:1.55;color:#7b8794;margin-top:10px}@media(max-width:600px){.fu-detail-body{padding:12px}.fu-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.fu-detail-quote{font-size:27px}}</style><div class="fu-detail-overlay" data-fu="detailOverlay" hidden><section class="fu-detail-sheet"><header class="fu-detail-head"><button class="fu-detail-back" type="button" data-fu-detail-close aria-label="返回">‹</button><div style="flex:1"><b data-fu="detailName">合约详情</b><small data-fu="detailCode"></small></div><span class="fu-muted" data-fu="detailDate"></span></header><div class="fu-detail-body"><div><span class="fu-detail-quote" data-fu="detailPrice">—</span><span class="fu-detail-change" data-fu="detailChange"></span></div><div class="fu-detail-meta" data-fu="detailMeta"></div><div class="fu-detail-grid" data-fu="detailGrid"></div><section class="fu-detail-chartbox"><div class="fu-head" style="padding:0 0 10px;border:0">连续合约走势 <div class="fu-detail-actions" style="display:flex;align-items:center;gap:4px;margin:0;max-width:170px"><button class="fu-btn" type="button" data-fu-detail-range="day">当天</button><button class="fu-btn" type="button" data-fu-detail-range="3d">3天</button><button class="fu-btn" type="button" data-fu-detail-range="month">一个月</button><button class="fu-btn" type="button" data-fu-detail-range="year">一年</button><button class="fu-btn" type="button" data-fu-detail-range="all">历史</button></div></div><svg data-fu="detailChart" viewBox="0 0 720 240" role="img" aria-label="期货合约走势"></svg></section><section class="fu-detail-order"><h3>期货交易</h3><label>合约张数</label><input data-fu="detailQuantity" type="number" min="1" max="1000" step="1" value="1"><div class="fu-detail-actions"><button type="button" data-fu-detail-action="long">开多</button><button type="button" data-fu-detail-action="short">开空</button><button type="button" data-fu-detail-action="close">平仓</button></div><div class="fu-status" data-fu="detailMessage" aria-live="polite"></div><div class="fu-detail-note">合约详情展示连续主力合约的当前月份合约代码、到期日、乘数、保证金和展期成本。开仓及平仓仍使用同一个主站账户。</div></section></div></section></div>');
   detailOverlay=root.querySelector('[data-fu="detailOverlay"]');if(detailOverlay)document.body.appendChild(detailOverlay);
   function price(v){return '$'+Number(v||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:4});}
   function futuresDateOrdinal(value){
@@ -124,7 +124,9 @@
    if(!sessions.length)return {sessions:[],startOrdinal:NaN,endOrdinal:NaN,currentDate:''};
    const last=sessions[sessions.length-1],endOrdinal=last.ordinal+1;
    let startOrdinal=sessions[0].ordinal,visible=sessions;
-   if(chartRange==='3d'){
+   if(chartRange==='day'){
+    visible=sessions.slice(-1);startOrdinal=visible[0].ordinal;
+   }else if(chartRange==='3d'){
     visible=sessions.slice(-3);startOrdinal=visible[0].ordinal;
    }else if(chartRange==='month'){
     startOrdinal=endOrdinal-42;visible=sessions.filter(session=>session.ordinal>=startOrdinal&&session.ordinal<endOrdinal);
@@ -140,7 +142,7 @@
    const allValues=history.sessions.flatMap(session=>session.prices);
    const scale=futuresChartScale(allValues),span=scale.max-scale.min||1;
    const count=history.sessions.length,dateSpan=Math.max(1,history.endOrdinal-history.startOrdinal);
-   const maxPerDay=chartRange==='3d'?900:chartRange==='month'?32:chartRange==='year'?12:5;
+   const maxPerDay=chartRange==='day'||chartRange==='3d'?900:chartRange==='month'?32:chartRange==='year'?12:5;
    const points=[];
    history.sessions.forEach((session,index)=>{
     const values=session.prices,sampled=futuresChartSamples(values,Math.min(values.length,maxPerDay));
@@ -149,7 +151,7 @@
     sampled.forEach(sample=>{
      const fraction=sample.index/Math.max(1,values.length-1);
      const dayProgress=session.current?progress*fraction:fraction;
-     const normalized=chartRange==='3d'?(slotIndex+dayProgress)/Math.max(1,count):(slotIndex+dayProgress)/dateSpan;
+     const normalized=chartRange==='day'?dayProgress:chartRange==='3d'?(slotIndex+dayProgress)/Math.max(1,count):(slotIndex+dayProgress)/dateSpan;
      points.push({date:session.date,ordinal:session.ordinal,session:index,value:sample.value,
       x:left+Math.max(0,Math.min(1,normalized))*(w-left-right),
       y:h-bottom-(sample.value-scale.min)/span*(h-top-bottom)});
@@ -167,8 +169,12 @@
    if(group.length)groups.push(group);
    return groups.map(futuresSmoothPath).join(' ');
   }
-  function futuresTickRows(history){
+  function futuresTickRows(history,a){
    const sessions=history.sessions;
+   if(chartRange==='day'){
+    const labels=['18:00','00:00','06:00','12:00','17:00'];
+    return labels.map((label,index)=>({date:label,fraction:index/4,timeLabel:true}));
+   }
    if(chartRange==='3d')return sessions.map((session,index)=>({date:session.date,fraction:(index+.5)/Math.max(1,sessions.length)}));
    const span=Math.max(1,history.endOrdinal-history.startOrdinal);
    const fractions=chartRange==='month'?[0,.333,.667,1]:[0,.25,.5,.75,1];
@@ -180,7 +186,7 @@
    });
   }
   function futuresRangeLabel(){
-   return chartRange==='3d'?'最近 3 天':chartRange==='month'?'最近一个月':chartRange==='year'?'最近一年':'全部历史';
+   return chartRange==='day'?'当天':chartRange==='3d'?'最近 3 天':chartRange==='month'?'最近一个月':chartRange==='year'?'最近一年':'全部历史';
   }
   function futuresAxisDateLabel(date){
    return chartRange==='3d'||chartRange==='month'?date.slice(5):date.slice(0,7);
@@ -244,11 +250,11 @@
    if(!sessions.length){svg.innerHTML='';return;}
    const w=720,h=266,left=30,right=14,top=22,bottom=46;
    const plotted=futuresChartPoints(history,a,w,h,left,right,top,bottom),points=plotted.points,scale=plotted.scale;
-   const path=futuresSmoothDatedPath(points),tickRows=futuresTickRows(history);
+   const path=futuresSmoothDatedPath(points),tickRows=futuresTickRows(history,a);
    const labels=tickRows.map((row,index)=>{
     const x=left+(w-left-right)*row.fraction;
     const anchor=tickRows.length===1?'middle':index===0?'start':index===tickRows.length-1?'end':'middle';
-    return '<text x="'+x.toFixed(1)+'" y="'+(h-8)+'" text-anchor="'+anchor+'" fill="#929ca8" font-size="10">'+esc(futuresAxisDateLabel(row.date))+'</text>';
+    return '<text x="'+x.toFixed(1)+'" y="'+(h-8)+'" text-anchor="'+anchor+'" fill="#929ca8" font-size="10">'+esc(row.timeLabel?row.date:futuresAxisDateLabel(row.date))+'</text>';
    }).join('');
    const separators=chartRange==='3d'?sessions.slice(1).map((session,index)=>{
     const x=left+(w-left-right)*(index+1)/sessions.length;
@@ -277,11 +283,11 @@
    if(sessions.length){
     const w=720,h=306,left=40,right=14,top=20,bottom=46;
     const plotted=futuresChartPoints(history,a,w,h,left,right,top,bottom),points=plotted.points,scale=plotted.scale;
-    const path=futuresSmoothDatedPath(points),tickRows=futuresTickRows(history);
+    const path=futuresSmoothDatedPath(points),tickRows=futuresTickRows(history,a);
     const labels=tickRows.map((row,index)=>{
      const x=left+(w-left-right)*row.fraction;
      const anchor=tickRows.length===1?'middle':index===0?'start':index===tickRows.length-1?'end':'middle';
-     return '<text x="'+x.toFixed(1)+'" y="'+(h-8)+'" text-anchor="'+anchor+'" fill="#929ca8" font-size="11">'+esc(futuresAxisDateLabel(row.date))+'</text>';
+     return '<text x="'+x.toFixed(1)+'" y="'+(h-8)+'" text-anchor="'+anchor+'" fill="#929ca8" font-size="11">'+esc(row.timeLabel?row.date:futuresAxisDateLabel(row.date))+'</text>';
     }).join('');
     const separators=chartRange==='3d'?sessions.slice(1).map((session,index)=>{
      const x=left+(w-left-right)*(index+1)/sessions.length;
