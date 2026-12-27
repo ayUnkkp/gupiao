@@ -138,7 +138,7 @@
     function migrateInstrumentHistory(a,meta){
       if(!a||!Array.isArray(a.history))return;
       if(Array.isArray(a.historyDates)&&a.historyDates.length===a.history.length&&a.historyDates.every(Boolean))return;
-      const clockDate=String((clockFn()||{}).date||'2015-01-01');
+      const clockState=clockFn()||{},clockDate=String(a.class==='crypto-spot'?clockState.date:(clockState.tradeDate||clockState.date)||'2015-01-01');
       const createdDay=Math.max(1,Math.floor(num(a.createdAtDay,1)));
       const savedDates=Array.isArray(state.simulatedDayDates)?state.simulatedDayDates:[];
       const createdDate=String(a.createdAtDate||savedDates[createdDay-1]||'2015-01-01');
@@ -169,7 +169,7 @@
       a.historyDates=a.historyDates.slice(-a.history.length);
     }
     function createInstrument(meta){
-      const m=macro(),old=m.instruments[meta.id],currentDate=String((clockFn()||{}).date||'2015-01-01');
+      const m=macro(),old=m.instruments[meta.id],clockState=clockFn()||{},currentDate=String(meta.class==='crypto-spot'?clockState.date:(clockState.tradeDate||clockState.date)||'2015-01-01');
       if(old&&typeof old==='object'){
         Object.assign(old,meta);
         if(!(num(old.price)>0))old.price=meta.seed;
@@ -216,7 +216,7 @@
       }
       if(m.historyDateMigrationVersion!==1){
         const savedDates=Array.isArray(state.simulatedDayDates)?state.simulatedDayDates:[];
-        const today=String((clockFn()||{}).date||'2015-01-01');
+        const clockState=clockFn()||{},today=String(clockState.tradeDate||clockState.date||'2015-01-01');
         Object.values(m.instruments).forEach(a=>{
           if(!a||!Array.isArray(a.history))return;
           if(!Number.isFinite(Number(a.createdAtDay)))a.createdAtDay=num(state.day,1);
