@@ -74,7 +74,7 @@
    const liveDate=String(chartAsOf||a&&(a.intradayHistoryDate||a.lastUpdateDate)||'');
    const liveOrdinal=chartDateOrdinal(liveDate),livePrice=Number(a&&a.price);
    const hasLiveSession=!!(a&&((String(a.intradayHistoryDate||'')===liveDate&&Array.isArray(a.intradayHistory)&&a.intradayHistory.length>1)||(Array.isArray(a.intradaySessions)&&a.intradaySessions.some(session=>session&&String(session.date)===liveDate))));
-   if(Number.isFinite(liveOrdinal)&&Number.isFinite(livePrice)&&livePrice>0&&((a&&a.tradable)||byDate.has(liveDate)||(a&&a.class==='crypto-spot')||hasLiveSession)){
+   if(Number.isFinite(liveOrdinal)&&Number.isFinite(livePrice)&&livePrice>0&&(byDate.has(liveDate)||hasLiveSession)){
     const current=byDate.get(liveDate);
     if(current)current.value=livePrice;
     else byDate.set(liveDate,{date:liveDate,ordinal:liveOrdinal,value:livePrice});
@@ -142,7 +142,7 @@
    return daily.map((point,index)=>{
     const previous=index>0?daily[index-1].value:point.value;
     let prices=byDate.get(point.date);
-    const isCurrent=point.date===chartAsOf&&!!(a&&(a.tradable||a.class==='crypto-spot'||String(a.intradayHistoryDate||'')===point.date||(Array.isArray(a.intradaySessions)&&a.intradaySessions.some(session=>session&&String(session.date)===point.date))));
+    const isCurrent=point.date===chartAsOf&&!!(a&&(String(a.intradayHistoryDate||'')===point.date||(Array.isArray(a.intradaySessions)&&a.intradaySessions.some(session=>session&&String(session.date)===point.date&&session.current))));
     if(!prices||prices.length<2)prices=seededDailyPath(a,previous,point.value,point.date);
     else prices=prices.slice();
     if(isCurrent&&Number(a&&a.price)>0){
