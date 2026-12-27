@@ -1480,11 +1480,11 @@ function portfolioSnapshot(){
   leveragedLongValue+=macro.leveragedLongValue;
  }
  if(optionsMarketBridge){const options=optionsMarketBridge.portfolioContributions();longValue+=options.longValue;}
- let futuresCollateral=0,futuresMaintenance=0;
- if(futuresMarketBridge){const futureAccount=futuresMarketBridge.portfolioContributions();futuresCollateral=futureAccount.collateral;futuresMaintenance=futureAccount.maintenanceMargin;}
+ let futuresCollateral=0,futuresMaintenance=0,futuresSessionPnl=0;
+ if(futuresMarketBridge){const futureAccount=futuresMarketBridge.portfolioContributions();futuresCollateral=futureAccount.collateral;futuresMaintenance=futureAccount.maintenanceMargin;futuresSessionPnl=Number(futureAccount.sessionPnl)||0;}
  const marginDebt=totalMarginDebt(),bankAssets=bankTotalAssets(),bankLoanDebt=bankLoanTotal(),equity=s.cash+longValue-shortLiability-marginDebt+bankAssets-bankLoanDebt+futuresCollateral;
  const maintenance=leveragedLongValue*.06+shortLiability*.25+futuresMaintenance;
- return {longValue,shortLiability,leveragedLongValue,marginDebt,bankAssets,bankLoanDebt,futuresCollateral,futuresMaintenance,equity,maintenance,availableCash:s.cash-requiredShortMargin()};
+ return {longValue,shortLiability,leveragedLongValue,marginDebt,bankAssets,bankLoanDebt,futuresCollateral,futuresMaintenance,futuresSessionPnl,equity,maintenance,availableCash:s.cash-requiredShortMargin()};
 }
 function checkMarginAndLiquidate(){
  if(s.bankrupt||(Number(s.marketHaltTicks)||0)>0||s.marketResumePending)return false;
@@ -2463,18 +2463,25 @@ function settleBusinessDay(dayNumber){
 }
 function generateDailyCompanyNews(dayNumber){
  const day=Math.max(1,Number(dayNumber)||Number(s.day)||1);
- const active=s.stocks.filter(x=>{
-  const status=ensureCompanyCorporate(x).status;
+ const active=s.stocks.map((stock,index)=>({stock,index})).filter(row=>{
+  const x=row.stock,status=ensureCompanyCorporate(x).status;
   return status!=='liquidated'&&status!=='acquired'&&status!=='restructuring'&&Number(x.dailyBulletinDay)!==day;
  });
  if(!active.length){generateFutureIPOCompanyEvents(day);return;}
- // Routine coverage scales with the active US-listed company universe.
- // The random daily share is 10%-18%, with a floor of 5 firms and a cap of 18.
- // Major and sporadic events remain governed by the existing probability engine.
+ // Keep the existing daily coverage volume, but serve the least recently covered firms first.
+ // A rotating tie-break prevents stock-array order from permanently deciding who gets covered.
  const coverageRate=.10+Math.random()*.08;
  const count=Math.min(active.length,Math.max(5,Math.min(18,Math.ceil(active.length*coverageRate))));
- for(let i=active.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[active[i],active[j]]=[active[j],active[i]];}
- active.slice(0,count).forEach(x=>{
+ const cursor=((Math.floor(Number(s.routineNewsCursor)||0)%Math.max(1,s.stocks.length))+Math.max(1,s.stocks.length))%Math.max(1,s.stocks.length);
+ const totalStocks=Math.max(1,s.stocks.length);
+ active.sort((a,b)=>{
+  const dayA=Math.max(0,Number(a.stock.dailyBulletinDay)||0),dayB=Math.max(0,Number(b.stock.dailyBulletinDay)||0);
+  if(dayA!==dayB)return dayA-dayB;
+  const offsetA=(a.index-cursor+totalStocks)%totalStocks,offsetB=(b.index-cursor+totalStocks)%totalStocks;
+  return offsetA-offsetB;
+ });
+ const selected=active.slice(0,count);
+ selected.forEach(({stock:x})=>{
   ensureCompanyIdentity(x);
   const choices=companyRoutineScenarios.filter(e=>!e.sectors||e.sectors.includes(x.sector));
   const event=choices[Math.floor(Math.random()*choices.length)]||companyRoutineScenarios[0];
@@ -2487,6 +2494,7 @@ function generateDailyCompanyNews(dayNumber){
   applyCompanyEventNetwork(x,event,move,'routine');
   x.dailyBulletinDay=day;
  });
+ if(selected.length)s.routineNewsCursor=(selected[selected.length-1].index+1)%totalStocks;
  generateFutureIPOCompanyEvents(day);
 }
 
@@ -3832,6 +3840,7 @@ function render(){
  });
  if(macroMarketBridge)macroMarketBridge.positionRows().forEach(p=>{total+=p.unrealizedPnl;});
  if(optionsMarketBridge)total+=optionsMarketBridge.portfolioContributions().unrealizedPnl;
+ total+=Number(snap.futuresSessionPnl)||0;
  $('cash').textContent=fmt(snap.availableCash);
  $('value').textContent=fmt(snap.longValue+snap.shortLiability);
  $('marginDebt').textContent=fmt(snap.marginDebt);
@@ -9250,6 +9259,71 @@ function ensureMacroMarketBridge(){
  if(macroMarketBridge)macroMarketBridge.ensure();
  return macroMarketBridge;
 }
+function getOptionDividendInfo(stock,expiryDate){
+ if(!stock)return {};
+ const currentDate=simulationClock().date,currentDay=Math.max(1,Number(s.day)||1),spot=Math.max(.01,Number(stock.price)||.01);
+ const finance=stock.fin||{},history=(Array.isArray(finance.dividendHistory)?finance.dividendHistory:[])
+  .map(row=>({day:Number(row.exDay||row.day),perShare:Math.max(0,Number(row.perShare)||0)}))
+  .filter(row=>Number.isFinite(row.day)&&row.day<=currentDay&&row.day>currentDay-240&&row.perShare>0)
+  .sort((a,b)=>a.day-b.day).slice(-4);
+ const declarations=(Array.isArray(finance.dividendDeclarations)?finance.dividendDeclarations:[])
+  .filter(row=>row&&row.status==='declared'&&Number(row.exDay)>currentDay&&Number(row.perShare)>0)
+  .sort((a,b)=>Number(a.exDay)-Number(b.exDay));
+ const intervals=[];
+ for(let i=1;i<history.length;i++)intervals.push(history[i].day-history[i-1].day);
+ const cadence=intervals.length?Math.max(35,Math.min(100,intervals.reduce((sum,value)=>sum+value,0)/intervals.length)):60;
+ const lastHistory=history[history.length-1]||null;
+ const latestDps=lastHistory?lastHistory.perShare:(declarations[0]?Math.max(0,Number(declarations[0].perShare)||0):0);
+ const confirmedByDay=new Map(declarations.map(row=>[Number(row.exDay),row]));
+ const nextConfirmed=declarations[0]||null;
+ const nextEstimatedDay=lastHistory?Math.max(currentDay+1,Math.round(lastHistory.day+cadence)):null;
+ const nextExDay=nextConfirmed?Number(nextConfirmed.exDay):nextEstimatedDay;
+ const tradingDayDate=targetDay=>{
+  if(!Number.isFinite(targetDay)||targetDay<=currentDay)return null;
+  const date=new Date(currentDate+'T00:00:00Z');let simulatedDay=currentDay,guard=0;
+  while(simulatedDay<targetDay&&guard<900){
+   date.setUTCDate(date.getUTCDate()+1);guard++;
+   const weekday=date.getUTCDay(),iso=date.toISOString().slice(0,10);
+   if(weekday>=1&&weekday<=5&&!usEquityMarketHoliday(iso))simulatedDay++;
+  }
+  return simulatedDay===targetDay?date.toISOString().slice(0,10):null;
+ };
+ const nextExDate=nextExDay?tradingDayDate(nextExDay):null;
+ const expiry=new Date(String(expiryDate||'')+'T00:00:00Z');
+ const now=new Date(currentDate+'T00:00:00Z');
+ const expiryDays=Number.isFinite(expiry.getTime())?Math.max(1,Math.round((expiry-now)/86400000)):1;
+ const expiryTargetDay=currentDay+(()=>{
+  if(!Number.isFinite(expiry.getTime()))return 1;
+  let count=0,date=new Date(now);
+  while(date<expiry&&count<900){
+   date.setUTCDate(date.getUTCDate()+1);
+   const weekday=date.getUTCDay(),iso=date.toISOString().slice(0,10);
+   if(weekday>=1&&weekday<=5&&!usEquityMarketHoliday(iso))count++;
+  }
+  return count;
+ })();
+ let expectedDividendTotal=0,expectedEvents=[];
+ let cursorDay=nextExDay,amount=latestDps,loops=0;
+ while(cursorDay&&cursorDay<=expiryTargetDay&&loops<8){
+  const confirmed=confirmedByDay.get(cursorDay);
+  const dps=confirmed?Math.max(0,Number(confirmed.perShare)||0):amount;
+  if(dps>0){
+   expectedDividendTotal+=dps;
+   expectedEvents.push({day:cursorDay,date:tradingDayDate(cursorDay),perShare:dps,confirmed:!!confirmed});
+  }
+  const nextKnown=declarations.find(row=>Number(row.exDay)>cursorDay);
+  if(nextKnown){cursorDay=Number(nextKnown.exDay);amount=Math.max(0,Number(nextKnown.perShare)||amount);}
+  else cursorDay+=Math.max(35,Math.round(cadence));
+  loops++;
+ }
+ const dividendYield=financeClamp(expectedDividendTotal/spot/(expiryDays/365),0,.15);
+ return {
+  dividendYield,expectedDividendTotal,nextExDate,
+  nextDividendPerShare:nextExDay?(confirmedByDay.get(nextExDay)?Number(confirmedByDay.get(nextExDay).perShare)||0:latestDps):0,
+  dividendSource:nextConfirmed?'已公告':nextExDay?'按历史分红估算':'暂无可用分红记录',
+  expectedDividendCount:expectedEvents.length
+ };
+}
 function getUpcomingOptionEvents(stock,expiryDate){
  const currentDate=simulationClock().date,events=[];
  if(currentDate<'2015-01-01'||currentDate>'2026-12-31')return events;
@@ -9279,7 +9353,7 @@ if(window.FuturesMarketUI&&futuresMarketBridge){
  if(futuresPanel)futuresMarketUI=window.FuturesMarketUI.mount(futuresPanel,futuresMarketBridge,{clock:simulationClock,onChange:()=>{save(true);render();}});
 }
 if(window.EquityOptionsCore){
- optionsMarketBridge=window.EquityOptionsCore.createAdapter({state:s,fee,clock:simulationClock,marketSession:marketSessionInfo,isPriceFrozen:isCompanyPriceFrozen,isMarketClosedDate:usEquityMarketHoliday,getUpcomingEvents:getUpcomingOptionEvents});
+ optionsMarketBridge=window.EquityOptionsCore.createAdapter({state:s,fee,clock:simulationClock,marketSession:marketSessionInfo,isPriceFrozen:isCompanyPriceFrozen,isMarketClosedDate:usEquityMarketHoliday,getUpcomingEvents:getUpcomingOptionEvents,getDividendInfo:getOptionDividendInfo});
  optionsMarketBridge.ensure();
 }
 if(window.EquityOptionsUI&&optionsMarketBridge){
