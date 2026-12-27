@@ -3755,8 +3755,8 @@ function render(){
  });
  if(macroMarketBridge){
   macroMarketBridge.positionRows().forEach(p=>{
-   if(p.longQty>0)rows.push('<tr><td>'+p.name+' <span class="event-tag macro">指数 / ETF 多仓</span></td><td>'+p.longQty+' 份</td><td>'+fmt(p.longAvg)+'</td><td>'+fmt(p.price)+'</td><td>'+fmt(p.longValue)+'</td><td class="'+(p.longPnl>=0?'green':'red')+'">'+fmt(p.longPnl)+'</td><td><button class="btn position-sell" onclick="macroPositionAction(\\''+p.id+'\\',\\'sell\\')">卖出</button></td></tr>');
-   if(p.shortQty>0)rows.push('<tr><td>'+p.name+' <span class="event-tag major">指数 / ETF 空头</span></td><td>'+p.shortQty+' 份</td><td>'+fmt(p.shortAvg)+'</td><td>'+fmt(p.price)+'</td><td>'+fmt(p.shortLiability)+'</td><td class="'+(p.shortPnl>=0?'green':'red')+'">'+fmt(p.shortPnl)+'</td><td><button class="btn position-sell" onclick="macroPositionAction(\\''+p.id+'\\',\\'cover\\')">回补</button></td></tr>');
+   if(p.longQty>0)rows.push('<tr><td>'+p.name+' <span class="event-tag macro">指数 / ETF 多仓</span></td><td>'+p.longQty+' 份</td><td>'+fmt(p.longAvg)+'</td><td>'+fmt(p.price)+'</td><td>'+fmt(p.longValue)+'</td><td class="'+(p.longPnl>=0?'green':'red')+'">'+fmt(p.longPnl)+'</td><td><button class="btn position-sell" onclick="macroPositionAction(&quot;'+p.id+'&quot;,&quot;sell&quot;)">卖出</button></td></tr>');
+   if(p.shortQty>0)rows.push('<tr><td>'+p.name+' <span class="event-tag major">指数 / ETF 空头</span></td><td>'+p.shortQty+' 份</td><td>'+fmt(p.shortAvg)+'</td><td>'+fmt(p.price)+'</td><td>'+fmt(p.shortLiability)+'</td><td class="'+(p.shortPnl>=0?'green':'red')+'">'+fmt(p.shortPnl)+'</td><td><button class="btn position-sell" onclick="macroPositionAction(&quot;'+p.id+'&quot;,&quot;cover&quot;)">回补</button></td></tr>');
   });
  }
  $('positions').innerHTML=rows.join('')||'<tr><td colspan="5" class="muted">暂无持仓</td></tr>';
