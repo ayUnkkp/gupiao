@@ -9,7 +9,7 @@
   if(root)root.MacroMarketCore=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
   'use strict';
-  const VERSION=1;
+  const VERSION=2;
   const DEFAULT_ECONOMY={policyRate:4.25,targetInflation:2,inflation:2.4,gdpGrowth:2.1,unemployment:5.2,creditSpread:.9,bankStress:7,marketConfidence:65,supplyChainPressure:12,energyPriceIndex:100,publicDebtRatio:98,cycle:'moderate'};
   const KNOWN_SECTOR_TICKERS={'科技':'TECH','半导体':'CHIP','金融':'FIN','能源':'ENRG','工业':'IND','汽车':'AUTO','医疗':'HLTH','消费':'CONS','零售':'RTL','电商':'ECOM','建筑':'BUILD','交通':'TRANS','农业':'AGRI','水务':'WATER','传媒':'MEDIA','房地产':'REIT','材料':'MAT','公用事业':'UTIL'};
   function sectorTicker(sector){
@@ -77,12 +77,41 @@
       (Array.isArray(state.stocks)?state.stocks:[]).forEach(x=>{if(isActiveConstituent(x))names.add(String(x.sector));});
       return Array.from(names).sort((a,b)=>a.localeCompare(b,'zh-CN'));
     }
-    function bootstrapCryptoPrice(meta){
-      const currentDate=String((clockFn()||{}).date||'');
-      const baseDate=String(meta.listedFrom||'2015-01-01')>'2015-01-01'?String(meta.listedFrom):'2015-01-01';
-      if(!currentDate||currentDate<=baseDate)return {price:num(meta.seed),history:[num(meta.seed)]};
+    function dateIsoFromOrdinal(ordinal){
+      return new Date(Math.round(Number(ordinal))*86400000).toISOString().slice(0,10);
+    }
+    function dateOrdinal(value){
+      const match=String(value||'').match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+      if(!match)return NaN;
+      const time=Date.UTC(Number(match[1]),Number(match[2])-1,Number(match[3]));
+      return Number.isFinite(time)?time/86400000:NaN;
+    }
+    function dateRange(startDate,endDate){
+      const start=dateOrdinal(startDate),end=dateOrdinal(endDate),out=[];
+      if(!Number.isFinite(start)||!Number.isFinite(end)||end<start)return out;
+      for(let day=start;day<=end;day++)out.push(dateIsoFromOrdinal(day));
+      return out;
+    }
+    function simulatedCloseDatesFor(a,count){
+      const saved=Array.isArray(state.simulatedDayDates)?state.simulatedDayDates:[];
+      const size=Math.max(0,Math.floor(num(count)));
+      return size?saved.slice(-size):[];
+    }
+    function legacyCryptoBootstrapCount(meta,createdDate){
+      const listed=String(meta.listedFrom||'2015-01-01');
+      const baseDate=listed>'2015-01-01'?listed:'2015-01-01';
+      const start=dateOrdinal(baseDate),end=dateOrdinal(createdDate);
+      if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)return 1;
+      const days=Math.min(12000,Math.floor(end-start));
+      return 1+Math.floor(days/30)+(days%30?1:0);
+    }
+    function bootstrapCryptoPrice(meta,asOfDate){
+      const currentDate=String(asOfDate||(clockFn()||{}).date||'');
+      const listed=String(meta.listedFrom||'2015-01-01');
+      const baseDate=listed>'2015-01-01'?listed:'2015-01-01';
+      if(!currentDate||currentDate<=baseDate)return {price:num(meta.seed),history:[num(meta.seed)],historyDates:[baseDate]};
       const start=Date.parse(baseDate+'T00:00:00Z'),end=Date.parse(currentDate+'T00:00:00Z');
-      if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)return {price:num(meta.seed),history:[num(meta.seed)]};
+      if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)return {price:num(meta.seed),history:[num(meta.seed)],historyDates:[baseDate]};
       const days=Math.min(12000,Math.floor((end-start)/86400000));
       let seed=2166136261;
       const token=String(meta.ticker||meta.id||'CRYPTO');
@@ -96,28 +125,65 @@
       };
       const annualVol=clamp(num(meta.annualVolatility,.9),.25,1.8),dailySigma=annualVol/Math.sqrt(365);
       const dailyDrift=(.06-.5*annualVol*annualVol)/365;
-      let price=Math.max(1e-10,num(meta.seed)),history=[price];
+      let price=Math.max(1e-10,num(meta.seed)),history=[price],historyDates=[baseDate];
       for(let day=1;day<=days;day++){
         const logReturn=clamp(dailyDrift+dailySigma*normal(),-.85,.85);
         price=Math.max(1e-10,price*Math.exp(logReturn));
-        if(day%30===0)history.push(price);
+        history.push(price);
+        historyDates.push(dateIsoFromOrdinal(start/86400000+day));
       }
-      if(days%30!==0)history.push(price);
-      if(history.length>401)history.splice(0,history.length-401);
-      return {price,history};
+      if(history.length>12001){history.splice(0,history.length-12001);historyDates.splice(0,historyDates.length-12001);}
+      return {price,history,historyDates};
+    }
+    function migrateInstrumentHistory(a,meta){
+      if(!a||!Array.isArray(a.history))return;
+      if(Array.isArray(a.historyDates)&&a.historyDates.length===a.history.length&&a.historyDates.every(Boolean))return;
+      const clockDate=String((clockFn()||{}).date||'2015-01-01');
+      const createdDay=Math.max(1,Math.floor(num(a.createdAtDay,1)));
+      const savedDates=Array.isArray(state.simulatedDayDates)?state.simulatedDayDates:[];
+      const createdDate=String(a.createdAtDate||savedDates[createdDay-1]||'2015-01-01');
+      if(a.class==='crypto-spot'){
+        const bootstrapCount=legacyCryptoBootstrapCount(meta,createdDate);
+        const rebuilt=bootstrapCryptoPrice(meta,createdDate);
+        const tail=a.history.slice(Math.min(bootstrapCount,a.history.length));
+        const tailDates=dateRange(createdDate,clockDate).slice(0,tail.length);
+        const points=new Map();
+        rebuilt.history.forEach((value,index)=>points.set(rebuilt.historyDates[index],value));
+        tail.forEach((value,index)=>{
+          const date=tailDates[index];
+          if(date)points.set(date,Number(value));
+        });
+        if(!points.size){points.set(createdDate,Number(a.price)||num(meta.seed));}
+        const ordered=[...points.entries()].sort((x,y)=>x[0].localeCompare(y[0])).slice(-12001);
+        a.historyDates=ordered.map(row=>row[0]);
+        a.history=ordered.map(row=>row[1]);
+        if(a.history.length)a.history[a.history.length-1]=Number(a.price)||a.history[a.history.length-1];
+        a.lastCryptoHistoryDate=a.historyDates[a.historyDates.length-1]||a.lastCryptoHistoryDate||'';
+      }else{
+        const closeDates=simulatedCloseDatesFor(a,a.history.length-1);
+        const firstDate=String(a.createdAtDate||closeDates[0]||clockDate);
+        a.historyDates=[firstDate,...closeDates];
+        if(a.historyDates.length>a.history.length)a.historyDates=a.historyDates.slice(0,a.history.length);
+        while(a.historyDates.length<a.history.length)a.historyDates.unshift('');
+      }
+      a.historyDates=a.historyDates.slice(-a.history.length);
     }
     function createInstrument(meta){
-      const m=macro(),old=m.instruments[meta.id];
+      const m=macro(),old=m.instruments[meta.id],currentDate=String((clockFn()||{}).date||'2015-01-01');
       if(old&&typeof old==='object'){
         Object.assign(old,meta);
         if(!(num(old.price)>0))old.price=meta.seed;
         if(!Array.isArray(old.history))old.history=[old.price];
         if(!Number.isFinite(Number(old.prevClose)))old.prevClose=old.price;
+        if(!Number.isFinite(Number(old.createdAtDay)))old.createdAtDay=num(state.day,1);
+        if(!old.createdAtDate)old.createdAtDate=currentDate;
+        migrateInstrumentHistory(old,meta);
         return old;
       }
-      const bootstrap=meta.class==='crypto-spot'?bootstrapCryptoPrice(meta):{price:meta.seed,history:[meta.seed]};
+      const bootstrap=meta.class==='crypto-spot'?bootstrapCryptoPrice(meta,currentDate):{price:meta.seed,history:[meta.seed],historyDates:[currentDate]};
       const price=bootstrap.price;
-      const item=Object.assign({},meta,{price,prev:price,prevClose:price,change:0,history:bootstrap.history.slice(),lastReturn:0,createdAtDay:num(state.day,1)});
+      const item=Object.assign({},meta,{price,prev:price,prevClose:price,change:0,history:bootstrap.history.slice(),historyDates:bootstrap.historyDates.slice(),lastReturn:0,createdAtDay:num(state.day,1),createdAtDate:currentDate});
+      if(meta.class==='crypto-spot')item.lastCryptoHistoryDate=item.historyDates[item.historyDates.length-1]||currentDate;
       m.instruments[meta.id]=item;
       return item;
     }
@@ -419,12 +485,19 @@
           effectiveVol*Math.sqrt(Math.max(0,dtYears))*correlatedShock+equityDriver+realRateDriver+intradayRiskDriver+energyDriver+eventDriver;
         a.prev=old;a.price=Math.max(1e-10,old*Math.exp(clamp(returnLog,-.14,.14)));
         if(!Number.isFinite(Number(a.prevClose))||Number(a.prevClose)<=0)a.prevClose=old;
-        if(!a.lastCryptoHistoryDate||a.lastCryptoHistoryDate!==date){
-          a.prevClose=old;a.lastCryptoHistoryDate=date;
-          if(!Array.isArray(a.history))a.history=[];
-          a.history.push(a.price);
-          if(a.history.length>4001)a.history.splice(0,a.history.length-4001);
-        }else if(Array.isArray(a.history)&&a.history.length)a.history[a.history.length-1]=a.price;
+        if(!Array.isArray(a.history))a.history=[];
+        if(!Array.isArray(a.historyDates))a.historyDates=[];
+        const lastHistoryDate=String(a.historyDates[a.historyDates.length-1]||a.lastCryptoHistoryDate||'');
+        if(lastHistoryDate!==date){
+          a.prevClose=old;
+          a.history.push(a.price);a.historyDates.push(date);
+        }else if(a.history.length){
+          a.history[a.history.length-1]=a.price;a.historyDates[a.historyDates.length-1]=date;
+        }else{
+          a.history.push(a.price);a.historyDates.push(date);
+        }
+        if(a.history.length>12001){a.history.splice(0,a.history.length-12001);a.historyDates.splice(0,a.historyDates.length-12001);}
+        a.lastCryptoHistoryDate=date;
         a.change=(a.price/Math.max(1e-10,num(a.prevClose,a.price))-1)*100;
         a.lastReturn=a.price/old-1;
         a.lastUpdateDate=date;a.lastUpdateTimestamp=timestamp;
@@ -445,11 +518,18 @@
       Object.values(m.instruments).forEach(a=>{
         // Crypto keeps its own 24/7 daily mark stream; do not overwrite it at US equity close.
         if(!a||a.class==='crypto-spot'||!Number.isFinite(Number(a.price)))return;
+        if(!Array.isArray(a.history))a.history=[];
+        if(!Array.isArray(a.historyDates))migrateInstrumentHistory(a,a);
+        if(!Array.isArray(a.historyDates))a.historyDates=[];
+        const date=String((clockFn()||{}).date||'');
         a.prevClose=num(a.history&&a.history.length?a.history[a.history.length-1]:a.price,a.price);
         a.change=(a.price/Math.max(.01,a.prevClose)-1)*100;
-        if(!Array.isArray(a.history))a.history=[];
-        a.history.push(a.price);
-        if(a.history.length>4001)a.history.splice(0,a.history.length-4001);
+        if(String(a.historyDates[a.historyDates.length-1]||'')===date&&a.history.length){
+          a.history[a.history.length-1]=a.price;a.historyDates[a.historyDates.length-1]=date;
+        }else{
+          a.history.push(a.price);a.historyDates.push(date);
+        }
+        if(a.history.length>12001){a.history.splice(0,a.history.length-12001);a.historyDates.splice(0,a.historyDates.length-12001);}
       });
       m.lastCloseDate=(clockFn()||{}).date||null;
       return {updated:true,day};
@@ -459,7 +539,7 @@
       return list.filter(a=>isListed(a)&&(!(options&&options.tradableOnly)||a.tradable)).sort((a,b)=>{
         const rank={ 'equity-index':0,'sector-etf':1,'volatility-etp':2,bond:3,'crypto-spot':4,'volatility-index':5};
         return (rank[a.class]??9)-(rank[b.class]??9)||String(a.ticker).localeCompare(String(b.ticker));
-      }).map(a=>Object.assign({},a,{history:a.history.slice(),intradayHistory:Array.isArray(a.intradayHistory)?a.intradayHistory.slice():[],lastSessionHistory:Array.isArray(a.lastSessionHistory)?a.lastSessionHistory.slice():[]}));
+      }).map(a=>Object.assign({},a,{history:a.history.slice(),historyDates:Array.isArray(a.historyDates)?a.historyDates.slice():[],intradayHistory:Array.isArray(a.intradayHistory)?a.intradayHistory.slice():[],lastSessionHistory:Array.isArray(a.lastSessionHistory)?a.lastSessionHistory.slice():[]}));
     }
     function dashboard(){
       ensure();const e=econ(),m=macro(),curve=yieldCurve();
