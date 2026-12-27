@@ -1424,12 +1424,14 @@ function portfolioSnapshot(){
  return {longValue,shortLiability,leveragedLongValue,marginDebt,bankAssets,bankLoanDebt,futuresCollateral,futuresMaintenance,futuresSessionPnl,equity,maintenance,availableCash:s.cash-requiredShortMargin()};
 }
 function checkMarginAndLiquidate(){
- if(s.bankrupt||(Number(s.marketHaltTicks)||0)>0||s.marketResumePending)return false;
+ if(s.bankrupt)return false;
+ const equitySession=marketSessionInfo();
+ const equityCanLiquidate=equitySession.trading!==false&&(Number(s.marketHaltTicks)||0)<=0&&!s.marketResumePending;
  const before=portfolioSnapshot();
  if(before.equity>before.maintenance&&before.equity>0)return false;
  let closed=[];
- const isLocked=x=>!x||isCompanyPriceFrozen(x)||(Number(x.haltTicks)||0)>0||!!x.luldResumePending;
- Object.keys(s.marginHold||{}).forEach(id=>{
+ const isLocked=x=>!equityCanLiquidate||!x||isCompanyPriceFrozen(x)||(Number(x.haltTicks)||0)>0||!!x.luldResumePending;
+ if(equityCanLiquidate)Object.keys(s.marginHold||{}).forEach(id=>{
   const mh=s.marginHold[id],x=s.stocks.find(v=>String(v.id)===String(id)),h=s.hold[id];
   if(!mh||!x||!h||h.q<=0||mh.q<=0||isLocked(x))return;
   const q=Math.min(h.q,mh.q),ratio=q/Math.max(.0000001,mh.q),debt=Math.min(mh.debt||0,(mh.debt||0)*ratio);
@@ -1441,7 +1443,7 @@ function checkMarginAndLiquidate(){
   closed.push(x.name+' 多仓 '+q.toFixed(0)+' 股');
   s.trades.unshift({side:'保证金强制平仓',name:x.name,q:Math.round(q),total:gross,time:simulationClock().label});
  });
- Object.keys(s.shortHold||{}).forEach(id=>{
+ if(equityCanLiquidate)Object.keys(s.shortHold||{}).forEach(id=>{
   const sh=s.shortHold[id],x=s.stocks.find(v=>String(v.id)===String(id));
   if(!sh||!x||sh.q<=0||isLocked(x))return;
   const q=sh.q,fill=x.price*1.003,gross=q*fill,commission=fee(gross);investorClosePosition(x,'short',q,fill,'空头保证金强平');
@@ -1455,7 +1457,7 @@ function checkMarginAndLiquidate(){
   Object.keys(s.shortHold||{}).some(id=>{const h=s.shortHold[id],x=s.stocks.find(v=>String(v.id)===String(id));return h&&h.q>0&&isLocked(x)});
  const macroLockedExposure=macroMarketBridge?macroMarketBridge.hasLockedExposure():false;
  if(!closed.length&&(lockedExposure||macroLockedExposure)){
-  s.marginNotice='账户保证金不足，但相关证券正处于熔断或个股暂停交易状态。强制平仓已延期，待恢复撮合后按可成交价格重新评估。';
+  s.marginNotice='账户保证金不足，但相关持仓当前处于休市、维护、熔断或暂停撮合状态。强制平仓已延期，待相应市场恢复可交易后重新评估。';
   return false;
  }
  if(!closed.length&&before.equity<=0&&!(lockedExposure||macroLockedExposure)){
@@ -1466,7 +1468,7 @@ function checkMarginAndLiquidate(){
  }
  const after=portfolioSnapshot();
  if(closed.length){
-  s.marginNotice='维持保证金不足，系统已强制平仓：'+closed.join('、')+'。净资产 '+fmt(after.equity)+'。';
+  s.marginNotice='维持保证金不足，系统已强制平仓：'+closed.join('、')+'。净资产 '+fmt(after.equity)+((lockedExposure||macroLockedExposure)?'；其余受交易时段限制的持仓将在对应市场恢复交易后重新评估。':'');
   pushEvent('保证金','margin','触发维持保证金强制平仓',s.marginNotice);
  }else{
   s.marginNotice='保证金风险仍在监控中；当前没有可立即成交的持仓。';
