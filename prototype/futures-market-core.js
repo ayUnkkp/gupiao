@@ -192,7 +192,8 @@
     const q=quote(p.id),signed=num(p.contracts),qty=Math.abs(signed);
     return {id:p.id,ticker:a.ticker,name:a.name,group:a.group,unit:a.unit,contracts:signed,quantity:qty,
      direction:signed>0?'多头':'空头',price:a.price,avgEntry:num(p.avgEntry),notional:qty*a.price*a.multiplier,
-     unrealizedPnl:(a.price-num(p.avgEntry))*a.multiplier*signed,collateral:num(p.collateral),
+     unrealizedPnl:(a.price-num(p.lastSettlementPrice,num(p.avgEntry)))*a.multiplier*signed,totalPnl:num(p.cumulativePnl)+(a.price-num(p.lastSettlementPrice,num(p.avgEntry)))*a.multiplier*signed,
+     lastSettlementPrice:num(p.lastSettlementPrice,num(p.avgEntry)),collateral:num(p.collateral),
      initialMargin:num(p.initialMargin),maintenanceMargin:q.maintenancePerContract*qty,initialMarginRate:q.initialMargin,maintenanceMarginRate:q.maintenance,marginStress:q.marginStress,
      cumulativePnl:num(p.cumulativePnl),expiryDate:a.expiryDate,contractCode:a.contractCode,rollCount:num(a.rollCount)};
    }).filter(Boolean);
@@ -222,7 +223,9 @@
     const oldQty=Math.abs(num(next.contracts)),newQty=oldQty+n;
     next.avgEntry=(num(next.avgEntry)*oldQty+fill*n)/newQty;
     next.contracts=num(next.contracts)+sign*n;
-    next.lastMark=(num(next.lastMark,fill)*oldQty+fill*n)/newQty;next.initialMargin+=margin;next.collateral+=margin;
+    next.lastMark=(num(next.lastMark,fill)*oldQty+fill*n)/newQty;
+    next.lastSettlementPrice=(num(next.lastSettlementPrice,fill)*oldQty+fill*n)/newQty;
+    next.initialMargin+=margin;next.collateral+=margin;
     next.marginRate=q.initialMargin;next.marginStress=q.marginStress;
     state.cash-=margin+commission;state.futuresCollateral=num(state.futuresCollateral)+margin;
     state.futuresPositions[id]=next;
@@ -312,7 +315,34 @@
    });
    return weighted/Math.max(1,total);
   }
-  function onTick(){
+  function settleContract(spec,date){
+   const m=market(),a=m.instruments[spec.id],p=state.futuresPositions[spec.id];
+   if(!a)return null;
+   const day=num(state.day,1),variation=p?num(p.dailyVariation):0;
+   if(p&&Math.abs(variation)>0){
+    state.cash=num(state.cash)+variation;
+    p.collateral=num(p.collateral)-variation;
+    state.futuresCollateral=num(state.futuresCollateral)-variation;
+   }
+   if(p){
+    p.dailyVariation=0;p.lastSettlementPrice=num(a.price,p.lastMark);
+    p.settlementDay=day;p.lastMark=num(a.price,p.lastMark);
+   }
+   a.settlementPrice=num(a.price);a.settlementDate=date;
+   if(Math.abs(variation)>0){
+    if(!Array.isArray(state.futuresSettlementHistory))state.futuresSettlementHistory=[];
+    state.futuresSettlementHistory.unshift({date,day,ticker:a.ticker,contractCode:a.contractCode,expiryDate:a.expiryDate,
+      contracts:p?num(p.contracts):0,settlementPrice:a.settlementPrice,variation,collateral:num(p&&p.collateral),time:(clock()||{}).label||date});
+    if(state.futuresSettlementHistory.length>500)state.futuresSettlementHistory.length=500;
+   }
+   return {id:spec.id,variation,settlementPrice:a.settlementPrice};
+  }
+  function shouldSettleAtSessionClose(spec,clockState){
+   const time=String(clockState&&clockState.time||'');
+   if(spec.sessionType==='grains')return time>='14:20';
+   return time>='17:00';
+  }
+    function onTick(){
    ensure();const clockState=clock()||{},date=String(clockState.date||''),m=market();
    const key=[num(state.day,1),num(state.calendarDay,0),String(state.sessionPhase||''),num(state.dayTicks,0),num(state.sessionTicks,0),String(clockState.time||'')].join('|');
    if(m.lastTickKey===key)return {skipped:'duplicate-tick'};
@@ -332,7 +362,7 @@
    const updated=[];
    FUTURES.forEach(spec=>{
     const a=m.instruments[spec.id];if(!a)return;
-    const open=isContractOpen(spec,date);
+    const open=isContractOpen(spec,date),wasOpen=a.lastSessionOpen===true;
     const priorTime=num(a.lastClockTimestamp,timestamp),elapsed=Number.isFinite(timestamp)?Math.max(0,timestamp-priorTime):0;
     let dtYears=0,dtDays=Number.isFinite(timestamp)?elapsed/(24*60*60*1000):1/(273*24);
     if(Number.isFinite(timestamp)){
@@ -347,7 +377,7 @@
     const eventDelta=remainingBefore-remainingAfter;
     m.pendingEventReturns[spec.id]=remainingAfter;
     m.pendingEventMoves[spec.id]=clamp(num(m.pendingEventMoves[spec.id])+eventDelta,-.24,.24);
-    if(!open)return;
+    if(!open){if(wasOpen&&shouldSettleAtSessionClose(spec,clockState))settleContract(spec,date);return;}
     const marks=map(a.factorMarks);
     if(!a.factorMarks||!Object.keys(marks).length){
      a.factorMarks={index,energy,industrial,food,realYield,pendingOvernight,cryptoReturn:cryptoTickReturn};
