@@ -141,7 +141,7 @@
         const isCall=c.type==='call',selected=c.id===selectedContractId;
         const premium=Number(c.ask)||0,bid=Number(c.bid)||0;
         const iv=(Number(c.iv)||0)*100,delta=Number(c.delta)||0;
-        return '<button type="button" class="eo-discovery-card'+(selected?' selected':'')+'" data-eo-discovery="'+esc(c.id)+'" aria-label="查看 '+esc(c.ticker)+' '+(isCall?'Call':'Put')+' '+money(c.strike)+' 合约">'+
+        return '<button type="button" class="eo-discovery-card'+(selected?' selected':'')+'" data-eo-discovery="'+esc(c.id)+'" data-eo-stock-id="'+esc(stock.id)+'" data-eo-expiry="'+esc(expiry.date)+'" aria-label="查看 '+esc(c.ticker)+' '+(isCall?'Call':'Put')+' '+money(c.strike)+' 合约">'+
           '<div class="eo-discovery-card-top"><span>'+esc(stock.ticker)+' · '+esc(stock.name)+'</span><span class="eo-discovery-card-type '+(isCall?'call':'put')+'">'+(isCall?'CALL 看涨':'PUT 看跌')+'</span></div>'+
           '<div class="eo-discovery-strike">'+money(c.strike)+'</div><div class="eo-muted">'+zone+' · '+(isCall?'看涨期权':'看跌期权')+'</div>'+
           '<div style="margin-top:7px"><span class="eo-muted">买入 Ask 权利金</span><div class="eo-discovery-premium">'+money(premium)+'</div><div class="eo-discovery-quote">卖出 Bid '+money(bid)+' · 标的 '+money(c.spot)+'</div></div>'+
@@ -253,7 +253,7 @@
       const filterBtn=event.target.closest('[data-eo-filter]');
       if(filterBtn){discoveryFilter=filterBtn.getAttribute('data-eo-filter')||'all';renderDiscoveries();return;}
       const discoveryBtn=event.target.closest('[data-eo-discovery]');
-      if(discoveryBtn){selectedContractId=String(discoveryBtn.getAttribute('data-eo-discovery')||'');detailOpen=true;renderChain();renderContract();renderOptionDetail();setStatus('',false);return;}
+      if(discoveryBtn){selectedStockId=String(discoveryBtn.getAttribute('data-eo-stock-id')||selectedStockId);selectedExpiry=String(discoveryBtn.getAttribute('data-eo-expiry')||selectedExpiry);selectedContractId=String(discoveryBtn.getAttribute('data-eo-discovery')||'');detailOpen=true;syncSelectors();renderChain();renderContract();renderOptionDetail();setStatus('',false);return;}
       const selectBtn=event.target.closest('[data-eo-select]');
       if(selectBtn){selectedClick(selectBtn.getAttribute('data-eo-select'));return;}
       const closeBtn=event.target.closest('[data-eo-close]');
