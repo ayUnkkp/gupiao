@@ -1,63 +1,102 @@
-(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;if(root)root.MacroMarketUI=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
-'use strict';
-const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-const money=v=>'$'+Number(v||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
-const pct=v=>(Number(v)>=0?'+':'')+Number(v||0).toFixed(2)+'%';
-const sign=v=>Number(v)>=0?'mm-up':'mm-down';
-const mult=v=>Number(v||1).toFixed(2)+'×';
-function mount(container,bridge,options){
- if(!container||!bridge)throw new Error('MacroMarketUI requires a container and adapter.');
- const opt=options||{};let selectedId='MM_INDEX',selectedTradeId='MM_INDEX',disposed=false,lastError='';
- const css='.mm-root{color:#17212d;font:13px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif}.mm-root *{box-sizing:border-box}.mm-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.mm-card,.mm-panel{border:1px solid #e6ebf0;border-radius:11px;background:#fff;min-width:0}.mm-card{padding:12px}.mm-label,.mm-muted{font-size:11px;color:#758293}.mm-value{font-size:21px;font-weight:800;margin:3px 0;font-variant-numeric:tabular-nums}.mm-up{color:#159568}.mm-down{color:#d84d59}.mm-row{display:flex;align-items:center;justify-content:space-between;gap:8px}.mm-panel{overflow:hidden}.mm-head{padding:12px 14px;border-bottom:1px solid #e6ebf0;font-weight:750;display:flex;justify-content:space-between;gap:10px}.mm-body{padding:12px 14px}.mm-layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(270px,.85fr);gap:10px;margin-top:10px}.mm-table-wrap{overflow:auto}.mm-table{width:100%;border-collapse:collapse}.mm-table th,.mm-table td{padding:9px 10px;border-bottom:1px solid #eff2f5;text-align:right;font-size:12px;white-space:nowrap}.mm-table th{color:#758293;font-size:10px}.mm-table th:first-child,.mm-table td:first-child{text-align:left}.mm-asset{font-weight:750}.mm-ticker{font-size:10px;color:#758293;margin-left:5px}.mm-btn{border:1px solid #dce3ea;background:#fff;color:#17212d;padding:7px 10px;border-radius:7px;cursor:pointer;font:inherit}.mm-btn:hover{border-color:#9fb4ca}.mm-btn:disabled{opacity:.45;cursor:not-allowed}.mm-buy{background:#e9f7f0;color:#08734d;border-color:#c5ead8}.mm-sell{background:#fff0f0;color:#b43e49;border-color:#f0cbd0}.mm-short{background:#fff3e9;color:#a55320;border-color:#f1d6c1}.mm-select,.mm-input{width:100%;padding:8px;border:1px solid #dce3ea;border-radius:7px;background:#fff;margin:4px 0 9px}.mm-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mm-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}.mm-chart{display:block;width:100%;height:auto}.mm-tabs{display:flex;gap:5px;flex-wrap:wrap}.mm-tab.active{background:#eaf2ff;color:#245eaa;border-color:#c5d8f3}.mm-bars{display:grid;gap:8px}.mm-bar-row{display:grid;grid-template-columns:80px minmax(40px,1fr) 65px;gap:8px;align-items:center;font-size:11px}.mm-track{height:8px;background:#edf1f5;border-radius:8px;overflow:hidden}.mm-track i{display:block;height:100%;border-radius:8px}.mm-curve{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.mm-curve>div{background:#f6f8fa;border-radius:7px;padding:8px;text-align:center}.mm-curve small{display:block;color:#758293;font-size:10px}.mm-curve b{font-size:13px}.mm-position{border-bottom:1px solid #eff2f5;padding:8px 0}.mm-position:last-child{border:0}.mm-status{font-size:11px;color:#758293;min-height:18px;margin:7px 0}.mm-status.error{color:#b43e49}.mm-status.success{color:#08734d}.mm-note{font-size:10px;color:#8290a0;line-height:1.55;margin-top:8px}@media(max-width:850px){.mm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.mm-layout{grid-template-columns:1fr}}@media(max-width:520px){.mm-curve{grid-template-columns:repeat(3,minmax(0,1fr))}.mm-bar-row{grid-template-columns:65px minmax(30px,1fr) 56px}.mm-value{font-size:19px}}';
- container.innerHTML='<style>'+css+'</style><section class="mm-root" data-mm-root><div class="mm-row" style="margin-bottom:10px"><div><div style="font-size:19px;font-weight:850">宏观市场</div><div class="mm-muted" data-mm="asof"></div></div><span class="mm-muted" data-mm="cycle"></span></div><div class="mm-grid" data-mm="metrics"></div><div class="mm-layout"><div style="display:grid;gap:10px;align-content:start"><section class="mm-panel"><div class="mm-head"><span>可交易资产</span><span class="mm-muted">模拟报价</span></div><div class="mm-table-wrap"><table class="mm-table"><thead><tr><th>资产</th><th>价格</th><th>涨跌</th><th>类型</th><th></th></tr></thead><tbody data-mm="assets"></tbody></table></div></section><section class="mm-panel"><div class="mm-head"><span data-mm="chart-title">资产走势</span><div class="mm-tabs"><button class="mm-btn mm-tab active" data-mm-chart="MM_INDEX">宽基</button><button class="mm-btn mm-tab" data-mm-chart="MM_VIX">VIX</button><button class="mm-btn mm-tab" data-mm-chart="MM_UST10">10Y 国债</button></div></div><div class="mm-body"><svg class="mm-chart" data-mm="chart" viewBox="0 0 720 210" role="img" aria-label="宏观资产价格走势"></svg></div></section></div><div style="display:grid;gap:10px;align-content:start"><section class="mm-panel"><div class="mm-head">交易台 <span class="mm-muted">共用主站账户</span></div><div class="mm-body"><div class="mm-form-grid"><div><label class="mm-label">资产</label><select class="mm-select" data-mm="asset-select"></select></div><div><label class="mm-label">数量 / 份额</label><input class="mm-input" data-mm="quantity" type="number" min="1" step="1" value="10"></div></div><div class="mm-actions"><button class="mm-btn mm-buy" data-mm-action="buy">买入</button><button class="mm-btn mm-sell" data-mm-action="sell">卖出</button><button class="mm-btn mm-short" data-mm-action="short">做空</button><button class="mm-btn" data-mm-action="cover">回补</button></div><div class="mm-status" data-mm="status" aria-live="polite"></div><div class="mm-row"><span class="mm-muted">账户现金</span><b data-mm="cash">$0.00</b></div><div class="mm-note">交易、费用、保证金和持仓由主站账户账本统一管理。</div></div></section><section class="mm-panel"><div class="mm-head">宏观风险与收益率</div><div class="mm-body"><div class="mm-curve" data-mm="curve"></div><div style="height:10px"></div><div class="mm-bars" data-mm="risk"></div></div></section><section class="mm-panel"><div class="mm-head">宏观资产持仓</div><div class="mm-body" data-mm="positions"><div class="mm-muted">暂无宏观资产持仓</div></div></section></div></div><section class="mm-panel" style="margin-top:10px"><div class="mm-head">板块轮动</div><div class="mm-body"><div class="mm-bars" data-mm="sectors"></div></div></section><div class="mm-note">宽基指数跟随主站市场指数；行业 ETF 跟随主站个股篮子；收益率曲线和波动率读取主站经济状态。组件不会创建第二份现金、时间或股票价格状态。</div></section>';
- const rootEl=container.querySelector('[data-mm-root]'),one=key=>rootEl.querySelector('[data-mm="'+key+'"]');
- function renderChart(a){
-  const svg=one('chart');if(!svg||!a)return;
-  const vals=(Array.isArray(a.history)?a.history:[]).concat([a.price]).slice(-100),w=720,h=210,pad=24;
-  let min=Math.min.apply(null,vals),max=Math.max.apply(null,vals);if(!Number.isFinite(min)||!Number.isFinite(max)){min=0;max=1;}if(max-min<1e-8){max+=1;min=Math.max(0,min-1);}
-  const pts=vals.map((v,i)=>[pad+i/Math.max(1,vals.length-1)*(w-pad*2),h-pad-(v-min)/(max-min)*(h-pad*2)]);
-  const d=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
-  svg.innerHTML='<line x1="24" y1="24" x2="696" y2="24" stroke="#edf1f5"/><line x1="24" y1="104" x2="696" y2="104" stroke="#edf1f5"/><line x1="24" y1="186" x2="696" y2="186" stroke="#edf1f5"/><path d="'+d+'" fill="none" stroke="#3977c8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><text x="24" y="17" fill="#8793a1" font-size="10">'+esc(money(max))+'</text><text x="24" y="205" fill="#8793a1" font-size="10">'+esc(money(min))+'</text>';
-  one('chart-title').textContent=a.name+' · '+a.ticker;
-  rootEl.querySelectorAll('[data-mm-chart]').forEach(btn=>btn.classList.toggle('active',btn.getAttribute('data-mm-chart')===selectedId));
+(function(root,factory){
+ const api=factory();
+ if(typeof module==='object'&&module.exports)module.exports=api;
+ if(root)root.MacroMarketUI=api;
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+ 'use strict';
+ const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+ const money=v=>'$'+Number(v||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+ const pct=v=>(Number(v)>=0?'+':'')+Number(v||0).toFixed(2)+'%';
+ const sign=v=>Number(v)>=0?'mm-up':'mm-down';
+ const mult=v=>Number(v||1).toFixed(2)+'×';
+ const categoryConfig={
+  etf:{title:'ETF 市场',intro:'宽基 ETF 跟踪全市场指数；行业 ETF 根据对应上市公司的市值加权变化。',filter:a=>a.class==='equity-index'||a.class==='sector-etf'},
+  volatility:{title:'波动率工具',intro:'VIX 反映模拟市场的隐含风险水平（观察指标）；VOL 是可交易的波动率 ETP。',filter:a=>a.class==='volatility-index'||a.class==='volatility-etp'},
+  bonds:{title:'美国国债市场',intro:'短期与长期国债 ETF 根据主站政策利率和收益率曲线变化定价。',filter:a=>a.class==='bond'}
+ };
+ function mount(container,bridge,options){
+  if(!container||!bridge)throw new Error('MacroMarketUI requires a container and adapter.');
+  const opt=options||{},category=categoryConfig[opt.category]?opt.category:'etf';
+  let selectedId='',selectedTradeId='',disposed=false,lastError='';
+  const cfg=categoryConfig[category];
+  const css='.mm-root{color:#17212d;font:13px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif}.mm-root *{box-sizing:border-box}.mm-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.mm-card,.mm-panel{border:1px solid #e6ebf0;border-radius:11px;background:#fff;min-width:0}.mm-card{padding:12px}.mm-label,.mm-muted{font-size:11px;color:#758293}.mm-value{font-size:21px;font-weight:800;margin:3px 0;font-variant-numeric:tabular-nums}.mm-up{color:#159568}.mm-down{color:#d84d59}.mm-row{display:flex;align-items:center;justify-content:space-between;gap:8px}.mm-panel{overflow:hidden}.mm-head{padding:12px 14px;border-bottom:1px solid #e6ebf0;font-weight:750;display:flex;justify-content:space-between;gap:10px}.mm-body{padding:12px 14px}.mm-layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(270px,.85fr);gap:10px;margin-top:10px}.mm-table-wrap{overflow:auto}.mm-table{width:100%;border-collapse:collapse}.mm-table th,.mm-table td{padding:9px 10px;border-bottom:1px solid #eff2f5;text-align:right;font-size:12px;white-space:nowrap}.mm-table th{color:#758293;font-size:10px}.mm-table th:first-child,.mm-table td:first-child{text-align:left}.mm-asset{font-weight:750}.mm-ticker{font-size:10px;color:#758293;margin-left:5px}.mm-btn{border:1px solid #dce3ea;background:#fff;color:#17212d;padding:7px 10px;border-radius:7px;cursor:pointer;font:inherit}.mm-btn:hover{border-color:#9fb4ca}.mm-btn:disabled{opacity:.45;cursor:not-allowed}.mm-buy{background:#e9f7f0;color:#08734d;border-color:#c5ead8}.mm-sell{background:#fff0f0;color:#b43e49;border-color:#f0cbd0}.mm-short{background:#fff3e9;color:#a55320;border-color:#f1d6c1}.mm-select,.mm-input{width:100%;padding:8px;border:1px solid #dce3ea;border-radius:7px;background:#fff;margin:4px 0 9px}.mm-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.mm-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}.mm-chart{display:block;width:100%;height:auto}.mm-tabs{display:flex;gap:5px;flex-wrap:wrap}.mm-tab.active{background:#eaf2ff;color:#245eaa;border-color:#c5d8f3}.mm-bars{display:grid;gap:8px}.mm-bar-row{display:grid;grid-template-columns:80px minmax(40px,1fr) 65px;gap:8px;align-items:center;font-size:11px}.mm-track{height:8px;background:#edf1f5;border-radius:8px;overflow:hidden}.mm-track i{display:block;height:100%;border-radius:8px}.mm-curve{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.mm-curve>div{background:#f6f8fa;border-radius:7px;padding:8px;text-align:center}.mm-curve small{display:block;color:#758293;font-size:10px}.mm-curve b{font-size:13px}.mm-position{border-bottom:1px solid #eff2f5;padding:8px 0}.mm-position:last-child{border:0}.mm-status{font-size:11px;color:#758293;min-height:18px;margin:7px 0}.mm-status.error{color:#b43e49}.mm-status.success{color:#08734d}.mm-note{font-size:10px;color:#8290a0;line-height:1.55;margin-top:8px}.mm-intro{font-size:11px;color:#7a8795;margin:2px 0 12px}@media(max-width:850px){.mm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.mm-layout{grid-template-columns:1fr}}@media(max-width:520px){.mm-curve{grid-template-columns:repeat(3,minmax(0,1fr))}.mm-bar-row{grid-template-columns:65px minmax(30px,1fr) 56px}.mm-value{font-size:19px}}';
+  container.innerHTML='<style>'+css+'</style><section class="mm-root" data-mm-root><div class="mm-row" style="margin-bottom:2px"><div><div style="font-size:19px;font-weight:850">'+cfg.title+'</div><div class="mm-muted" data-mm="asof"></div></div><span class="mm-muted" data-mm="cycle"></span></div><div class="mm-intro">'+cfg.intro+'</div><div class="mm-grid" data-mm="metrics"></div><div class="mm-layout"><div style="display:grid;gap:10px;align-content:start"><section class="mm-panel"><div class="mm-head"><span>'+ (category==='etf'?'ETF 资产列表':category==='volatility'?'波动率指标与工具':'国债 ETF 列表')+'</span><span class="mm-muted">模拟报价 · USD</span></div><div class="mm-table-wrap"><table class="mm-table"><thead><tr><th>资产</th><th>价格</th><th>涨跌</th><th>类型</th><th></th></tr></thead><tbody data-mm="assets"></tbody></table></div></section><section class="mm-panel"><div class="mm-head"><span data-mm="chart-title">资产走势</span><div class="mm-tabs" data-mm="chart-tabs"></div></div><div class="mm-body"><svg class="mm-chart" data-mm="chart" viewBox="0 0 720 210" role="img" aria-label="资产价格走势"></svg></div></section></div><div style="display:grid;gap:10px;align-content:start"><section class="mm-panel"><div class="mm-head">交易台 <span class="mm-muted">共用主站账户</span></div><div class="mm-body"><div class="mm-form-grid"><div><label class="mm-label">可交易资产</label><select class="mm-select" data-mm="asset-select"></select></div><div><label class="mm-label">数量 / 份额</label><input class="mm-input" data-mm="quantity" type="number" min="1" step="1" value="10"></div></div><div class="mm-actions"><button class="mm-btn mm-buy" data-mm-action="buy">买入</button><button class="mm-btn mm-sell" data-mm-action="sell">卖出</button><button class="mm-btn mm-short" data-mm-action="short">做空</button><button class="mm-btn" data-mm-action="cover">回补</button></div><div class="mm-status" data-mm="status" aria-live="polite"></div><div class="mm-row"><span class="mm-muted">账户现金</span><b data-mm="cash">$0.00</b></div><div class="mm-note">交易、手续费、保证金和持仓均由主站账户账本统一管理。</div></div></section><section class="mm-panel"><div class="mm-head" data-mm="detail-title">'+(category==='etf'?'行业 ETF 轮动':category==='volatility'?'VIX 风险反馈':'国债收益率曲线')+'</div><div class="mm-body"><div class="mm-curve" data-mm="curve"></div><div class="mm-bars" data-mm="detail"></div></div></section><section class="mm-panel"><div class="mm-head">本类别持仓</div><div class="mm-body" data-mm="positions"><div class="mm-muted">暂无持仓</div></div></section></div></div><div class="mm-note">'+(category==='etf'?'MKT 跟踪主站宽基指数；行业 ETF 以对应公司股票篮子计算。':category==='volatility'?'VIX 是观察指标，不可直接下单；VOL 是可交易的波动率 ETP。': 'TBIL 对应 3 个月期限，UST10 对应 10 年期限，UST20 对应长期国债。')+' 不会创建第二份现金、时间或股票价格状态。</div></section>';
+  const rootEl=container.querySelector('[data-mm-root]'),one=key=>rootEl.querySelector('[data-mm="'+key+'"]');
+  function formatPrice(a,v){
+   if(a&&a.class==='volatility-index')return Number(v).toFixed(2);
+   return money(v);
+  }
+  function renderChart(a){
+   const svg=one('chart');if(!svg||!a)return;
+   const vals=(Array.isArray(a.history)?a.history:[]).concat([a.price]).slice(-100),w=720,h=210,pad=24;
+   let min=Math.min.apply(null,vals),max=Math.max.apply(null,vals);if(!Number.isFinite(min)||!Number.isFinite(max)){min=0;max=1;}if(max-min<1e-8){max+=1;min=Math.max(0,min-1);}
+   const pts=vals.map((v,i)=>[pad+i/Math.max(1,vals.length-1)*(w-pad*2),h-pad-(v-min)/(max-min)*(h-pad*2)]);
+   const d=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+   svg.innerHTML='<line x1="24" y1="24" x2="696" y2="24" stroke="#edf1f5"/><line x1="24" y1="104" x2="696" y2="104" stroke="#edf1f5"/><line x1="24" y1="186" x2="696" y2="186" stroke="#edf1f5"/><path d="'+d+'" fill="none" stroke="#3977c8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><text x="24" y="17" fill="#8793a1" font-size="10">'+esc(formatPrice(a,max))+'</text><text x="24" y="205" fill="#8793a1" font-size="10">'+esc(formatPrice(a,min))+'</text>';
+   one('chart-title').textContent=a.name+' · '+a.ticker;
+   rootEl.querySelectorAll('[data-mm-chart]').forEach(btn=>btn.classList.toggle('active',btn.getAttribute('data-mm-chart')===selectedId));
+  }
+  function render(){
+   if(disposed)return;
+   const d=bridge.dashboard(),allAssets=bridge.instruments(),assets=allAssets.filter(cfg.filter),tradable=assets.filter(a=>a.tradable),assetIds=new Set(assets.map(a=>a.id));
+   const positions=bridge.positionRows().filter(p=>assetIds.has(p.id));
+   one('asof').textContent=d.asOf||'模拟时间由主站统一提供';
+   one('cycle').textContent='经济周期 · '+String(d.cycle||'未分类');
+   const find=id=>assets.find(a=>a.id===id);
+   let metrics=[];
+   if(category==='etf'){
+    const broad=find('MM_INDEX'),industry=assets.filter(a=>a.class==='sector-etf');
+    metrics=[['宽基 ETF',broad?money(broad.price):'—',broad?pct(broad.change):'主指数跟踪',broad?broad.change:0],['行业 ETF',industry.length+' 只','按行业股票篮子生成',0],['覆盖行业',d.sectors.length+' 个','来源于现有公司行业分类',0],['账户现金',money(d.cash),'共用主站现金',0]];
+   }else if(category==='volatility'){
+    const vix=find('MM_VIX'),vol=find('MM_VOL_ETP'),risk=d.riskTransmission||{};
+    metrics=[['VIX',vix?Number(vix.price).toFixed(2):'—','不可直接交易的风险指标',vix?Number(vix.change):0],['VOL',vol?money(vol.price):'—', '可交易波动率 ETP',vol?Number(vol.change):0],['实际波动率',Number(d.realizedVol||0).toFixed(2)+'%','根据市场实际波动估算',0],['波动率系数',mult(risk.volatilityMultiplier),'传导至个股波动率',0]];
+   }else{
+    const y3=d.yieldCurve.find(v=>v.key==='3M'),y10=d.yieldCurve.find(v=>v.key==='10Y'),y20=y10?Number(y10.yield)+.13:null;
+    metrics=[['政策利率',Number(d.policyRate).toFixed(2)+'%','央行政策利率',0],['3M 国债收益率',y3?Number(y3.yield).toFixed(2)+'%':'—','短期利率锚',0],['10Y 国债收益率',y10?Number(y10.yield).toFixed(2)+'%':'—','长期基准收益率',0],['20Y 国债收益率',y20!==null?y20.toFixed(2)+'%':'—','长久期模拟收益率',0]];
+   }
+   one('metrics').innerHTML=metrics.map(r=>'<div class="mm-card"><div class="mm-label">'+esc(r[0])+'</div><div class="mm-value">'+esc(r[1])+'</div><div class="mm-label '+(r[3]>0?'mm-down':r[3]<0?'mm-up':'')+'">'+esc(r[2])+'</div></div>').join('');
+   one('cash').textContent=money(d.cash);
+   if(!assets.some(a=>a.id===selectedId))selectedId=assets.length?assets[0].id:'';
+   if(!tradable.some(a=>a.id===selectedTradeId))selectedTradeId=tradable.length?tradable[0].id:'';
+   one('asset-select').innerHTML=tradable.map(a=>'<option value="'+esc(a.id)+'">'+esc(a.ticker)+' · '+esc(a.name)+'</option>').join('');
+   one('asset-select').value=selectedTradeId;
+   one('assets').innerHTML=assets.map(a=>'<tr><td><span class="mm-asset">'+esc(a.name)+'</span><span class="mm-ticker">'+esc(a.ticker)+'</span></td><td>'+esc(formatPrice(a,a.price))+'</td><td class="'+sign(a.change)+'">'+pct(a.change)+'</td><td>'+esc(a.kind)+'</td><td><button class="mm-btn" data-mm-select="'+esc(a.id)+'">查看</button></td></tr>').join('')||'<tr><td colspan="5" class="mm-muted">当前类别暂无资产</td></tr>';
+   const chartChoices=assets.slice(0,category==='etf'?4:3);
+   one('chart-tabs').innerHTML=chartChoices.map(a=>'<button class="mm-btn mm-tab" data-mm-chart="'+esc(a.id)+'">'+esc(a.ticker)+'</button>').join('');
+   renderChart(find(selectedId)||assets[0]);
+   if(category==='bonds'){
+    one('curve').innerHTML=d.yieldCurve.map(v=>'<div><small>'+esc(v.label)+'</small><b>'+Number(v.yield).toFixed(2)+'%</b></div>').join('');
+    one('detail').innerHTML='<div class="mm-row"><span class="mm-muted">收益率变化对债券价格的影响</span><b>久期 + 凸性</b></div><div class="mm-note">收益率上升通常压低存量债券价格；期限越长，对利率变化通常越敏感。</div>';
+   }else if(category==='volatility'){
+    const risk=d.riskTransmission||{},riskRows=[['风险偏好',risk.riskAppetiteSignal<-.15?'偏防御':'中性 / 偏积极'],['个股波动系数',mult(risk.volatilityMultiplier)],['报价差系数',mult(risk.spreadMultiplier)],['盘口深度系数',mult(risk.depthMultiplier)]];
+    one('curve').innerHTML='';
+    one('detail').innerHTML=riskRows.map(r=>'<div class="mm-row"><span class="mm-muted">'+esc(r[0])+'</span><b>'+esc(r[1])+'</b></div>').join('')+'<div class="mm-note">VIX 从指数盘中波动、隔夜跳空和宏观压力指标估算；VOL 根据 VIX 变化和持有损耗模拟。</div>';
+   }else{
+    one('curve').innerHTML='';
+    one('detail').innerHTML=(d.sectors||[]).map(s=>'<div class="mm-bar-row"><b>'+esc(s.sector)+'</b><div class="mm-track"><i style="width:'+Math.max(3,Math.abs(s.flow)*100)+'%;background:'+(s.flow>=0?'#159568':'#d84d59')+'"></i></div><b class="'+(s.flow>=0?'mm-up':'mm-down')+'">'+(s.flow>=0?'+':'')+(s.flow*100).toFixed(0)+' flow</b></div>').join('')||'<span class="mm-muted">暂无行业轮动数据</span>';
+   }
+   one('positions').innerHTML=positions.map(p=>{
+    const lines=[];
+    if(p.longQty>0)lines.push('<div class="mm-position"><div class="mm-row"><b>'+esc(p.ticker)+' · 多仓</b><span>'+esc(String(p.longQty))+' 份</span></div><div class="mm-row mm-muted"><span>成本 '+money(p.longAvg)+' · 现价 '+formatPrice(find(p.id),p.price)+'</span><b class="'+sign(p.longPnl)+'">'+money(p.longPnl)+'</b></div><div class="mm-row" style="margin-top:5px"><span class="mm-muted">市值 '+money(p.longValue)+'</span><button class="mm-btn mm-sell" data-mm-close="'+esc(p.id)+'" data-mm-side="sell">全额卖出</button></div></div>');
+    if(p.shortQty>0)lines.push('<div class="mm-position"><div class="mm-row"><b>'+esc(p.ticker)+' · 空头</b><span>'+esc(String(p.shortQty))+' 份</span></div><div class="mm-row mm-muted"><span>成本 '+money(p.shortAvg)+' · 现价 '+formatPrice(find(p.id),p.price)+'</span><b class="'+sign(p.shortPnl)+'">'+money(p.shortPnl)+'</b></div><div class="mm-row" style="margin-top:5px"><span class="mm-muted">空头负债 '+money(p.shortLiability)+'</span><button class="mm-btn" data-mm-close="'+esc(p.id)+'" data-mm-side="cover">全额回补</button></div></div>');
+    return lines.join('');
+   }).join('')||'<div class="mm-muted">本类别暂无持仓</div>';
+   if(lastError){one('status').textContent=lastError;one('status').className='mm-status error';}
+  }
+  function submit(order){
+   const result=bridge.executeOrder(order),status=one('status');
+   if(!result.ok){lastError=result.error||'订单未执行。';status.textContent=lastError;status.className='mm-status error';if(typeof opt.onError==='function')opt.onError(result);return result;}
+   lastError='';status.textContent='已执行：'+result.instrument.ticker+' '+result.quantity+' 份 · '+money(result.price);status.className='mm-status success';
+   if(typeof opt.onChange==='function')opt.onChange(result);render();return result;
+  }
+  function onClick(e){
+   const chart=e.target.closest('[data-mm-chart]');if(chart){selectedId=chart.getAttribute('data-mm-chart');render();return;}
+   const select=e.target.closest('[data-mm-select]');if(select){selectedId=select.getAttribute('data-mm-select');render();return;}
+   const close=e.target.closest('[data-mm-close]');if(close){const id=close.getAttribute('data-mm-close'),side=close.getAttribute('data-mm-side'),p=bridge.positionRows().find(x=>x.id===id);if(!p)return;submit({instrumentId:id,side,quantity:side==='sell'?p.longQty:p.shortQty});return;}
+   const action=e.target.closest('[data-mm-action]');if(action)submit({instrumentId:one('asset-select').value,side:action.getAttribute('data-mm-action'),quantity:one('quantity').value});
+  }
+  rootEl.addEventListener('click',onClick);render();
+  return {render,submit,destroy(){disposed=true;rootEl.removeEventListener('click',onClick);container.innerHTML='';}};
  }
- function render(){
-  if(disposed)return;
-  const d=bridge.dashboard(),assets=bridge.instruments(),positions=bridge.positionRows();
-  one('asof').textContent=d.asOf||'模拟时间由主站统一提供';one('cycle').textContent='经济周期 · '+String(d.cycle||'未分类');
-  const metrics=[['市场指数',money(d.marketIndex),pct(d.marketIndexChange),d.marketIndexChange],['政策利率',Number(d.policyRate).toFixed(2)+'%','无风险利率锚',0],['通胀率',Number(d.inflation).toFixed(2)+'%','目标 '+Number(d.targetInflation).toFixed(1)+'%',0],['VIX',Number(d.vix).toFixed(1),Number(d.vix)>25?'风险偏高':'风险水平',Number(d.vix)-22],['GDP 增速',Number(d.gdpGrowth).toFixed(2)+'%','宏观增长',d.gdpGrowth],['失业率',Number(d.unemployment).toFixed(2)+'%','劳动力市场',d.unemployment-6],['信用利差',Number(d.creditSpread).toFixed(2)+'%','融资风险',d.creditSpread-1],['银行压力',Number(d.bankStress).toFixed(1)+'/100','金融稳定',d.bankStress-30]];
-  one('metrics').innerHTML=metrics.map(r=>'<div class="mm-card"><div class="mm-label">'+esc(r[0])+'</div><div class="mm-value">'+esc(r[1])+'</div><div class="mm-label '+(r[3]>0?'mm-down':r[3]<0?'mm-up':'')+'">'+esc(r[2])+'</div></div>').join('');
-  one('cash').textContent=money(d.cash);
-  const tradable=assets.filter(a=>a.tradable);if(!assets.some(a=>a.id===selectedId))selectedId='MM_INDEX';if(!tradable.some(a=>a.id===selectedTradeId))selectedTradeId=(tradable[0]&&tradable[0].id)||'MM_INDEX';
-  one('asset-select').innerHTML=tradable.map(a=>'<option value="'+esc(a.id)+'">'+esc(a.ticker)+' · '+esc(a.name)+'</option>').join('');one('asset-select').value=selectedTradeId;
-  one('assets').innerHTML=assets.map(a=>'<tr><td><span class="mm-asset">'+esc(a.name)+'</span><span class="mm-ticker">'+esc(a.ticker)+'</span></td><td>'+money(a.price)+'</td><td class="'+sign(a.change)+'">'+pct(a.change)+'</td><td>'+esc(a.kind)+'</td><td><button class="mm-btn" data-mm-select="'+esc(a.id)+'">查看</button></td></tr>').join('');
-  renderChart(assets.find(a=>a.id===selectedId)||assets.find(a=>a.id==='MM_INDEX'));
-  one('curve').innerHTML=(d.yieldCurve||[]).map(v=>'<div><small>'+esc(v.label)+'</small><b>'+Number(v.yield).toFixed(2)+'%</b></div>').join('');
-  const risk=d.riskTransmission||{},riskRows=[['风险偏好',risk.riskAppetiteSignal<-.15?'偏防御':'中性 / 偏积极'],['个股波动系数',mult(risk.volatilityMultiplier)],['报价差系数',mult(risk.spreadMultiplier)],['盘口深度系数',mult(risk.depthMultiplier)]];
-  one('risk').innerHTML=riskRows.map(r=>'<div class="mm-row"><span class="mm-muted">'+esc(r[0])+'</span><b>'+esc(r[1])+'</b></div>').join('');
-  one('sectors').innerHTML=(d.sectors||[]).map(s=>'<div class="mm-bar-row"><b>'+esc(s.sector)+'</b><div class="mm-track"><i style="width:'+Math.max(3,Math.abs(s.flow)*100)+'%;background:'+(s.flow>=0?'#159568':'#d84d59')+'"></i></div><b class="'+(s.flow>=0?'mm-up':'mm-down')+'">'+(s.flow>=0?'+':'')+(s.flow*100).toFixed(0)+' flow</b></div>').join('')||'<span class="mm-muted">暂无行业数据</span>';
-  one('positions').innerHTML=positions.map(p=>{
-   const lines=[];
-   if(p.longQty>0)lines.push('<div class="mm-position"><div class="mm-row"><b>'+esc(p.ticker)+' · 多仓</b><span>'+esc(String(p.longQty))+' 份</span></div><div class="mm-row mm-muted"><span>成本 '+money(p.longAvg)+' · 现价 '+money(p.price)+'</span><b class="'+sign(p.longPnl)+'">'+money(p.longPnl)+'</b></div><div class="mm-row" style="margin-top:5px"><span class="mm-muted">市值 '+money(p.longValue)+'</span><button class="mm-btn mm-sell" data-mm-close="'+esc(p.id)+'" data-mm-side="sell">全额卖出</button></div></div>');
-   if(p.shortQty>0)lines.push('<div class="mm-position"><div class="mm-row"><b>'+esc(p.ticker)+' · 空头</b><span>'+esc(String(p.shortQty))+' 份</span></div><div class="mm-row mm-muted"><span>成本 '+money(p.shortAvg)+' · 现价 '+money(p.price)+'</span><b class="'+sign(p.shortPnl)+'">'+money(p.shortPnl)+'</b></div><div class="mm-row" style="margin-top:5px"><span class="mm-muted">空头负债 '+money(p.shortLiability)+'</span><button class="mm-btn" data-mm-close="'+esc(p.id)+'" data-mm-side="cover">全额回补</button></div></div>');
-   return lines.join('');
-  }).join('')||'<div class="mm-muted">暂无宏观资产持仓</div>';
-  if(lastError){one('status').textContent=lastError;one('status').className='mm-status error';}
- }
- function submit(order){
-  const result=bridge.executeOrder(order),status=one('status');
-  if(!result.ok){lastError=result.error||'订单未执行。';status.textContent=lastError;status.className='mm-status error';if(typeof opt.onError==='function')opt.onError(result);return result;}
-  lastError='';status.textContent='已执行：'+result.instrument.ticker+' '+result.quantity+' 份 · '+money(result.price);status.className='mm-status success';
-  if(typeof opt.onChange==='function')opt.onChange(result);render();return result;
- }
- function onClick(e){
-  const chart=e.target.closest('[data-mm-chart]');if(chart){selectedId=chart.getAttribute('data-mm-chart');render();return;}
-  const select=e.target.closest('[data-mm-select]');if(select){selectedId=select.getAttribute('data-mm-select');one('asset-select').value=selectedId;render();return;}
-  const close=e.target.closest('[data-mm-close]');if(close){const id=close.getAttribute('data-mm-close'),side=close.getAttribute('data-mm-side'),p=bridge.positionRows().find(x=>x.id===id);if(!p)return;submit({instrumentId:id,side,quantity:side==='sell'?p.longQty:p.shortQty});return;}
-  const action=e.target.closest('[data-mm-action]');if(action)submit({instrumentId:one('asset-select').value,side:action.getAttribute('data-mm-action'),quantity:one('quantity').value});
- }
- rootEl.addEventListener('click',onClick);render();
- return {render,submit,destroy(){disposed=true;rootEl.removeEventListener('click',onClick);container.innerHTML='';}};
-}
-return {mount};
+ return {mount};
 });
