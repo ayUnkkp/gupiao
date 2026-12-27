@@ -441,7 +441,11 @@
     const eventDelta=remainingBefore-remainingAfter;
     m.pendingEventReturns[spec.id]=remainingAfter;
     m.pendingEventMoves[spec.id]=clamp(num(m.pendingEventMoves[spec.id])+eventDelta,-.24,.24);
+    const carryAnnual=impliedCarryAnnual(spec,date);
+    a.pendingCarryLogReturn=clamp(num(a.pendingCarryLogReturn)-carryAnnual*dtDays/365.25,-.08,.08);
     if(!open){if(wasOpen&&shouldSettleAtSessionClose(spec,clockState))settleContract(spec,date);return;}
+    const carryImpulse=num(a.pendingCarryLogReturn);
+    a.pendingCarryLogReturn=0;a.carryAnnual=carryAnnual;
     const marks=map(a.factorMarks);
     if(!a.factorMarks||!Object.keys(marks).length){
      a.factorMarks={index,energy,industrial,food,realYield,pendingOvernight,cryptoReturn:cryptoTickReturn};
@@ -467,7 +471,7 @@
     m.pendingEventMoves[spec.id]=0;
     const annualVol=spec.annualVol;
     const stochastic=annualVol*Math.sqrt(Math.max(0,dtYears))*noise();
-    const old=Math.max(.0001,num(a.price,spec.seed)),rawMove=clamp(driver+driftImpulse+stochastic,-.12,.12);
+    const old=Math.max(.0001,num(a.price,spec.seed)),rawMove=clamp(driver+driftImpulse+carryImpulse+stochastic,-.12,.12);
     const tickSize=Math.max(.0000001,num(spec.tickSize,.01));
     a.prev=old;a.price=Math.max(tickSize,Math.round(old*Math.exp(rawMove)/tickSize)*tickSize);
     if(a.lastDate!==date){
