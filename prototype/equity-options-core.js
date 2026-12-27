@@ -225,7 +225,7 @@
         const q=quote(p.stockId,p.type,p.strike,p.expiryDate);
         if(q){p.marketPrice=q.mid;p.iv=q.iv;}
         const terminated=!!(stock&&stock.corporate&&['acquired','liquidated'].includes(String(stock.corporate.status||'')));
-        const due=terminated||date>p.expiryDate||(date===p.expiryDate&&['afterhours','overnight','weekend','holiday','midnight'].includes(session.phase));
+        const due=terminated||date>p.expiryDate||(date===p.expiryDate&&['afterhours','overnight','weekend','holiday'].includes(session.phase));
         if(due)expired.push(p);
       });
       expired.forEach(p=>{
