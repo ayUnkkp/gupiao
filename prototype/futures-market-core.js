@@ -103,6 +103,70 @@
    if(!Array.isArray(state.futuresMarket.eventKeys))state.futuresMarket.eventKeys=[];
    return state.futuresMarket;
   }
+  function impliedCarryAnnual(spec,date){
+   const e=state.economy||{},yieldMap=state.macroMarket&&state.macroMarket.lastYields||{};
+   const funding=Math.max(0,num(yieldMap['3M'],num(e.policyRate,2)))/100;
+   const supply=clamp((num(e.supplyChainPressure,12)-12)/40,-.5,1.5);
+   const growth=clamp((num(e.gdpGrowth,2)-2)/8,-1,1);
+   const industrial=clamp((num(e.industrialProductionIndex,100)-100)/30,-1,1);
+   const food=clamp((num(e.foodPriceIndex,100)-100)/40,-1,1);
+   const agricultural=clamp((num(e.agriculturalPressure,50)-50)/50,-1,1);
+   const month=new Date(String(date||'2015-01-01')+'T00:00:00Z').getUTCMonth()+1;
+   const winter=Math.cos((month-1)/12*Math.PI*2);
+   if(spec.id==='ES')return clamp(funding-.015,-.04,.15);
+   if(spec.id==='NQ')return clamp(funding-.007,-.04,.15);
+   if(spec.id==='CL')return clamp(funding+.035-supply*.09,-.12,.18);
+   if(spec.id==='NG')return clamp(funding+.055-supply*.08-winter*.045,-.12,.22);
+   if(spec.id==='GC')return clamp(funding+.002,-.04,.15);
+   if(spec.id==='SI')return clamp(funding+.004-industrial*.006,-.04,.18);
+   if(spec.id==='HG')return clamp(funding+.012-growth*.022-industrial*.014,-.08,.18);
+   if(spec.id==='ZC')return clamp(funding+.03-food*.012-agricultural*.055,-.10,.18);
+   return clamp(num(spec.rollYield,.01),-.10,.18);
+  }
+  function applyRollToPosition(spec,a,nextContract,date,m){
+   const p=state.futuresPositions[spec.id];
+   const oldMonth=a.contractMonth,oldExpiry=a.expiryDate,oldCode=a.contractCode,oldPrice=num(a.price,spec.seed);
+   const carryAnnual=impliedCarryAnnual(spec,date);
+   let fee=0,spreadCost=0,marginDelta=0,settledVariation=0;
+   if(p&&Math.abs(num(p.contracts))>0){
+    const qty=Math.abs(num(p.contracts)),notional=oldPrice*spec.multiplier*qty;
+    settledVariation=num(p.dailyVariation);
+    if(Math.abs(settledVariation)>0){
+     state.cash=num(state.cash)+settledVariation;
+     p.collateral=num(p.collateral)-settledVariation;
+     state.futuresCollateral=num(state.futuresCollateral)-settledVariation;
+    }
+    p.dailyVariation=0;
+    fee=2*qty*num(spec.fee,1.5);
+    spreadCost=notional*num(spec.spreadBps,0)/10000;
+    state.cash-=fee+spreadCost;
+    const rates=marginRates(spec),newRequired=oldPrice*spec.multiplier*qty*rates.initial;
+    marginDelta=newRequired-num(p.initialMargin);
+    if(marginDelta>0){
+     const available=Math.max(0,num(state.cash)-Math.max(0,num(reservedCashFn())));
+     const posted=Math.min(marginDelta,available);
+     state.cash-=posted;p.collateral=num(p.collateral)+posted;state.futuresCollateral=num(state.futuresCollateral)+posted;
+    }else if(marginDelta<0){
+     const release=Math.min(-marginDelta,num(p.collateral));
+     state.cash+=release;p.collateral=num(p.collateral)-release;state.futuresCollateral=num(state.futuresCollateral)-release;
+    }
+    p.initialMargin=newRequired;p.marginRate=rates.initial;p.marginStress=rates.stress;
+    p.lastMark=oldPrice;p.lastSettlementPrice=oldPrice;
+    p.rollCount=num(p.rollCount)+1;p.lastRollDate=date;
+   }
+   a.contractMonth=nextContract.contractMonth;a.expiryDate=nextContract.expiryDate;
+   a.contractCode=contractCode(nextContract.contractMonth);
+   a.rollCount=num(a.rollCount)+1;a.rollBasisAnnual=carryAnnual;
+   a.lastRoll={from:oldMonth,to:a.contractMonth,oldCode,toCode:a.contractCode,oldExpiry,toExpiry:a.expiryDate,
+    date,carryAnnual,rollFee:fee,spreadCost,settledVariation,marginDelta};
+   if(p&&Math.abs(num(p.contracts))>0){
+    recordTrade({side:'期货自动展期',ticker:a.ticker,name:a.name,instrumentId:a.id,q:Math.abs(num(p.contracts)),unit:'张',
+     fromContract:oldCode,toContract:a.contractCode,fromExpiry:oldExpiry,toExpiry:a.expiryDate,
+     carryAnnual,fee,spreadCost,settledVariation,marginDelta,price:oldPrice,
+     total:oldPrice*spec.multiplier*Math.abs(num(p.contracts)),time:(clock()||{}).label||date});
+   }
+   return a.lastRoll;
+  }
   function ensure(){
    const m=market(),date=String((clock()||{}).date||'2015-01-01');
    if(!state.futuresPositions||typeof state.futuresPositions!=='object')state.futuresPositions={};
@@ -123,10 +187,7 @@
       a.contractMonth=nextContract.contractMonth;a.expiryDate=nextContract.expiryDate;
       a.contractRuleMigratedAt=date;
      }else if(nextContract.contractMonth!==a.contractMonth){
-      const oldMonth=a.contractMonth,oldExpiry=a.expiryDate;
-      a.price=Math.max(.0001,a.price*Math.exp(spec.rollYield/12));
-      a.prev=a.price;a.contractMonth=nextContract.contractMonth;a.expiryDate=nextContract.expiryDate;
-      a.rollCount=num(a.rollCount)+1;a.lastRoll={from:oldMonth,to:a.contractMonth,oldExpiry,toExpiry:a.expiryDate,date};
+      applyRollToPosition(spec,a,nextContract,date,m);
      }else a.expiryDate=nextContract.expiryDate;
     }
     a.contractCode=contractCode(a.contractMonth);
