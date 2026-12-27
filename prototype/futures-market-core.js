@@ -182,12 +182,20 @@
      Object.assign(a,spec);
      if(!(num(a.price)>0))a.price=spec.seed;
      if(!Array.isArray(a.history))a.history=[a.price];
-     if(!Array.isArray(a.historyDates)||a.historyDates.length!==a.history.length){
+     if(!Array.isArray(a.historyDates)||a.historyDates.length!==a.history.length||!a.historyDates.every(Boolean)){
       const savedDates=Array.isArray(state.simulatedDayDates)?state.simulatedDayDates:[];
-      const closeDates=savedDates.slice(-Math.max(0,a.history.length-1));
-      const firstDate=String(a.createdAtDate||closeDates[0]||a.lastDate||date);
-      a.historyDates=[firstDate,...closeDates].slice(-a.history.length);
-      while(a.historyDates.length<a.history.length)a.historyDates.unshift('');
+      const closeDates=savedDates.slice(-a.history.length);
+      if(closeDates.length<a.history.length){
+       const missing=a.history.length-closeDates.length;
+       const anchor=Date.parse(String(closeDates[0]||date)+'T00:00:00Z');
+       const prefix=[];
+       for(let i=missing;i>0;i--){
+        const stamp=(Number.isFinite(anchor)?anchor:Date.parse(date+'T00:00:00Z'))-i*86400000;
+        prefix.push(new Date(stamp).toISOString().slice(0,10));
+       }
+       a.historyDates=[...prefix,...closeDates];
+      }else a.historyDates=closeDates;
+      a.historyDates=a.historyDates.slice(-a.history.length);
      }
      if(!a.createdAtDate)a.createdAtDate=String(a.historyDates[0]||date);
      if(!a.contractMonth){
