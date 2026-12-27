@@ -101,7 +101,7 @@
     function ensure(){
       econ();
       const m=macro(),stocks=Array.isArray(state.stocks)?state.stocks:[];
-      const syncKey=[stocks.length,num(state.marketUniverseVersion,0)].join('|');
+      const syncKey=[stocks.length,num(state.marketUniverseVersion,0),2].join('|');
       if(m.universeSyncKey!==syncKey){
         BASE_ASSETS.forEach(createInstrument);
         sectorNames().forEach(ensureSectorInstrument);
