@@ -9,14 +9,14 @@
  'use strict';
  const VERSION=1;
  const FUTURES=[
-  {id:'ES',ticker:'ES',name:'E-mini 标普500期货',group:'股指',unit:'指数点',multiplier:50,seed:2050,annualVol:.205,initialMargin:.10,maintenance:.075,spreadBps:1.6,fee:2.25,quarterly:true,rollYield:.001},
-  {id:'NQ',ticker:'NQ',name:'E-mini 纳斯达克100期货',group:'股指',unit:'指数点',multiplier:20,seed:4200,annualVol:.275,initialMargin:.12,maintenance:.09,spreadBps:2.1,fee:2.25,quarterly:true,rollYield:.0015},
-  {id:'CL',ticker:'CL',name:'WTI 轻质低硫原油期货',group:'能源',unit:'桶',multiplier:1000,seed:52.7,annualVol:.43,initialMargin:.14,maintenance:.105,spreadBps:4,fee:2.5,quarterly:false,rollYield:.012},
-  {id:'GC',ticker:'GC',name:'COMEX 黄金期货',group:'贵金属',unit:'金衡盎司',multiplier:100,seed:1184,annualVol:.17,initialMargin:.09,maintenance:.0675,spreadBps:2.4,fee:2.5,quarterly:false,rollYield:.003},
-  {id:'SI',ticker:'SI',name:'COMEX 白银期货',group:'贵金属',unit:'金衡盎司',multiplier:5000,seed:15.7,annualVol:.34,initialMargin:.15,maintenance:.1125,spreadBps:5,fee:2.5,quarterly:false,rollYield:.006},
-  {id:'NG',ticker:'NG',name:'Henry Hub 天然气期货',group:'能源',unit:'MMBtu',multiplier:10000,seed:2.95,annualVol:.68,initialMargin:.20,maintenance:.15,spreadBps:8,fee:2.5,quarterly:false,rollYield:.025},
-  {id:'HG',ticker:'HG',name:'COMEX 铜期货',group:'工业金属',unit:'磅',multiplier:25000,seed:2.85,annualVol:.30,initialMargin:.12,maintenance:.09,spreadBps:5,fee:2.5,quarterly:false,rollYield:.008},
-  {id:'ZC',ticker:'ZC',name:'玉米期货',group:'农产品',unit:'蒲式耳',multiplier:5000,seed:3.85,annualVol:.27,initialMargin:.13,maintenance:.0975,spreadBps:5,fee:1.5,quarterly:false,rollYield:.004}
+  {id:'ES',ticker:'ES',name:'E-mini 标普500期货',group:'股指',unit:'指数点',multiplier:50,tickSize:.25,seed:2050,annualVol:.205,initialMargin:.10,maintenance:.075,spreadBps:1.6,fee:2.25,quarterly:true,rollYield:.001},
+  {id:'NQ',ticker:'NQ',name:'E-mini 纳斯达克100期货',group:'股指',unit:'指数点',multiplier:20,tickSize:.25,seed:4200,annualVol:.275,initialMargin:.12,maintenance:.09,spreadBps:2.1,fee:2.25,quarterly:true,rollYield:.0015},
+  {id:'CL',ticker:'CL',name:'WTI 轻质低硫原油期货',group:'能源',unit:'桶',multiplier:1000,tickSize:.01,seed:52.7,annualVol:.43,initialMargin:.14,maintenance:.105,spreadBps:4,fee:2.5,quarterly:false,rollYield:.012},
+  {id:'GC',ticker:'GC',name:'COMEX 黄金期货',group:'贵金属',unit:'金衡盎司',multiplier:100,tickSize:.1,seed:1184,annualVol:.17,initialMargin:.09,maintenance:.0675,spreadBps:2.4,fee:2.5,quarterly:false,rollYield:.003},
+  {id:'SI',ticker:'SI',name:'COMEX 白银期货',group:'贵金属',unit:'金衡盎司',multiplier:5000,tickSize:.005,seed:15.7,annualVol:.34,initialMargin:.15,maintenance:.1125,spreadBps:5,fee:2.5,quarterly:false,rollYield:.006},
+  {id:'NG',ticker:'NG',name:'Henry Hub 天然气期货',group:'能源',unit:'MMBtu',multiplier:10000,tickSize:.001,seed:2.95,annualVol:.68,initialMargin:.20,maintenance:.15,spreadBps:8,fee:2.5,quarterly:false,rollYield:.025},
+  {id:'HG',ticker:'HG',name:'COMEX 铜期货',group:'工业金属',unit:'磅',multiplier:25000,tickSize:.0005,seed:2.85,annualVol:.30,initialMargin:.12,maintenance:.09,spreadBps:5,fee:2.5,quarterly:false,rollYield:.008},
+  {id:'ZC',ticker:'ZC',name:'玉米期货',group:'农产品',unit:'蒲式耳',multiplier:5000,tickSize:.0025,seed:3.85,annualVol:.27,initialMargin:.13,maintenance:.0975,spreadBps:5,fee:1.5,quarterly:false,rollYield:.004}
  ];
  const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(Number(v))?Number(v):0));
  const num=(v,d=0)=>Number.isFinite(Number(v))?Number(v):d;
@@ -87,8 +87,9 @@
   }
   function quote(id){
    ensure();const a=market().instruments[String(id||'')];if(!a)return null;
-   const half=Math.max(.0001,a.price*num(a.spreadBps)/20000);
-   return Object.assign({},a,{bid:Math.max(.0001,a.price-half),ask:a.price+half,notional:a.price*a.multiplier,
+   const tickSize=Math.max(.0000001,num(a.tickSize,.01)),half=Math.max(tickSize/2,a.price*num(a.spreadBps)/20000);
+   const bid=Math.max(tickSize,Math.floor((a.price-half)/tickSize)*tickSize),ask=Math.ceil((a.price+half)/tickSize)*tickSize;
+   return Object.assign({},a,{bid,ask,notional:a.price*a.multiplier,
     initialMarginPerContract:a.price*a.multiplier*a.initialMargin,
     maintenancePerContract:a.price*a.multiplier*a.maintenance,tradable:isOpen((clock()||{}).date)});
   }
@@ -202,7 +203,8 @@
     else if(spec.id==='HG')driver=industrialReturn*.42+(num(e.gdpGrowth,2)-2)*.0000015;
     else if(spec.id==='ZC')driver=foodReturn*.62+inflationChange*.0004;
     const move=clamp(driver+sigma*z,-.10,.10),old=Math.max(.0001,num(a.price,spec.seed));
-    a.prev=old;a.price=Math.max(.0001,old*Math.exp(move));
+    const tickSize=Math.max(.0000001,num(spec.tickSize,.01));
+    a.prev=old;a.price=Math.max(tickSize,Math.round(old*Math.exp(move)/tickSize)*tickSize);
     if(a.lastDate!==date){
      a.prevClose=old;a.lastDate=date;
      if(!Array.isArray(a.history))a.history=[];
