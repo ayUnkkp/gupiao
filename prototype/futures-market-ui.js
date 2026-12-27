@@ -31,6 +31,7 @@
    '<div class="fu-explain">开仓时从现金中转出初始保证金；每个模拟行情跳动按合约乘数结算盈亏。保证金低于维持要求时自动强平。当前采用现金结算的连续主力模拟合约，不进行实物交割。</div>'+
    '</div></section>'+
    '<section class="fu-panel"><div class="fu-head">期货持仓 <span class="fu-muted" data-fu="positionCount">0 笔</span></div><div class="fu-body" data-fu="positions"><div class="fu-muted">暂无期货持仓</div></div></section>'+
+   '<section class="fu-panel"><div class="fu-head">最近结算 <span class="fu-muted" data-fu="settlementCount">0 笔</span></div><div class="fu-table-wrap"><table class="fu-table"><thead><tr><th>时间</th><th>合约</th><th>张数</th><th>结算盈亏</th><th>结算价</th></tr></thead><tbody data-fu="settlements"><tr><td colspan="5" class="fu-muted">暂无期货结算记录</td></tr></tbody></table></div></section>'+
    '</div></div></section>';
   const root=container.querySelector('[data-fu-root]'),one=k=>root.querySelector('[data-fu="'+k+'"]');
   function price(v){return '$'+Number(v||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:4});}
@@ -65,6 +66,9 @@
    one('specs').innerHTML='<div class="fu-row"><span class="fu-muted">合约乘数</span><b>'+selected.multiplier.toLocaleString('en-US')+' × '+esc(selected.unit)+'</b></div><div class="fu-row"><span class="fu-muted">最小价格跳动</span><b>'+Number(selected.tickSize||0).toFixed(4)+'</b></div><div class="fu-row"><span class="fu-muted">初始保证金率</span><b>'+(selected.initialMargin*100).toFixed(1)+'%</b></div><div class="fu-row"><span class="fu-muted">维持保证金率</span><b>'+(selected.maintenance*100).toFixed(1)+'%</b></div><div class="fu-row"><span class="fu-muted">波动风险附加</span><b>'+(Number(selected.marginStress||0)*100).toFixed(1)+'%</b></div><div class="fu-row"><span class="fu-muted">当前合约到期日</span><b>'+esc(selected.expiryDate)+'</b></div><div class="fu-row"><span class="fu-muted">连续合约滚动次数</span><b>'+Number(selected.rollCount||0)+'</b></div>';
    renderChart(selected);
    one('positionCount').textContent=pos.length+' 笔';
+   const settlementRows=typeof bridge.settlements==='function'?bridge.settlements(20):[];
+   one('settlementCount').textContent=settlementRows.length+' 笔';
+   one('settlements').innerHTML=settlementRows.map(row=>'<tr><td>'+esc(row.time||row.date)+'</td><td><b>'+esc(row.ticker)+'</b><div class="fu-small">'+esc(row.contractCode||'')+'</div></td><td>'+Number(row.contracts||0).toFixed(0)+'</td><td class="'+sign(row.variation)+'">'+esc(money(row.variation))+'</td><td>'+esc(price(row.settlementPrice))+'</td></tr>').join('')||'<tr><td colspan="5" class="fu-muted">暂无期货结算记录</td></tr>';
    one('positions').innerHTML=pos.map(p=>'<div class="fu-position"><div class="fu-row"><b>'+esc(p.ticker)+' · '+p.direction+'</b><b>'+p.quantity+' 张</b></div><div class="fu-row fu-muted"><span>均价 '+price(p.avgEntry)+' · 现价 '+price(p.price)+'</span><b class="'+sign(p.unrealizedPnl)+'">'+money(p.unrealizedPnl)+'</b></div><div class="fu-row fu-small"><span>保证金 '+money(p.collateral)+' · 维持要求 '+money(p.maintenanceMargin)+'</span><button class="fu-btn" data-fu-close="'+esc(p.id)+'">全部平仓</button></div><div class="fu-small">当前主力合约 '+esc(p.contractCode)+' · 到期 '+esc(p.expiryDate)+' · 已滚动 '+p.rollCount+' 次</div></div>').join('')||'<div class="fu-muted">暂无期货持仓</div>';
    if(lastError){one('message').textContent=lastError;one('message').className='fu-status error';}
   }
