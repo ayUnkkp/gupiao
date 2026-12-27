@@ -9065,7 +9065,7 @@ function ensureMacroMarketBridge(){
 }
 ensureMacroMarketBridge();
 if(window.EquityOptionsCore){
- optionsMarketBridge=window.EquityOptionsCore.createAdapter({state:s,fee,clock:simulationClock,marketSession:marketSessionInfo,isPriceFrozen:isCompanyPriceFrozen});
+ optionsMarketBridge=window.EquityOptionsCore.createAdapter({state:s,fee,clock:simulationClock,marketSession:marketSessionInfo,isPriceFrozen:isCompanyPriceFrozen,isMarketClosedDate:usEquityMarketHoliday});
  optionsMarketBridge.ensure();
 }
 if(window.EquityOptionsUI&&optionsMarketBridge){
