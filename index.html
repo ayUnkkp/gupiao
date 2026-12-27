@@ -4035,7 +4035,7 @@ function ensureCompanyCorporate(x){
  if(!Array.isArray(c.history))c.history=[];
  if(!Number.isFinite(Number(c.forwardSplitCumulativeRatio))){
   c.forwardSplitCumulativeRatio=c.history.reduce((ratio,event)=>{
-   const match=String(event&&event.title||'').match(/实施\\s+([0-9.]+)\\s+拆\\s+1\\s+普通拆股/);
+   const match=String(event&&event.title||'').match(/实施\s+([0-9.]+)\s+拆\s+1\s+普通拆股/);
    return match?ratio*Math.max(1,Number(match[1])||1):ratio;
   },1);
  }
