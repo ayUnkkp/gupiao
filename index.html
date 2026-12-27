@@ -3838,8 +3838,8 @@ function companyEventActor(x,words){
 }
 function classifyNewsSentiment(value){
  const t=String(value||'');
- if(/负面|偏负面|利空|亏损|恶化|下调/.test(t))return '负面消息';
- if(/正向|正面|偏正面|利好|盈利|改善|增长/.test(t))return '正向消息';
+ if(/负面|偏负面|利空|偏空|看空|亏损|恶化|下调|违约/.test(t))return '负面消息';
+ if(/正向|正面|偏正面|利好|偏多|看多|盈利|改善|增长|上调/.test(t))return '正向消息';
  return '中性消息';
 }
 const eventSeverityProfiles={
@@ -9228,6 +9228,65 @@ if(Number(s.day||1)===1&&Number(s.calendarDay||0)===0){
 }
 (s.stocks||[]).forEach(updateShortBorrowMarket);
 s.marketRealismPatchVersion=MARKET_REALISM_PATCH_VERSION;
+
+
+function renderSpecializedFinanceSummary(x) {
+ const m=ensureSpecializedCompanyFinance(x);
+ if(!m)return '';
+ const item=(label,value)=>'<div class="investor-research-item"><span>'+label+'</span><b>'+value+'</b></div>';
+ let title='',items='';
+ if(m.type==='bank'){
+  title='银行经营指标';
+  items=item('存款规模',fmt(m.deposits))+item('贷款余额',fmt(m.loans))+
+   item('净息差', (m.netInterestMargin*100).toFixed(2)+'%')+
+   item('不良贷款率',(m.nonPerformingLoanRatio*100).toFixed(2)+'%')+
+   item('拨备覆盖估算',(m.allowanceRatio/Math.max(.001,m.nonPerformingLoanRatio)*100).toFixed(0)+'%')+
+   item('核心一级资本估算',(m.cet1Ratio*100).toFixed(2)+'%')+
+   item('ROE估算',(m.returnOnEquity*100).toFixed(2)+'%');
+ }else if(m.type==='insurer'){
+  title='保险经营指标';
+  items=item('保费规模',fmt(m.premiums))+item('赔付率',(m.claimsRatio*100).toFixed(2)+'%')+
+   item('费用率',(m.expenseRatio*100).toFixed(2)+'%')+
+   item('综合成本率',(m.combinedRatio*100).toFixed(2)+'%')+
+   item('准备金充足度估算',(m.reserveAdequacy*100).toFixed(1)+'%')+
+   item('投资收益率',(m.investmentYield*100).toFixed(2)+'%');
+ }else if(m.type==='reit'){
+  title='REIT / 房地产经营指标';
+  items=item('出租率',(m.occupancy*100).toFixed(2)+'%')+
+   item('租金增长率',(m.rentGrowth*100).toFixed(2)+'%')+
+   item('NOI',fmt(m.noi))+item('FFO',fmt(m.ffo))+item('AFFO',fmt(m.affo))+
+   item('净债务 / NOI',m.netDebtToEbitda.toFixed(2)+'×')+
+   item('资本化率',(m.capRate*100).toFixed(2)+'%');
+ }else if(m.type==='biotech'){
+  title='生物科技研发指标';
+  items=item('研发管线项目',String(m.pipelinePrograms))+
+   item('领先项目阶段','阶段 '+m.leadStage+'/4')+
+   item('临床成功概率模型值',(m.trialSuccessProbability*100).toFixed(1)+'%')+
+   item('现金跑道',m.cashRunwayMonths.toFixed(1)+' 个月')+
+   item('年度研发消耗估算',fmt(m.annualResearchBurn))+
+   item('商业化收入占比',(m.commercialRevenueShare*100).toFixed(1)+'%');
+ }else if(m.type==='payments'){
+  title='支付网络经营指标';
+  items=item('年度支付交易量估算',fmt(m.paymentVolume))+
+   item('净收入率',(m.takeRate*100).toFixed(3)+'%')+
+   item('跨境业务占比',(m.crossBorderShare*100).toFixed(1)+'%')+
+   item('交易损失率',(m.transactionLossRate*100).toFixed(3)+'%');
+ }else if(x&&x.historicalCapitalization){
+  title='历史起始基线';
+  items=item('校准日期','2014-12-31')+
+   item('参考市值',fmt(x.historicalCapitalization.marketCapUSD))+
+   item('股数口径','拆股调整等值股数');
+ }
+ if(!items)return '';
+ const note=m.type==='general'
+  ?'起始历史价格使用拆股及分红调整后的月度参考序列；参考市值与收入用于校准市场规模。'
+  :'上述行业专属指标为模拟估算，并与通用财务账本并行；并非完整监管报表或审计报表。';
+ return '<div class="investor-research"><div class="future-scenario-heading"><b>'+title+'</b><span>行业专属模型</span></div><div class="investor-research-grid">'+items+'</div><div class="small muted" style="margin-top:8px">'+note+'</div></div>';
+}
+const __marketRealismBaseRenderCompanyFinance=renderCompanyFinance;
+renderCompanyFinance=function(x){
+ return __marketRealismBaseRenderCompanyFinance(x)+renderSpecializedFinanceSummary(x);
+};
 
 render();bankRender();
  window.addEventListener('pagehide',()=>save(true));
