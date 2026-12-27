@@ -159,28 +159,29 @@
    ensure();const o=order||{},id=String(o.instrumentId||o.id||''),q=quote(id),a=market().instruments[id];
    if(!a||!q)return {ok:false,error:'找不到该期货合约。'};
    const date=String((clock()||{}).date||'');
-   if(!isOpen(date))return {ok:false,error:'期货市场周六休市，当前不能下单。'};
+   if(!q.tradable)return {ok:false,error:a.sessionType==='grains'?'玉米期货当前不在芝加哥谷物交易时段。':'CME Globex 当前处于周末、维护或假日休市时段。'};
    const n=Math.floor(num(o.quantity));
    if(n<1||n>1000)return {ok:false,error:'合约张数须为 1 至 1,000 张。'};
    const action=String(o.side||o.action||'').toLowerCase();
-   const pos=state.futuresPositions[id]||null;
-   const commission=n*num(a.fee,1.5);
+   const pos=state.futuresPositions[id]||null,commission=n*num(a.fee,1.5);
    if(action==='long'||action==='short'){
     const sign=action==='long'?1:-1;
     if(pos&&Math.sign(num(pos.contracts))!==sign)return {ok:false,error:'已有相反方向仓位，请先平仓后再反向开仓。'};
-    const fill=sign>0?q.ask:q.bid,notional=fill*a.multiplier*n,margin=notional*a.initialMargin;
     if(state.bankrupt)return {ok:false,error:'账户已破产，期货交易权限被冻结。'};
-    if(margin+commission>num(state.cash)-Math.max(0,num(reservedCashFn())))return {ok:false,error:'可用现金不足；需扣除现有空头保证金预留后再开仓。'};
+    const fill=sign>0?q.ask:q.bid,notional=fill*a.multiplier*n,margin=q.initialMarginPerContract*n;
+    if(margin+commission>num(state.cash)-Math.max(0,num(reservedCashFn())))return {ok:false,error:'可用现金不足；需扣除现有股票和宏观资产空头保证金预留。'};
     const next=pos||{id,contracts:0,avgEntry:0,lastMark:fill,initialMargin:0,collateral:0,cumulativePnl:0,openedAt:date};
     const oldQty=Math.abs(num(next.contracts)),newQty=oldQty+n;
     next.avgEntry=(num(next.avgEntry)*oldQty+fill*n)/newQty;
     next.contracts=num(next.contracts)+sign*n;
     next.lastMark=fill;next.initialMargin+=margin;next.collateral+=margin;
+    next.marginRate=q.initialMargin;next.marginStress=q.marginStress;
     state.cash-=margin+commission;state.futuresCollateral=num(state.futuresCollateral)+margin;
     state.futuresPositions[id]=next;
     const row={side:sign>0?'期货开多':'期货开空',ticker:a.ticker,name:a.name,instrumentId:id,q:n,unit:'张',
-      price:fill,total:notional,fee:commission,margin,time:(clock()||{}).label||date};
-    recordTrade(row);return {ok:true,action,instrument:a,quantity:n,price:fill,notional,margin,fee:commission,cash:state.cash};
+      contractCode:a.contractCode,expiryDate:a.expiryDate,price:fill,total:notional,fee:commission,margin,
+      marginRate:q.initialMargin,marginStress:q.marginStress,time:(clock()||{}).label||date};
+    recordTrade(row);return {ok:true,action,instrument:q,quantity:n,price:fill,notional,margin,fee:commission,cash:state.cash};
    }
    if(action==='close'){
     if(!pos||Math.abs(num(pos.contracts))<n)return {ok:false,error:'期货持仓张数不足，无法平仓。'};
@@ -190,10 +191,12 @@
     const realized=collateralRelease-initialRelease+executionAdjustment,fee=commission;
     state.cash+=collateralRelease+executionAdjustment-fee;state.futuresCollateral=num(state.futuresCollateral)-collateralRelease;
     pos.contracts-=sign*n;pos.collateral-=collateralRelease;pos.initialMargin-=initialRelease;pos.cumulativePnl*=1-ratio;
-    const row={side:'期货平仓',ticker:a.ticker,name:a.name,instrumentId:id,q:n,unit:'张',price:fill,total:fill*a.multiplier*n,fee,realizedPnl:realized,time:(clock()||{}).label||date};
+    const row={side:'期货平仓',ticker:a.ticker,name:a.name,instrumentId:id,q:n,unit:'张',
+      contractCode:a.contractCode,expiryDate:a.expiryDate,price:fill,total:fill*a.multiplier*n,fee,realizedPnl:realized-fee,
+      executionCost:executionAdjustment,time:(clock()||{}).label||date};
     recordTrade(row);
     if(Math.abs(num(pos.contracts))<1e-8)delete state.futuresPositions[id];
-    return {ok:true,action,instrument:a,quantity:n,price:fill,realizedPnl:realized,fee,cash:state.cash};
+    return {ok:true,action,instrument:q,quantity:n,price:fill,realizedPnl:realized-fee,fee,cash:state.cash};
    }
    return {ok:false,error:'请选择开多、开空或平仓。'};
   }
@@ -202,16 +205,21 @@
    state.trades.unshift(row);if(state.trades.length>500)state.trades.length=500;
   }
   function liquidateToMaintenance(){
-   ensure();const closed=[];
+   ensure();const closed=[],date=String((clock()||{}).date||'');
    Object.values(state.futuresPositions).slice().forEach(p=>{
     if(!p||!Math.abs(num(p.contracts)))return;
     const a=market().instruments[p.id],q=quote(p.id),qty=Math.abs(num(p.contracts));
-    if(!a||!q)return;
+    if(!a||!q||!q.tradable)return;
     const required=q.maintenancePerContract*qty;
     if(num(p.collateral)>required)return;
     const sign=Math.sign(num(p.contracts)),fill=sign>0?q.bid:q.ask,fee=qty*num(a.fee,1.5),release=num(p.collateral);
-    state.cash+=release-fee;state.futuresCollateral=num(state.futuresCollateral)-release;
-    recordTrade({side:'期货维持保证金强平',ticker:a.ticker,name:a.name,instrumentId:a.id,q:qty,unit:'张',price:fill,total:fill*a.multiplier*qty,fee,realizedPnl:release-num(p.initialMargin),time:(clock()||{}).label||''});
+    const executionAdjustment=(fill-a.price)*a.multiplier*sign*qty;
+    const realized=release-num(p.initialMargin)+executionAdjustment-fee;
+    state.cash+=release+executionAdjustment-fee;state.futuresCollateral=num(state.futuresCollateral)-release;
+    recordTrade({side:'期货维持保证金强平',ticker:a.ticker,name:a.name,instrumentId:a.id,q:qty,unit:'张',
+      contractCode:a.contractCode,expiryDate:a.expiryDate,price:fill,total:fill*a.multiplier*qty,fee,
+      executionCost:executionAdjustment,realizedPnl:realized,maintenanceRate:q.maintenance,
+      time:(clock()||{}).label||date});
     delete state.futuresPositions[a.id];closed.push(a.ticker+' '+qty+' 张');
    });
    return closed;
