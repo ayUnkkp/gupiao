@@ -266,8 +266,9 @@
   function portfolioContributions(){
    const rows=positions();
    return {collateral:num(state.futuresCollateral),notional:rows.reduce((v,p)=>v+p.notional,0),
-    maintenanceMargin:rows.reduce((v,p)=>v+p.maintenanceMargin,0),unrealizedPnl:rows.reduce((v,p)=>v+p.unrealizedPnl,0),
-    positions:rows.length};
+    maintenanceMargin:rows.reduce((v,p)=>v+p.maintenanceMargin,0),
+    unrealizedPnl:rows.reduce((v,p)=>v+num(p.totalPnl,p.unrealizedPnl),0),sessionPnl:rows.reduce((v,p)=>v+p.unrealizedPnl,0),
+    cumulativePnl:rows.reduce((v,p)=>v+p.cumulativePnl,0),positions:rows.length};
   }
   function executeOrder(order){
    ensure();const o=order||{},id=String(o.instrumentId||o.id||''),q=quote(id),a=market().instruments[id];
