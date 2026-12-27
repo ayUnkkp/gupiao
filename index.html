@@ -3779,7 +3779,7 @@ function render(){
  if(optionsMarketBridge){
   optionsMarketBridge.positionRows().forEach(p=>{
    const pnl=p.unrealizedPnl||0;
-   rows.push('<tr><td>'+p.name+' <span class="event-tag macro">期权 '+(p.type==='call'?'Call':'Put')+'</span></td><td>'+p.contracts+' 张</td><td>'+fmt(p.avgPremium)+' / 股</td><td>'+fmt(p.marketPrice)+' / 股</td><td>'+fmt(p.marketValue)+'</td><td class="'+(pnl>=0?'green':'red')+'">'+fmt(pnl)+'</td><td><button class="btn position-sell" onclick="closeOptionPosition(&quot;'+p.id+'&quot;)">平仓</button></td></tr>');
+   rows.push('<tr><td>'+p.name+' <span class="event-tag macro">期权 '+(p.type==='call'?'Call':'Put')+'</span><div class="small">'+p.ticker+' · 行权价 '+fmt(p.strike)+' · 到期 '+p.expiryDate+'</div></td><td>'+p.contracts+' 张</td><td>'+fmt(p.avgPremium)+' / 股</td><td>'+fmt(p.marketPrice)+' / 股</td><td>'+fmt(p.marketValue)+'</td><td class="'+(pnl>=0?'green':'red')+'">'+fmt(pnl)+'</td><td><button class="btn position-sell" onclick="closeOptionPosition(&quot;'+p.id+'&quot;)">平仓</button></td></tr>');
   });
  }
  $('positions').innerHTML=rows.join('')||'<tr><td colspan="5" class="muted">暂无持仓</td></tr>';
