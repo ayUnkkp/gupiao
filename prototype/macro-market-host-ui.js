@@ -31,25 +31,48 @@
    if(a&&a.class==='crypto-spot')return '$'+Number(v||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:Number(a.precision)||6});
    return money(v);
   }
+  function fluctuationSeries(values,limit){
+   const clean=(Array.isArray(values)?values:[]).map(Number).filter(v=>Number.isFinite(v)&&v>0);
+   if(clean.length<=limit)return clean.map((value,index)=>({index,value}));
+   const buckets=Math.max(1,Math.floor((limit-2)/2)),interior=clean.length-2,indices=[0];
+   for(let bucket=0;bucket<buckets;bucket++){
+    const from=1+Math.floor(bucket*interior/buckets),to=Math.min(clean.length-1,1+Math.floor((bucket+1)*interior/buckets));
+    let lowIndex=from,highIndex=from;
+    for(let i=from+1;i<to;i++){if(clean[i]<clean[lowIndex])lowIndex=i;if(clean[i]>clean[highIndex])highIndex=i;}
+    if(lowIndex<=highIndex)indices.push(lowIndex,highIndex);else indices.push(highIndex,lowIndex);
+   }
+   indices.push(clean.length-1);
+   return [...new Set(indices)].sort((a,b)=>a-b).map(index=>({index,value:clean[index]}));
+  }
+  function chartHistory(a){
+   const values=(Array.isArray(a&&a.history)?a.history:[]).map(Number).filter(v=>Number.isFinite(v)&&v>0);
+   const current=Number(a&&a.price);
+   if(Number.isFinite(current)&&current>0&&(!values.length||Math.abs(current-values[values.length-1])>1e-10))values.push(current);
+   return values;
+  }
+  function chartScale(values){
+   let min=Math.min.apply(null,values),max=Math.max.apply(null,values),raw=max-min;
+   if(!Number.isFinite(min)||!Number.isFinite(max)){min=0;max=1;raw=1;}
+   const pad=raw>1e-12?raw*.08:Math.max(Math.abs(max)*.001,.01);
+   return {min:Math.max(0,min-pad),max:max+pad};
+  }
   function renderChart(a){
    const svg=one('chart');if(!svg||!a)return;
-   const vals=(Array.isArray(a.history)?a.history:[]).concat([a.price]).slice(-100),w=720,h=210,pad=24;
-   let min=Math.min.apply(null,vals),max=Math.max.apply(null,vals);if(!Number.isFinite(min)||!Number.isFinite(max)){min=0;max=1;}if(max-min<1e-8){max+=1;min=Math.max(0,min-1);}
-   const pts=vals.map((v,i)=>[pad+i/Math.max(1,vals.length-1)*(w-pad*2),h-pad-(v-min)/(max-min)*(h-pad*2)]);
+   const values=chartHistory(a);if(!values.length){svg.innerHTML='';return;}
+   const sampled=fluctuationSeries(values,480),scale=chartScale(values),w=720,h=210,pad=24,span=scale.max-scale.min||1;
+   const pts=sampled.map(p=>[pad+p.index/Math.max(1,values.length-1)*(w-pad*2),h-pad-(p.value-scale.min)/span*(h-pad*2)]);
    const d=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
-   svg.innerHTML='<line x1="24" y1="24" x2="696" y2="24" stroke="#edf1f5"/><line x1="24" y1="104" x2="696" y2="104" stroke="#edf1f5"/><line x1="24" y1="186" x2="696" y2="186" stroke="#edf1f5"/><path d="'+d+'" fill="none" stroke="#3977c8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><text x="24" y="17" fill="#8793a1" font-size="10">'+esc(formatPrice(a,max))+'</text><text x="24" y="205" fill="#8793a1" font-size="10">'+esc(formatPrice(a,min))+'</text>';
+   svg.innerHTML='<line x1="24" y1="24" x2="696" y2="24" stroke="#edf1f5"/><line x1="24" y1="104" x2="696" y2="104" stroke="#edf1f5"/><line x1="24" y1="186" x2="696" y2="186" stroke="#edf1f5"/><path d="'+d+'" fill="none" stroke="#3977c8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><text x="24" y="17" fill="#8793a1" font-size="10">'+esc(formatPrice(a,scale.max))+'</text><text x="24" y="205" fill="#8793a1" font-size="10">'+esc(formatPrice(a,scale.min))+'</text>';
    one('chart-title').textContent=a.name+' · '+a.ticker;
    rootEl.querySelectorAll('[data-mm-chart]').forEach(btn=>btn.classList.toggle('active',btn.getAttribute('data-mm-chart')===selectedId));
   }
   function drawDetailChart(a){
    const svg=one('detail-chart');if(!svg||!a)return;
-   const vals=(Array.isArray(a.history)?a.history:[]).concat([Number(a.price)||0]).filter(v=>Number.isFinite(Number(v))).slice(-240);
-   if(!vals.length){svg.innerHTML='';return;}
-   let min=Math.min.apply(null,vals),max=Math.max.apply(null,vals);if(max-min<1e-10){max+=Math.max(.01,max*.01);min=Math.max(0,min-Math.max(.01,min*.01));}
-   const w=860,h=300,left=42,right=12,top=18,bottom=28;
-   const pts=vals.map((v,i)=>[left+i/Math.max(1,vals.length-1)*(w-left-right),h-bottom-(v-min)/(max-min)*(h-top-bottom)]);
+   const values=chartHistory(a);if(!values.length){svg.innerHTML='';return;}
+   const sampled=fluctuationSeries(values,560),scale=chartScale(values),w=860,h=300,left=42,right=12,top=18,bottom=28,span=scale.max-scale.min||1;
+   const pts=sampled.map(p=>[left+p.index/Math.max(1,values.length-1)*(w-left-right),h-bottom-(p.value-scale.min)/span*(h-top-bottom)]);
    const path=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
-   svg.innerHTML='<line x1="'+left+'" y1="'+top+'" x2="'+(w-right)+'" y2="'+top+'" stroke="#30353d"/><line x1="'+left+'" y1="'+((top+h-bottom)/2)+'" x2="'+(w-right)+'" y2="'+((top+h-bottom)/2)+'" stroke="#30353d"/><line x1="'+left+'" y1="'+(h-bottom)+'" x2="'+(w-right)+'" y2="'+(h-bottom)+'" stroke="#30353d"/><path d="'+path+'" fill="none" stroke="#4b93e5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><text x="'+left+'" y="12" fill="#929ca8" font-size="11">'+esc(formatPrice(a,max))+'</text><text x="'+left+'" y="'+(h-5)+'" fill="#929ca8" font-size="11">'+esc(formatPrice(a,min))+'</text>';
+   svg.innerHTML='<line x1="'+left+'" y1="'+top+'" x2="'+(w-right)+'" y2="'+top+'" stroke="#30353d"/><line x1="'+left+'" y1="'+((top+h-bottom)/2)+'" x2="'+(w-right)+'" y2="'+((top+h-bottom)/2)+'" stroke="#30353d"/><line x1="'+left+'" y1="'+(h-bottom)+'" x2="'+(w-right)+'" y2="'+(h-bottom)+'" stroke="#30353d"/><path d="'+path+'" fill="none" stroke="#4b93e5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><text x="'+left+'" y="12" fill="#929ca8" font-size="11">'+esc(formatPrice(a,scale.max))+'</text><text x="'+left+'" y="'+(h-5)+'" fill="#929ca8" font-size="11">'+esc(formatPrice(a,scale.min))+'</text>';
   }
   function renderAssetDetail(a,d){
    const panel=one('detail-overlay');if(!panel)return;
