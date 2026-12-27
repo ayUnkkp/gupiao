@@ -120,11 +120,15 @@
       add(rumor*.065,'公司传闻');
       const stockNews=Array.isArray(stock.news)?stock.news:[];
       stockNews.slice(0,18).forEach(item=>{
-        if(String(item&&item.kind)==='earnings')return;
         const age=Number.isFinite(Number(item&&item.simDay))?Math.max(0,day-num(item.simDay)):dateAgeDays(item&&item.simDate,today());
+        if(String(item&&item.kind)==='earnings'){
+          if(age<=1&&!signals.includes('最新财报已公布 · 财报预期溢价释放'))signals.push('最新财报已公布 · 财报预期溢价释放');
+          return;
+        }
         if(age>4)return;
         const decay=[1,.66,.38,.20,.08][age]||0;
-        add(newsEventWeight(item)*decay,'近期公司消息');
+        const title=String(item&&item.title||item&&item.level||'公司事件').slice(0,36);
+        add(newsEventWeight(item)*decay,'公司消息 · '+title);
       });
       const sectorNews=Array.isArray(state.sectorNews)?state.sectorNews:[];
       sectorNews.slice(0,30).forEach(item=>{
@@ -132,7 +136,8 @@
         const age=Number.isFinite(Number(item&&item.simDay))?Math.max(0,day-num(item.simDay)):dateAgeDays(item&&item.simDate,today());
         if(age>3)return;
         const decay=[1,.60,.32,.14][age]||0;
-        add(newsEventWeight(item)*decay*.65,'行业事件');
+        const title=String(item&&item.title||item&&item.level||'行业事件').slice(0,36);
+        add(newsEventWeight(item)*decay*.65,'行业事件 · '+title);
       });
       const marketNews=Array.isArray(state.marketNews)?state.marketNews:[];
       marketNews.slice(0,24).forEach(item=>{
@@ -140,7 +145,8 @@
         const age=Number.isFinite(Number(item&&item.simDay))?Math.max(0,day-num(item.simDay)):dateAgeDays(item&&item.simDate,today());
         if(age>2)return;
         const decay=[1,.55,.25][age]||0;
-        add(newsEventWeight(item)*decay*.45,'宏观事件');
+        const title=String(item&&item.title||item&&item.level||'宏观事件').slice(0,36);
+        add(newsEventWeight(item)*decay*.45,'宏观事件 · '+title);
       });
       const upcoming=upcomingEventsFn(stock,expiryDate)||[];
       upcoming.slice(0,12).forEach(event=>{
