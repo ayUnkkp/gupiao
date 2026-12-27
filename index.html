@@ -9818,9 +9818,8 @@ renderCompanyFinance=function(x){
 
 const __macroStatisticsBaseFinishRegularSession=finishRegularSession;
 finishRegularSession=function(){
- const futuresSettlementDay=Number(s.day)||1;
  const result=__macroStatisticsBaseFinishRegularSession();
- if(futuresMarketBridge&&typeof futuresMarketBridge.onMarketClose==='function')futuresMarketBridge.onMarketClose(futuresSettlementDay);
+ // Futures settle independently at each contract's simulated Globex session close.
  recordMacroStatisticsSnapshot();
  if(macroStatisticsUI)macroStatisticsUI.render();
  save(true);
