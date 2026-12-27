@@ -3779,7 +3779,7 @@ function render(){
  if(optionsMarketBridge){
   optionsMarketBridge.positionRows().forEach(p=>{
    const pnl=p.unrealizedPnl||0;
-   rows.push('<tr><td>'+p.name+' <span class="event-tag macro">期权 '+(p.type==='call'?'Call':'Put')+'</span><div class="small">'+p.ticker+' · 行权价 '+fmt(p.strike)+' · 到期 '+p.expiryDate+'</div></td><td>'+p.contracts+' 张</td><td>'+fmt(p.avgPremium)+' / 股</td><td>'+fmt(p.marketPrice)+' / 股</td><td>'+fmt(p.marketValue)+'</td><td class="'+(pnl>=0?'green':'red')+'">'+fmt(pnl)+'</td><td><button class="btn position-sell" onclick="closeOptionPosition(&quot;'+p.id+'&quot;)">平仓</button></td></tr>');
+   rows.push('<tr><td>'+p.name+' <span class="event-tag macro">期权 '+(p.type==='call'?'Call':'Put')+'</span><div class="small">'+p.ticker+' · 行权价 '+fmt(p.strike)+' · 到期 '+p.expiryDate+'</div></td><td>'+p.contracts+' 张 · 每张 '+p.multiplier+' 股</td><td>'+fmt(p.avgPremium)+' / 股</td><td>'+fmt(p.marketPrice)+' / 股</td><td>'+fmt(p.marketValue)+'</td><td class="'+(pnl>=0?'green':'red')+'">'+fmt(pnl)+'</td><td><button class="btn position-sell" onclick="closeOptionPosition(&quot;'+p.id+'&quot;)">平仓</button></td></tr>');
   });
  }
  $('positions').innerHTML=rows.join('')||'<tr><td colspan="5" class="muted">暂无持仓</td></tr>';
@@ -4031,8 +4031,14 @@ function ensureCompanyCorporate(x){
  if(!x.corporate||typeof x.corporate!=='object')x.corporate={};
  const c=x.corporate;
  if(!['listed','deficiency','otc','restructuring','liquidated','acquired'].includes(c.status))c.status='listed';
- ['belowOneDays','belowTenCentsDays','aboveOneDays','highPriceDays','forwardSplits','reverseSplits','reverseSplitCumulativeRatio','reorgCount','stressStartDay','noticeDay','cureDeadlineDay','resolutionDay','lastSplitDay','lastReverseSplitDay','lastReverseReviewDay','lastHighReviewDay','lastRelistReviewDay','lastReorgDay'].forEach(k=>{if(!Number.isFinite(Number(c[k])))c[k]=k==='reverseSplitCumulativeRatio'?1:(k.includes('Day')?-99999:0)});
+ ['belowOneDays','belowTenCentsDays','aboveOneDays','highPriceDays','forwardSplits','reverseSplits','reverseSplitCumulativeRatio','reorgCount','stressStartDay','noticeDay','cureDeadlineDay','resolutionDay','lastSplitDay','lastReverseSplitDay','lastReverseReviewDay','lastHighReviewDay','lastRelistReviewDay','lastReorgDay'].forEach(k=>{if(!Number.isFinite(Number(c[k])))c[k]=k==='reverseSplitCumulativeRatio'||k==='forwardSplitCumulativeRatio'?1:(k.includes('Day')?-99999:0)});
  if(!Array.isArray(c.history))c.history=[];
+ if(!Number.isFinite(Number(c.forwardSplitCumulativeRatio))){
+  c.forwardSplitCumulativeRatio=c.history.reduce((ratio,event)=>{
+   const match=String(event&&event.title||'').match(/实施\s+([0-9.]+)\s+拆\s+1\s+普通拆股/);
+   return match?ratio*Math.max(1,Number(match[1])||1):ratio;
+  },1);
+ }
  if(!Array.isArray(c.reverseSplitHistory))c.reverseSplitHistory=[];
  return c;
 }
@@ -4092,7 +4098,7 @@ function applyCorporateSplit(x,ratio,direction,dayNumber){
   c.reverseSplits++;c.reverseSplitCumulativeRatio*=ratio;c.lastReverseSplitDay=Number(dayNumber)||Number(s.day)||1;c.reverseSplitHistory.push({day:c.lastReverseSplitDay,ratio});c.reverseSplitHistory=c.reverseSplitHistory.filter(e=>c.lastReverseSplitDay-Number(e.day)<=480);c.belowOneDays=0;c.belowTenCentsDays=0;c.aboveOneDays=0;
   recordCorporateEvent(x,'公司行动','corporate',x.name+'实施 1 拆 '+ratio+' 反向拆股','公司董事会批准反向拆股，以调整每股交易价格及股本结构。拆股不会凭空增加股东持有价值；持仓股数按比例减少，反向拆股产生的零碎股已按参考价格进行现金结算。','中性消息');
  }else{
-  c.forwardSplits++;c.lastSplitDay=Number(dayNumber)||Number(s.day)||1;c.highPriceDays=0;
+  c.forwardSplits++;c.forwardSplitCumulativeRatio=(Number(c.forwardSplitCumulativeRatio)||1)*shareMultiplier;c.lastSplitDay=Number(dayNumber)||Number(s.day)||1;c.highPriceDays=0;
   recordCorporateEvent(x,'公司行动','corporate',x.name+'实施 '+ratio+' 拆 1 普通拆股','公司完成普通拆股，每股价格按比例调整、股东持股数量同步增加，公司总市值及股东持有的总经济价值在拆股时保持不变。','中性消息');
  }
  return true;
@@ -9063,9 +9069,28 @@ function ensureMacroMarketBridge(){
  if(macroMarketBridge)macroMarketBridge.ensure();
  return macroMarketBridge;
 }
+function getUpcomingOptionEvents(stock,expiryDate){
+ const currentDate=simulationClock().date,events=[];
+ if(currentDate<'2015-01-01'||currentDate>'2026-12-31')return events;
+ (HISTORICAL_MILESTONES||[]).forEach(event=>{
+  if(!event||!(event.date>currentDate&&event.date<=expiryDate))return;
+  const sectors=event.sectors||{},sectorMatch=Object.prototype.hasOwnProperty.call(sectors,String(stock&&stock.sector||''));
+  const macroEvent=Math.abs(Number(event.market)||0)>.000001||!!event.macro||Number.isFinite(Number(event.policyRate));
+  if(!sectorMatch&&!macroEvent)return;
+  const impact=Math.max(Math.abs(Number(event.market)||0),...Object.values(sectors).map(v=>Math.abs(Number(v)||0)));
+  const tier=event.tier|| (impact>=.08?'historical':impact>=.035?'major':impact>=.012?'sporadic':'routine');
+  events.push({date:event.date,title:event.title,tier,market:event.market,sectors:event.sectors,macro:event.macro});
+ });
+ getShiftedHistoricalCompanyMilestones().forEach(event=>{
+  if(event&&event.ticker===String(stock&&stock.ticker||'')&&event.date>currentDate&&event.date<='2026-12-31'&&event.date<=expiryDate){
+   events.push({date:event.date,title:event.title,tier:event.tier||'sporadic',ticker:event.ticker});
+  }
+ });
+ return events.sort((a,b)=>a.date.localeCompare(b.date)).slice(0,12);
+}
 ensureMacroMarketBridge();
 if(window.EquityOptionsCore){
- optionsMarketBridge=window.EquityOptionsCore.createAdapter({state:s,fee,clock:simulationClock,marketSession:marketSessionInfo,isPriceFrozen:isCompanyPriceFrozen,isMarketClosedDate:usEquityMarketHoliday});
+ optionsMarketBridge=window.EquityOptionsCore.createAdapter({state:s,fee,clock:simulationClock,marketSession:marketSessionInfo,isPriceFrozen:isCompanyPriceFrozen,isMarketClosedDate:usEquityMarketHoliday,getUpcomingEvents:getUpcomingOptionEvents});
  optionsMarketBridge.ensure();
 }
 if(window.EquityOptionsUI&&optionsMarketBridge){

@@ -39,7 +39,9 @@
     const clockFn=typeof opt.clock==='function'?opt.clock:(()=>({date:String(state.simDate||'2015-01-01')}));
     const sessionFn=typeof opt.marketSession==='function'?opt.marketSession:(()=>({trading:true,continuous:true,phase:'regular'}));
     const closedDateFn=typeof opt.isMarketClosedDate==='function'?opt.isMarketClosedDate:(()=>false);
+    const upcomingEventsFn=typeof opt.getUpcomingEvents==='function'?opt.getUpcomingEvents:(()=>[]);
     const frozenFn=typeof opt.isPriceFrozen==='function'?opt.isPriceFrozen:(x=>['restructuring','liquidated','acquired'].includes(String(x&&x.corporate&&x.corporate.status||'')));
+    const splitRatioFn=stock=>{const c=stock&&stock.corporate||{};return Math.max(.0000001,num(c.forwardSplitCumulativeRatio,1))/Math.max(.0000001,num(c.reverseSplitCumulativeRatio,1));};
     const stocks=()=>Array.isArray(state.stocks)?state.stocks:[];
     const findStock=id=>stocks().find(x=>String(x&&x.id)===String(id))||null;
     const today=()=>String((clockFn()||{}).date||'2015-01-01');
@@ -51,9 +53,13 @@
         p.contracts=Math.max(0,Math.floor(num(p.contracts)));
         p.costBasis=Math.max(0,num(p.costBasis,num(p.avgPremium)*p.contracts*CONTRACT_MULTIPLIER));
         p.avgPremium=p.contracts>0?p.costBasis/(p.contracts*CONTRACT_MULTIPLIER):0;
+        p.multiplier=Math.max(.0001,num(p.multiplier,CONTRACT_MULTIPLIER));
+        p.costBasis=Math.max(0,num(p.costBasis,num(p.avgPremium)*p.contracts*p.multiplier));
+        p.avgPremium=p.contracts>0?p.costBasis/(p.contracts*p.multiplier):0;
         p.marketPrice=Math.max(0,num(p.marketPrice,p.avgPremium));
         p.lastUnderlyingPrice=Math.max(.01,num(p.lastUnderlyingPrice,.01));
-        p.multiplier=CONTRACT_MULTIPLIER;
+        if(!Number.isFinite(Number(p.splitRatio))){const stock=findStock(p.stockId);p.splitRatio=stock?splitRatioFn(stock):1;}
+        p.id=p.id||String(p.stockId)+'|'+p.type+'|'+Number(p.strike).toFixed(2)+'|'+p.expiryDate;
       });
       state.optionPositions=state.optionPositions.filter(p=>p&&p.contracts>0&&p.stockId!==undefined);
       return state.optionPositions;
@@ -76,22 +82,132 @@
     function strikeStep(spot){
       return spot<25?.5:spot<100?1:spot<200?2.5:spot<500?5:10;
     }
-    function optionIv(stock,type,strike,spot,days){
+    function eventTierWeight(tier){
+      return ({routine:.018,sporadic:.042,major:.082,windfall:.072,policy:.105,historical:.145,speculative:.125,rumor:.078})[String(tier||'')]||0;
+    }
+    function dateAgeDays(value,now){
+      const a=dateObject(value),b=dateObject(now);
+      return Number.isFinite(a.getTime())&&Number.isFinite(b.getTime())?Math.max(0,Math.round((b.getTime()-a.getTime())/86400000)):99;
+    }
+    function newsEventWeight(item){
+      const text=String((item&&item.level)||'')+' '+String((item&&item.kind)||'')+' '+String((item&&item.title)||'');
+      if(/历史级|系统性危机|金融危机|战争爆发|主权违约/.test(text))return .12;
+      if(/重大|并购|收购|破产保护|清算|监管调查|诉讼判决|FDA|临床试验|产品召回|数据泄露|网络攻击|重大合同|重大订单/.test(text))return .075;
+      if(/时代性突破|技术突破|科技突破|新品发布|新产品|产品发布|战略合作|产能扩张/.test(text))return .06;
+      if(/政策|央行|利率决议|关税|出口管制|制裁|选举/.test(text))return .065;
+      if(/财报|季度财报|earnings/.test(text))return .025;
+      if(/偶发/.test(text))return .035;
+      if(/日常/.test(text))return .012;
+      return .02;
+    }
+    function eventRiskFor(stock,days,expiryDate){
+      const signals=[],day=Math.max(1,num(state.day,1)),termTradingDays=Math.max(1,days*5/7);
+      let premium=0;
+      const add=(value,label)=>{if(value>.004){premium+=value;if(label&&!signals.includes(label))signals.push(label);}};
+      const activeShock=(target,scale,labelPrefix,field)=>{
+        const list=Array.isArray(target&&target[field||'eventPriceShocks'])?target[field||'eventPriceShocks']:[];
+        list.forEach(shock=>{
+          const tier=String(shock&&shock.tier||'routine'),base=eventTierWeight(tier)*scale;
+          const followTotal=Math.max(1,num(shock.followTotal,1)),recoveryTotal=Math.max(1,num(shock.recoveryTotal,1));
+          const factor=num(shock.followLeft)>0?.65+.35*clamp(num(shock.followLeft)/followTotal,0,1):
+            num(shock.recoveryLeft)>0?.30*clamp(num(shock.recoveryLeft)/recoveryTotal,0,1):0;
+          add(base*factor,labelPrefix+({routine:'日常',sporadic:'偶发',major:'重大',windfall:'主题',policy:'政策',historical:'历史级',speculative:'投机',rumor:'传闻'}[tier]||'市场')+'事件');
+        });
+      };
+      activeShock(stock,.9,'个股','eventPriceShocks');
+      activeShock(state,.55,'市场','marketPriceShocks');
+      const rumor=clamp(num(stock.rumorPressure),0,1);
+      add(rumor*.065,'公司传闻');
+      const stockNews=Array.isArray(stock.news)?stock.news:[];
+      stockNews.slice(0,18).forEach(item=>{
+        const age=Number.isFinite(Number(item&&item.simDay))?Math.max(0,day-num(item.simDay)):dateAgeDays(item&&item.simDate,today());
+        if(String(item&&item.kind)==='earnings'){
+          if(age<=1&&!signals.includes('最新财报已公布 · 财报预期溢价释放'))signals.push('最新财报已公布 · 财报预期溢价释放');
+          return;
+        }
+        if(age>4)return;
+        const decay=[1,.66,.38,.20,.08][age]||0;
+        const title=String(item&&item.title||item&&item.level||'公司事件').slice(0,36);
+        add(newsEventWeight(item)*decay,'公司消息 · '+title);
+      });
+      const sectorNews=Array.isArray(state.sectorNews)?state.sectorNews:[];
+      sectorNews.slice(0,30).forEach(item=>{
+        if(String(item&&item.sector)!==String(stock.sector||''))return;
+        const age=Number.isFinite(Number(item&&item.simDay))?Math.max(0,day-num(item.simDay)):dateAgeDays(item&&item.simDate,today());
+        if(age>3)return;
+        const decay=[1,.60,.32,.14][age]||0;
+        const title=String(item&&item.title||item&&item.level||'行业事件').slice(0,36);
+        add(newsEventWeight(item)*decay*.65,'行业事件 · '+title);
+      });
+      const marketNews=Array.isArray(state.marketNews)?state.marketNews:[];
+      marketNews.slice(0,24).forEach(item=>{
+        if(item&&item.scope&&item.scope!=='market')return;
+        const age=Number.isFinite(Number(item&&item.simDay))?Math.max(0,day-num(item.simDay)):dateAgeDays(item&&item.simDate,today());
+        if(age>2)return;
+        const decay=[1,.55,.25][age]||0;
+        const title=String(item&&item.title||item&&item.level||'宏观事件').slice(0,36);
+        add(newsEventWeight(item)*decay*.45,'宏观事件 · '+title);
+      });
+      const upcoming=upcomingEventsFn(stock,expiryDate)||[];
+      upcoming.slice(0,12).forEach(event=>{
+        const eventDate=dateObject(event&&event.date),currentDate=dateObject(today());
+        const daysUntil=Number.isFinite(eventDate.getTime())?Math.round((eventDate.getTime()-currentDate.getTime())/86400000*5/7):Infinity;
+        if(daysUntil<=0||daysUntil>termTradingDays)return;
+        const sectorMatch=!!(event.sectors&&Object.prototype.hasOwnProperty.call(event.sectors,String(stock.sector||'')));
+        const companyMatch=!!event.ticker&&String(event.ticker)===String(stock.ticker);
+        const macroEvent=!!event.market||!!event.macro||Number.isFinite(Number(event.policyRate));
+        if(!sectorMatch&&!companyMatch&&!macroEvent)return;
+        const tier=String(event.tier||'sporadic'),base=eventTierWeight(tier);
+        const proximity=daysUntil<=1?.82:daysUntil<=3?.62:daysUntil<=5?.43:daysUntil<=10?.25:.12;
+        const relevance=companyMatch?1:sectorMatch?1:macroEvent?.32:0;
+        add(base*proximity*relevance,'即将发生 · '+String(event.title||'市场事件')+' · '+Math.ceil(daysUntil)+' 个交易日');
+      });
+      const fin=stock.fin||{},daysSettled=num(fin.daysSettled),nextQuarter=num(fin.nextQuarterAt);
+      const daysToEarnings=nextQuarter>0?nextQuarter-daysSettled:Infinity;
+      let earningsPremium=0;
+      if(daysToEarnings>0&&daysToEarnings<=termTradingDays){
+        earningsPremium=daysToEarnings<=2?.14:daysToEarnings<=5?.11:daysToEarnings<=10?.075:.045;
+        const companyRisk=clamp(num(fin.distressDays)/30,0,1);
+        earningsPremium*=1+companyRisk*.22;
+        add(earningsPremium,'财报公布前风险 · '+Math.ceil(daysToEarnings)+' 个交易日');
+      }
+      premium=clamp(premium,0,.42);
+      return {premium,signals,daysToEarnings:Number.isFinite(daysToEarnings)?daysToEarnings:null,earningsPremium};
+    }
+    function optionIv(stock,type,strike,spot,days,expiryDate){
       const base=clamp(num(stock.dynamicAnnualVolatility,num(stock.annualVolatility,.30)),.10,1.20);
       const moneyness=Math.log(Math.max(.01,strike)/Math.max(.01,spot));
       const skew=type==='put'?Math.max(0,moneyness)*.22:Math.max(0,-moneyness)*.10;
       const termAdjustment=days<=7?.035:days>=90?-.015:0;
       const marketStress=state.economy?Math.max(0,num(state.economy.bankStress)-25)*.0008:0;
-      return clamp(base+skew+termAdjustment+marketStress,.10,1.80);
+      const eventRisk=eventRiskFor(stock,days,expiryDate);
+      return {base,iv:clamp(base+skew+termAdjustment+marketStress+eventRisk.premium,.10,1.80),eventRisk,skew,termAdjustment,marketStress};
     }
-    function quote(stockId,type,strike,expiryDate){
+    function contractId(stockId,type,strike,expiryDate,multiplier){
+      const base=String(stockId)+'|'+type+'|'+Number(strike).toFixed(2)+'|'+expiryDate;
+      return Math.abs(num(multiplier,CONTRACT_MULTIPLIER)-CONTRACT_MULTIPLIER)<.000001?base:base+'|'+Number(multiplier).toFixed(4);
+    }
+    function applySplitAdjustment(position,stock){
+      if(!position||!stock)return position;
+      const currentRatio=splitRatioFn(stock),previousRatio=Math.max(.0000001,num(position.splitRatio,currentRatio));
+      const factor=currentRatio/previousRatio;
+      if(Math.abs(factor-1)<.0000001)return position;
+      position.strike=Math.max(.0001,Number(position.strike)/factor);
+      position.multiplier=Math.max(.0001,num(position.multiplier,CONTRACT_MULTIPLIER)*factor);
+      position.avgPremium=position.contracts>0?Math.max(0,num(position.costBasis))/(position.contracts*position.multiplier):0;
+      position.splitRatio=currentRatio;
+      position.id=contractId(position.stockId,position.type,position.strike,position.expiryDate,position.multiplier);
+      position.lastUnderlyingPrice=Math.max(.01,num(stock.price,position.lastUnderlyingPrice));
+      return position;
+    }
+    function quote(stockId,type,strike,expiryDate,multiplier){
       const stock=findStock(stockId);
       if(!stock||!['call','put'].includes(type))return null;
       const spot=Math.max(.01,num(stock.price,.01)),k=Math.max(.01,num(strike,.01));
       const exp=dateObject(expiryDate),now=dateObject(today());
       if(!Number.isFinite(exp.getTime())||!Number.isFinite(now.getTime())||exp.getTime()<now.getTime())return null;
       const days=Math.max(0,Math.round((exp.getTime()-now.getTime())/86400000));
-      const t=Math.max(.0001,days/365),iv=optionIv(stock,type,k,spot,Math.max(1,days));
+      const t=Math.max(.0001,days/365),ivResult=optionIv(stock,type,k,spot,Math.max(1,days),expiryDate),iv=ivResult.iv,deliverable=Math.max(.0001,num(multiplier,CONTRACT_MULTIPLIER));
       const rate=clamp(num(state.economy&&state.economy.policyRate,4.25)/100,0,.20);
       const greeks=blackScholes(spot,k,t,rate,iv,type,0);
       const intrinsic=type==='call'?Math.max(0,spot-k):Math.max(0,k-spot);
@@ -103,12 +219,12 @@
       const bid=roundCent(Math.max(0,mid-halfSpread));
       const ask=roundCent(mid+halfSpread);
       return {
-        id:String(stock.id)+'|'+type+'|'+k.toFixed(2)+'|'+expiryDate,
+        id:contractId(stock.id,type,k,expiryDate,deliverable),
         stockId:stock.id,ticker:stock.ticker,name:stock.name,sector:stock.sector,
-        type,strike:k,expiryDate,daysRemaining:days,spot,iv,mid,bid,ask,
+        type,strike:k,expiryDate,daysRemaining:days,spot,iv,baseIv:ivResult.base,eventIvPremium:ivResult.eventRisk.premium,eventSignals:ivResult.eventRisk.signals,daysToEarnings:ivResult.eventRisk.daysToEarnings,iv,mid,bid,ask,
         intrinsic:roundCent(intrinsic),timeValue:roundCent(Math.max(0,mid-intrinsic)),
         delta:greeks.delta,gamma:greeks.gamma,thetaPerDay:greeks.thetaPerDay,vega:greeks.vega,
-        multiplier:CONTRACT_MULTIPLIER,spreadRate,tradable:!frozenFn(stock)
+        multiplier:deliverable,spreadRate,tradable:!frozenFn(stock)
       };
     }
     function chain(stockId,expiryDate){
@@ -128,15 +244,17 @@
     function getPosition(id){return ensure().find(p=>p.id===id)||null;}
     function positionRows(){
       return ensure().map(p=>{
-        const stock=findStock(p.stockId),q=quote(p.stockId,p.type,p.strike,p.expiryDate);
+        const stock=findStock(p.stockId);
+        if(stock)applySplitAdjustment(p,stock);
+        const q=quote(p.stockId,p.type,p.strike,p.expiryDate,p.multiplier);
         const marketPrice=q?q.mid:Math.max(0,num(p.marketPrice));
-        const marketValue=marketPrice*CONTRACT_MULTIPLIER*p.contracts;
+        const marketValue=marketPrice*num(p.multiplier,CONTRACT_MULTIPLIER)*p.contracts;
         const costBasis=Math.max(0,num(p.costBasis));
         return Object.assign({},p,{
           ticker:stock?stock.ticker:p.ticker,name:stock?stock.name:p.name,
           spot:stock?num(stock.price):num(p.lastUnderlyingPrice),
           marketPrice,marketValue,costBasis,unrealizedPnl:marketValue-costBasis,
-          delta:q?q.delta:0,iv:q?q.iv:num(p.iv),daysRemaining:q?q.daysRemaining:0
+          delta:q?q.delta:0,iv:q?q.iv:num(p.iv),eventIvPremium:q?q.eventIvPremium:0,eventSignals:q?q.eventSignals:[],daysRemaining:q?q.daysRemaining:0
         });
       });
     }
@@ -171,25 +289,25 @@
     function buy(contractId,quantity){
       ensure();
       const p=String(contractId||'').split('|');
-      if(p.length!==4)return {ok:false,error:'期权合约代码无效。'};
-      const stock=findStock(p[0]),type=p[1],strike=Number(p[2]),expiry=p[3];
+      if(p.length!==4&&p.length!==5)return {ok:false,error:'期权合约代码无效。'};
+      const stock=findStock(p[0]),type=p[1],strike=Number(p[2]),expiry=p[3],requestedMultiplier=p.length===5?Math.max(.0001,num(p[4],CONTRACT_MULTIPLIER)):CONTRACT_MULTIPLIER;
       const problem=canTrade(stock);if(problem)return {ok:false,error:problem};
       const q=Math.floor(num(quantity));
       if(q<1||q>1000)return {ok:false,error:'合约数量须为 1 至 1,000 张。'};
-      const contract=quote(p[0],type,strike,expiry);
+      const contract=quote(p[0],type,strike,expiry,requestedMultiplier);
       if(!contract||!contract.tradable)return {ok:false,error:'期权合约当前不可报价。'};
-      const price=contract.ask,gross=price*CONTRACT_MULTIPLIER*q,commission=Math.max(0,num(feeFn(gross)));
+      const price=contract.ask,gross=price*contract.multiplier*q,commission=Math.max(0,num(feeFn(gross)));
       if(gross+commission>num(state.cash))return {ok:false,error:'可用现金不足。买入期权需要支付全部权利金和手续费，不提供期权杠杆。'};
       const old=getPosition(contract.id);
       if(old){
         old.contracts+=q;old.costBasis+=gross+commission;
-        old.avgPremium=old.costBasis/(old.contracts*CONTRACT_MULTIPLIER);
+        old.avgPremium=old.costBasis/(old.contracts*num(old.multiplier,contract.multiplier));
         old.marketPrice=contract.mid;old.lastUnderlyingPrice=contract.spot;
       }else{
         state.optionPositions.push({
           id:contract.id,stockId:stock.id,ticker:stock.ticker,name:stock.name,
-          type,strike,expiryDate:expiry,multiplier:CONTRACT_MULTIPLIER,
-          contracts:q,costBasis:gross+commission,avgPremium:(gross+commission)/(q*CONTRACT_MULTIPLIER),
+          type,strike,expiryDate:expiry,multiplier:contract.multiplier,splitRatio:splitRatioFn(stock),
+          contracts:q,costBasis:gross+commission,avgPremium:(gross+commission)/(q*contract.multiplier),
           marketPrice:contract.mid,lastUnderlyingPrice:contract.spot,iv:contract.iv,
           openedDate:today(),openedDay:num(state.day,1)
         });
@@ -201,18 +319,19 @@
     function close(contractId,quantity){
       ensure();
       const p=getPosition(contractId);if(!p)return {ok:false,error:'没有找到对应的期权持仓。'};
-      const stock=findStock(p.stockId),problem=canTrade(stock);if(problem)return {ok:false,error:problem};
+      const stock=findStock(p.stockId);if(stock)applySplitAdjustment(p,stock);
+      const problem=canTrade(stock);if(problem)return {ok:false,error:problem};
       const q=Math.floor(num(quantity,p.contracts));
       if(q<1||q>p.contracts)return {ok:false,error:'平仓张数超过当前持仓。'};
-      const contract=quote(p.stockId,p.type,p.strike,p.expiryDate);
+      const contract=quote(p.stockId,p.type,p.strike,p.expiryDate,p.multiplier);
       if(!contract)return {ok:false,error:'期权已到期或无法报价。'};
-      const price=contract.bid,gross=price*CONTRACT_MULTIPLIER*q,commission=Math.max(0,num(feeFn(gross)));
+      const price=contract.bid,gross=price*num(p.multiplier,CONTRACT_MULTIPLIER)*q,commission=Math.max(0,num(feeFn(gross)));
       const allocatedCost=p.costBasis*(q/Math.max(1,p.contracts)),net=gross-commission,realized=net-allocatedCost;
       state.cash+=net;
       p.contracts-=q;p.costBasis=Math.max(0,p.costBasis-allocatedCost);
-      p.avgPremium=p.contracts>0?p.costBasis/(p.contracts*CONTRACT_MULTIPLIER):0;
+      p.avgPremium=p.contracts>0?p.costBasis/(p.contracts*num(p.multiplier,CONTRACT_MULTIPLIER)):0;
       if(p.contracts<=0)state.optionPositions=state.optionPositions.filter(x=>x.id!==p.id);
-      recordTrade({action:'卖出平仓',contractId:p.id,ticker:p.ticker,name:p.name,type:p.type,strike:p.strike,expiryDate:p.expiryDate,contracts:q,premium:price,multiplier:CONTRACT_MULTIPLIER,notional:gross,commission,total:net,realizedPnl:realized});
+      recordTrade({action:'卖出平仓',contractId:p.id,ticker:p.ticker,name:p.name,type:p.type,strike:p.strike,expiryDate:p.expiryDate,contracts:q,premium:price,multiplier:num(p.multiplier,CONTRACT_MULTIPLIER),notional:gross,commission,total:net,realizedPnl:realized});
       return {ok:true,contracts:q,premium:price,proceeds:net,realizedPnl:realized};
     }
     function onTick(){
@@ -221,8 +340,8 @@
       const expired=[];
       state.optionPositions.forEach(p=>{
         const stock=findStock(p.stockId);
-        if(stock){p.lastUnderlyingPrice=Math.max(.01,num(stock.price,p.lastUnderlyingPrice));}
-        const q=quote(p.stockId,p.type,p.strike,p.expiryDate);
+        if(stock){applySplitAdjustment(p,stock);p.lastUnderlyingPrice=Math.max(.01,num(stock.price,p.lastUnderlyingPrice));}
+        const q=quote(p.stockId,p.type,p.strike,p.expiryDate,p.multiplier);
         if(q){p.marketPrice=q.mid;p.iv=q.iv;}
         const terminated=!!(stock&&stock.corporate&&['acquired','liquidated'].includes(String(stock.corporate.status||'')));
         const due=terminated||date>p.expiryDate||(date===p.expiryDate&&['afterhours','overnight','weekend','holiday'].includes(session.phase));
@@ -231,10 +350,10 @@
       expired.forEach(p=>{
         const stock=findStock(p.stockId),spot=Math.max(.01,num(stock&&stock.price,p.lastUnderlyingPrice));
         const intrinsic=p.type==='call'?Math.max(0,spot-p.strike):Math.max(0,p.strike-spot);
-        const payout=roundCent(intrinsic*CONTRACT_MULTIPLIER*p.contracts);
+        const payout=roundCent(intrinsic*num(p.multiplier,CONTRACT_MULTIPLIER)*p.contracts);
         const cost=Math.max(0,num(p.costBasis));
         state.cash+=payout;
-        recordTrade({action:'到期现金结算',contractId:p.id,ticker:p.ticker,name:p.name,type:p.type,strike:p.strike,expiryDate:p.expiryDate,contracts:p.contracts,premium:intrinsic,multiplier:CONTRACT_MULTIPLIER,notional:payout,commission:0,total:payout,realizedPnl:payout-cost,settlementSpot:spot});
+        recordTrade({action:'到期现金结算',contractId:p.id,ticker:p.ticker,name:p.name,type:p.type,strike:p.strike,expiryDate:p.expiryDate,contracts:p.contracts,premium:intrinsic,multiplier:num(p.multiplier,CONTRACT_MULTIPLIER),notional:payout,commission:0,total:payout,realizedPnl:payout-cost,settlementSpot:spot});
         state.optionPositions=state.optionPositions.filter(x=>x.id!==p.id);
       });
       return {marked:state.optionPositions.length,expired:expired.length};
