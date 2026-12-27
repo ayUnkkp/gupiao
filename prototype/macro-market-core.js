@@ -567,7 +567,7 @@
         const members=(state.stocks||[]).filter(x=>isActiveConstituent(x)&&x.sector===sector);
         return {sector,id:a&&a.id,price:a?num(a.price):null,change:a?num(a.change):0,flow:clamp(num(rotation&&rotation[sector]),-1,1),companies:members.length,marketCap:members.reduce((sum,x)=>sum+Math.max(0,num(x.price))*Math.max(0,num(x.freeFloatShares,num(x.sharesOutstanding,0))),0)};
       }).sort((a,b)=>b.flow-a.flow);
-      return {version:VERSION,asOf:(clockFn()||{}).date||null,cash:num(state.cash),macroPortfolio:portfolioContributions(),marketIndex:num(state.index),marketIndexChange:instruments().find(a=>a.id==='MM_INDEX')?.change||0,
+      return {version:VERSION,asOf:(clockFn()||{}).date||null,asOfTime:(clockFn()||{}).time||null,cash:num(state.cash),macroPortfolio:portfolioContributions(),marketIndex:num(state.index),marketIndexChange:instruments().find(a=>a.id==='MM_INDEX')?.change||0,
         policyRate:num(e.policyRate),inflation:num(e.inflation),targetInflation:num(e.targetInflation,2),gdpGrowth:num(e.gdpGrowth),unemployment:num(e.unemployment),
         creditSpread:num(e.creditSpread),bankStress:num(e.bankStress),marketConfidence:num(e.marketConfidence),supplyChainPressure:num(e.supplyChainPressure),
         vix:num(m.instruments.MM_VIX&&m.instruments.MM_VIX.price,19),realizedVol:num(m.realizedVol,19),cycle:String(e.cycle||'moderate'),
