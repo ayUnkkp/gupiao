@@ -1178,7 +1178,8 @@ function simulationClock(){
  }else if(phase==='overnightPause'){start=235;duration=5;}
  else if(phase==='weekend'){
   if(isEquity23x5Active(dateText)&&weekendDay===-1){start=1260;duration=180;}
-  else if(isEquity23x5Active(dateText)&&weekendDay===1){start=0;duration=1260;}
+  else if(isEquity23x5Active(dateText)&&weekendDay===1){start=Math.max(0,Math.min(1259,Number(s.weekendStartMinute)||0));duration=1260-start;}
+  else if(isEquity23x5Active(dateText)&&weekendDay===0){start=Math.max(0,Math.min(1439,Number(s.weekendStartMinute)||0));duration=1440-start;}
   else{start=0;duration=1440;}
  }else if(phase==='holiday'){
   start=Math.max(0,Math.min(1439,Number(s.holidayStartMinute)||0));
@@ -7052,6 +7053,7 @@ function enterCalendarClosure(dateText){
   s.calendarDay=Math.max(0,Math.round((friday.getTime()-base)/86400000));
   s.weekdayIndex=4;
   s.weekendDay=weekday===6?0:1;
+  s.weekendStartMinute=priorClock.date===dateText?priorMinute:0;
   setMarketSession('weekend');
   pushEvent('周末休市','', '模拟市场进入'+(weekday===6?'周六':'周日'),
    '周末继续休市。全球新闻、政策变化和公司公告仍会累积，股票不进行成交。');
@@ -7059,7 +7061,7 @@ function enterCalendarClosure(dateText){
   s.calendarDay=Math.max(0,Math.round((date.getTime()-base)/86400000));
   s.weekdayIndex=weekday-1;
   s.weekendDay=0;
-  s.holidayStartMinute=priorMinute;
+  s.holidayStartMinute=priorClock.date===dateText?priorMinute:0;
   setMarketSession('holiday');
   pushEvent('交易所休市','macro',dateText+' 美国股票市场节假日休市',
    '交易所全天休市。新闻、宏观风险、行业事件和公司事件继续运行，待结算的价格影响将在下一次开市时反映。');
@@ -7069,7 +7071,7 @@ function beginNextPremarketOnDate(dateText,advanceTradingDay){
  const base=Date.UTC(2015,0,1),date=new Date(dateText+'T00:00:00Z');
  s.calendarDay=Math.max(0,Math.round((date.getTime()-base)/86400000));
  s.weekdayIndex=(date.getUTCDay()+6)%7;
- s.weekendDay=0;s.holidayStartMinute=0;
+ s.weekendDay=0;s.weekendStartMinute=0;s.holidayStartMinute=0;
  if(advanceTradingDay!==false)s.day=(Number(s.day)||1)+1;
  s.stocks.forEach(x=>{x.premarketTape=[];if(advanceTradingDay!==false)x.overnightTape=[];});
  setMarketSession('premarket');applyPendingOvernightMoves();
@@ -7081,7 +7083,7 @@ function begin23x5OvernightSession(){
  const startDate=simulationClock().date,nextDate=addSimCalendarDays(startDate,1),nextWeekday=new Date(nextDate+'T00:00:00Z').getUTCDay();
  const base=Date.UTC(2015,0,1),start=new Date(startDate+'T00:00:00Z');
  s.calendarDay=Math.max(0,Math.round((start.getTime()-base)/86400000));
- s.weekdayIndex=(start.getUTCDay()+6)%7;s.weekendDay=0;s.overnightSegment=0;s.holidayStartMinute=0;
+ s.weekdayIndex=(start.getUTCDay()+6)%7;s.weekendDay=0;s.weekendStartMinute=0;s.overnightSegment=0;s.holidayStartMinute=0;
  if(nextWeekday===6||nextWeekday===0){
   s.weekdayIndex=5;s.weekendDay=-1;setMarketSession('weekend');
   pushEvent('周末休市','','美股进入周末休市','周五 20:00 ET 后不再撮合美股，市场将在周日 21:00 ET 重新开放。');
@@ -7315,8 +7317,8 @@ function tickClosedMarketSession(phase){
   if(phase==='maintenance'&&isEquity23x5Active(clockState.date))begin23x5OvernightSession();
   else if(phase==='holiday'&&isEquity23x5Active(clockState.date))begin23x5OvernightSession();
   else if(phase==='weekend'&&isEquity23x5Active(clockState.date)){
-   if(Number(s.weekendDay)===-1){s.weekendDay=0;setMarketSession('weekend');}
-   else if(Number(s.weekendDay)===0){s.weekendDay=1;setMarketSession('weekend');}
+   if(Number(s.weekendDay)===-1){s.weekendDay=0;s.weekendStartMinute=0;setMarketSession('weekend');}
+   else if(Number(s.weekendDay)===0){s.weekendDay=1;s.weekendStartMinute=0;setMarketSession('weekend');}
    else begin23x5OvernightSession();
   }else if(phase==='overnight'&&isEquity23x5Active(clockState.date)){
    if(Number(s.overnightSegment)===0){s.overnightSegment=1;setMarketSession('overnight');}
@@ -7457,9 +7459,10 @@ function tick(){
  const calendarWeekday=new Date(sessionDate+'T00:00:00Z').getUTCDay();
  const sundayNight23x5=phaseBefore==='overnight'&&isEquity23x5Active(sessionDate)&&Number(s.overnightSegment)===0&&simulationClock().time>='21:00';
  if((calendarWeekday===6||calendarWeekday===0)&&phaseBefore!=='weekend'&&!sundayNight23x5){
-  const actualDate=new Date(sessionDate+'T00:00:00Z'),baseDate=Date.UTC(2015,0,1);
+  const actualDate=new Date(sessionDate+'T00:00:00Z'),baseDate=Date.UTC(2015,0,1),recoveryParts=simulationClock().time.split(':').map(Number);
+  const recoveryMinute=Math.max(0,Math.min(1439,(recoveryParts[0]||0)*60+(recoveryParts[1]||0)));
   s.calendarDay=Math.max(0,Math.round((actualDate.getTime()-baseDate)/86400000)-1);
-  s.weekdayIndex=4;s.weekendDay=calendarWeekday===6?0:1;
+  s.weekdayIndex=4;s.weekendDay=calendarWeekday===6?0:1;s.weekendStartMinute=recoveryMinute;
   setMarketSession('weekend');phaseBefore='weekend';sessionDate=simulationClock().date;
  }
  if(!['weekend','holiday','maintenance','overnightPause'].includes(phaseBefore)&&isEquityMarketClosedDate(sessionDate)&&!sundayNight23x5){
