@@ -330,7 +330,7 @@ html{scroll-behavior:auto}
 .orderbook-row.ask i{background:#d84d59}
 .orderbook-footnote{font-size:10px;color:#9aa3ad;margin-top:8px;line-height:1.5}
 @media(max-width:600px){.orderbook-columns{gap:8px}.orderbook-row{font-size:11px;padding:0 5px}}
-</style><script src="./prototype/macro-market-core.js"></script><script src="./prototype/macro-market-host-ui.js"></script><body><div class="wrap"><div class="top"><div class="brand"><span>◧ 虚拟证券交易所</span><span class="simulation-date" id="simulationDate">2015-01-01</span></div><div class="muted">模拟市场 · USD 美元</div></div>
+</style><script src="./prototype/macro-market-core.js"></script><script src="./prototype/macro-market-host-ui.js"></script><script src="./prototype/equity-options-core.js"></script><script src="./prototype/equity-options-host-ui.js"></script><body><div class="wrap"><div class="top"><div class="brand"><span>◧ 虚拟证券交易所</span><span class="simulation-date" id="simulationDate">2015-01-01</span></div><div class="muted">模拟市场 · USD 美元</div></div>
 <nav class="section-nav" id="mainNavigation" aria-label="页面切换">
  <button type="button" class="active" data-page="overview" aria-pressed="true">总览</button>
  <button type="button" data-page="market" aria-pressed="false">市场交易</button>
@@ -406,6 +406,7 @@ html{scroll-behavior:auto}
  <button type="button" data-market-category="etf" aria-pressed="false">ETF</button>
  <button type="button" data-market-category="volatility" aria-pressed="false">波动率</button>
  <button type="button" data-market-category="bonds" aria-pressed="false">国债</button>
+ <button type="button" data-market-category="options" aria-pressed="false">期权</button>
 </nav>
 <section class="market-subpage" data-market-panel="overview" aria-label="市场概况">
  <div class="market-overview-grid">
@@ -422,6 +423,7 @@ html{scroll-behavior:auto}
    <div><b>ETF</b><span class="market-connection-ready">已接入</span><small>MKT 全市场宽基 ETF，以及按股票篮子计算的行业 ETF</small></div>
    <div><b>波动率</b><span class="market-connection-ready">已接入</span><small>VIX 风险指标与可交易的 VOL 波动率 ETP</small></div>
    <div><b>国债</b><span class="market-connection-ready">已接入</span><small>TBIL 3M、UST10 10Y、UST20 长期国债 ETF</small></div>
+   <div><b>期权</b><span class="market-connection-ready">已接入</span><small>个股 Call / Put、权利金定价、持仓估值与到期结算</small></div>
   </div>
  </div>
 </section>
@@ -435,6 +437,9 @@ html{scroll-behavior:auto}
 </section>
 <section class="market-subpage" data-market-panel="bonds" aria-label="国债市场">
  <div class="panel" style="margin:0 0 14px"><div id="macroBondPanel"></div></div>
+</section>
+<section class="market-subpage" data-market-panel="options" aria-label="股票期权市场">
+ <div class="panel" style="margin:0 0 14px"><div id="optionsMarketPanel"></div></div>
 </section>
 </section>
 <section class="tab-page" id="page-leaderboard" data-page-panel="leaderboard"><div class="panel" id="leaderboard-section" style="margin-top:16px"><div class="head">每日涨跌幅排行榜 <span class="small">按上一交易日收盘表现排序</span></div><div id="dailyLeaderboard"><div class="muted small pad">首个模拟交易日尚未收盘。收盘后将自动生成全市场涨跌幅排行榜。</div></div></div></section><section class="tab-page" id="page-account" data-page-panel="account"><div class="panel" id="positions-section" style="margin-top:16px"><div class="head">我的持仓 <button class="btn" id="reset">重置账户</button></div><table><thead><tr><th>公司</th><th>数量</th><th>买入均价</th><th>现价</th><th>市值</th><th>浮动盈亏</th><th>操作</th></tr></thead><tbody id="positions"><tr><td colspan="7" class="muted">暂无持仓</td></tr></tbody></table></div><div class="panel" id="trades-section" style="margin-top:16px"><div class="head">最近成交</div><div id="trades" class="pad muted">暂无成交记录</div></div><div class="panel" id="pending-orders-section" style="margin-top:16px"><div class="head">待成交订单 <span class="small" id="pendingOrderCount">0 笔</span></div><div id="pendingOrders" class="pad muted">暂无待成交订单</div></div></section><p class="small">本网站为纯本地虚拟股票模拟器。公司名称、证券代码、价格与事件均为虚构，不构成投资建议，也不代表真实市场报价。</p></div>
@@ -1154,6 +1159,7 @@ function simulationClock(){
  const hh=Math.floor(total/60),mm=total%60;
  return {date:dateText,time:pad(hh)+':'+pad(mm),weekday:weekdays[date.getUTCDay()],label:dateText+' '+weekdays[date.getUTCDay()]+' '+pad(hh)+':'+pad(mm),timestamp:base+offset*86400000+total*60000};
 }
+let optionsMarketBridge=null,optionsMarketUI=null;
 let chosen=0,side='buy',detailOpen=false,chartRange='day',chartSession='auto',chartSessionView='regular',klinePeriod='week',klineLimit=60;let orderDraft=Object.assign({type:'market',limitPrice:'',stopPrice:'',trailValue:2,trailUnit:'percent'},s.orderDraft||{}),activeOrderExecutionType=null;s.shortHold=s.shortHold||{};s.marginHold=s.marginHold||{};s.hold=s.hold||{};s.trades=s.trades||[];s.marginInterestAccrued=Number(s.marginInterestAccrued)||0;s.bankrupt=!!s.bankrupt;s.marketRegime=s.marketRegime||null;if(!Array.isArray(s.marketNews))s.marketNews=[];if(!Array.isArray(s.sectorNews))s.sectorNews=[];if(!Array.isArray(s.pendingOrders))s.pendingOrders=[];if(!Array.isArray(s.orderHistory))s.orderHistory=[];s.nextOrderId=Math.max(1,Number(s.nextOrderId)||1);const $=id=>document.getElementById(id),fmt=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),fmtPrice=n=>{const value=Number(n)||0,digits=value>0&&value<1?4:2;return '$'+value.toLocaleString('en-US',{minimumFractionDigits:digits,maximumFractionDigits:digits})},fee=n=>Math.max(1,n*.0008);
 let lastSaveAt=0,storageWriteBlockedUntil=0,storageWarningShown=false;
 function compactMarketStateForStorage(){
@@ -1377,6 +1383,7 @@ function portfolioSnapshot(){
   shortLiability+=macro.shortLiability;
   leveragedLongValue+=macro.leveragedLongValue;
  }
+ if(optionsMarketBridge){const options=optionsMarketBridge.portfolioContributions();longValue+=options.longValue;}
  const marginDebt=totalMarginDebt(),bankAssets=bankTotalAssets(),bankLoanDebt=bankLoanTotal(),equity=s.cash+longValue-shortLiability-marginDebt+bankAssets-bankLoanDebt;
  const maintenance=leveragedLongValue*.06+shortLiability*.25;
  return {longValue,shortLiability,leveragedLongValue,marginDebt,bankAssets,bankLoanDebt,equity,maintenance,availableCash:s.cash-requiredShortMargin()};
@@ -3726,6 +3733,7 @@ function render(){
   if(sh&&sh.q)total+=(sh.avg-x.price)*sh.q;
  });
  if(macroMarketBridge)macroMarketBridge.positionRows().forEach(p=>{total+=p.unrealizedPnl;});
+ if(optionsMarketBridge)total+=optionsMarketBridge.portfolioContributions().unrealizedPnl;
  $('cash').textContent=fmt(snap.availableCash);
  $('value').textContent=fmt(snap.longValue+snap.shortLiability);
  $('marginDebt').textContent=fmt(snap.marginDebt);
@@ -3751,6 +3759,7 @@ function render(){
  $('clock').textContent=simClock.label+' · 模拟第 '+s.day+' 个交易日 · '+session.label+sessionProgress+' · 每 '+(session.trading?'2.2':'1.1')+' 秒刷新'+regimeLabel+((s.marketHaltTicks||0)>0?' · 全市场暂停 '+s.marketHaltTicks+' 次刷新':'')+(s.bankrupt?' · 账户破产 / 交易冻结':'');
  renderIndustryDirectory();
  if(activeMainPage==='market'&&macroMarketUIs[activeMarketCategory])macroMarketUIs[activeMarketCategory].render();
+ if(activeMainPage==='market'&&activeMarketCategory==='options'&&optionsMarketUI)optionsMarketUI.render();
  $('stocks').innerHTML=s.stocks.filter(x=>(x.name+x.ticker+x.sector+(x.industrySubsector||'')).toLowerCase().includes($('search').value.toLowerCase())).map(x=>{const quote=marketHomeQuote(x),c=quote.change,trend=Number.isFinite(c)&&c>=0?'up':'down',changeLabel=(c>=0?'+':'')+c.toFixed(2)+'%';return '<tr onclick="pick('+x.id+')"><td><b class="market-stock-name">'+x.name+'</b><div class="market-stock-meta">'+x.ticker+' · '+x.sector+' / '+(x.industrySubsector||'综合业务')+(companyCorporateLabel(x)?' · '+companyCorporateLabel(x):'')+'</div></td><td class="market-trend-cell"><div class="market-price-cell"><span class="market-spark-slot">'+sparkline(x)+'</span><b class="market-price '+trend+'">'+fmtPrice(quote.price)+'</b></div></td><td class="market-change"><span class="change-pill '+trend+'">'+changeLabel+'</span></td></tr>'}).join('');
  let rows=[];
  s.stocks.forEach(x=>{
@@ -3767,12 +3776,25 @@ function render(){
    if(p.shortQty>0)rows.push('<tr><td>'+p.name+' <span class="event-tag major">指数 / ETF 空头</span></td><td>'+p.shortQty+' 份</td><td>'+fmt(p.shortAvg)+'</td><td>'+fmt(p.price)+'</td><td>'+fmt(p.shortLiability)+'</td><td class="'+(p.shortPnl>=0?'green':'red')+'">'+fmt(p.shortPnl)+'</td><td><button class="btn position-sell" onclick="macroPositionAction(&quot;'+p.id+'&quot;,&quot;cover&quot;)">回补</button></td></tr>');
   });
  }
+ if(optionsMarketBridge){
+  optionsMarketBridge.positionRows().forEach(p=>{
+   const pnl=p.unrealizedPnl||0;
+   rows.push('<tr><td>'+p.name+' <span class="event-tag macro">期权 '+(p.type==='call'?'Call':'Put')+'</span></td><td>'+p.contracts+' 张</td><td>'+fmt(p.avgPremium)+' / 股</td><td>'+fmt(p.marketPrice)+' / 股</td><td>'+fmt(p.marketValue)+'</td><td class="'+(pnl>=0?'green':'red')+'">'+fmt(pnl)+'</td><td><button class="btn position-sell" onclick="closeOptionPosition(&quot;'+p.id+'&quot;)">平仓</button></td></tr>');
+  });
+ }
  $('positions').innerHTML=rows.join('')||'<tr><td colspan="5" class="muted">暂无持仓</td></tr>';
  $('trades').innerHTML=s.trades.slice(0,12).map(t=>'<div class="news">'+t.side+' '+t.name+' · '+t.q+' '+(t.unit||'股')+' · '+fmt(t.total)+' <span class="small">'+t.time+'</span></div>').join('')||'暂无成交记录';
  $('selected').textContent=s.stocks[chosen].name+' · '+s.stocks[chosen].ticker+(companyCorporateLabel(s.stocks[chosen])?' · '+companyCorporateLabel(s.stocks[chosen]):'');
  $('price').textContent=fmtPrice(s.stocks[chosen].price);
  estimate();renderPendingOrders();
  if(detailOpen){$('detailModal').style.display='flex';updateDetail()}else{$('detailModal').style.display='none'}
+}
+function closeOptionPosition(id){
+ if(!optionsMarketBridge)return;
+ const p=optionsMarketBridge.positionRows().find(x=>x.id===id);if(!p)return;
+ const result=optionsMarketBridge.close(id,p.contracts);
+ if(!result.ok){alert(result.error||'期权平仓失败。');return;}
+ save(true);render();
 }
 function macroPositionAction(id,side){
  if(!macroMarketBridge)return;
@@ -7308,6 +7330,7 @@ function tick(){
  if(phaseBefore==='regular')tickRegularSession();
  else if(phaseBefore==='premarket'||phaseBefore==='afterhours')tickTradableExtendedSession(phaseBefore);
  else tickClosedMarketSession(phaseBefore);
+ if(optionsMarketBridge)optionsMarketBridge.onTick();
  updateHistoricalTimeline();
  const phaseAfter=s.sessionPhase||'regular';
  // Persist the complete market state immediately when the simulated session changes.
@@ -9041,6 +9064,14 @@ function ensureMacroMarketBridge(){
  return macroMarketBridge;
 }
 ensureMacroMarketBridge();
+if(window.EquityOptionsCore){
+ optionsMarketBridge=window.EquityOptionsCore.createAdapter({state:s,fee,clock:simulationClock,marketSession:marketSessionInfo,isPriceFrozen:isCompanyPriceFrozen});
+ optionsMarketBridge.ensure();
+}
+if(window.EquityOptionsUI&&optionsMarketBridge){
+ const panel=$('optionsMarketPanel');
+ if(panel)optionsMarketUI=window.EquityOptionsUI.mount(panel,optionsMarketBridge,{state:s,onChange:()=>{save(true);render();}});
+}
 if(window.MacroMarketUI&&macroMarketBridge){
  const macroPanels={etf:'macroEtfPanel',volatility:'macroVolatilityPanel',bonds:'macroBondPanel'};
  Object.entries(macroPanels).forEach(([category,id])=>{
@@ -9081,7 +9112,7 @@ function renderMarketOverview(){
  Object.entries(values).forEach(([id,value])=>{const el=$(id);if(el)el.textContent=value;});
 }
 function switchMarketCategory(name){
- const allowed=['overview','us-stocks','etf','volatility','bonds'];
+ const allowed=['overview','us-stocks','etf','volatility','bonds','options'];
  if(!allowed.includes(name))return;
  activeMarketCategory=name;
  document.querySelectorAll('#marketSubNavigation [data-market-category]').forEach(button=>{
@@ -9097,6 +9128,7 @@ function switchMarketCategory(name){
  if(name==='overview')renderMarketOverview();
  if(name==='us-stocks'){render();investorRenderResearch(s.stocks[chosen]);}
  if(macroMarketUIs[name])macroMarketUIs[name].render();
+ if(name==='options'&&optionsMarketUI)optionsMarketUI.render();
  window.scrollTo({top:0,behavior:'instant'});
 }
 function switchMainPage(name){
