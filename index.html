@@ -9063,9 +9063,28 @@ function ensureMacroMarketBridge(){
  if(macroMarketBridge)macroMarketBridge.ensure();
  return macroMarketBridge;
 }
+function getUpcomingOptionEvents(stock,expiryDate){
+ const currentDate=simulationClock().date,events=[];
+ if(currentDate<'2015-01-01'||currentDate>'2026-12-31')return events;
+ (HISTORICAL_MILESTONES||[]).forEach(event=>{
+  if(!event||!(event.date>currentDate&&event.date<=expiryDate))return;
+  const sectors=event.sectors||{},sectorMatch=Object.prototype.hasOwnProperty.call(sectors,String(stock&&stock.sector||''));
+  const macroEvent=Number(event.market)!==0||!!event.macro||Number.isFinite(Number(event.policyRate));
+  if(!sectorMatch&&!macroEvent)return;
+  const impact=Math.max(Math.abs(Number(event.market)||0),...Object.values(sectors).map(v=>Math.abs(Number(v)||0)));
+  const tier=event.tier|| (impact>=.08?'historical':impact>=.035?'major':impact>=.012?'sporadic':'routine');
+  events.push({date:event.date,title:event.title,tier,market:event.market,sectors:event.sectors,macro:event.macro});
+ });
+ getShiftedHistoricalCompanyMilestones().forEach(event=>{
+  if(event&&event.ticker===String(stock&&stock.ticker||'')&&event.date>currentDate&&event.date<=expiryDate){
+   events.push({date:event.date,title:event.title,tier:event.tier||'sporadic',ticker:event.ticker});
+  }
+ });
+ return events.sort((a,b)=>a.date.localeCompare(b.date)).slice(0,12);
+}
 ensureMacroMarketBridge();
 if(window.EquityOptionsCore){
- optionsMarketBridge=window.EquityOptionsCore.createAdapter({state:s,fee,clock:simulationClock,marketSession:marketSessionInfo,isPriceFrozen:isCompanyPriceFrozen,isMarketClosedDate:usEquityMarketHoliday});
+ optionsMarketBridge=window.EquityOptionsCore.createAdapter({state:s,fee,clock:simulationClock,marketSession:marketSessionInfo,isPriceFrozen:isCompanyPriceFrozen,isMarketClosedDate:usEquityMarketHoliday,getUpcomingEvents:getUpcomingOptionEvents});
  optionsMarketBridge.ensure();
 }
 if(window.EquityOptionsUI&&optionsMarketBridge){
