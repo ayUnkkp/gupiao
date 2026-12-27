@@ -1080,12 +1080,12 @@ function simulationClock(){
  const ticks=Math.max(0,Number(phase==='regular'?s.dayTicks:s.sessionTicks)||0);
  let start=0,duration=1;
  if(phase==='premarket'){start=240;duration=325;}
- else if(phase==='regular'){start=565;duration=395;}
+ else if(phase==='regular'){start=565;duration=usEquityEarlyClose(dateText)?215:395;}
  else if(phase==='afterhours'){start=960;duration=240;}
  else if(phase==='midnight'){start=0;duration=30;}
  else if(phase==='overnight'){if(Number(s.overnightSegment)===0){start=1200;duration=240;}else{start=30;duration=210;}}
  else if(phase==='weekend'||phase==='holiday'){start=0;duration=1440;}
- const count=phase==='regular'?273:(EXTENDED_SESSION_TICKS[phase]||1);
+ const count=phase==='regular'?regularSessionTickCount():(EXTENDED_SESSION_TICKS[phase]||1);
  const total=Math.max(0,Math.min(1439,Math.floor(start+duration*Math.min(1,ticks/count))));
  const hh=Math.floor(total/60),mm=total%60;
  return {date:dateText,time:pad(hh)+':'+pad(mm),weekday:weekdays[date.getUTCDay()],label:dateText+' '+weekdays[date.getUTCDay()]+' '+pad(hh)+':'+pad(mm),timestamp:base+offset*86400000+total*60000};
@@ -3329,7 +3329,7 @@ function marketSessionInfo(){
  }
  const weekdayNames=['周一','周二','周三','周四','周五'];
  const weekday=weekdayNames[Math.max(0,Math.min(4,Number(s.weekdayIndex)||0))];
- const tick=Math.max(0,Math.min(272,Number(s.dayTicks)||0));
+ const totalTicks=regularSessionTickCount(),tick=Math.max(0,Math.min(totalTicks-1,Number(s.dayTicks)||0)),earlyClose=usEquityEarlyClose(calendarDate);
  if(phase==='premarket')return {phase,label:weekday+' · 盘前 04:00–09:25',continuous:false,auction:false,trading:true,extended:true,weekday};
  if(phase==='afterhours')return {phase,label:weekday+' · 盘后 16:00–20:00',continuous:false,auction:false,trading:true,extended:true,weekday};
  if(phase==='midnight')return {phase,label:'午夜结算 · 00:00–00:30',continuous:false,auction:false,trading:false,extended:false,weekday};
@@ -3338,9 +3338,9 @@ function marketSessionInfo(){
   const name=Number(s.weekendDay)===0?'周六':'周日';
   return {phase,label:name+' · 周末休市（新闻与风险积累）',continuous:false,auction:false,trading:false,extended:false,weekday:name};
  }
- if(tick<6)return {phase:'opening-auction',label:weekday+' · 开盘集合竞价 09:25–09:30',continuous:false,auction:true,trading:true,extended:false,weekday};
- if(tick>=267)return {phase:'closing-auction',label:weekday+' · 收盘集合竞价 15:55–16:00',continuous:false,auction:true,trading:true,extended:false,weekday};
- return {phase:'continuous',label:weekday+' · 正常交易 09:30–15:55',continuous:true,auction:false,trading:true,extended:false,weekday};
+ if(tick<6)return {phase:'opening-auction',label:weekday+' · 开盘集合竞价 09:25–09:30 ET',continuous:false,auction:true,trading:true,extended:false,weekday};
+ if(tick>=totalTicks-6)return {phase:'closing-auction',label:weekday+(earlyClose?' · 提前收盘集合竞价 12:55–13:00 ET':' · 收盘集合竞价 15:55–16:00 ET'),continuous:false,auction:true,trading:true,extended:false,weekday};
+ return {phase:'continuous',label:weekday+(earlyClose?' · 正常交易 09:30–12:55 ET':' · 正常交易 09:30–15:55 ET'),continuous:true,auction:false,trading:true,extended:false,weekday};
 }
 function refreshSyntheticOrderBook(x,force){
  if(!x)return null;
@@ -5608,7 +5608,7 @@ function triggerMacroEvent(){
   });
  applyMacroEventNetwork(sectorShocks,e.title,tier);
  const indexMove=e.index[0]+Math.random()*(e.index[1]-e.index[0]);
- s.index=Math.max(300,s.index*(1+indexMove));queueEventPricePath(s,'marketPriceShocks',indexMove,tier);
+ queueEventPricePath(s,'marketPriceShocks',indexMove,tier);
  pushEvent(eventSeverityLabel(tier),'macro',e.title,e.detail+' 市场参与者仍在评估政策执行、企业订单、成本和融资条件的后续变化；相关进展以主管机构及企业正式披露为准。');
  releases.forEach(({company,statement,sentiment})=>{
   pushStockNews(company,'公司回应','statement',uniqueCompanyHeadline(company,'回应近期外部环境变化'),statement,sentiment);
@@ -5818,7 +5818,6 @@ function enforceDailyMarketControls(){
  const day=Math.max(1,Number(s.day)||1),dayTick=Math.max(0,Number(s.dayTicks)||0);
  if(!(Number(s.indexDayOpen)>0))s.indexDayOpen=Math.max(1,Number(s.index)||1);
  const indexOpen=Number(s.indexDayOpen)||1;
- s.index=Math.max(indexOpen*.8,Number(s.index)||indexOpen);
  // US market-wide circuit levels are measured against the prior regular-session close.
  const circuitReference=Math.max(1,Number(s.lastRegularIndexClose)||indexOpen);
  const indexDecline=Math.max(0,1-s.index/circuitReference);
@@ -5950,7 +5949,7 @@ function standardNormalShock(){
  return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);
 }
 function prepareMarketDayPath(){
- const tradingDays=240,ticksPerDay=273,annualPriceReturn=.063,annualVolatility=.195;
+ const tradingDays=240,ticksPerDay=regularSessionTickCount(),annualPriceReturn=.063,annualVolatility=.195;
  const dailyMean=(Math.log(1+annualPriceReturn)-.5*annualVolatility*annualVolatility)/tradingDays;
  const dailySigma=annualVolatility/Math.sqrt(tradingDays);
  const dailyLog=dailyMean+dailySigma*standardNormalShock();
@@ -5974,8 +5973,6 @@ function triggerMarketCycle(bullish){
   if(isCompanyPriceFrozen(x))return;
   x.prev=x.price;x.price=Math.max(.01,x.price*(1+initialMove));
  });
- const indexMove=initialMove*.7;
- s.index=Math.max(300,s.index*(1+indexMove));
  const title=bullish?'全球风险偏好持续升温，市场进入牛市阶段':'经济衰退预期升温，市场进入熊市阶段';
  registerEraNeedFromContext(bullish?'能源投资与基础设施需求扩张':'融资收紧、就业与家庭可负担性承压',bullish?.18:.34,120);
  const detail=bullish
@@ -6069,7 +6066,7 @@ function triggerHistoricalMarketEvent(){
  const e=historicalMarketScenarios[Math.floor(Math.random()*historicalMarketScenarios.length)],isBoom=e.mode==='boom';
  registerEraNeedFromContext(e.title+' '+e.detail,isBoom?.78:.62,240);
  const marketMove=e.market[0]+Math.random()*(e.market[1]-e.market[0]);
- s.index=Math.max(250,s.index*(1+marketMove));queueEventPricePath(s,'marketPriceShocks',marketMove,'historical');
+ queueEventPricePath(s,'marketPriceShocks',marketMove,'historical');
  s.stocks.forEach(x=>{
   if(isCompanyPriceFrozen(x))return;
   const winner=e.winners.includes(x.sector),loser=e.losers.includes(x.sector);
@@ -6651,8 +6648,8 @@ function simulateMarketParticipants(x){
  ensureMarketParticipants(x);
  const adv=Math.max(1000,Number(x.avgDailyVolume)||1000);
  const floatShares=Math.max(1,Number(x.freeFloatShares)||1);
- const tickIndex=Math.max(0,Math.min(272,Number(s.dayTicks)||0));
- const sessionProgress=tickIndex/272;
+ const sessionCount=regularSessionTickCount(),tickIndex=Math.max(0,Math.min(sessionCount-1,Number(s.dayTicks)||0));
+ const sessionProgress=tickIndex/Math.max(1,sessionCount-1);
  // U-shaped intraday participation, normalized to roughly one ADV over a full session.
  const sessionActivity=(.80+.75*Math.exp(-sessionProgress/.045)+.55*Math.exp(-(1-sessionProgress)/.06))/.86675;
  // Autocorrelated activity clusters make background trading ebb and surge over several quotes.
@@ -6661,7 +6658,7 @@ function simulateMarketParticipants(x){
  const volumeCluster=financeClamp(previousCluster*.74+volumeShock*.26,.40,2.4);
  x.marketVolumeCluster=volumeCluster;
  const rumorPressure=financeClamp(Number(x.rumorPressure)||0,0,1);
- const tickVolume=Math.max(1,adv/273*sessionActivity*volumeCluster*(1+rumorPressure*.42));
+ const tickVolume=Math.max(1,adv/sessionCount*sessionActivity*volumeCluster*(1+rumorPressure*.42));
  // Market-maker inventory pressure fades as fresh quotes replenish consumed depth.
  x.marketMakerInventoryPressure=financeClamp((Number(x.marketMakerInventoryPressure)||0)*.76,-1.5,1.5);
  const dayMove=(Number(x.price)||1)/Math.max(.01,Number(x.dayOpen)||Number(x.price)||1)-1;
@@ -6700,10 +6697,10 @@ function simulateMarketParticipants(x){
  const squeezeRisk=shortPct>.07&&dayMove>.012?financeClamp((shortPct-.07)*5+dayMove*2,.03,.75):0;
  const shortOpenRate=financeClamp(.012+Math.max(0,-dayMove)*.055+Math.max(0,-valuationSignal)*.025+rumorPressure*.04+(Math.random()*.025),.005,.12);
  const coverRate=financeClamp(.012+Math.max(0,dayMove)*.065+squeezeRisk*.15+Math.max(0,Number(x.shortBorrowRate)-4)*.002,.005,.28);
- const shortOpen=Math.min(Math.max(0,floatShares*.45-x.shortInterestShares),tickVolume*shortOpenRate);
+ const shortOpen=Math.min(Math.max(0,floatShares*.30-x.shortInterestShares),tickVolume*shortOpenRate);
  const voluntaryCover=Math.min(x.shortInterestShares+shortOpen,tickVolume*coverRate*(.5+Math.random()));
  const forcedCover=Math.min(Math.max(0,x.shortInterestShares+shortOpen-voluntaryCover),tickVolume*squeezeRisk*(.10+Math.random()*.32));
- x.shortInterestShares=financeClamp(x.shortInterestShares+shortOpen-voluntaryCover-forcedCover,0,floatShares*.45);
+ x.shortInterestShares=financeClamp(x.shortInterestShares+shortOpen-voluntaryCover-forcedCover,0,floatShares*.30);
 
  // Track approximate ownership by investor class without touching the player's own portfolio.
  x.institutionalLongShares=Math.max(0,(Number(x.institutionalLongShares)||0)+institutionalNet);
@@ -6714,7 +6711,7 @@ function simulateMarketParticipants(x){
   x.institutionalLongShares*=factor;x.retailLongShares*=factor;
  }
  const netDemand=institutionalNet+retailNet+voluntaryCover+forcedCover-shortOpen;
- const normalized=netDemand/Math.max(adv/273,1);
+ const normalized=netDemand/Math.max(adv/sessionCount,1);
  x.marketFlowPressure=financeClamp((Number(x.marketFlowPressure)||0)*.94+normalized*.06,-1,1);
  x.retailNetFlowToday+=retailNet;
  x.institutionalNetFlowToday+=institutionalNet;
@@ -6733,8 +6730,6 @@ function simulateMarketParticipants(x){
 const EXTENDED_SESSION_TICKS={premarket:82,afterhours:82,midnight:60,overnight:82,weekend:90,holiday:90};
 function setMarketSession(phase){s.sessionPhase=phase;s.sessionTicks=0;}
 function applyPendingOvernightMoves(){
- const indexLog=financeClamp(Number(s.pendingOvernightIndexLogReturn)||0,-4.6,4.0);
- if(indexLog)s.index=Math.max(1,Number(s.index)||1)*Math.exp(indexLog);
  s.pendingOvernightIndexLogReturn=0;
  s.stocks.forEach(x=>{
   const pending=financeClamp(Number(x.pendingOvernightLogReturn)||0,-4.6,4.0);
@@ -6752,7 +6747,7 @@ function beginNextPremarket(afterWeekend){
  else{s.weekdayIndex=(Math.max(0,Number(s.weekdayIndex)||0)+1)%5;s.calendarDay=(Number(s.calendarDay)||0)+1;}
  s.day=(Number(s.day)||1)+1;
  s.stocks.forEach(x=>{x.premarketTape=[];x.overnightTape=[];});
- setMarketSession('premarket');applyPendingOvernightMoves();
+ setMarketSession('premarket');applyDeclaredDividendExDates(s.day);settleDueDividendPayments(s.day);applyPendingOvernightMoves();captureWeightedMarketIndexBase(s.index);
  s.marketCircuitLevel=0;s.marketHaltTicks=0;s.marketResumePending=false;s.marketDayPath=null;
  pushEvent('盘前交易','', '模拟市场进入第 '+s.day+' 个交易日盘前阶段',
   '隔夜及周末积累的信息开始反映在指示性报价中。盘前流动性较低，仅接受限价单；正式日K开盘价将在正常交易开始时确定。');
@@ -6876,7 +6871,7 @@ function beginRegularSession(){
  const sessionDate=simulationClock().date;
  if(isEquityMarketClosedDate(sessionDate)){skipToNextEquitySession(sessionDate);return;}
  setMarketSession('regular');s.dayTicks=0;s.indexDayOpen=Math.max(1,Number(s.index)||1);
- s.marketCircuitLevel=0;s.marketResumePending=false;s.marketDayPath=null;prepareMarketDayPath();
+ s.marketCircuitLevel=0;s.marketResumePending=false;s.marketDayPath=null;prepareMarketDayPath();captureWeightedMarketIndexBase(s.index);
  s.stocks.forEach(x=>{
   const daily=Array.isArray(x.dailyHistory)?x.dailyHistory.map(Number).filter(v=>Number.isFinite(v)&&v>0):[];
   x.previousRegularClose=Math.max(.01,daily[daily.length-1]||Number(x.lastRegularClose)||Number(x.previousRegularClose)||Number(x.dayOpen)||Number(x.price)||.01);
@@ -6893,7 +6888,7 @@ function beginRegularSession(){
   }
  });
  pushEvent('交易时段','', '第 '+s.day+' 个模拟交易日正式开市',
-  '盘前价格发现结束，当前价格成为本交易日开盘价。正常交易时段持续 273 次刷新，约 10 分钟；日K只记录正常交易时段的 OHLC。');
+  '盘前价格发现结束，当前价格成为本交易日开盘价。正常交易时段按交易日历运行；日K只记录正常交易时段的 OHLC。');
 }
 function finishRegularSession(){
  const closedDay=Number(s.day)||1;
@@ -6903,7 +6898,7 @@ function finishRegularSession(){
  if(s.simulatedDayDates[s.simulatedDayDates.length-1]!==closedDate)s.simulatedDayDates.push(closedDate);
  if(s.simulatedDayDates.length>4000)s.simulatedDayDates.shift();
  advanceSectorAttentionDaily(closedDay);
- captureDailyLeaderboard(closedDay);settleBusinessDay(closedDay);generateDailyCompanyNews(closedDay);chargeMarginInterest();
+ captureDailyLeaderboard(closedDay);
  s.stocks.forEach(x=>{
   updateCompanyRealizedVolatility(x,closedDay);updateStockMarketBehaviorDaily(x,closedDay);finalizeDailyKline(x,closedDay);
   if(!Array.isArray(x.dailyHistory))x.dailyHistory=[];
@@ -6944,11 +6939,12 @@ function finishRegularSession(){
   }
   x.afterhoursTape=[];x.extendedHoursVolume=0;x.extremeDailyCapDay=0;
  });
+ settleBusinessDay(closedDay);generateDailyCompanyNews(closedDay);chargeMarginInterest();
  updateSectorCapitalRotation(closedDay);
  s.marketDayPath=null;s.indexDayOpen=Math.max(1,Number(s.index)||1);
  pushEvent('交易日','', '模拟市场第 '+closedDay+' 个交易日收盘',
   '正常交易结束，排行榜、企业经营账本、银行和宏观数据已完成日结。盘后交易仍会产生独立的扩展时段价格，不会改写刚刚归档的日K。');
- setMarketSession('afterhours');
+ setMarketSession('afterhours');captureWeightedMarketIndexBase(s.index);
 }
 function rollDeferredOffHoursEvents(scale){
  const priorIndex=Math.max(1,Number(s.index)||1);
@@ -6978,7 +6974,7 @@ function tickTradableExtendedSession(phase){
   if(!s.marketHaltTicks)s.marketResumePending=true;
  }else{
   const marketShock=standardNormalShock()*(.195/Math.sqrt(240*273))*.85;
-  s.index=Math.max(1,Number(s.index)||1)*Math.exp(marketShock+consumeEventPricePath(s,'marketPriceShocks')*.55);
+  const marketEventDrift=consumeEventPricePath(s,'marketPriceShocks')*.55;
   s.stocks.forEach(x=>{
    x.prev=x.price;if(isCompanyPriceFrozen(x))return;
    if((x.haltTicks||0)>0){x.haltTicks--;if(!x.haltTicks)x.luldResumePending=true;return}
@@ -6991,12 +6987,13 @@ function tickTradableExtendedSession(phase){
    if((Number(x.momentumTicks)||0)>0)x.momentumTicks--;
    const behaviorDrift=stockMarketPhaseDrift(x,behavior)*.45;
    const price=Math.max(.01,Number(x.price)||.01);
-   x.price=Math.max(.01,price*Math.exp(Number(x.marketBeta||1)*marketShock+idio+eventDrift+momentum+behaviorDrift+
+   x.price=Math.max(.01,price*Math.exp(Number(x.marketBeta||1)*marketShock+marketEventDrift+idio+eventDrift+momentum+behaviorDrift+
     bankMacroSectorDriftPerTick(x.sector)*.35+crisisSectorDriftPerTick(x.sector)*.45));
    const adv=Math.max(1000,Number(x.avgDailyVolume)||1000),activity=phase==='premarket'?.045:.060;
    x.extendedHoursVolume=(Number(x.extendedHoursVolume)||0)+Math.max(1,Math.round(adv/273*activity*(.45+Math.random()*.9)));
    refreshSyntheticOrderBook(x,true);recordExtendedSessionQuote(x,phase);
   });
+  updateWeightedMarketIndex();
   rollMarketEvent(.12,false);s.marketResumePending=false;
  }
  processPendingOrders();
@@ -7109,12 +7106,13 @@ function tickRegularSession(){
   s.marketHaltTicks--;if(!s.marketHaltTicks)s.marketResumePending=true;
   s.stocks.forEach(x=>{x.prev=x.price});
  }else{
-  if(!Array.isArray(s.marketDayPath)||s.marketDayPathDay!==Number(s.day)||s.marketDayPath.length!==273)prepareMarketDayPath();
-  const pathIndex=Math.max(0,Math.min(272,Number(s.dayTicks)||0));
+  const sessionTicks=regularSessionTickCount();
+  if(!Array.isArray(s.marketDayPath)||s.marketDayPathDay!==Number(s.day)||s.marketDayPath.length!==sessionTicks)prepareMarketDayPath();
+  const pathIndex=Math.max(0,Math.min(sessionTicks-1,Number(s.dayTicks)||0));
   const marketLogMove=Number(s.marketDayPath[pathIndex])||0;
   const regime=s.marketRegime&&s.marketRegime.remainingTicks>0?s.marketRegime:null;
   const regimeDrift=regime?regime.driftPerTick:0;
-  s.index*=Math.exp(marketLogMove+regimeDrift*.8+consumeEventPricePath(s,'marketPriceShocks')+bankMacroMarketDriftPerTick()+crisisMarketDriftPerTick()+historicalMarketTrendPerTick());
+  const marketEventDrift=consumeEventPricePath(s,'marketPriceShocks');
   s.stocks.forEach(x=>{
    x.prev=x.price;if(isCompanyPriceFrozen(x))return;
    if((x.haltTicks||0)>0){x.haltTicks--;if(!x.haltTicks)x.luldResumePending=true;return}
@@ -7123,7 +7121,7 @@ function tickRegularSession(){
    ensureCompanyMarketProfile(x);
    const behavior=ensureStockMarketBehavior(x);
    const effectiveAnnualVolatility=financeClamp((Number(x.dynamicAnnualVolatility)||Number(x.annualVolatility)||.25)*stockMarketPhaseVolatilityMultiplier(behavior.phase),.08,1.12);
-   const individualMove=standardNormalShock()*(effectiveAnnualVolatility/Math.sqrt(240*273));
+   const individualMove=standardNormalShock()*(effectiveAnnualVolatility/Math.sqrt(240*sessionTicks));
    const followThrough=(x.momentumTicks||0)>0?(x.momentumDirection||0)*(.00018+Math.random()*.00055):0;
    if((x.momentumTicks||0)>0)x.momentumTicks--;
    const fairTarget=Number(x.fin&&x.fin.valuation&&x.fin.valuation.targetPrice);
@@ -7134,9 +7132,9 @@ function tickRegularSession(){
    const participantFlow=simulateMarketParticipants(x);
    const behaviorDrift=stockMarketPhaseDrift(x,behavior);
    const priceBeforeTick=Math.max(.01,Number(x.price)||.01);
-   x.price=Math.max(.01,x.price*Math.exp(Number(x.marketBeta||1)*marketLogMove+individualMove+followThrough+fundamentalDrift+regimeDrift+behaviorDrift+eventDrift+participantFlow.flowDrift+(participantFlow.vwapDrift||0)+(participantFlow.liquidityImpact||0)+bankMacroSectorDriftPerTick(x.sector)+crisisSectorDriftPerTick(x.sector)+historicalMarketTrendPerTick()+historicalStockTrendPerTick(x)));
+   x.price=Math.max(.01,x.price*Math.exp(Number(x.marketBeta||1)*marketLogMove+individualMove+followThrough+fundamentalDrift+regimeDrift+behaviorDrift+eventDrift+participantFlow.flowDrift+(participantFlow.vwapDrift||0)+(participantFlow.liquidityImpact||0)+bankMacroSectorDriftPerTick(x.sector)+crisisSectorDriftPerTick(x.sector)+historicalMarketTrendPerTick()+historicalStockTrendPerTick(x)+marketEventDrift));
    const realizedAbsMove=Math.abs(Math.log(Math.max(.01,x.price)/priceBeforeTick));
-   const expectedTickSigma=Math.max(.00015,effectiveAnnualVolatility/Math.sqrt(252*273));
+   const expectedTickSigma=Math.max(.00015,effectiveAnnualVolatility/Math.sqrt(252*sessionTicks));
    const shockRatio=realizedAbsMove/expectedTickSigma;
    const priceActivity=financeClamp(.84+Math.max(0,shockRatio-.70)*.30,.78,3.35);
    const sessionTrend=Math.abs(Math.log(Math.max(.01,x.price)/Math.max(.01,Number(x.dayOpen)||priceBeforeTick)));
@@ -7150,6 +7148,7 @@ function tickRegularSession(){
    refreshSyntheticOrderBook(x,true);
    recordMarketMicrostructureSignals(x,participantFlow);
   });
+  updateWeightedMarketIndex();
   if(regime){
    regime.remainingTicks--;
    if(regime.remainingTicks<=0){
@@ -7181,7 +7180,7 @@ function tickRegularSession(){
  });
  enforceDailyMarketControls();processPendingOrders();checkMarginAndLiquidate();
  s.dayTicks=(Number(s.dayTicks)||0)+1;
- if(s.dayTicks>=273)finishRegularSession();
+ if(s.dayTicks>=regularSessionTickCount())finishRegularSession();
 }
 function tick(){
  updateHistoricalTimeline();
@@ -8818,7 +8817,411 @@ document.querySelectorAll('#mainNavigation [data-page]').forEach(button=>{
 });
 switchMainPage('overview');
 
-$('leverage').onchange=()=>{estimate();investorRenderResearch(s.stocks[chosen])};$('detailLeverage').onchange=updateDetailTrade;$('detailQty').oninput=updateDetailTrade;$('buyTab').onclick=()=>changeTab('buy');$('sellTab').onclick=()=>changeTab('sell');$('shortTab').onclick=()=>changeTab('short');$('coverTab').onclick=()=>changeTab('cover');$('qty').oninput=()=>{estimate();investorRenderResearch(s.stocks[chosen])};$('submit').onclick=submitOrder;$('search').oninput=render;$('reset').onclick=()=>{if(confirm('确定清空账户并恢复初始 100,000 美元？')){localStorage.removeItem('marketSim');location.reload()}};render();bankRender();
+$('leverage').onchange=()=>{estimate();investorRenderResearch(s.stocks[chosen])};$('detailLeverage').onchange=updateDetailTrade;$('detailQty').oninput=updateDetailTrade;$('buyTab').onclick=()=>changeTab('buy');$('sellTab').onclick=()=>changeTab('sell');$('shortTab').onclick=()=>changeTab('short');$('coverTab').onclick=()=>changeTab('cover');$('qty').oninput=()=>{estimate();investorRenderResearch(s.stocks[chosen])};$('submit').onclick=submitOrder;$('search').oninput=render;$('reset').onclick=()=>{if(confirm('确定清空账户并恢复初始 100,000 美元？')){localStorage.removeItem('marketSim');location.reload()}};
+/* ============================================================
+   MARKET REALISM PATCH v7
+   ============================================================ */
+const MARKET_REALISM_PATCH_VERSION = 7;
+if (!Number.isFinite(Number(s.marketRealismPatchVersion))) s.marketRealismPatchVersion = 0;
+if (!Array.isArray(s.dividendSettlements)) s.dividendSettlements = [];
+if (!Number.isFinite(Number(s.nextDividendSettlementId))) s.nextDividendSettlementId = 1;
+
+/*
+  2014-12-31 calibration: USD billions. Revenue values are approximate
+  FY2014 reported revenue; market-cap benchmarks are rounded historical
+  reference values. The existing pre-2015 Yahoo auto-adjusted prices are
+  retained, so inferred shares are adjusted-price-equivalent units, not
+  raw transfer-agent share counts. This distinction is persisted on each
+  company instead of presenting the adjusted units as raw share counts.
+*/
+const HISTORICAL_COMPANY_BASELINES_2014 = {
+ AAPL:[573.7,182.8], MSFT:[393.0,86.8], NVDA:[11.0,4.7], AMZN:[143.0,88.99],
+ GOOGL:[361.9,66.0], TSLA:[27.5,3.2], FB:[212.0,12.5], NFLX:[22.7,5.5],
+ KO:[184.0,45.9], MCD:[90.7,27.4], SBUX:[61.0,16.4], WMT:[276.8,485.7],
+ DIS:[159.7,48.8], NKE:[81.7,27.8], PCLN:[64.0,8.4], JPM:[233.9,97.9],
+ GS:[87.5,34.5], BAC:[175.0,87.6], V:[164.4,12.7], MS:[65.0,34.3],
+ BA:[90.0,90.8], F:[58.0,144.1], CRM:[39.0,4.1], AVGO:[29.0,4.2],
+ LLY:[77.0,19.6], JNJ:[292.7,74.3], MRK:[162.0,42.2], UNH:[98.4,130.5],
+ XOM:[391.5,411.9], CVX:[212.1,200.5], CAT:[55.5,55.2], GM:[53.0,155.9],
+ UPS:[91.0,58.2], COST:[64.0,112.6], PEP:[142.0,66.7], PG:[246.1,83.1],
+ TGT:[49.0,72.6], HD:[138.3,83.2], DUK:[50.0,22.5], NEE:[48.0,15.1]
+};
+const __historicalMoneyKeys = new Set([
+ 'cash','receivables','inventory','fixedAssets','debt','payables','assets','liabilities','equity',
+ 'annualRevenue','revenue','cogs','grossProfit','payroll','research','sga','depreciation',
+ 'operatingProfit','ebitda','interest','tax','netIncome','collections','supplierPayments',
+ 'operatingCashFlow','capex','freeCashFlow','investingCashFlow','assetSaleProceeds',
+ 'financingCashFlow','orders','oneOffExpenses'
+]);
+function scaleHistoricalMoneyRecord(record, factor) {
+ if (!record || typeof record !== 'object') return;
+ Object.keys(record).forEach(key => {
+  if (__historicalMoneyKeys.has(key) && Number.isFinite(Number(record[key]))) record[key] = Number(record[key]) * factor;
+ });
+}
+function applyHistoricalCompanyBaseline2014(x) {
+ const baseline=HISTORICAL_COMPANY_BASELINES_2014[x&&x.ticker];
+ if(!x||!baseline||isIndependentIPO(x)||x.historicalBaselineV7)return false;
+ ensureCompanyFinance(x);
+ const marketCap=Number(baseline[0])*1e9,revenue=Number(baseline[1])*1e9;
+ const price=Math.max(.01,Number(x.price)||.01),oldRevenue=Math.max(1,Number(x.fin.annualRevenue)||1);
+ const factor=revenue/oldRevenue,shares=marketCap/price;
+ x.sharesOutstanding=shares;x.fin.sharesOutstanding=shares;x.fin.initialMarketCap=marketCap;x.fin.annualRevenue=revenue;
+ x.fin.employees=Math.max(8,Math.round((Number(x.fin.employees)||8)*factor));
+ scaleHistoricalMoneyRecord(x.fin.balance,factor);
+ scaleHistoricalMoneyRecord(x.fin.period,factor);
+ scaleHistoricalMoneyRecord(x.fin.ytd,factor);
+ scaleHistoricalMoneyRecord(x.fin.lastDaily,factor);
+ (x.fin.journal||[]).forEach(row=>scaleHistoricalMoneyRecord(row,factor));
+ (x.fin.quarterHistory||[]).forEach(row=>{
+  scaleHistoricalMoneyRecord(row,factor);
+  if(Number.isFinite(Number(row.netIncome)))row.eps=row.netIncome/shares;
+ });
+ (x.fin.annualHistory||[]).forEach(row=>{
+  scaleHistoricalMoneyRecord(row,factor);
+  if(Number.isFinite(Number(row.netIncome)))row.eps=row.netIncome/shares;
+ });
+ if(x.fin.lastQuarter){
+  scaleHistoricalMoneyRecord(x.fin.lastQuarter,factor);
+  x.fin.lastQuarter.eps=Number(x.fin.lastQuarter.netIncome||0)/shares;
+ }
+ if(x.fin.balance){
+  const b=x.fin.balance;
+  b.assets=(Number(b.cash)||0)+(Number(b.receivables)||0)+(Number(b.inventory)||0)+(Number(b.fixedAssets)||0);
+  b.liabilities=(Number(b.debt)||0)+(Number(b.payables)||0);b.equity=b.assets-b.liabilities;
+ }
+ if(x.fin.valuation){
+  x.fin.valuation.baseAnnualRevenue=revenue;x.fin.valuation.anchorPrice=price;
+  x.fin.valuation.targetPrice=price;x.fin.valuation.annualizedRevenue=revenue;
+ }
+ x.historicalBaselineV7=true;
+ x.historicalCapitalization={
+  asOf:'2014-12-31',marketCapUSD:marketCap,
+  shareCountBasis:'adjusted-price-equivalent',
+  priceBasis:'split-and-dividend-adjusted monthly reference, not raw daily close',
+  revenueBasis:'approximate FY2014 reported revenue'
+ };
+ x.historicalPriceBasis='adjusted historical monthly close; calibrated 2014 market capitalization';
+ x.marketProfileShares=0;
+ ensureCompanyMarketProfile(x);
+ return true;
+}
+
+/* Float-adjusted constituent-weighted index. Every reset keeps the current
+   headline index level while refreshing constituent market-cap weights. */
+function captureWeightedMarketIndexBase(indexValue) {
+ const members=[];let total=0;
+ (s.stocks||[]).forEach(x=>{
+  if(!x||!(Number(x.price)>0))return;
+  ensureCompanyMarketProfile(x);
+  const shares=Math.max(0,Number(x.freeFloatShares)||0),cap=Math.max(0,Number(x.price)||0)*shares;
+  if(cap>0){members.push({id:x.id,shares,basePrice:Number(x.price),baseMarketCap:cap});total+=cap;}
+ });
+ s.indexConstituentBase=members;s.indexConstituentBaseMarketCap=total;
+ s.indexConstituentBaseValue=Math.max(1,Number(indexValue)||Number(s.index)||1000);
+}
+function updateWeightedMarketIndex() {
+ const members=Array.isArray(s.indexConstituentBase)?s.indexConstituentBase:[],baseCap=Math.max(0,Number(s.indexConstituentBaseMarketCap)||0);
+ if(!members.length||!(baseCap>0))return Number(s.index)||1000;
+ let currentCap=0;
+ members.forEach(base=>{
+  const x=s.stocks.find(z=>String(z.id)===String(base.id));
+  if(x)currentCap+=Math.max(0,Number(x.price)||0)*Math.max(0,Number(base.shares)||0);
+ });
+ s.index=Math.max(1,Number(s.indexConstituentBaseValue)||Number(s.index)||1000)*currentCap/baseCap;
+ return s.index;
+}
+
+/* NYSE/Nasdaq common early closes: post-Thanksgiving Friday, July 3,
+   and weekday Christmas Eve. */
+function usEquityEarlyClose(dateText) {
+ const d=new Date(String(dateText||'')+'T00:00:00Z');
+ if(!Number.isFinite(d.getTime()))return false;
+ const year=d.getUTCFullYear(),month=d.getUTCMonth()+1,day=d.getUTCDate(),weekday=d.getUTCDay();
+ if(weekday===0||weekday===6)return false;
+ if((month===12&&day===24)||(month===7&&day===3))return true;
+ const thanksgiving=nthWeekdayOfMonth(year,11,4,4);
+ const postThanksgiving=new Date(Date.UTC(year,10,thanksgiving+1)).toISOString().slice(0,10);
+ return String(dateText)===postThanksgiving;
+}
+function regularSessionTickCount() {
+ const offset=Math.max(0,Number(s.calendarDay)||0);
+ const date=new Date(Date.UTC(2015,0,1)+offset*86400000).toISOString().slice(0,10);
+ return usEquityEarlyClose(date)?147:273;
+}
+
+/* Expectation-aware event pricing. */
+function applyNewsMarketReaction(x,sentiment,minMove,maxMove,minTicks,maxTicks,tier) {
+ if(!x)return 0;
+ const label=classifyNewsSentiment(sentiment);
+ const vol=financeClamp(Number(x.dynamicAnnualVolatility)||Number(x.annualVolatility)||.25,.08,1.10);
+ const history=(Array.isArray(x.dailyHistory)?x.dailyHistory:[]).slice(-20).filter(v=>Number(v)>0);
+ const current=Math.max(.01,Number(x.price)||.01);
+ const runup=history.length>1?Math.log(current/Math.max(.01,history[0])):0;
+ const fair=Number(x.fin&&x.fin.valuation&&x.fin.valuation.targetPrice)||current;
+ const premium=Math.log(current/Math.max(.01,fair));
+ const severityScale=({routine:.68,earnings:1,sporadic:.92,major:1.12,windfall:1.18,policy:1.04,historical:1.12,speculative:.90,rumor:.84})[tier||'routine']||.85;
+ const volatilityScale=financeClamp(Math.sqrt(vol/.28),.72,1.38);
+ let edge=label==='正向消息'?.105:label==='负面消息'?-.105:0;
+ if(label==='正向消息')edge-=Math.max(0,runup-.08)*.20+Math.max(0,premium-.20)*.12;
+ if(label==='负面消息')edge+=Math.max(0,-runup-.08)*.20+Math.max(0,-premium-.20)*.12;
+ if(s.marketRegime&&s.marketRegime.type==='bull')edge+=.025;
+ if(s.marketRegime&&s.marketRegime.type==='bear')edge-=.025;
+ const upProbability=financeClamp(.5+financeClamp(edge,-.22,.22),.30,.70);
+ const base=Math.max(0,Number(minMove)||0)+Math.random()*Math.max(0,(Number(maxMove)||0)-(Number(minMove)||0));
+ const pricedIn=financeClamp(Math.max(0,runup-.10)*.38+Math.max(0,premium-.25)*.22,0,.62);
+ const magnitude=financeClamp(base*severityScale*volatilityScale*(1-pricedIn*.65),.0002,.20);
+ const move=(Math.random()<upProbability?1:-1)*magnitude;
+ const actual=applyEventPriceMove(x,move,minTicks||3,maxTicks||9);
+ queueEventPricePath(x,'eventPriceShocks',actual,tier||'routine');
+ return actual;
+}
+
+/* Specialist financial overlays for banks, insurers, REITs, biotech and payments. */
+function specializedCompanyType(x) {
+ const sub=String(x&&x.industrySubsector||'');
+ if(x&&x.sector==='金融'&&/银行|投资银行/.test(sub))return 'bank';
+ if(x&&x.sector==='金融'&&/保险/.test(sub))return 'insurer';
+ if(x&&x.sector==='房地产')return 'reit';
+ if(x&&x.sector==='医疗'&&/生物技术|创新药/.test(sub))return 'biotech';
+ if(x&&x.sector==='金融'&&/支付网络|支付处理/.test(sub))return 'payments';
+ return 'general';
+}
+function ensureSpecializedCompanyFinance(x) {
+ if(!x||!x.fin)return null;
+ const f=x.fin,type=specializedCompanyType(x);
+ if(!f.specialized||f.specialized.type!==type){
+  const revenue=Math.max(1,Number(f.annualRevenue)||1);
+  if(type==='bank')f.specialized={type,version:1,deposits:revenue*2.7,loans:revenue*2.15,netInterestMargin:.032,nonPerformingLoanRatio:.014,allowanceRatio:.018,cet1Ratio:.13,returnOnAssets:.010,returnOnEquity:.105,lastDay:0};
+  else if(type==='insurer')f.specialized={type,version:1,premiums:revenue,claimsRatio:.68,expenseRatio:.27,combinedRatio:.95,reserveAdequacy:1.02,investmentYield:.035,lastDay:0};
+  else if(type==='reit')f.specialized={type,version:1,occupancy:.94,rentGrowth:.025,noi:revenue*.55,ffo:revenue*.30,affo:revenue*.23,capRate:.055,netDebtToEbitda:5.2,lastDay:0};
+  else if(type==='biotech')f.specialized={type,version:1,pipelinePrograms:2+(Math.abs(Number(x.id)||1)%4),leadStage:1+(Math.abs(Number(x.id)||1)%3),cashRunwayMonths:30,trialSuccessProbability:.18,annualResearchBurn:revenue*.22,commercialRevenueShare:.08,lastDay:0};
+  else if(type==='payments')f.specialized={type,version:1,paymentVolume:revenue*18,takeRate:1/18,crossBorderShare:.35,transactionLossRate:.0008,lastDay:0};
+ }
+ return f.specialized;
+}
+function updateSpecializedCompanyFinance(x,dayNumber) {
+ const m=ensureSpecializedCompanyFinance(x);
+ if(!m||Number(m.lastDay)===Number(dayNumber))return m;
+ const e=s.economy||{},f=x.fin||{},b=f.balance||{};
+ if(m.type==='bank'){
+  const policy=Number(e.policyRate)||4.25,spread=Number(e.creditSpread)||.9,recession=e.cycle==='recession'||e.cycle==='slowdown';
+  const targetNim=financeClamp(.021+policy*.0025-spread*.0015,.018,.052);
+  m.netInterestMargin=financeClamp((Number(m.netInterestMargin)||targetNim)*.985+targetNim*.015,.012,.06);
+  const nplTarget=financeClamp(.009+Math.max(0,spread-.8)*.004+(recession?.009:0)+Math.max(0,(Number(e.unemployment)||5)-5)*.0015,.004,.12);
+  m.nonPerformingLoanRatio=financeClamp((Number(m.nonPerformingLoanRatio)||nplTarget)*.992+nplTarget*.008,.002,.15);
+  m.allowanceRatio=financeClamp(m.nonPerformingLoanRatio*1.25,.003,.18);
+  const rwa=Math.max(1,Number(m.loans)||Number(f.annualRevenue||1)*2)*.75;
+  m.cet1Ratio=financeClamp((Number(b.equity)||0)/rwa,.025,.32);
+  m.returnOnAssets=financeClamp(m.netInterestMargin*.42-m.nonPerformingLoanRatio*.75-.002,.001,.035);
+  m.returnOnEquity=financeClamp(m.returnOnAssets/Math.max(.04,m.cet1Ratio),.01,.35);
+  m.deposits=Math.max(1,m.deposits*(1+financeClamp((Number(e.gdpGrowth)||2)*.00008,-.002,.002)));
+  m.loans=Math.max(1,m.loans*(1+financeClamp((Number(e.gdpGrowth)||2)*.00010,-.003,.003)));
+ }else if(m.type==='insurer'){
+  const catastrophe=Number(e.insuranceLossPressure)||0,inflation=(Number(e.inflation)||2)-2;
+  const claimsTarget=financeClamp(.66+Math.max(0,catastrophe)*.001+inflation*.0018,.52,.92);
+  m.claimsRatio=financeClamp((Number(m.claimsRatio)||claimsTarget)*.994+claimsTarget*.006,.45,.98);
+  m.expenseRatio=financeClamp((Number(m.expenseRatio)||.27)*.998+.27*.002,.16,.42);
+  m.combinedRatio=m.claimsRatio+m.expenseRatio;
+  m.investmentYield=financeClamp((Number(m.investmentYield)||.035)*.99+((Number(e.policyRate)||4)/100)*.01,.005,.12);
+  m.reserveAdequacy=financeClamp(1.06-(m.combinedRatio-.95)*.45,.65,1.25);
+ }else if(m.type==='reit'){
+  const growth=Number(e.gdpGrowth)||2,confidence=Number(e.marketConfidence)||60;
+  const target=financeClamp(.945+(confidence-60)*.00025+(growth-2)*.001,.78,.995);
+  m.occupancy=financeClamp((Number(m.occupancy)||.94)*.997+target*.003,.70,.999);
+  m.rentGrowth=financeClamp((Number(e.inflation)||2)*.003+(growth-2)*.002,-.08,.12);
+  m.noi=Math.max(0,Number(f.annualRevenue||0)*.55*m.occupancy/.94);
+  const interest=Number(b.debt||0)*(Number(f.annualInterestRate)||.07);
+  m.ffo=Math.max(0,m.noi-interest+Number(f.lastDaily&&f.lastDaily.netIncome||0)*.15);
+  m.affo=Math.max(0,m.ffo-Number(f.annualRevenue||0)*.07);
+  m.capRate=financeClamp(m.noi/Math.max(1,Number(x.price)*Number(x.sharesOutstanding)),.025,.12);
+  m.netDebtToEbitda=Number(b.debt||0)/Math.max(1,m.noi);
+ }else if(m.type==='biotech'){
+  const burn=Math.max(1,(Number(f.researchRate)||.20)*Number(f.annualRevenue||1)+Math.max(0,Number(f.employees||0)*Number(f.averageSalary||0)*.35));
+  m.annualResearchBurn=burn;
+  m.cashRunwayMonths=financeClamp(Math.max(0,Number(b.cash)||0)/burn*12,0,120);
+  const phase=Math.max(1,Math.min(4,Number(m.leadStage)||1));
+  m.trialSuccessProbability=({1:.12,2:.22,3:.38,4:.62})[phase];
+  if(m.cashRunwayMonths<12)m.trialSuccessProbability*=.72;
+  if(Number(f.distressDays)>20)m.trialSuccessProbability*=.70;
+  m.commercialRevenueShare=financeClamp(Number(m.commercialRevenueShare)||.08,0,1);
+ }else if(m.type==='payments'){
+  const confidence=Number(e.marketConfidence)||60;
+  m.paymentVolume=Math.max(1,m.paymentVolume*(1+financeClamp((Number(e.gdpGrowth)||2)*.00012,-.002,.002)));
+  m.takeRate=financeClamp(Number(f.annualRevenue||1)/m.paymentVolume,.0005,.08);
+  m.transactionLossRate=financeClamp(.0005+Math.max(0,50-confidence)*.00002,.0002,.01);
+ }
+ m.lastDay=Number(dayNumber)||Number(s.day)||1;
+ return m;
+}
+function specializedValuationMultiplier(x) {
+ const m=ensureSpecializedCompanyFinance(x);if(!m)return 1;
+ if(m.type==='bank')return financeClamp(1+(m.returnOnEquity-.105)*1.5-(m.nonPerformingLoanRatio-.014)*2+(m.cet1Ratio-.13)*.45,.68,1.30);
+ if(m.type==='insurer')return financeClamp(1+(1-m.combinedRatio)*.40+(m.reserveAdequacy-1)*.20+(m.investmentYield-.035)*.25,.72,1.26);
+ if(m.type==='reit')return financeClamp(1+(m.occupancy-.94)*1.8+(m.rentGrowth-.025)*.65-(m.netDebtToEbitda-5.2)*.025,.65,1.35);
+ if(m.type==='biotech')return financeClamp(.72+Math.min(.38,m.cashRunwayMonths/60*.38)+(m.trialSuccessProbability-.18)*.55,.40,1.45);
+ if(m.type==='payments')return financeClamp(1+(m.paymentVolume/Math.max(1,Number(x.fin.annualRevenue)||1)-18)*.006-(m.transactionLossRate-.0008)*8,.80,1.24);
+ return 1;
+}
+
+/* Dividends: declaration -> ex-date entitlement -> payment date. */
+function processQuarterlyDividend(x,q,dayNumber) {
+ const f=x.fin||{},b=f.balance||{},shares=Math.max(1,Number(x.sharesOutstanding)||1);
+ if(!q||Number(q.netIncome)<=0||Number(q.operatingCashFlow)<=0)return 0;
+ const growth=Number(f.growthRate)||0,debtRatio=Math.max(0,Number(b.debt)||0)/Math.max(1,Number(f.annualRevenue)||1);
+ if(growth>.14||debtRatio>Math.max(.25,(Number(f.maxDebtRevenue)||.8)*.82))return 0;
+ const dailyRevenue=Math.max(1,(Number(f.annualRevenue)||1)/240),reserveDays=Number(f.businessModel&&f.businessModel.reserve)||22;
+ const cashReserve=dailyRevenue*reserveDays;
+ if(Number(q.freeCashFlow)<0&&Number(b.cash)<cashReserve*2)return 0;
+ const surplus=Math.max(0,(Number(b.cash)||0)-cashReserve);
+ const payoutRatio=financeClamp(.12+(growth<.045?.07:0)+(Number(q.operatingCashFlow)>Number(q.netIncome)*1.15?.04:0),.10,.25);
+ const distribution=Math.min(Number(q.netIncome)*payoutRatio,surplus*.22);
+ if(!(distribution>Math.max(1,Number(f.annualRevenue||1)*.00002)))return 0;
+ const dps=distribution/shares,day=Number(dayNumber)||Number(s.day)||1;
+ const date=simulationClock().date,settlementLag=date>='2024-05-28'?1:date>='2017-09-05'?2:3;
+ if(!Array.isArray(f.dividendDeclarations))f.dividendDeclarations=[];
+ f.dividendDeclarations.push({id:s.nextDividendSettlementId++,declaredDay:day,exDay:day+1,recordDay:day+1+settlementLag,payDay:day+11,distribution,perShare:dps,status:'declared'});
+ if(f.dividendDeclarations.length>20)f.dividendDeclarations=f.dividendDeclarations.slice(-20);
+ pushStockNews(x,'现金分红公告','dividend',x.name+'宣布季度现金分红',
+  '董事会批准每股约 '+fmtPrice(dps)+' 的现金股息，总派息约 '+fmt(distribution)+'。模拟除息日为下一交易日，持有人资格按除息日开盘时的持仓确定；预计在第 '+(day+11)+' 个模拟交易日支付。除息日股价将进行每股股息的理论调整。','正向消息');
+ return distribution;
+}
+function applyDeclaredDividendExDates(dayNumber) {
+ (s.stocks||[]).forEach(x=>{
+  const f=x.fin||{},b=f.balance||{},rows=Array.isArray(f.dividendDeclarations)?f.dividendDeclarations:[];
+  rows.forEach(d=>{
+   if(d.status!=='declared'||Number(d.exDay)>Number(dayNumber))return;
+   const dps=Math.max(0,Number(d.perShare)||0),distribution=Math.max(0,Number(d.distribution)||0);
+   if(!(dps>0&&distribution>0)||Number(b.cash)<distribution){
+    d.status='cancelled';d.cancelledDay=dayNumber;
+    pushStockNews(x,'股息调整','dividend',x.name+'调整此前宣布的现金股息','除息日前公司现金状况发生变化，董事会未能按原计划执行全部派息安排。公司暂未进行除息价格调整。','负面消息');
+    return;
+   }
+   const long=s.hold&&s.hold[x.id],short=s.shortHold&&s.shortHold[x.id];
+   const longQty=Math.max(0,Number(long&&long.q)||0),shortQty=Math.max(0,Number(short&&short.q)||0);
+   b.cash-=distribution;
+   b.assets=Number(b.cash||0)+Number(b.receivables||0)+Number(b.inventory||0)+Number(b.fixedAssets||0);
+   b.liabilities=Number(b.debt||0)+Number(b.payables||0);b.equity=b.assets-b.liabilities;
+   const oldPrice=Math.max(.01,Number(x.price)||.01);
+   x.prev=oldPrice;x.price=Math.max(.01,oldPrice-dps);
+   d.status='ex-dividend';d.exProcessedDay=Number(dayNumber)||Number(s.day)||1;
+   if(!Array.isArray(f.dividendHistory))f.dividendHistory=[];
+   f.dividendHistory.unshift({day:dayNumber,amount:distribution,perShare:dps,shares:x.sharesOutstanding,exDay:dayNumber,payDay:Number(d.payDay)||dayNumber+10});
+   f.dividendHistory=f.dividendHistory.slice(0,20);
+   s.dividendSettlements.push({id:d.id,stockId:x.id,company:x.name,perShare:dps,longQty,shortQty,dueDay:Number(d.payDay)||dayNumber+10,status:'pending'});
+  });
+ });
+}
+function settleDueDividendPayments(dayNumber) {
+ (s.dividendSettlements||[]).forEach(d=>{
+  if(d.status!=='pending'||Number(d.dueDay)>Number(dayNumber))return;
+  const longPayment=Math.max(0,Number(d.longQty)||0)*Math.max(0,Number(d.perShare)||0);
+  const shortPayment=Math.max(0,Number(d.shortQty)||0)*Math.max(0,Number(d.perShare)||0);
+  const net=longPayment-shortPayment;
+  s.cash+=net;s.dividendIncomeTotal=(Number(s.dividendIncomeTotal)||0)+net;
+  d.status='paid';d.paidDay=Number(dayNumber)||Number(s.day)||1;d.netPayment=net;
+ });
+ s.dividendSettlements=s.dividendSettlements.filter(d=>d.status==='pending'||Number(d.paidDay||0)>Number(dayNumber)-120);
+}
+
+/* Securities lending inventory and annual borrow fee. */
+function updateShortBorrowMarket(x) {
+ if(!x)return;
+ ensureCompanyMarketProfile(x);
+ const float=Math.max(1,Number(x.freeFloatShares)||1),pool=float*.30;
+ const shorted=Math.max(0,Number(x.shortInterestShares)||0),util=financeClamp(shorted/Math.max(1,pool),0,1.5);
+ x.shortBorrowUtilization=util;
+ x.shortBorrowAvailableShares=Math.max(0,pool-shorted);
+ x.shortBorrowRate=financeClamp(.35+Math.pow(util,2)*17+Math.max(0,(Number(x.dynamicAnnualVolatility)||.25)-.25)*8,.25,35);
+}
+const __marketRealismBaseCorporateSplit=applyCorporateSplit;
+applyCorporateSplit=function(x,ratio,direction,dayNumber) {
+ const multiplier=direction==='reverse'?1/ratio:ratio,priceMultiplier=1/multiplier;
+ const result=__marketRealismBaseCorporateSplit(x,ratio,direction,dayNumber);
+ if(!result)return result;
+ (s.pendingOrders||[]).forEach(order=>{
+  if(String(order.stockId)!==String(x.id))return;
+  order.qty=Math.max(0,Math.floor((Number(order.qty)||0)*multiplier+1e-8));
+  ['limitPrice','stopPrice','highWater','lowWater','triggerPrice'].forEach(k=>{
+   if(Number.isFinite(Number(order[k]))&&Number(order[k])>0)order[k]=Number(order[k])*priceMultiplier;
+  });
+  if(order.qty<1)order.status='cancelled-by-corporate-action';
+ });
+ s.pendingOrders=(s.pendingOrders||[]).filter(order=>order.status!=='cancelled-by-corporate-action');
+ (s.dividendSettlements||[]).forEach(d=>{
+  if(String(d.stockId)===String(x.id)){d.perShare*=priceMultiplier;d.longQty*=multiplier;d.shortQty*=multiplier;}
+ });
+ const f=x.fin||{};
+ (f.dividendDeclarations||[]).forEach(d=>{if(d.status==='declared')d.perShare*=priceMultiplier;});
+ updateShortBorrowMarket(x);
+ return result;
+};
+const __marketRealismBaseTrade=trade;
+trade=function(executionPrice,silent) {
+ const x=s.stocks[chosen],q=Math.floor(Number($('qty')&&$('qty').value)||0);
+ if(side==='short'&&x){
+  updateShortBorrowMarket(x);
+  const available=Math.floor(Number(x.shortBorrowAvailableShares)||0);
+  if(q>available){if(!silent)alert('可借券数量不足：当前约可借 '+available.toLocaleString('en-US')+' 股。');return false;}
+ }
+ const result=__marketRealismBaseTrade(executionPrice,silent);
+ if(x)updateShortBorrowMarket(x);
+ return result;
+};
+const __marketRealismBaseParticipants=simulateMarketParticipants;
+simulateMarketParticipants=function(x){
+ const result=__marketRealismBaseParticipants(x);updateShortBorrowMarket(x);return result;
+};
+chargeMarginInterest=function() {
+ const debt=totalMarginDebt(),rates=bankRates();let borrowCost=0;
+ s.stocks.forEach(x=>{
+  const h=s.shortHold&&s.shortHold[x.id];
+  if(h&&h.q>0)borrowCost+=Number(h.q)*Math.max(.01,Number(x.price)||.01)*(Number(x.shortBorrowRate)||rates.short)/100/240;
+ });
+ const interest=debt*rates.margin/100/240+borrowCost;
+ if(interest>0){s.cash-=interest;s.marginInterestAccrued=(Number(s.marginInterestAccrued)||0)+interest;}
+ return interest;
+};
+
+/* Specialist metrics feed the existing valuation and investor-quality models. */
+const __marketRealismBaseCompanySettlement=settleCompanyFinanceDay;
+settleCompanyFinanceDay=function(x,dayNumber){
+ const result=__marketRealismBaseCompanySettlement(x,dayNumber);
+ updateSpecializedCompanyFinance(x,dayNumber);return result;
+};
+const __marketRealismBaseValuation=refreshCompanyValuation;
+refreshCompanyValuation=function(x,dayNumber){
+ const result=__marketRealismBaseValuation(x,dayNumber);
+ updateSpecializedCompanyFinance(x,dayNumber);
+ if(x&&x.fin&&x.fin.valuation){
+  const multiplier=specializedValuationMultiplier(x);
+  x.fin.valuation.targetPrice=Math.max(.01,Number(x.fin.valuation.targetPrice||x.price)*multiplier);
+  x.fin.valuation.specializedType=specializedCompanyType(x);
+  x.fin.valuation.specializedMultiplier=multiplier;
+ }
+ return result;
+};
+const __marketRealismBaseInvestorQuality=investorCompanyQuality;
+investorCompanyQuality=function(x){
+ const base=__marketRealismBaseInvestorQuality(x),m=ensureSpecializedCompanyFinance(x);
+ if(!m)return base;
+ let adjustment=0;
+ if(m.type==='bank')adjustment=financeClamp((m.cet1Ratio-.13)*65-(m.nonPerformingLoanRatio-.014)*100,-18,14);
+ else if(m.type==='insurer')adjustment=financeClamp((.95-m.combinedRatio)*35+(m.reserveAdequacy-1)*18,-18,14);
+ else if(m.type==='reit')adjustment=financeClamp((m.occupancy-.94)*80-(m.netDebtToEbitda-5.2)*2,-16,12);
+ else if(m.type==='biotech')adjustment=financeClamp((m.cashRunwayMonths-24)*.22+(m.trialSuccessProbability-.18)*25,-20,15);
+ else if(m.type==='payments')adjustment=financeClamp((.001-m.transactionLossRate)*500,-10,8);
+ return financeClamp(base+adjustment,0,100);
+};
+
+/* Apply 2014 calibration only to a brand-new 2015 opening state. Existing
+   progressed saves are not silently rewritten. */
+if(Number(s.day||1)===1&&Number(s.calendarDay||0)===0){
+ (s.stocks||[]).forEach(x=>applyHistoricalCompanyBaseline2014(x));
+}
+(s.stocks||[]).forEach(updateShortBorrowMarket);
+
+render();bankRender();
  window.addEventListener('pagehide',()=>save(true));
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')save(true)});
  const __originalTick=tick;tick=function(){
