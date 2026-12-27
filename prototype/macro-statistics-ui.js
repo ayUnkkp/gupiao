@@ -7,7 +7,7 @@
  const esc=function(v){return String(v==null?'':v).replace(/[&<>"']/g,function(ch){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch];});};
  const num=function(v,d){const n=Number(v);return Number.isFinite(n)?n:(d||0);};
  const moneyIndex=function(v){return num(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});};
- const pct=function(v,d){return (num(v)>=0?'+':'')+num(v).toFixed(d==null?2:d)+'%';};
+ const pct=function(v,d){return (num(v)>0?'+':'')+num(v).toFixed(d==null?2:d)+'%';};
  const METRICS={
   inflation:{label:'通胀率 CPI',unit:'%',digits:2},
   gdpGrowth:{label:'实际 GDP 增长',unit:'%',digits:2},
@@ -46,7 +46,7 @@
   return out;
  }
  function lineChart(rows,key,options){
-  const opts=options||{},color=opts.color||'#dd8b4b',meta=opts.meta||{digits:2,unit:''};
+  const opts=options||{},color=opts.color||'#dd8b4b',meta=opts.meta||{digits:2,unit:''},gradientId='msAreaFill-'+(opts.id||key||'chart');
   const valid=rows.map(function(r){return {label:r.label||r.date,value:Number(r[key])};}).filter(function(r){return Number.isFinite(r.value);});
   if(!valid.length)return '<div class="ms-empty">还没有可用的历史样本。模拟市场完成更多交易日后，图表会自动形成年度和月度序列。</div>';
   const data=sampled(valid,160),width=920,height=290,left=66,right=18,top=18,bottom=42;
@@ -73,8 +73,8 @@
   });
   const dots=data.length<=40?data.map(function(point,i){return '<circle cx="'+x(i).toFixed(1)+'" cy="'+y(point.value).toFixed(1)+'" r="2.8" fill="'+color+'"><title>'+esc(point.label)+' · '+point.value.toFixed(meta.digits)+meta.unit+'</title></circle>';}).join(''):'';
   return '<div class="ms-chart-wrap"><svg class="ms-chart" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+esc(opts.title||'历史统计图')+'">'+
-   '<defs><linearGradient id="msAreaFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="'+color+'" stop-opacity=".25"/><stop offset="100%" stop-color="'+color+'" stop-opacity="0"/></linearGradient></defs>'+
-   grid+yLabels+'<path d="'+fillPath+'" fill="url(#msAreaFill)"/><path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'+dots+xLabels+
+   '<defs><linearGradient id="'+gradientId+'" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="'+color+'" stop-opacity=".25"/><stop offset="100%" stop-color="'+color+'" stop-opacity="0"/></linearGradient></defs>'+
+   grid+yLabels+'<path d="'+fillPath+'" fill="url(#'+gradientId+')"/><path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'+dots+xLabels+
    '</svg></div>';
  }
  function makeIndexStats(rows){
