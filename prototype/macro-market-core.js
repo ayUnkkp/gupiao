@@ -697,12 +697,14 @@
       Object.keys(state.shortHold||{}).forEach(id=>{const p=state.shortHold[id];if(p&&num(p.q)>0&&macro().instruments[id])ids.add(id);});
       if(!ids.size)return false;
       const session=sessionFn()||{};
-      return num(state.marketHaltTicks)>0||!!state.marketResumePending||session.trading===false;
+      const nonCryptoExposure=Array.from(ids).some(id=>macro().instruments[id]&&macro().instruments[id].class!=='crypto-spot');
+      return num(state.marketHaltTicks)>0||!!state.marketResumePending||session.trading===false||(session.continuous===false&&nonCryptoExposure);
     }
     function liquidateToMaintenance(){
       ensure();const session=sessionFn()||{};if(num(state.marketHaltTicks)>0||state.marketResumePending||session.trading===false)return [];
       const closed=[];
       Object.values(macro().instruments).forEach(a=>{
+        if(a.class!=='crypto-spot'&&session.continuous===false)return;
         const id=a.id,h=state.hold&&state.hold[id],sh=state.shortHold&&state.shortHold[id],mh=state.marginHold&&state.marginHold[id];
         if(mh&&num(mh.q)>0&&h&&num(h.q)>0){
           const q=Math.min(num(h.q),num(mh.q)),ratio=q/Math.max(.000001,num(mh.q)),debt=Math.min(num(mh.debt),(num(mh.debt)*ratio)),fill=quote(id).bid*.997,gross=q*fill,commission=Math.max(0,num(feeFn(gross)));
@@ -713,6 +715,7 @@
         }
       });
       Object.values(macro().instruments).forEach(a=>{
+        if(a.class!=='crypto-spot'&&session.continuous===false)return;
         const id=a.id,sh=state.shortHold&&state.shortHold[id];if(!sh||num(sh.q)<=0)return;
         const q=num(sh.q),fill=quote(id).ask*1.003,gross=q*fill,commission=Math.max(0,num(feeFn(gross)));
         state.cash-=gross+commission;delete state.shortHold[id];
