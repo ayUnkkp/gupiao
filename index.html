@@ -9224,7 +9224,7 @@ function getUpcomingOptionEvents(stock,expiryDate){
 }
 ensureMacroMarketBridge();
 if(window.FuturesMarketCore){
- futuresMarketBridge=window.FuturesMarketCore.createAdapter({state:s,clock:simulationClock,marketSession:marketSessionInfo,reservedCash:requiredShortMargin});
+ futuresMarketBridge=window.FuturesMarketCore.createAdapter({state:s,clock:simulationClock,marketSession:marketSessionInfo,reservedCash:requiredShortMargin,isHoliday:usEquityMarketHoliday});
  futuresMarketBridge.ensure();
 }
 if(window.FuturesMarketUI&&futuresMarketBridge){
@@ -9818,8 +9818,9 @@ renderCompanyFinance=function(x){
 
 const __macroStatisticsBaseFinishRegularSession=finishRegularSession;
 finishRegularSession=function(){
+ const futuresSettlementDay=Number(s.day)||1;
  const result=__macroStatisticsBaseFinishRegularSession();
- if(futuresMarketBridge&&typeof futuresMarketBridge.onMarketClose==='function')futuresMarketBridge.onMarketClose(s.day);
+ if(futuresMarketBridge&&typeof futuresMarketBridge.onMarketClose==='function')futuresMarketBridge.onMarketClose(futuresSettlementDay);
  recordMacroStatisticsSnapshot();
  if(macroStatisticsUI)macroStatisticsUI.render();
  save(true);
