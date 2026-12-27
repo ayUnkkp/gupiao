@@ -4016,9 +4016,9 @@ function queueEventPricePath(target,field,initialMove,tier,immediateMove,impactT
  const p=eventSeverityProfiles[tier]||eventSeverityProfiles.routine;
  const days=p.days[0]+Math.floor(Math.random()*(p.days[1]-p.days[0]+1));
  const allTicks=days*273,followTicks=Math.max(273,Math.round(allTicks*.58)),recoveryTicks=Math.max(273,allTicks-followTicks);
- const initialLog=Math.log(Math.max(.05,1+initialMove));
+ const initialLog=Math.log(Math.max(.001,1+initialMove));
  const hasStagedImpact=Number.isFinite(Number(immediateMove))&&Number(impactTicks)>0;
- const appliedMove=hasStagedImpact?Math.max(-.999,Math.min(7.5,Number(immediateMove))):initialMove;
+ const appliedMove=hasStagedImpact?Number(immediateMove):initialMove;
  const stagedLog=hasStagedImpact?initialLog-Math.log(Math.max(.001,1+appliedMove)):0;
  const stagedTicks=hasStagedImpact?Math.max(1,Math.min(36,Math.floor(Number(impactTicks)))):0;
  if(!Array.isArray(target[field]))target[field]=[];
@@ -4747,20 +4747,6 @@ function processCompanyCorporateActions(dayNumber){
  });
 }
 
-function applyNewsMarketReaction(x,sentiment,minMove,maxMove,minTicks,maxTicks,tier){
- const label=classifyNewsSentiment(sentiment);
- let upProbability=label==='正向消息'?.56:label==='负面消息'?.44:.50;
- if(s.marketRegime&&s.marketRegime.type==='bull')upProbability+=.07;
- if(s.marketRegime&&s.marketRegime.type==='bear')upProbability-=.07;
- if(s.marketDayDirection==='up')upProbability+=.025;
- if(s.marketDayDirection==='down')upProbability-=.025;
- upProbability=Math.max(.25,Math.min(.75,upProbability));
- const magnitude=minMove+Math.random()*(maxMove-minMove);
- const move=(Math.random()<upProbability?1:-1)*magnitude;
- applyEventPriceMove(x,move,minTicks||3,maxTicks||9);
- queueEventPricePath(x,'eventPriceShocks',move,tier||'routine');
- return move;
-}
 function buildCompanyNewsNarrative(x,event){
  ensureCompanyIdentity(x);
  const words=[event.headline,event.cause,event.inside,event.action,event.statement].filter(Boolean).join(' ');
