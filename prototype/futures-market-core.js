@@ -193,13 +193,13 @@
    FUTURES.forEach(spec=>{
     const a=m.instruments[spec.id],vol=spec.annualVol,sigma=vol/Math.sqrt(tickYear),z=noise();
     let driver=0;
-    if(spec.id==='MES')driver=indexReturn*.96;
-    else if(spec.id==='MNQ')driver=indexReturn*1.12+Math.max(-.002,Math.min(.002,industrialReturn*.12));
-    else if(spec.id==='MCL')driver=clamp(energyReturn*.55+(num(e.supplyChainPressure,12)-12)*.000002,-.018,.018);
-    else if(spec.id==='MGC')driver=-policyChange*.0018+inflationChange*.00065+riskOff*.000035;
-    else if(spec.id==='SIL')driver=-policyChange*.0012+inflationChange*.00055+riskOff*.00002+industrialReturn*.25;
-    else if(spec.id==='QG')driver=clamp(energyReturn*.75+season*.000012,-.025,.025);
-    else if(spec.id==='MHG')driver=industrialReturn*.42+(num(e.gdpGrowth,2)-2)*.0000015;
+    if(spec.id==='ES')driver=indexReturn*.96;
+    else if(spec.id==='NQ')driver=indexReturn*1.12+Math.max(-.002,Math.min(.002,industrialReturn*.12));
+    else if(spec.id==='CL')driver=clamp(energyReturn*.55+(num(e.supplyChainPressure,12)-12)*.000002,-.018,.018);
+    else if(spec.id==='GC')driver=-policyChange*.0018+inflationChange*.00065+riskOff*.000035;
+    else if(spec.id==='SI')driver=-policyChange*.0012+inflationChange*.00055+riskOff*.00002+industrialReturn*.25;
+    else if(spec.id==='NG')driver=clamp(energyReturn*.75+season*.000012,-.025,.025);
+    else if(spec.id==='HG')driver=industrialReturn*.42+(num(e.gdpGrowth,2)-2)*.0000015;
     else if(spec.id==='ZC')driver=foodReturn*.62+inflationChange*.0004;
     const move=clamp(driver+sigma*z,-.10,.10),old=Math.max(.0001,num(a.price,spec.seed));
     a.prev=old;a.price=Math.max(.0001,old*Math.exp(move));
@@ -232,7 +232,7 @@
    const before=fixture.cash,long=bridge.executeOrder({id:'ES',side:'long',quantity:1});
    const marginFunded=long.ok&&fixture.cash<before&&fixture.futuresCollateral>0&&fixture.futuresPositions.ES.contracts===1;
    fixture.day++;fixture.index*=1.01;bridge.onTick();
-   const variation=fixture.futuresPositions.MES&&fixture.futuresPositions.MES.cumulativePnl!==0;
+   const variation=fixture.futuresPositions.ES&&fixture.futuresPositions.ES.cumulativePnl!==0;
    const close=bridge.executeOrder({id:'ES',side:'close',quantity:1});
    const closed=close.ok&&!fixture.futuresPositions.ES&&fixture.futuresCollateral===0;
    return {ok:marginFunded&&variation&&closed,checks:{marginFunded,variation,closed}};
