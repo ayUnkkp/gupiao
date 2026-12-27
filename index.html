@@ -3183,7 +3183,7 @@ function updateDetail(){
  const ipoCapacity=chartRange==='month'?30:chartRange==='year'?252:chartValues.length;$('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange,undefined,sessionSeries,isIndependentIPO(x)?ipoCapacity:chartValues.length,isIndependentIPO(x),chartDateLabels,selectedAxisPositions||chartDatePositions,chartDateSegments,chartMaSegments);
  const volume=$('intradayVolumeChart');
  if(volume){if(chartRange==='day'){const vols=Array.isArray(x.dayVolumeHistory)?x.dayVolumeHistory.slice(-chartValues.length):[],playerVols=Array.isArray(x.dayPlayerVolumeHistory)?x.dayPlayerVolumeHistory.slice(-chartValues.length):[],vwap=Array.isArray(x.dayVwapHistory)?x.dayVwapHistory.slice(-chartValues.length):[];$('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange,vwap,null,chartValues.length,isIndependentIPO(x));volume.style.display='block';volume.innerHTML=intradayVolumeSvg(vols,chartValues,playerVols)}else{volume.style.display='none';volume.innerHTML=''}}
- renderKlineChart(x);renderCommunity(x);renderStockNews(x);
+ renderKlineChart(x);renderStockNews(x);renderCommunity(x);
 }
 function detailTradeSide(v){changeTab(v);updateDetailTrade();}
 function updateDetailTrade(){
@@ -4714,6 +4714,8 @@ function migrateBlandStarterPosts(x){
 }
 function renderCommunity(x){
   const el=$('stockCommunity');if(!el)return;
+  // Seed stocks and older saves may not have a forum-post array yet. Initialize it before rendering.
+  if(!Array.isArray(x.posts))x.posts=createStarterPosts(x);
   el.innerHTML=x.posts.slice(0,18).map(p=>'<div class="community-post"><div class="post-top"><div class="post-avatar">'+p.name.slice(0,1)+'</div><div><div class="post-user">'+p.name+'<span class="post-role">'+p.role+'</span></div></div><span class="post-tag">'+p.tag+'</span></div><div class="post-content">'+p.content+'</div><div class="post-meta"><span>'+p.time+'</span><button class="post-like" onclick="likeCommunityPost('+x.id+','+p.id+')">👍 '+p.likes+'</button></div></div>').join('');
 }
 function likeCommunityPost(stockId,postId){
