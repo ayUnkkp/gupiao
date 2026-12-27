@@ -175,14 +175,14 @@
     let a=m.instruments[spec.id];
     const nextContract=expiryFor(date,spec,isHolidayFn);
     if(!a){
-     a=Object.assign({},spec,{price:spec.seed,prev:spec.seed,prevClose:spec.seed,change:0,history:[spec.seed],historyDates:[date],
+     a=Object.assign({},spec,{price:spec.seed,prev:spec.seed,prevClose:spec.seed,change:0,history:[spec.seed],historyDates:[date],historyDatesVersion:1,
       createdAtDate:date,createdAtDay:num(state.day,1),lastDate:date,expiryDate:nextContract.expiryDate,contractMonth:nextContract.contractMonth,contractCode:contractCode(nextContract.contractMonth),rollCount:0,factorMarks:{}});
      m.instruments[spec.id]=a;
     }else{
      Object.assign(a,spec);
      if(!(num(a.price)>0))a.price=spec.seed;
      if(!Array.isArray(a.history))a.history=[a.price];
-     if(!Array.isArray(a.historyDates)||a.historyDates.length!==a.history.length||!a.historyDates.every(Boolean)){
+     if(a.historyDatesVersion!==1||!Array.isArray(a.historyDates)||a.historyDates.length!==a.history.length||!a.historyDates.every(Boolean)){
       const savedDates=Array.isArray(state.simulatedDayDates)?state.simulatedDayDates:[];
       const closeDates=savedDates.slice(-a.history.length);
       if(closeDates.length<a.history.length){
@@ -196,6 +196,7 @@
        a.historyDates=[...prefix,...closeDates];
       }else a.historyDates=closeDates;
       a.historyDates=a.historyDates.slice(-a.history.length);
+      a.historyDatesVersion=1;
      }
      if(!a.createdAtDate)a.createdAtDate=String(a.historyDates[0]||date);
      if(!a.contractMonth){
