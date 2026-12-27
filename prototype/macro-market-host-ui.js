@@ -71,7 +71,7 @@
     const date=String(dates[i]||''),price=Number(values[i]),ordinal=chartDateOrdinal(date);
     if(Number.isFinite(ordinal)&&Number.isFinite(price)&&price>0)byDate.set(date,{date,ordinal,value:price});
    }
-   const liveDate=String(a&&(a.intradayHistoryDate||a.lastUpdateDate)||'');
+   const liveDate=String(chartAsOf||a&&(a.intradayHistoryDate||a.lastUpdateDate)||'');
    const liveOrdinal=chartDateOrdinal(liveDate),livePrice=Number(a&&a.price);
    if(Number.isFinite(liveOrdinal)&&Number.isFinite(livePrice)&&livePrice>0){
     const current=byDate.get(liveDate);
