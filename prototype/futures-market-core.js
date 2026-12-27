@@ -88,6 +88,7 @@
   const opt=options||{},state=opt.state||{},clock=typeof opt.clock==='function'?opt.clock:()=>({date:'2015-01-01',label:'2015-01-01'});
   const session=typeof opt.marketSession==='function'?opt.marketSession:()=>({phase:state.sessionPhase||'regular'});
   const reservedCashFn=typeof opt.reservedCash==='function'?opt.reservedCash:()=>0;
+  const isHolidayFn=typeof opt.isHoliday==='function'?opt.isHoliday:()=>false;
   function market(){
    if(!state.futuresMarket||typeof state.futuresMarket!=='object'||Number(state.futuresMarket.version)!==VERSION){
     state.futuresMarket=Object.assign({version:VERSION,instruments:{},lastTickKey:'',lastIndex:num(state.index,1000),lastEnergy:100,lastIndustrial:100,lastFood:100,lastInflation:2.4,lastPolicy:4.25,lastRealYield:0,lastPendingOvernightIndex:0,lastClockTimestamp:null,pendingEventReturns:{},eventKeys:[],lastSettlementDay:0,turnover:0},state.futuresMarket||{},{version:VERSION});
@@ -103,31 +104,36 @@
    if(!Number.isFinite(Number(state.futuresCollateral)))state.futuresCollateral=0;
    FUTURES.forEach(spec=>{
     let a=m.instruments[spec.id];
+    const nextContract=expiryFor(date,spec,isHolidayFn);
     if(!a){
-     a=Object.assign({},spec,{price:spec.seed,prev:spec.seed,prevClose:spec.seed,change:0,history:[spec.seed],lastDate:date,expiryDate:expiryFor(date,spec.quarterly),rollCount:0});
+     a=Object.assign({},spec,{price:spec.seed,prev:spec.seed,prevClose:spec.seed,change:0,history:[spec.seed],
+      lastDate:date,expiryDate:nextContract.expiryDate,contractMonth:nextContract.contractMonth,contractCode:contractCode(nextContract.contractMonth),rollCount:0,factorMarks:{}});
      m.instruments[spec.id]=a;
     }else{
      Object.assign(a,spec);
      if(!(num(a.price)>0))a.price=spec.seed;
      if(!Array.isArray(a.history))a.history=[a.price];
-     const nextExpiry=expiryFor(date,spec.quarterly);
-     if(nextExpiry!==a.expiryDate){
-      const oldExpiry=a.expiryDate;
+     if(!a.contractMonth){
+      // Migration from the earlier generic third-Friday calendar: preserve marks and positions.
+      a.contractMonth=nextContract.contractMonth;a.expiryDate=nextContract.expiryDate;
+      a.contractRuleMigratedAt=date;
+     }else if(nextContract.contractMonth!==a.contractMonth){
+      const oldMonth=a.contractMonth,oldExpiry=a.expiryDate;
       a.price=Math.max(.0001,a.price*Math.exp(spec.rollYield/12));
-      a.prev=a.price;a.expiryDate=nextExpiry;a.rollCount=num(a.rollCount)+1;
-      a.lastRoll={from:oldExpiry,to:nextExpiry,date};
-     }
+      a.prev=a.price;a.contractMonth=nextContract.contractMonth;a.expiryDate=nextContract.expiryDate;
+      a.rollCount=num(a.rollCount)+1;a.lastRoll={from:oldMonth,to:a.contractMonth,oldExpiry,toExpiry:a.expiryDate,date};
+     }else a.expiryDate=nextContract.expiryDate;
     }
-    a.contractCode=contractCode(a.expiryDate);
+    a.contractCode=contractCode(a.contractMonth);
    });
    return m;
   }
-  function isContractOpen(spec,date){
+    function isContractOpen(spec,date){
    const d=new Date(String(date||'')+'T00:00:00Z');
    if(!Number.isFinite(d.getTime()))return false;
    const weekday=d.getUTCDay(),clockState=clock()||{},time=String(clockState.time||'12:00');
    const sessionInfo=session()||{};
-   if(weekday===6||sessionInfo.phase==='holiday'||sessionInfo.calendarClosed||state.sessionPhase==='holiday')return false;
+   if(weekday===6||sessionInfo.phase==='holiday'||sessionInfo.calendarClosed||state.sessionPhase==='holiday'||isHolidayFn(date))return false;
    if(spec&&spec.sessionType==='grains'){
     if(weekday===0)return time>='20:00';
     if(weekday===5)return time<'08:45'||(time>='09:30'&&time<'14:20');
