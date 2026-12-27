@@ -347,12 +347,13 @@
    if(m.eventKeys.includes(key))return {queued:false,duplicate:true};
    const vixPoints=clamp(num(cross.vixPoints),-20,45),yields=map(cross.yieldsBps);
    const marketMove=clamp(num(ev.market),-.45,.45);
+   const cryptoShock=clamp(num(cross.btcPct)/100*.55+num(cross.ethPct)/100*.25+num(cross.altcoinPct)/100*.20+num(cross.cryptoPct)/100*.35,-.12,.12);
    const tech=num(sectors['科技'])+num(sectors['半导体']),energy=num(sectors['能源']),industrial=num(sectors['工业']),agri=num(sectors['农业']);
    const direct=(name)=>num(cross[name])/100;
    const rates10=num(yields['10Y']),rates2=num(yields['2Y']);
    const returns={
-    ES:marketMove*.92-vixPoints*.00035,
-    NQ:marketMove*1.08+tech*.20-vixPoints*.00042-rates2*.000045,
+    ES:marketMove*.92-vixPoints*.00035+cryptoShock*.09,
+    NQ:marketMove*1.08+tech*.20-vixPoints*.00042-rates2*.000045+cryptoShock*.16,
     CL:direct('crudePct')+num(macro.energy)/100*.32+energy*.32+num(macro.supply)*.00018,
     NG:direct('naturalGasPct')+num(macro.energy)/100*.38+energy*.24+num(macro.supply)*.00023,
     GC:direct('goldPct')-rates10*.000075+vixPoints*.00023+num(macro.inflation)*.00065,
