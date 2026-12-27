@@ -248,7 +248,13 @@
     tradable:!!sessionOpen});
   }
   function instruments(){
-   ensure();return FUTURES.map(x=>quote(x.id)).filter(Boolean);
+   ensure();return FUTURES.map(x=>{
+    const a=quote(x.id);if(!a)return null;
+    a.history=Array.isArray(a.history)?a.history.slice():[];
+    a.intradayHistory=Array.isArray(a.intradayHistory)?a.intradayHistory.slice():[];
+    a.lastSessionHistory=Array.isArray(a.lastSessionHistory)?a.lastSessionHistory.slice():[];
+    return a;
+   }).filter(Boolean);
   }
   function positions(){
    ensure();
@@ -409,7 +415,27 @@
    if(spec.sessionType==='grains')return time>='14:20';
    return time>='17:00';
   }
-    function onTick(){
+  function recordIntradayPrice(a,date,key){
+   if(!a||!(num(a.price)>0)||!date)return;
+   if(String(a.intradayHistoryDate||'')!==String(date)){
+    const prior=Array.isArray(a.intradayHistory)?a.intradayHistory:[];
+    if(prior.length>1){
+     a.lastSessionHistory=prior.slice(-900);
+     a.lastSessionHistoryDate=String(a.intradayHistoryDate||'');
+    }
+    a.intradayHistory=[];
+    const opening=num(a.prev,num(a.price));
+    if(opening>0)a.intradayHistory.push(opening);
+    a.intradayHistoryDate=String(date);
+    a.lastIntradayTickKey='';
+   }
+   if(String(a.lastIntradayTickKey||'')===String(key||''))return;
+   if(!Array.isArray(a.intradayHistory))a.intradayHistory=[];
+   a.intradayHistory.push(num(a.price));
+   if(a.intradayHistory.length>900)a.intradayHistory.splice(0,a.intradayHistory.length-900);
+   a.lastIntradayTickKey=String(key||'');
+  }
+  function onTick(){
    ensure();const clockState=clock()||{},date=String(clockState.date||''),m=market();
    const key=[num(state.day,1),num(state.calendarDay,0),String(state.sessionPhase||''),num(state.dayTicks,0),num(state.sessionTicks,0),String(clockState.time||'')].join('|');
    if(m.lastTickKey===key)return {skipped:'duplicate-tick'};
@@ -483,6 +509,7 @@
     }else if(Array.isArray(a.history)&&a.history.length)a.history[a.history.length-1]=a.price;
     a.change=(a.price/Math.max(.0001,num(a.prevClose,a.price))-1)*100;a.lastReturn=a.price/old-1;
     a.factorMarks={index,energy,industrial,food,realYield,pendingOvernight,cryptoReturn:cryptoTickReturn};
+    recordIntradayPrice(a,date,key);
     if(Math.abs(driftImpulse)>0)updated.push(spec.id);
     // Calendar-time event decay runs through weekends and maintenance; accumulated impulse is applied at next open.
    });
