@@ -11,13 +11,14 @@
   function mount(container,bridge,options){
     if(!container||!bridge)throw new Error('EquityOptionsUI requires a container and adapter.');
     const opt=options||{},state=opt.state||{},onChange=typeof opt.onChange==='function'?opt.onChange:()=>{};
-    let selectedStockId='',selectedExpiry='',selectedContractId='',lastError='',lastMessage='',detailOpen=false;
+    let selectedStockId='',selectedExpiry='',selectedContractId='',lastError='',lastMessage='',detailOpen=false,discoveryFilter='all';
     const css='<style>'+
-      '.eo-root{color:#17212d;font:13px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif}.eo-root *{box-sizing:border-box}.eo-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px}.eo-title{font-size:20px;font-weight:850}.eo-muted{font-size:11px;color:#7a8794}.eo-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.eo-card,.eo-panel{border:1px solid #e5eaf0;border-radius:11px;background:#fff;min-width:0}.eo-card{padding:12px}.eo-card span{display:block;color:#788593;font-size:11px}.eo-card b{display:block;font-size:20px;font-variant-numeric:tabular-nums;margin-top:3px}.eo-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,.85fr);gap:10px;margin-top:11px}.eo-panel{overflow:hidden}.eo-panel-head{padding:11px 13px;border-bottom:1px solid #edf0f3;font-weight:750;display:flex;justify-content:space-between;gap:10px;align-items:center}.eo-panel-body{padding:12px 13px}.eo-controls{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:10px}.eo-controls label,.eo-form label{display:block;font-size:11px;color:#718091;margin-bottom:4px}.eo-select,.eo-input{width:100%;padding:9px 10px;border:1px solid #dce3ea;border-radius:8px;background:#fff;color:#17212d;font:inherit;min-width:0}.eo-table-wrap{overflow:auto}.eo-table{width:100%;border-collapse:collapse;min-width:680px}.eo-table th,.eo-table td{padding:8px 7px;border-bottom:1px solid #eff2f5;text-align:right;font-size:11px;white-space:nowrap;font-variant-numeric:tabular-nums}.eo-table th{color:#778593;font-size:10px}.eo-table th:first-child,.eo-table td:first-child{text-align:left}.eo-strike{font-weight:800}.eo-option-btn{border:1px solid #dce5ed;background:#f8fafc;border-radius:7px;padding:5px 7px;color:#1b3348;font:inherit;cursor:pointer}.eo-option-btn.selected{border-color:#3a78b8;background:#edf5ff;color:#185b98}.eo-option-btn:disabled{opacity:.4;cursor:not-allowed}.eo-chain-cell{cursor:pointer;transition:background .12s}.eo-chain-cell:hover,.eo-chain-cell:focus{background:#edf5ff;outline:none}.eo-quote-cell{display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:110px}.eo-quote-price{font-weight:750}.eo-quote-spark{display:block;width:60px;height:23px;flex:none}.eo-positive{color:#16845c}.eo-negative{color:#c64e58}.eo-detail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:10px 0}.eo-detail>div{background:#f6f8fa;border-radius:8px;padding:8px}.eo-detail span{display:block;color:#7b8794;font-size:10px}.eo-detail b{font-size:13px;font-variant-numeric:tabular-nums}.eo-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.eo-btn{border:1px solid #d7e0e8;background:#fff;color:#263545;padding:9px 11px;border-radius:8px;font:inherit;font-weight:700;cursor:pointer}.eo-btn.primary{background:#172b3d;color:#fff;border-color:#172b3d}.eo-btn.put{background:#eef4ff;border-color:#cdddf5;color:#245a91}.eo-btn:disabled{opacity:.4;cursor:not-allowed}.eo-form{margin-top:11px}.eo-form small{display:block;color:#788593;font-size:10px;margin-top:6px;line-height:1.55}.eo-position{border-bottom:1px solid #eff2f5;padding:9px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}.eo-position:last-child{border-bottom:0}.eo-status{min-height:18px;margin:8px 0;font-size:11px;color:#718091}.eo-status.error{color:#c64e58}.eo-status.success{color:#16845c}.eo-note{padding:10px 12px;border-radius:8px;background:#f6f8fa;color:#73808d;font-size:10px;line-height:1.65;margin-top:10px}.eo-tag{display:inline-block;padding:2px 6px;border-radius:5px;background:#eef3f8;color:#526478;font-size:10px;margin-left:5px}.eo-empty{padding:16px 8px;text-align:center;color:#8a96a2;font-size:12px}@media(max-width:850px){.eo-layout{grid-template-columns:1fr}.eo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.eo-controls{grid-template-columns:1fr 1fr}.eo-title{font-size:18px}.eo-detail{grid-template-columns:repeat(2,minmax(0,1fr))}}'+
+      '.eo-root{color:#17212d;font:13px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif}.eo-root *{box-sizing:border-box}.eo-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px}.eo-title{font-size:20px;font-weight:850}.eo-muted{font-size:11px;color:#7a8794}.eo-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.eo-card,.eo-panel{border:1px solid #e5eaf0;border-radius:11px;background:#fff;min-width:0}.eo-card{padding:12px}.eo-card span{display:block;color:#788593;font-size:11px}.eo-card b{display:block;font-size:20px;font-variant-numeric:tabular-nums;margin-top:3px}.eo-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,.85fr);gap:10px;margin-top:11px}.eo-panel{overflow:hidden}.eo-panel-head{padding:11px 13px;border-bottom:1px solid #edf0f3;font-weight:750;display:flex;justify-content:space-between;gap:10px;align-items:center}.eo-panel-body{padding:12px 13px}.eo-controls{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:10px}.eo-controls label,.eo-form label{display:block;font-size:11px;color:#718091;margin-bottom:4px}.eo-select,.eo-input{width:100%;padding:9px 10px;border:1px solid #dce3ea;border-radius:8px;background:#fff;color:#17212d;font:inherit;min-width:0}.eo-table-wrap{overflow:auto}.eo-table{width:100%;border-collapse:collapse;min-width:680px}.eo-table th,.eo-table td{padding:8px 7px;border-bottom:1px solid #eff2f5;text-align:right;font-size:11px;white-space:nowrap;font-variant-numeric:tabular-nums}.eo-table th{color:#778593;font-size:10px}.eo-table th:first-child,.eo-table td:first-child{text-align:left}.eo-strike{font-weight:800}.eo-option-btn{border:1px solid #dce5ed;background:#f8fafc;border-radius:7px;padding:5px 7px;color:#1b3348;font:inherit;cursor:pointer}.eo-option-btn.selected{border-color:#3a78b8;background:#edf5ff;color:#185b98}.eo-option-btn:disabled{opacity:.4;cursor:not-allowed}.eo-chain-cell{cursor:pointer;transition:background .12s}.eo-chain-cell:hover,.eo-chain-cell:focus{background:#edf5ff;outline:none}.eo-quote-cell{display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:110px}.eo-quote-price{font-weight:750}.eo-quote-spark{display:block;width:60px;height:23px;flex:none}.eo-positive{color:#16845c}.eo-negative{color:#c64e58}.eo-detail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:10px 0}.eo-detail>div{background:#f6f8fa;border-radius:8px;padding:8px}.eo-detail span{display:block;color:#7b8794;font-size:10px}.eo-detail b{font-size:13px;font-variant-numeric:tabular-nums}.eo-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.eo-btn{border:1px solid #d7e0e8;background:#fff;color:#263545;padding:9px 11px;border-radius:8px;font:inherit;font-weight:700;cursor:pointer}.eo-btn.primary{background:#172b3d;color:#fff;border-color:#172b3d}.eo-btn.put{background:#eef4ff;border-color:#cdddf5;color:#245a91}.eo-btn:disabled{opacity:.4;cursor:not-allowed}.eo-form{margin-top:11px}.eo-form small{display:block;color:#788593;font-size:10px;margin-top:6px;line-height:1.55}.eo-position{border-bottom:1px solid #eff2f5;padding:9px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}.eo-position:last-child{border-bottom:0}.eo-status{min-height:18px;margin:8px 0;font-size:11px;color:#718091}.eo-status.error{color:#c64e58}.eo-status.success{color:#16845c}.eo-note{padding:10px 12px;border-radius:8px;background:#f6f8fa;color:#73808d;font-size:10px;line-height:1.65;margin-top:10px}.eo-tag{display:inline-block;padding:2px 6px;border-radius:5px;background:#eef3f8;color:#526478;font-size:10px;margin-left:5px}.eo-empty{padding:16px 8px;text-align:center;color:#8a96a2;font-size:12px}.eo-discovery{margin:10px 0 12px}.eo-discovery-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px}.eo-discovery-filters{display:flex;gap:6px;flex-wrap:wrap}.eo-filter{border:1px solid #dce3ea;background:#fff;color:#5d6b79;border-radius:20px;padding:6px 11px;font:inherit;font-size:11px;font-weight:700;cursor:pointer}.eo-filter.active{background:#172b3d;color:#fff;border-color:#172b3d}.eo-discovery-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.eo-discovery-card{width:100%;min-width:0;text-align:left;border:1px solid #e4eaf0;border-radius:11px;background:#fff;padding:11px;color:#17212d;cursor:pointer;transition:border-color .12s,background .12s}.eo-discovery-card:hover,.eo-discovery-card:focus{border-color:#b9d1e8;background:#fbfdff;outline:none}.eo-discovery-card.selected{border-color:#3977c8;background:#f4f8fd}.eo-discovery-card-top{display:flex;justify-content:space-between;gap:5px;align-items:center;font-size:11px;font-weight:800}.eo-discovery-card-type{display:inline-flex;align-items:center;border-radius:5px;padding:2px 6px;background:#eef3f8;color:#526478;font-size:10px}.eo-discovery-card-type.call{background:#fff0f1;color:#bd4654}.eo-discovery-card-type.put{background:#edf7f2;color:#16845c}.eo-discovery-strike{font-size:18px;font-weight:850;font-variant-numeric:tabular-nums;margin:7px 0 1px}.eo-discovery-premium{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}.eo-discovery-quote{font-size:10px;color:#7a8794;margin-top:3px}.eo-discovery-meta{display:grid;grid-template-columns:1fr 1fr;gap:5px 8px;margin-top:9px;padding-top:8px;border-top:1px solid #edf1f5}.eo-discovery-meta span{display:block;color:#8793a0;font-size:9px}.eo-discovery-meta b{display:block;color:#344252;font-size:11px;font-variant-numeric:tabular-nums}.eo-discovery-empty{grid-column:1/-1;padding:16px;text-align:center;color:#8a96a2;font-size:12px;border:1px dashed #dfe5eb;border-radius:9px}@media(max-width:850px){.eo-layout{grid-template-columns:1fr}.eo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.eo-discovery-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.eo-layout{grid-template-columns:1fr}.eo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.eo-controls{grid-template-columns:1fr 1fr}.eo-title{font-size:18px}.eo-detail{grid-template-columns:repeat(2,minmax(0,1fr))}.eo-discovery-card{padding:9px}.eo-discovery-strike{font-size:16px}.eo-discovery-premium{font-size:15px}}'+
       '</style>';
     container.innerHTML=css+'<section class="eo-root" data-eo-root>'+
       '<div class="eo-head"><div><div class="eo-title">美股期权市场</div><div class="eo-muted">个股 Call / Put · 标准合约乘数 100 · USD 权利金</div></div><span class="eo-tag">模拟期权链</span></div>'+
       '<div class="eo-grid" data-eo="metrics"></div>'+
+      '<section class="eo-panel eo-discovery"><div class="eo-panel-head"><span>可交易期权合约</span><span class="eo-muted" data-eo="discovery-count">加载中</span></div><div class="eo-panel-body"><div class="eo-discovery-head"><div class="eo-discovery-filters"><button class="eo-filter active" type="button" data-eo-filter="all">全部</button><button class="eo-filter" type="button" data-eo-filter="call">Call 看涨</button><button class="eo-filter" type="button" data-eo-filter="put">Put 看跌</button></div><span class="eo-muted" data-eo="discovery-expiry"></span></div><div class="eo-discovery-grid" data-eo="discoveries"><div class="eo-discovery-empty">正在生成合约报价…</div></div><div class="eo-note">展示活跃标的附近的 Call / Put 合约。点击任意合约可直接查看完整报价、IV、Greeks 和到期盈亏图；下方仍保留完整期权链供筛选行权价与到期日。</div></div></section>'+
       '<div class="eo-layout"><div style="display:grid;gap:10px;align-content:start">'+
       '<section class="eo-panel"><div class="eo-panel-head"><span>期权链</span><span class="eo-muted" data-eo="spot-label"></span></div><div class="eo-panel-body"><div class="eo-controls"><div><label for="eoUnderlying">标的股票</label><select class="eo-select" id="eoUnderlying" data-eo="underlying"></select></div><div><label for="eoExpiry">到期日</label><select class="eo-select" id="eoExpiry" data-eo="expiry"></select></div></div><div class="eo-muted" style="margin:0 0 7px">点击 Call 或 Put 权利金选择合约；买入按卖价 Ask 成交。</div><div class="eo-table-wrap"><table class="eo-table"><thead><tr><th>行权价</th><th>Call 买价</th><th>Call 卖价</th><th>Put 买价</th><th>Put 卖价</th></tr></thead><tbody data-eo="chain"></tbody></table></div></div></section>'+
       '<section class="eo-panel"><div class="eo-panel-head"><span>我的期权持仓</span><span class="eo-muted" data-eo="position-count">0 张</span></div><div class="eo-panel-body" data-eo="positions"><div class="eo-empty">暂无期权持仓</div></div></section>'+
@@ -43,7 +44,7 @@
     const validStock=x=>x&&!['liquidated','acquired','restructuring'].includes(String(x.corporate&&x.corporate.status||''));
     function currentStock(){return stocks().find(x=>String(x.id)===String(selectedStockId))||stocks().find(validStock)||stocks()[0]||null;}
     function currentExpirations(){return bridge.expirations();}
-    function currentChain(){return bridge.chain(selectedStockId,selectedExpiry);}
+    function currentChain(){const stock=currentStock();if(!stock)return [];const exps=currentExpirations();if(!exps.some(x=>x.date===selectedExpiry))selectedExpiry=(exps[Math.min(1,Math.max(0,exps.length-1))]||{}).date||'';return selectedExpiry?bridge.chain(stock.id,selectedExpiry):[];}
     function selectedContract(){
       const all=currentChain();
       for(const row of all){if(row.call&&row.call.id===selectedContractId)return row.call;if(row.put&&row.put.id===selectedContractId)return row.put;}
@@ -65,7 +66,7 @@
         if(available.some(x=>String(x.id)===String(prior)))underlying.value=prior;
       }else if(selectedStockId)underlying.value=selectedStockId;
       const exps=currentExpirations();
-      if(!exps.some(x=>x.date===selectedExpiry))selectedExpiry=(exps[0]||{}).date||'';
+      if(!exps.some(x=>x.date===selectedExpiry))selectedExpiry=(exps[Math.min(1,Math.max(0,exps.length-1))]||{}).date||'';
       const expiryOptions=exps.map(x=>x.date+'|'+x.label).join(';');
       const oldExpiry=Array.from(expiry.options||[]).map(x=>x.value+'|'+x.textContent).join(';');
       if(oldExpiry!==expiryOptions){
@@ -92,6 +93,62 @@
       const path=pts.map((point,index)=>(index?'L':'M')+point[0].toFixed(1)+','+point[1].toFixed(1)).join(' ');
       const color=values[values.length-1]>=values[0]?'#c64e58':'#16845c';
       return '<svg class="eo-quote-spark" viewBox="0 0 60 23" preserveAspectRatio="none" aria-label="期权权利金逐次波动"><path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    }
+    function renderDiscoveries(){
+      const box=el('discoveries');if(!box)return;
+      const available=stocks().filter(validStock);
+      const expirations=currentExpirations();
+      const expiry=expirations.find(row=>row.date===selectedExpiry)||expirations[Math.min(1,Math.max(0,expirations.length-1))]||expirations[0];
+      if(!available.length||!expiry){
+        el('discovery-count').textContent='0 个合约';
+        el('discovery-expiry').textContent='暂无可用到期日';
+        box.innerHTML='<div class="eo-discovery-empty">当前没有可生成报价的标的或到期日。</div>';
+        return;
+      }
+      const preferred=['SPY','QQQ','AAPL','MSFT','NVDA','AMZN','GOOGL','META','TSLA','NFLX','AMD','INTC'];
+      const priority=new Map(preferred.map((ticker,index)=>[ticker,index]));
+      const ranked=available.slice().sort((a,b)=>{
+        const pa=priority.has(String(a.ticker||'').toUpperCase())?priority.get(String(a.ticker).toUpperCase()):999;
+        const pb=priority.has(String(b.ticker||'').toUpperCase())?priority.get(String(b.ticker).toUpperCase()):999;
+        if(pa!==pb)return pa-pb;
+        return Number(b.avgDailyVolume||0)-Number(a.avgDailyVolume||0);
+      }).slice(0,4);
+      const contracts=[];
+      ranked.forEach(stock=>{
+        const rows=bridge.chain(stock.id,expiry.date)||[];
+        if(!rows.length)return;
+        let atmIndex=0;
+        rows.forEach((row,index)=>{
+          if(Math.abs(Number(row.strike)-Number(stock.price))<Math.abs(Number(rows[atmIndex].strike)-Number(stock.price)))atmIndex=index;
+        });
+        const atm=rows[atmIndex]||{};
+        const above=rows[Math.min(rows.length-1,atmIndex+1)]||atm;
+        const below=rows[Math.max(0,atmIndex-1)]||atm;
+        [
+          {contract:atm.call,zone:'平值附近'},
+          {contract:atm.put,zone:'平值附近'},
+          {contract:above.call,zone:'较高行权价'},
+          {contract:below.put,zone:'较低行权价'}
+        ].forEach(item=>{
+          const c=item.contract;
+          if(c&&Number.isFinite(Number(c.ask))&&Number(c.ask)>=0)contracts.push({contract:c,stock,zone:item.zone});
+        });
+      });
+      const filtered=contracts.filter(item=>discoveryFilter==='all'||item.contract.type===discoveryFilter);
+      el('discovery-count').textContent=filtered.length+' 个合约';
+      el('discovery-expiry').textContent='到期日 '+expiry.date+' · '+expiry.days+' 天';
+      box.innerHTML=filtered.length?filtered.map(({contract:c,stock,zone})=>{
+        const isCall=c.type==='call',selected=c.id===selectedContractId;
+        const premium=Number(c.ask)||0,bid=Number(c.bid)||0;
+        const iv=(Number(c.iv)||0)*100,delta=Number(c.delta)||0;
+        return '<button type="button" class="eo-discovery-card'+(selected?' selected':'')+'" data-eo-discovery="'+esc(c.id)+'" aria-label="查看 '+esc(c.ticker)+' '+(isCall?'Call':'Put')+' '+money(c.strike)+' 合约">'+
+          '<div class="eo-discovery-card-top"><span>'+esc(stock.ticker)+' · '+esc(stock.name)+'</span><span class="eo-discovery-card-type '+(isCall?'call':'put')+'">'+(isCall?'CALL 看涨':'PUT 看跌')+'</span></div>'+
+          '<div class="eo-discovery-strike">'+money(c.strike)+'</div><div class="eo-muted">'+zone+' · '+(isCall?'看涨期权':'看跌期权')+'</div>'+
+          '<div style="margin-top:7px"><span class="eo-muted">买入 Ask 权利金</span><div class="eo-discovery-premium">'+money(premium)+'</div><div class="eo-discovery-quote">卖出 Bid '+money(bid)+' · 标的 '+money(c.spot)+'</div></div>'+
+          '<div class="eo-discovery-meta"><div><span>到期日</span><b>'+esc(c.expiryDate)+'</b></div><div><span>剩余期限</span><b>'+c.daysRemaining+' 天</b></div><div><span>隐含波动率</span><b>'+iv.toFixed(1)+'%</b></div><div><span>Delta</span><b>'+delta.toFixed(3)+'</b></div></div>'+
+        '</button>';
+      }).join(''):'<div class="eo-discovery-empty">当前筛选条件下暂无合约报价。</div>';
+      container.querySelectorAll('[data-eo-filter]').forEach(button=>button.classList.toggle('active',button.getAttribute('data-eo-filter')===discoveryFilter));
     }
     function renderChain(){
       const stock=currentStock();
@@ -174,6 +231,7 @@
     function render(){
       syncSelectors();
       renderMetrics();
+      renderDiscoveries();
       renderChain();
       renderContract();
       renderPositions();
@@ -192,6 +250,10 @@
       selectedExpiry=expiry.value;selectedContractId='';detailOpen=false;render();setStatus('',false);
     });
     container.addEventListener('click',event=>{
+      const filterBtn=event.target.closest('[data-eo-filter]');
+      if(filterBtn){discoveryFilter=filterBtn.getAttribute('data-eo-filter')||'all';renderDiscoveries();return;}
+      const discoveryBtn=event.target.closest('[data-eo-discovery]');
+      if(discoveryBtn){selectedContractId=String(discoveryBtn.getAttribute('data-eo-discovery')||'');detailOpen=true;renderChain();renderContract();renderOptionDetail();setStatus('',false);return;}
       const selectBtn=event.target.closest('[data-eo-select]');
       if(selectBtn){selectedClick(selectBtn.getAttribute('data-eo-select'));return;}
       const closeBtn=event.target.closest('[data-eo-close]');
