@@ -48,13 +48,14 @@
     function macro(){
       if(!state.macroMarket||typeof state.macroMarket!=='object'||Number(state.macroMarket.version)!==VERSION){
         const old=state.macroMarket&&typeof state.macroMarket==='object'?state.macroMarket:{};
-        state.macroMarket=Object.assign({version:VERSION,instruments:{},stockMarks:{},marketReturns:[],intradayReturns:[],overnightReturns:[],lastMarketDay:null,lastTickKey:null,lastIndexMark:null,lastVix:19,lastYields:null,lastCloseDay:0,turnover:0,realizedVol:19,universeSyncKey:''},old,{version:VERSION});
+        state.macroMarket=Object.assign({version:VERSION,instruments:{},stockMarks:{},marketReturns:[],intradayReturns:[],overnightReturns:[],lastMarketDay:null,lastTickKey:null,lastIndexMark:null,lastVix:19,lastYields:null,lastCloseDay:0,turnover:0,realizedVol:19,universeSyncKey:'',eventShocks:[]},old,{version:VERSION});
       }
       const m=state.macroMarket;
       m.instruments=safeMap(m.instruments);m.stockMarks=safeMap(m.stockMarks);
       if(!Array.isArray(m.marketReturns))m.marketReturns=[];
       if(!Array.isArray(m.intradayReturns))m.intradayReturns=[];
       if(!Array.isArray(m.overnightReturns))m.overnightReturns=[];
+      if(!Array.isArray(m.eventShocks))m.eventShocks=[];
       if(m.lastMarketDay===undefined)m.lastMarketDay=null;
       if(typeof m.universeSyncKey!=='string')m.universeSyncKey='';
       return m;
@@ -102,6 +103,33 @@
       if(!m.lastYields)m.lastYields=yieldCurve();
       return m;
     }
+    function eventShockTotals(){
+      // Historical event risk is a temporary premium on top of the canonical macro state.
+      // Read directly from state.macroMarket to avoid re-entering macro()->yieldCurve().
+      const list=state.macroMarket&&Array.isArray(state.macroMarket.eventShocks)?state.macroMarket.eventShocks:[];
+      const totals={vixPoints:0,yieldsBps:{'3M':0,'1Y':0,'2Y':0,'5Y':0,'10Y':0}};
+      list.forEach(shock=>{
+        const intensity=clamp(num(shock&&shock.intensity,1),0,1.5);
+        if(!intensity)return;
+        totals.vixPoints+=num(shock.vixPoints)*intensity;
+        Object.keys(totals.yieldsBps).forEach(key=>{
+          totals.yieldsBps[key]+=num(shock.yieldsBps&&shock.yieldsBps[key])*intensity;
+        });
+      });
+      totals.vixPoints=clamp(totals.vixPoints,-25,55);
+      Object.keys(totals.yieldsBps).forEach(key=>totals.yieldsBps[key]=clamp(totals.yieldsBps[key],-65,65));
+      return totals;
+    }
+    function decayEventShocks(m){
+      const target=m||macro();
+      if(!Array.isArray(target.eventShocks))target.eventShocks=[];
+      target.eventShocks.forEach(shock=>{
+        const decay=clamp(num(shock.decayPerTick,.999),.90,.9999999);
+        shock.intensity=clamp(num(shock.intensity,1)*decay,0,1.5);
+        shock.ticksElapsed=Math.max(0,num(shock.ticksElapsed))+1;
+      });
+      target.eventShocks=target.eventShocks.filter(shock=>num(shock.intensity)>0.006);
+    }
     function yieldCurve(){
       const e=econ(),policy=clamp(num(e.policyRate,4.25),0,20);
       const inflation=num(e.inflation,2.4),targetInflation=num(e.targetInflation,2),growth=num(e.gdpGrowth,2.1);
@@ -111,13 +139,19 @@
       const fiscalPremium=clamp((num(e.publicDebtRatio,98)-80)*.004,0,.65);
       const expectedEasing=clamp(Math.max(0,2-growth)*.10+Math.max(0,targetInflation-inflation)*.06+Math.max(0,num(e.unemployment,5.2)-5)*.045,0,1.35);
       const term=(base,inf,growthSensitivity,years)=>Math.max(.01,policy+base+inflationGap*inf+growthGap*growthSensitivity+fiscalPremium-expectedEasing*(years/10)-confidenceGap*.10*(years/10));
-      return [
+      const curve=[
         {key:'3M',label:'3个月',yield:Math.max(.01,policy-.12+inflationGap*.035)},
         {key:'1Y',label:'1年',yield:term(.04,.07,.015,1)},
         {key:'2Y',label:'2年',yield:term(.14,.11,.025,2)},
         {key:'5Y',label:'5年',yield:term(.34,.17,.045,5)},
         {key:'10Y',label:'10年',yield:term(.53,.22,.065,10)}
       ];
+      const shock=eventShockTotals();
+      curve.forEach(point=>{
+        // yieldsBps is measured in basis points; yieldCurve values are percentage points.
+        point.yield=clamp(point.yield+(num(shock.yieldsBps[point.key])/100),.01,25);
+      });
+      return curve;
     }
     function curveValue(curve,key){const x=curve.find(v=>v.key===key);return x?num(x.yield):num(econ().policyRate);}
     function riskTransmission(){
@@ -178,7 +212,8 @@
       const annualVariance=intradayVariance*252*273+gapVariance*252;
       const realized=(intraday.length>12||gaps.length)?clamp(Math.sqrt(Math.max(0,annualVariance))*100,5,140):clamp(num(m.realizedVol,19),5,140);
       m.realizedVol=realized;
-      const target=clamp(10+realized*.62+marketStress(),8,90);
+      const eventRisk=eventShockTotals();
+      const target=clamp(10+realized*.62+marketStress()+eventRisk.vixPoints,8,90);
       const vix=clamp(num(m.lastVix,19)*.92+target*.08,8,90);
       const item=m.instruments.MM_VIX;
       item.prev=item.price;item.price=vix;item.change=(item.price/Math.max(.01,num(item.prevClose,item.price))-1)*100;item.lastReturn=item.price/Math.max(.01,item.prev)-1;
@@ -236,6 +271,8 @@
       const curve=yieldCurve();
       updateBondAssets(curve);
       m.lastYields=Object.fromEntries(curve.map(v=>[v.key,v.yield]));
+      // Decay after this tick has priced the event impulse into VIX/VOL and bond ETFs.
+      decayEventShocks(m);
       m.lastVixBeforeTick=vix;
       m.lastIndexMark=indexNow;
       m.lastMarketDay=currentDay;
@@ -380,11 +417,33 @@
       return closed;
     }
     function onMacroEvent(event){
-      const e=econ(),text=String(event&&event.title||'')+' '+String(event&&event.detail||'');
-      if(/央行|利率|加息|降息/.test(text))return {observed:true,source:'state.economy.policyRate'};
-      if(/能源|油价|天然气|粮食|供应链|战争|关税/.test(text))return {observed:true,source:'state.economy.inflation/energyPriceIndex/supplyChainPressure'};
-      if(/衰退|失业|消费疲弱|需求下降/.test(text))return {observed:true,source:'state.economy.gdpGrowth/unemployment'};
-      return {observed:true,source:'canonical economy state',policyRate:num(e.policyRate)};
+      const e=econ(),m=ensure(),text=String(event&&event.title||'')+' '+String(event&&event.detail||'');
+      const cross=event&&event.crossAsset;
+      let crossAssetQueued=false;
+      if(cross&&typeof cross==='object'){
+        const vixPoints=clamp(num(cross.vixPoints),-20,45),rawYields=cross.yieldsBps||{};
+        const yieldsBps={};
+        ['3M','1Y','2Y','5Y','10Y'].forEach(key=>{yieldsBps[key]=clamp(num(rawYields[key]),-60,60);});
+        const hasYieldShock=Object.values(yieldsBps).some(value=>Math.abs(value)>.001);
+        const halfLifeDays=clamp(num(cross.halfLifeDays,5),.25,45);
+        if(Math.abs(vixPoints)>.001||hasYieldShock){
+          const key=String(event.date||'')+'|'+String(event.title||'historical-event');
+          if(!m.eventShocks.some(shock=>shock.key===key)){
+            m.eventShocks.push({
+              key,title:String(event.title||'历史宏观事件'),date:String(event.date||''),
+              vixPoints,yieldsBps,intensity:1,halfLifeDays,
+              decayPerTick:Math.pow(.5,1/(halfLifeDays*273)),ticksElapsed:0
+            });
+            if(m.eventShocks.length>48)m.eventShocks.splice(0,m.eventShocks.length-48);
+            crossAssetQueued=true;
+          }
+        }
+      }
+      let source='canonical economy state';
+      if(/央行|利率|加息|降息/.test(text))source='state.economy.policyRate';
+      else if(/能源|油价|天然气|粮食|供应链|战争|关税/.test(text))source='state.economy.inflation/energyPriceIndex/supplyChainPressure';
+      else if(/衰退|失业|消费疲弱|需求下降/.test(text))source='state.economy.gdpGrowth/unemployment';
+      return {observed:true,source,policyRate:num(e.policyRate),crossAssetQueued};
     }
     function selfTest(){
       const fixture={cash:100000,index:1000,day:1,calendarDay:0,dayTicks:1,sessionPhase:'regular',
@@ -453,12 +512,27 @@
       gapState.day=2;gapState.calendarDay=2;gapState.index*=.95;gapAdapter.onMarketTick();
       const gapVolatilitySeparated=gapState.macroMarket.overnightReturns.length===1&&gapState.macroMarket.intradayReturns.length===1&&gapState.macroMarket.realizedVol<120;
       gapState.marketHaltTicks=2;gapState.dayTicks++;const haltResult=gapAdapter.onMarketTick();const haltSafe=haltResult.skipped==='market-halt';
+      const shockState={cash:100000,index:1000,day:1,calendarDay:1,dayTicks:1,sessionPhase:'regular',
+        economy:Object.assign({},DEFAULT_ECONOMY),stocks:[{id:91,sector:'科技',price:100,sharesOutstanding:1000000,freeFloatShares:800000}],
+        hold:{},shortHold:{},marginHold:{},trades:[]};
+      const shockAdapter=createAdapter({state:shockState,fee:g=>Math.max(1,g*.0001),marketSession:()=>({phase:'continuous',trading:true,continuous:true})});
+      shockAdapter.ensure();shockAdapter.onMarketTick();
+      const shockBefore={vix:shockAdapter.dashboard().vix,vol:shockAdapter.quote('MM_VOL_ETP').price,tbill:shockAdapter.quote('MM_TBILL').price,ust10:shockAdapter.quote('MM_UST10').price};
+      const queued=shockAdapter.onMacroEvent({date:'2020-03-16',title:'测试历史风险事件',crossAsset:{vixPoints:18,yieldsBps:{'3M':20,'2Y':28,'5Y':32,'10Y':36},halfLifeDays:1}});
+      shockState.dayTicks++;shockAdapter.onMarketTick();
+      const shockAfter={vix:shockAdapter.dashboard().vix,vol:shockAdapter.quote('MM_VOL_ETP').price,tbill:shockAdapter.quote('MM_TBILL').price,ust10:shockAdapter.quote('MM_UST10').price};
+      const firstIntensity=Number(shockState.macroMarket.eventShocks[0]&&shockState.macroMarket.eventShocks[0].intensity)||0;
+      const eventCrossAssetMovesVixVolAndTreasuries=queued.crossAssetQueued&&shockAfter.vix>shockBefore.vix&&shockAfter.vol>shockBefore.vol&&shockAfter.tbill<shockBefore.tbill&&shockAfter.ust10<shockBefore.ust10;
+      for(let i=0;i<273;i++){shockState.dayTicks++;shockAdapter.onMarketTick();}
+      const finalIntensity=Number(shockState.macroMarket.eventShocks[0]&&shockState.macroMarket.eventShocks[0].intensity)||0;
+      const eventCrossAssetPremiumDecays=firstIntensity>0&&finalIntensity<firstIntensity*.52&&finalIntensity>firstIntensity*.48;
       const checks={hostContinuousSessionAccepted:fixture.macroMarket.lastTickKey!==null,frozenAcquisitionExcludedFromSectorETF:frozenConstituentExcluded,emptySectorBasketDisabled,universeSyncIsCached:universeCacheWorks,newIPOAddsSectorInstrument:newSectorDiscovered,
         broadIndexFollowsHostIndex:broadLinked,sectorETFTracksHostStocks:sectorLinked,hostStocksAndIndexNotMutated:rootStateUnchanged,
         noInitialLongBondYieldJump:initialBondStable,initialVixBaselineStable:initialVixDoesNotArtificiallyDecay,bondRespondsToPolicyRate:bondRateLinked,yieldCurveCanInvert:yieldCurveInversionWorks,usesHostCashAndPositionMaps:ledgerLinked,
         macroPositionsEnterPortfolioTotals:accountLinked,macroPositionCostBasisAndPnl:positionCostBasisLinked,sectorRotationReadOnly:noDoubleCount,riskFeedbackChangesMarketRisk:riskFeedbackFinite,energyShockRaisesMarketRisk:energyStressMovesVix,
         macroMarginLiquidationAvailable:macroLiquidationWorks,macroLiquidationWritesLedger:macroLiquidationLedger,duplicateTickIsIdempotent:duplicateSafe,duplicateCloseIsIdempotent:closeIdempotent,
-        overnightGapVolatilitySeparated:gapVolatilitySeparated,marketHaltPausesMarks:haltSafe,afterhoursQuotesFollowHost:afterhoursTracksHost,afterhoursMarketOrdersRemainBlocked:afterhoursMarketOrderBlocked,afterhoursMarginLiquidationAvailable:afterhoursExposureNotLocked&&afterhoursMarginCanClose};
+        overnightGapVolatilitySeparated:gapVolatilitySeparated,marketHaltPausesMarks:haltSafe,afterhoursQuotesFollowHost:afterhoursTracksHost,afterhoursMarketOrdersRemainBlocked:afterhoursMarketOrderBlocked,afterhoursMarginLiquidationAvailable:afterhoursExposureNotLocked&&afterhoursMarginCanClose,
+        eventCrossAssetMovesVixVolAndTreasuries,eventCrossAssetPremiumDecays};
       return {ok:Object.values(checks).every(Boolean),checks};
     }
     return {version:VERSION,ensure,onMarketTick,onMarketClose,onMacroEvent,yieldCurve,instruments,quote,dashboard,riskTransmission,portfolioContributions,positionRows,executeOrder,shortLiability,shortMargin,hasLockedExposure,liquidateToMaintenance,selfTest};
