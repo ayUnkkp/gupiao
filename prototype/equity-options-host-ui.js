@@ -28,7 +28,7 @@
       '<div class="eo-form"><label for="eoQuantity">合约张数</label><input class="eo-input" type="number" id="eoQuantity" data-eo="quantity" min="1" max="1000" step="1" value="1"><small data-eo="cost-preview">每张合约代表 100 股标的。买方最大损失为支付的全部权利金及手续费。</small></div>'+
       '<div class="eo-actions"><button class="eo-btn primary" type="button" data-eo-action="buy" disabled>买入开仓</button><button class="eo-btn put" type="button" data-eo-action="close" disabled>卖出平仓</button></div>'+
       '<div class="eo-status" data-eo="status" aria-live="polite"></div></div></section>'+
-      '<section class="eo-panel"><div class="eo-panel-head">期权合约规则</div><div class="eo-panel-body"><div class="eo-note" style="margin-top:0">Call：标的价格高于行权价时具有内在价值。Put：标的价格低于行权价时具有内在价值。权利金由标的价格、行权价、剩余期限、隐含波动率和政策利率共同决定。<br><br>当前版本支持买入开仓、加仓与卖出平仓；每张合约对应 100 股，买入时全额支付权利金，不使用杠杆。到期时按内在价值现金结算；未行权价值归零。<br><br>这是简化的模拟股票期权：不支持裸卖、价差组合、提前行权、真实交易所行情或真实期权保证金制度。</div></div></section>'+
+      '<section class="eo-panel"><div class="eo-panel-head">期权合约规则</div><div class="eo-panel-body"><div class="eo-note" style="margin-top:0">Call：标的价格高于行权价时具有内在价值。Put：标的价格低于行权价时具有内在价值。权利金由标的价格、行权价、剩余期限、隐含波动率和政策利率共同决定。<br><br>当前版本支持买入开仓、加仓与卖出平仓；新建标准合约每张对应 100 股，买入时全额支付权利金，不使用杠杆。普通拆股或反向拆股会调整未到期合约的行权价和交割股数。到期时按内在价值现金结算；未行权价值归零。<br><br>这是简化的模拟股票期权：不支持裸卖、价差组合、提前行权、真实交易所行情或真实期权保证金制度。</div></div></section>'+
       '</div></div></section>';
     const el=name=>container.querySelector('[data-eo="'+name+'"]');
     const underlying=container.querySelector('[data-eo="underlying"]');
