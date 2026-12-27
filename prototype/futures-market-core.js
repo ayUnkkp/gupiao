@@ -82,7 +82,7 @@
   function isOpen(date){
    const d=new Date(String(date||'')+'T00:00:00Z');
    if(!Number.isFinite(d.getTime()))return false;
-   return d.getUTCDay()!==6;
+   return d.getUTCDay()>=1&&d.getUTCDay()<=5;
   }
   function quote(id){
    ensure();const a=market().instruments[String(id||'')];if(!a)return null;
