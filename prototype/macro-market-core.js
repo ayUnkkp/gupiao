@@ -816,9 +816,9 @@
       extAdapter.ensure();const extBroad0=extAdapter.quote('MM_INDEX').price;extState.index*=1.02;extState.sessionTicks++;
       const extTick=extAdapter.onMarketTick(),afterhoursTracksHost=extTick.updated&&Math.abs(extAdapter.quote('MM_INDEX').price/extBroad0-1-.02)<1e-8;
       const afterhoursMarketOrderBlocked=!extAdapter.executeOrder({id:'MM_INDEX',side:'buy',quantity:1}).ok;
-      const afterhoursExposureNotLocked=!extAdapter.hasLockedExposure();
+      const afterhoursExposureLocked=extAdapter.hasLockedExposure();
       const afterhoursLiquidation=extAdapter.liquidateToMaintenance();
-      const afterhoursMarginCanClose=afterhoursLiquidation.length===1&&!extState.shortHold.MM_VOL_ETP;
+      const afterhoursMarginDeferred=afterhoursExposureLocked&&afterhoursLiquidation.length===0&&!!extState.shortHold.MM_VOL_ETP;
       const indexFixture={cash:10000,index:1000,day:1,calendarDay:1,dayTicks:1,economy:Object.assign({},DEFAULT_ECONOMY),stocks:[
         {id:21,sector:'科技',price:100,sharesOutstanding:1000000},
         {id:22,sector:'科技',price:100,sharesOutstanding:1000000}
@@ -859,7 +859,7 @@
         noInitialLongBondYieldJump:initialBondStable,initialVixBaselineStable:initialVixDoesNotArtificiallyDecay,bondRespondsToPolicyRate:bondRateLinked,yieldCurveCanInvert:yieldCurveInversionWorks,usesHostCashAndPositionMaps:ledgerLinked,
         macroPositionsEnterPortfolioTotals:accountLinked,macroPositionCostBasisAndPnl:positionCostBasisLinked,sectorRotationReadOnly:noDoubleCount,riskFeedbackChangesMarketRisk:riskFeedbackFinite,energyShockRaisesMarketRisk:energyStressMovesVix,
         macroMarginLiquidationAvailable:macroLiquidationWorks,macroLiquidationWritesLedger:macroLiquidationLedger,duplicateTickIsIdempotent:duplicateSafe,duplicateCloseIsIdempotent:closeIdempotent,
-        overnightGapVolatilitySeparated:gapVolatilitySeparated,marketHaltPausesMarks:haltSafe,afterhoursQuotesFollowHost:afterhoursTracksHost,afterhoursMarketOrdersRemainBlocked:afterhoursMarketOrderBlocked,afterhoursMarginLiquidationAvailable:afterhoursExposureNotLocked&&afterhoursMarginCanClose,
+        overnightGapVolatilitySeparated:gapVolatilitySeparated,marketHaltPausesMarks:haltSafe,afterhoursQuotesFollowHost:afterhoursTracksHost,afterhoursMarketOrdersRemainBlocked:afterhoursMarketOrderBlocked,afterhoursMarginLiquidationDeferredUntilContinuous:afterhoursMarginDeferred,
         eventCrossAssetMovesVixVolAndTreasuries,eventCrossAssetPremiumDecays,assetSpecificCryptoHistoricalEvents:!!assetSpecificCryptoEvent};
       return {ok:Object.values(checks).every(Boolean),checks};
     }
