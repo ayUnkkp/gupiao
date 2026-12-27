@@ -401,7 +401,7 @@
       if(!(q>0)||(!isCrypto&&q<1))return {ok:false,error:isCrypto?'请输入有效的加密货币数量（最多 8 位小数）。':'请输入大于零的整数数量。'};
       if(isCrypto&&(action==='short'||action==='cover'))return {ok:false,error:'现货加密货币仅支持买入和卖出；当前不提供现货裸做空。'};
       const quoteNow=quote(id),isBuy=action==='buy'||action==='cover';
-      const fill= isBuy?quoteNow.ask:quoteNow.bid,gross=q*fill,commission=Math.max(0,num(feeFn(gross)));
+      const fill= isBuy?quoteNow.ask:quoteNow.bid,gross=q*fill,commission=isCrypto?Math.max(.01,gross*.001):Math.max(0,num(feeFn(gross)));
       state.cash=num(state.cash);
       state.hold=safeMap(state.hold);state.shortHold=safeMap(state.shortHold);state.marginHold=safeMap(state.marginHold);state.trades=Array.isArray(state.trades)?state.trades:[];
       const h=state.hold[id]||{q:0,avg:0},sh=state.shortHold[id]||{q:0,avg:0};
