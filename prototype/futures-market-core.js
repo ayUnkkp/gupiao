@@ -224,53 +224,121 @@
    });
    return closed;
   }
+  function onMacroEvent(event){
+   ensure();const ev=event||{},cross=map(ev.crossAsset),macro=map(ev.macro),sectors=map(ev.sectors),m=market();
+   const key=String(ev.date||'')+'|'+String(ev.title||'macro-event');
+   if(m.eventKeys.includes(key))return {queued:false,duplicate:true};
+   const vixPoints=clamp(num(cross.vixPoints),-20,45),yields=map(cross.yieldsBps);
+   const marketMove=clamp(num(ev.market),-.45,.45);
+   const tech=num(sectors['科技'])+num(sectors['半导体']),energy=num(sectors['能源']),industrial=num(sectors['工业']),agri=num(sectors['农业']);
+   const direct=(name)=>num(cross[name])/100;
+   const rates10=num(yields['10Y']),rates2=num(yields['2Y']);
+   const returns={
+    ES:marketMove*.92-vixPoints*.00035,
+    NQ:marketMove*1.08+tech*.20-vixPoints*.00042-rates2*.000045,
+    CL:direct('crudePct')+num(macro.energy)/100*.32+energy*.32+num(macro.supply)*.00018,
+    NG:direct('naturalGasPct')+num(macro.energy)/100*.38+energy*.24+num(macro.supply)*.00023,
+    GC:direct('goldPct')-rates10*.000075+vixPoints*.00023+num(macro.inflation)*.00065,
+    SI:direct('silverPct')-rates10*.000055+vixPoints*.00016+industrial*.08,
+    HG:direct('copperPct')+industrial*.24+num(macro.growth)*.0008+num(macro.supply)*.00008,
+    ZC:direct('cornPct')+agri*.22+num(macro.inflation)*.00035
+   };
+   Object.keys(returns).forEach(ticker=>{
+    const value=clamp(returns[ticker],-.18,.18);
+    m.pendingEventReturns[ticker]=clamp(num(m.pendingEventReturns[ticker])+value,-.24,.24);
+   });
+   m.eventKeys.push(key);if(m.eventKeys.length>160)m.eventKeys.splice(0,m.eventKeys.length-160);
+   return {queued:true,returns};
+  }
+  function sectorReturn(sectors){
+   const rows=Object.values(map(state.macroMarket&&state.macroMarket.instruments));
+   const matched=rows.filter(a=>a&&a.class==='sector-etf'&&sectors.includes(String(a.sector||''))&&Number.isFinite(Number(a.lastReturn)));
+   if(!matched.length)return 0;
+   return matched.reduce((sum,a)=>sum+num(a.lastReturn),0)/matched.length;
+  }
   function onTick(){
-   ensure();const date=String((clock()||{}).date||''),m=market();
-   if(!isOpen(date))return {skipped:'futures-weekend-close'};
-   const key=[num(state.day,1),num(state.calendarDay,0),String(state.sessionPhase||''),num(state.dayTicks,0),num(state.sessionTicks,0)].join('|');
+   ensure();const clockState=clock()||{},date=String(clockState.date||''),m=market();
+   const key=[num(state.day,1),num(state.calendarDay,0),String(state.sessionPhase||''),num(state.dayTicks,0),num(state.sessionTicks,0),String(clockState.time||'')].join('|');
    if(m.lastTickKey===key)return {skipped:'duplicate-tick'};
    m.lastTickKey=key;
-   const e=state.economy||{},noise=()=>{let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);};
-   const index=Math.max(1,num(state.index,1000)),indexReturn=m.lastIndex>0?index/m.lastIndex-1:0;
+   const timestamp=num(clockState.timestamp,NaN),e=state.economy||{};
+   const noise=()=>{let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);};
+   const index=Math.max(1,num(state.index,1000));
    const energy=num(e.energyPriceIndex,100),industrial=num(e.industrialProductionIndex,100),food=num(e.foodPriceIndex,100);
-   const energyReturn=energy/Math.max(1,num(m.lastEnergy,energy))-1;
-   const industrialReturn=industrial/Math.max(1,num(m.lastIndustrial,industrial))-1;
-   const foodReturn=food/Math.max(1,num(m.lastFood,food))-1;
-   const inflationChange=num(e.inflation,2.4)-num(m.lastInflation,2.4),policyChange=num(e.policyRate,4.25)-num(m.lastPolicy,4.25);
    const confidence=num(e.marketConfidence,65),riskOff=clamp((50-confidence)/50,0,1.2);
-   const dateObj=new Date(date+'T00:00:00Z'),season=Math.sin((dateObj.getUTCMonth()+1)/12*Math.PI*2);
-   const tickYear=252*273;
+   const realYield=num(state.macroMarket&&state.macroMarket.lastYields&&state.macroMarket.lastYields['10Y'],num(e.policyRate,4.25)) - num(e.inflation,2.4);
+   const pendingOvernight=Math.max(0,num(state.pendingOvernightIndexLogReturn));
+   const techReturn=sectorReturn(['科技','半导体']),energySectorReturn=sectorReturn(['能源']),industrialSectorReturn=sectorReturn(['工业','材料']),agriSectorReturn=sectorReturn(['农业']);
+   const macroCrypto=state.macroMarket&&state.macroMarket.instruments&&state.macroMarket.instruments.MM_CRYPTO_BTC;
+   const cryptoTickReturn=num(macroCrypto&&macroCrypto.lastReturn);
+   const dateObj=new Date(date+'T00:00:00Z'),month=dateObj.getUTCMonth()+1;
+   const winterDemand=Math.cos((month-1)/12*Math.PI*2);
+   const eventReturns=map(m.pendingEventReturns);
+   const updated=[];
    FUTURES.forEach(spec=>{
-    const a=m.instruments[spec.id],vol=spec.annualVol,sigma=vol/Math.sqrt(tickYear),z=noise();
+    const a=m.instruments[spec.id];if(!a)return;
+    const open=isContractOpen(spec,date);
+    if(!open){if(Number.isFinite(timestamp))a.lastActiveTimestamp=timestamp;return;}
+    let dtYears;
+    if(Number.isFinite(timestamp)){
+     const prior=num(a.lastActiveTimestamp,timestamp),elapsed=Math.max(0,timestamp-prior);
+     const annualOpenHours=spec.sessionType==='grains'?12.5:23;
+     dtYears=elapsed/(252*annualOpenHours*60*60*1000);
+     a.lastActiveTimestamp=timestamp;
+    }else dtYears=1/(252*273);
+    dtYears=clamp(dtYears,0,0.0025);
+    const marks=map(a.factorMarks);
+    if(!a.factorMarks||!Object.keys(marks).length){
+     a.factorMarks={index,energy,industrial,food,realYield,pendingOvernight,cryptoReturn:cryptoTickReturn};
+    }
+    const fm=a.factorMarks;
+    const indexReturn=index/Math.max(1,num(fm.index,index))-1;
+    const energyReturn=energy/Math.max(1,num(fm.energy,energy))-1;
+    const industrialReturn=industrial/Math.max(1,num(fm.industrial,industrial))-1;
+    const foodReturn=food/Math.max(1,num(fm.food,food))-1;
+    const realYieldChange=realYield-num(fm.realYield,realYield);
+    const overnightDelta=pendingOvernight>=num(fm.pendingOvernight,0)?pendingOvernight-num(fm.pendingOvernight,0):0;
+    const cryptoReturn=cryptoTickReturn-num(fm.cryptoReturn,cryptoTickReturn);
     let driver=0;
-    if(spec.id==='ES')driver=indexReturn*.96;
-    else if(spec.id==='NQ')driver=indexReturn*1.12+Math.max(-.002,Math.min(.002,industrialReturn*.12));
-    else if(spec.id==='CL')driver=clamp(energyReturn*.55+(num(e.supplyChainPressure,12)-12)*.000002,-.018,.018);
-    else if(spec.id==='GC')driver=-policyChange*.0018+inflationChange*.00065+riskOff*.000035;
-    else if(spec.id==='SI')driver=-policyChange*.0012+inflationChange*.00055+riskOff*.00002+industrialReturn*.25;
-    else if(spec.id==='NG')driver=clamp(energyReturn*.75+season*.000012,-.025,.025);
-    else if(spec.id==='HG')driver=industrialReturn*.42+(num(e.gdpGrowth,2)-2)*.0000015;
-    else if(spec.id==='ZC')driver=foodReturn*.62+inflationChange*.0004;
-    const move=clamp(driver+sigma*z,-.10,.10),old=Math.max(.0001,num(a.price,spec.seed));
+    if(spec.id==='ES')driver=indexReturn*.92+overnightDelta*.72+cryptoReturn*.025;
+    else if(spec.id==='NQ')driver=indexReturn*1.10+techReturn*.22+industrialSectorReturn*.04+cryptoReturn*.055;
+    else if(spec.id==='CL')driver=clamp(energyReturn*.42+energySectorReturn*.10+(num(e.supplyChainPressure,12)-12)*.0000015+(num(e.gdpGrowth,2)-2)*.00004,-.025,.025);
+    else if(spec.id==='GC')driver=-realYieldChange*.0065+num(e.inflation,2.4)*.0000008+riskOff*.000028;
+    else if(spec.id==='SI')driver=-realYieldChange*.0042+industrialReturn*.20+industrialSectorReturn*.08+riskOff*.000018;
+    else if(spec.id==='NG')driver=clamp(energyReturn*.50+(num(e.supplyChainPressure,12)-12)*.0000018+winterDemand*.000018,-.03,.03);
+    else if(spec.id==='HG')driver=industrialReturn*.32+industrialSectorReturn*.16+(num(e.gdpGrowth,2)-2)*.00008;
+    else if(spec.id==='ZC')driver=foodReturn*.48+agriSectorReturn*.12+(num(e.agriculturalPressure,0)-50)*.0000007+num(e.inflation,2.4)*.00000025;
+    const dtDays=dtYears*365.25,halfLife=clamp(num(spec.eventHalfLifeDays,4),.5,20);
+    const eventMove=clamp(num(eventReturns[spec.id]),-.24,.24);
+    const eventCarry=eventMove>0||eventMove<0?eventMove:0;
+    const driftImpulse=dtDays>0?eventCarry*Math.LN2/halfLife*dtDays:0;
+    const annualVol=spec.annualVol;
+    const stochastic=annualVol*Math.sqrt(Math.max(0,dtYears))*noise();
+    const old=Math.max(.0001,num(a.price,spec.seed)),rawMove=clamp(driver+driftImpulse+stochastic,-.12,.12);
     const tickSize=Math.max(.0000001,num(spec.tickSize,.01));
-    a.prev=old;a.price=Math.max(tickSize,Math.round(old*Math.exp(move)/tickSize)*tickSize);
+    a.prev=old;a.price=Math.max(tickSize,Math.round(old*Math.exp(rawMove)/tickSize)*tickSize);
     if(a.lastDate!==date){
      a.prevClose=old;a.lastDate=date;
      if(!Array.isArray(a.history))a.history=[];
      a.history.push(a.price);if(a.history.length>1200)a.history.splice(0,a.history.length-1200);
     }else if(Array.isArray(a.history)&&a.history.length)a.history[a.history.length-1]=a.price;
     a.change=(a.price/Math.max(.0001,num(a.prevClose,a.price))-1)*100;a.lastReturn=a.price/old-1;
+    a.factorMarks={index,energy,industrial,food,realYield,pendingOvernight,cryptoReturn:cryptoTickReturn};
+    if(Math.abs(eventMove)>0)updated.push(spec.id);
+    // Consume an event's integrated price impulse only over the matching contract's open time.
+    if(eventMove!==0)m.pendingEventReturns[spec.id]=eventMove*Math.exp(-Math.LN2*dtDays/halfLife);
    });
    Object.values(state.futuresPositions).forEach(p=>{
     const a=m.instruments[p.id];if(!a)return;
     const variation=(num(a.price)-num(p.lastMark,a.price))*a.multiplier*num(p.contracts);
     p.collateral+=variation;p.cumulativePnl=num(p.cumulativePnl)+variation;
+    p.dailyVariation=num(p.dailyVariation)+variation;
     state.futuresCollateral=num(state.futuresCollateral)+variation;p.lastMark=a.price;
    });
    m.lastIndex=index;m.lastEnergy=energy;m.lastIndustrial=industrial;m.lastFood=food;
-   m.lastInflation=num(e.inflation,2.4);m.lastPolicy=num(e.policyRate,4.25);m.turnover++;
+   m.lastInflation=num(e.inflation,2.4);m.lastPolicy=num(e.policyRate,4.25);m.lastRealYield=realYield;m.turnover++;
    const liquidated=liquidateToMaintenance();
-   return {updated:true,liquidated};
+   return {updated:true,liquidated,eventImpulses:updated};
   }
   function dashboard(){
    const rows=positions(),contrib=portfolioContributions();
