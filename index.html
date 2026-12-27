@@ -9069,7 +9069,7 @@ function getUpcomingOptionEvents(stock,expiryDate){
  (HISTORICAL_MILESTONES||[]).forEach(event=>{
   if(!event||!(event.date>currentDate&&event.date<=expiryDate))return;
   const sectors=event.sectors||{},sectorMatch=Object.prototype.hasOwnProperty.call(sectors,String(stock&&stock.sector||''));
-  const macroEvent=Number(event.market)!==0||!!event.macro||Number.isFinite(Number(event.policyRate));
+  const macroEvent=Math.abs(Number(event.market)||0)>.000001||!!event.macro||Number.isFinite(Number(event.policyRate));
   if(!sectorMatch&&!macroEvent)return;
   const impact=Math.max(Math.abs(Number(event.market)||0),...Object.values(sectors).map(v=>Math.abs(Number(v)||0)));
   const tier=event.tier|| (impact>=.08?'historical':impact>=.035?'major':impact>=.012?'sporadic':'routine');
