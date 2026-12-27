@@ -135,7 +135,7 @@
    if(!Number.isFinite(d.getTime()))return false;
    const weekday=d.getUTCDay(),clockState=clock()||{},time=String(clockState.time||'12:00');
    const sessionInfo=session()||{};
-   if(weekday===6||sessionInfo.phase==='holiday'||sessionInfo.calendarClosed||state.sessionPhase==='holiday'||isHolidayFn(date))return false;
+   if(weekday===6||sessionInfo.phase==='holiday'||state.sessionPhase==='holiday'||isHolidayFn(date))return false;
    if(spec&&spec.sessionType==='grains'){
     if(weekday===0)return time>='20:00';
     if(weekday===5)return time<'08:45'||(time>='09:30'&&time<'14:20');
