@@ -40,6 +40,7 @@
     const sessionFn=typeof opt.marketSession==='function'?opt.marketSession:(()=>({trading:true,continuous:true,phase:'regular'}));
     const closedDateFn=typeof opt.isMarketClosedDate==='function'?opt.isMarketClosedDate:(()=>false);
     const upcomingEventsFn=typeof opt.getUpcomingEvents==='function'?opt.getUpcomingEvents:(()=>[]);
+    const dividendInfoFn=typeof opt.getDividendInfo==='function'?opt.getDividendInfo:(()=>({}));
     const frozenFn=typeof opt.isPriceFrozen==='function'?opt.isPriceFrozen:(x=>['restructuring','liquidated','acquired'].includes(String(x&&x.corporate&&x.corporate.status||'')));
     const splitRatioFn=stock=>{const c=stock&&stock.corporate||{};return Math.max(.0000001,num(c.forwardSplitCumulativeRatio,1))/Math.max(.0000001,num(c.reverseSplitCumulativeRatio,1));};
     const stocks=()=>Array.isArray(state.stocks)?state.stocks:[];
@@ -118,6 +119,17 @@
       if(confidence>.004)signals.push('市场信心下降');
       if(crisis>.004)signals.push('系统性危机风险');
       return {premium,signals,vixLevel,vixChange,components:{vixLevelPremium,vixJumpPremium,credit,bank,confidence,crisis}};
+    }
+    function discountedCashDividendPv(events,rate,currentDate){
+      const todayDate=dateObject(currentDate);
+      if(!Number.isFinite(todayDate.getTime())||!Array.isArray(events))return 0;
+      const r=clamp(rate,-.05,.30);
+      return events.reduce((sum,event)=>{
+        const exDate=dateObject(event&&event.date);
+        if(!Number.isFinite(exDate.getTime()))return sum;
+        const days=Math.max(0,(exDate.getTime()-todayDate.getTime())/86400000);
+        return sum+Math.max(0,num(event&&event.perShare))*Math.exp(-r*days/365);
+      },0);
     }
     function eventRiskFor(stock,days,expiryDate){
       const signals=[],day=Math.max(1,num(state.day,1)),termTradingDays=Math.max(1,days*5/7);
@@ -228,8 +240,15 @@
       const days=Math.max(0,Math.round((exp.getTime()-now.getTime())/86400000));
       const t=Math.max(.0001,days/365),ivResult=optionIv(stock,type,k,spot,Math.max(1,days),expiryDate),iv=ivResult.iv,deliverable=Math.max(.0001,num(multiplier,CONTRACT_MULTIPLIER));
       const rate=clamp(num(state.economy&&state.economy.policyRate,4.25)/100,0,.20);
-      const greeks=blackScholes(spot,k,t,rate,iv,type,0);
+      const dividendInfo=dividendInfoFn(stock,expiryDate)||{},dividendEvents=Array.isArray(dividendInfo.expectedDividendEvents)?dividendInfo.expectedDividendEvents:[];
+      const expectedDividendTotal=dividendEvents.reduce((sum,event)=>sum+Math.max(0,num(event&&event.perShare)),0);
+      const expectedDividendPv=discountedCashDividendPv(dividendEvents,rate,today());
+      const dividendAdjustedSpot=Math.max(.01,spot-Math.min(expectedDividendPv,spot*.80));
+      const dividendYield=clamp(expectedDividendTotal/Math.max(.01,spot)/t,0,1.5);
+      const greeks=blackScholes(dividendAdjustedSpot,k,t,rate,iv,type,0);
       const intrinsic=type==='call'?Math.max(0,spot-k):Math.max(0,k-spot);
+      // Keep the American-style intrinsic-value lower bound; discrete dividends reduce time value,
+      // while this floor approximates (but does not fully model) early exercise before ex-dividend.
       const mid=roundCent(Math.max(intrinsic,greeks.price));
       const adv=Math.max(1000,num(stock.avgDailyVolume,100000));
       const liquidityPenalty=clamp(20000/adv,0,.06);
@@ -240,7 +259,7 @@
       return {
         id:contractId(stock.id,type,k,expiryDate,deliverable),
         stockId:stock.id,ticker:stock.ticker,name:stock.name,sector:stock.sector,
-        type,strike:k,expiryDate,daysRemaining:days,spot,iv,baseIv:ivResult.base,eventIvPremium:ivResult.eventRisk.premium,macroIvPremium:ivResult.macroRiskPremium,macroRiskSignals:ivResult.macroRisk.signals,eventSignals:ivResult.eventRisk.signals,daysToEarnings:ivResult.eventRisk.daysToEarnings,iv,mid,bid,ask,
+        type,strike:k,expiryDate,daysRemaining:days,spot,iv,baseIv:ivResult.base,eventIvPremium:ivResult.eventRisk.premium,macroIvPremium:ivResult.macroRiskPremium,macroRiskSignals:ivResult.macroRisk.signals,eventSignals:ivResult.eventRisk.signals,daysToEarnings:ivResult.eventRisk.daysToEarnings,dividendYield,nextExDate:dividendInfo.nextExDate||null,nextDividendPerShare:Math.max(0,num(dividendInfo.nextDividendPerShare)),dividendSource:String(dividendInfo.dividendSource||'暂无可用分红记录'),expectedDividendTotal,expectedDividendPv,dividendAdjustedSpot,iv,mid,bid,ask,
         intrinsic:roundCent(intrinsic),timeValue:roundCent(Math.max(0,mid-intrinsic)),
         delta:greeks.delta,gamma:greeks.gamma,thetaPerDay:greeks.thetaPerDay,vega:greeks.vega,
         multiplier:deliverable,spreadRate,tradable:!frozenFn(stock)
@@ -387,7 +406,13 @@
       const quietRisk=macroVolatilityRisk({economy:{creditSpread:.9,bankStress:7,marketConfidence:65},macroMarket:{instruments:{MM_VIX:{price:17,change:0}}}});
       const stressedRisk=macroVolatilityRisk({economy:{creditSpread:4.5,bankStress:80,marketConfidence:15},globalCrisis:{active:{severity:.9}},macroMarket:{instruments:{MM_VIX:{price:65,change:28}}}});
       const macroVolatilityFeedback=stressedRisk.premium>quietRisk.premium&&stressedRisk.signals.length>=3;
-      return {ok:parity&&callIntrinsic&&putIntrinsic&&noNegativeGreeks&&macroVolatilityFeedback,checks:{putCallParity:parity,callIntrinsicAtExpiry:callIntrinsic,putIntrinsicAtExpiry:putIntrinsic,finiteGreeks:noNegativeGreeks,macroVolatilityFeedback}};
+      const noDividendCall=blackScholes(100,100,90/365,.04,.25,'call',0),withDividendCall=blackScholes(100,100,90/365,.04,.25,'call',.04);
+      const noDividendPut=blackScholes(100,100,90/365,.04,.25,'put',0),withDividendPut=blackScholes(100,100,90/365,.04,.25,'put',.04);
+      const dividendYieldFeedback=withDividendCall.price<noDividendCall.price&&withDividendPut.price>noDividendPut.price;
+      const testExDate=new Date(today()+'T00:00:00Z');testExDate.setUTCDate(testExDate.getUTCDate()+30);
+      const discountedDividend=discountedCashDividendPv([{date:isoDate(testExDate),perShare:1}],.04,today());
+      const discreteDividendDiscount=discountedDividend>0&&discountedDividend<1;
+      return {ok:parity&&callIntrinsic&&putIntrinsic&&noNegativeGreeks&&macroVolatilityFeedback&&dividendYieldFeedback&&discreteDividendDiscount,checks:{putCallParity:parity,callIntrinsicAtExpiry:callIntrinsic,putIntrinsicAtExpiry:putIntrinsic,finiteGreeks:noNegativeGreeks,macroVolatilityFeedback,dividendYieldFeedback,discreteDividendDiscount}};
     }
     return {version:VERSION,ensure,stocks,expirations:getExpirations,quote,chain,positionRows,portfolioContributions,buy,close,onTick,selfTest};
   }
