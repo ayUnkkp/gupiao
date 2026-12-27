@@ -271,6 +271,7 @@
     a.historyDates=Array.isArray(a.historyDates)?a.historyDates.slice():[];
     a.intradayHistory=Array.isArray(a.intradayHistory)?a.intradayHistory.slice():[];
     a.lastSessionHistory=Array.isArray(a.lastSessionHistory)?a.lastSessionHistory.slice():[];
+    a.intradaySessions=ensureIntradaySessionStorage(a).map(v=>Object.assign({},v,{prices:v.prices.slice()}));
     return a;
    }).filter(Boolean);
   }
@@ -433,13 +434,49 @@
    if(spec.sessionType==='grains')return time>='14:20';
    return time>='17:00';
   }
+  function ensureIntradaySessionStorage(a){
+   if(!a)return [];
+   if(!Array.isArray(a.intradaySessions))a.intradaySessions=[];
+   if(a.intradaySessionsVersion!==1){
+    const legacy=[];
+    if(Array.isArray(a.lastSessionHistory)&&a.lastSessionHistory.length&&a.lastSessionHistoryDate){
+     legacy.push({date:String(a.lastSessionHistoryDate),prices:a.lastSessionHistory.map(Number).filter(v=>v>0),complete:true,current:false});
+    }
+    if(Array.isArray(a.intradayHistory)&&a.intradayHistory.length&&a.intradayHistoryDate){
+     legacy.push({date:String(a.intradayHistoryDate),prices:a.intradayHistory.map(Number).filter(v=>v>0),complete:false,current:true});
+    }
+    legacy.forEach(item=>{
+     if(!item.prices.length)return;
+     const existing=a.intradaySessions.findIndex(v=>v&&String(v.date)===item.date);
+     if(existing>=0)a.intradaySessions[existing]=item;else a.intradaySessions.push(item);
+    });
+    a.intradaySessionsVersion=1;
+   }
+   a.intradaySessions=a.intradaySessions.filter(v=>v&&v.date&&Array.isArray(v.prices)&&v.prices.length)
+    .sort((x,y)=>String(x.date).localeCompare(String(y.date))).slice(-7);
+   return a.intradaySessions;
+  }
+  function saveIntradaySession(a,date,prices,complete){
+   if(!a||!date||!Array.isArray(prices)||!prices.length)return;
+   const sessions=ensureIntradaySessionStorage(a),values=prices.map(Number).filter(v=>Number.isFinite(v)&&v>0);
+   if(!values.length)return;
+   const row={date:String(date),prices:values.slice(-900),complete:!!complete,current:!complete};
+   const index=sessions.findIndex(v=>String(v.date)===String(date));
+   if(index>=0)sessions[index]=row;else sessions.push(row);
+   sessions.sort((x,y)=>String(x.date).localeCompare(String(y.date)));
+   if(sessions.length>7)sessions.splice(0,sessions.length-7);
+   a.intradaySessionsVersion=1;
+  }
   function recordIntradayPrice(a,date,key){
    if(!a||!(num(a.price)>0)||!date)return;
+   ensureIntradaySessionStorage(a);
    if(String(a.intradayHistoryDate||'')!==String(date)){
     const prior=Array.isArray(a.intradayHistory)?a.intradayHistory:[];
-    if(prior.length>1){
+    const priorDate=String(a.intradayHistoryDate||'');
+    if(prior.length){
      a.lastSessionHistory=prior.slice(-900);
-     a.lastSessionHistoryDate=String(a.intradayHistoryDate||'');
+     a.lastSessionHistoryDate=priorDate;
+     if(priorDate)saveIntradaySession(a,priorDate,prior,true);
     }
     a.intradayHistory=[];
     const opening=num(a.prev,num(a.price));
@@ -447,11 +484,13 @@
     a.intradayHistoryDate=String(date);
     a.lastIntradayTickKey='';
    }
-   if(String(a.lastIntradayTickKey||'')===String(key||''))return;
-   if(!Array.isArray(a.intradayHistory))a.intradayHistory=[];
-   a.intradayHistory.push(num(a.price));
-   if(a.intradayHistory.length>900)a.intradayHistory.splice(0,a.intradayHistory.length-900);
-   a.lastIntradayTickKey=String(key||'');
+   if(String(a.lastIntradayTickKey||'')!==String(key||'')){
+    if(!Array.isArray(a.intradayHistory))a.intradayHistory=[];
+    a.intradayHistory.push(num(a.price));
+    if(a.intradayHistory.length>900)a.intradayHistory.splice(0,a.intradayHistory.length-900);
+    a.lastIntradayTickKey=String(key||'');
+   }
+   saveIntradaySession(a,String(date),a.intradayHistory,false);
   }
   function onTick(){
    ensure();const clockState=clock()||{},date=String(clockState.date||''),m=market();
