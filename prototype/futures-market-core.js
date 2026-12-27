@@ -91,10 +91,11 @@
   const isHolidayFn=typeof opt.isHoliday==='function'?opt.isHoliday:()=>false;
   function market(){
    if(!state.futuresMarket||typeof state.futuresMarket!=='object'||Number(state.futuresMarket.version)!==VERSION){
-    state.futuresMarket=Object.assign({version:VERSION,instruments:{},lastTickKey:'',lastIndex:num(state.index,1000),lastEnergy:100,lastIndustrial:100,lastFood:100,lastInflation:2.4,lastPolicy:4.25,lastRealYield:0,lastPendingOvernightIndex:0,lastClockTimestamp:null,pendingEventReturns:{},eventKeys:[],lastSettlementDay:0,turnover:0},state.futuresMarket||{},{version:VERSION});
+    state.futuresMarket=Object.assign({version:VERSION,instruments:{},lastTickKey:'',lastIndex:num(state.index,1000),lastEnergy:100,lastIndustrial:100,lastFood:100,lastInflation:2.4,lastPolicy:4.25,lastRealYield:0,lastPendingOvernightIndex:0,lastClockTimestamp:null,pendingEventReturns:{},pendingEventMoves:{},eventKeys:[],lastSettlementDay:0,turnover:0},state.futuresMarket||{},{version:VERSION});
    }
    state.futuresMarket.instruments=map(state.futuresMarket.instruments);
    state.futuresMarket.pendingEventReturns=map(state.futuresMarket.pendingEventReturns);
+   state.futuresMarket.pendingEventMoves=map(state.futuresMarket.pendingEventMoves);
    if(!Array.isArray(state.futuresMarket.eventKeys))state.futuresMarket.eventKeys=[];
    return state.futuresMarket;
   }
@@ -220,7 +221,7 @@
     const oldQty=Math.abs(num(next.contracts)),newQty=oldQty+n;
     next.avgEntry=(num(next.avgEntry)*oldQty+fill*n)/newQty;
     next.contracts=num(next.contracts)+sign*n;
-    next.lastMark=fill;next.initialMargin+=margin;next.collateral+=margin;
+    next.lastMark=(num(next.lastMark,fill)*oldQty+fill*n)/newQty;next.initialMargin+=margin;next.collateral+=margin;
     next.marginRate=q.initialMargin;next.marginStress=q.marginStress;
     state.cash-=margin+commission;state.futuresCollateral=num(state.futuresCollateral)+margin;
     state.futuresPositions[id]=next;
@@ -236,7 +237,7 @@
     const executionAdjustment=(fill-a.price)*a.multiplier*sign*n;
     const realized=collateralRelease-initialRelease+executionAdjustment,fee=commission;
     state.cash+=collateralRelease+executionAdjustment-fee;state.futuresCollateral=num(state.futuresCollateral)-collateralRelease;
-    pos.contracts-=sign*n;pos.collateral-=collateralRelease;pos.initialMargin-=initialRelease;pos.cumulativePnl*=1-ratio;
+    pos.contracts-=sign*n;pos.collateral-=collateralRelease;pos.initialMargin-=initialRelease;pos.cumulativePnl*=1-ratio;pos.dailyVariation=num(pos.dailyVariation)*(1-ratio);
     const row={side:'期货平仓',ticker:a.ticker,name:a.name,instrumentId:id,q:n,unit:'张',
       contractCode:a.contractCode,expiryDate:a.expiryDate,price:fill,total:fill*a.multiplier*n,fee,realizedPnl:realized-fee,
       executionCost:executionAdjustment,time:(clock()||{}).label||date};
@@ -313,27 +314,31 @@
    const energy=num(e.energyPriceIndex,100),industrial=num(e.industrialProductionIndex,100),food=num(e.foodPriceIndex,100);
    const confidence=num(e.marketConfidence,65),riskOff=clamp((50-confidence)/50,0,1.2);
    const realYield=num(state.macroMarket&&state.macroMarket.lastYields&&state.macroMarket.lastYields['10Y'],num(e.policyRate,4.25)) - num(e.inflation,2.4);
-   const pendingOvernight=Math.max(0,num(state.pendingOvernightIndexLogReturn));
+   const pendingOvernight=num(state.pendingOvernightIndexLogReturn);
    const techReturn=sectorReturn(['科技','半导体']),energySectorReturn=sectorReturn(['能源']),industrialSectorReturn=sectorReturn(['工业','材料']),agriSectorReturn=sectorReturn(['农业']);
    const macroCrypto=state.macroMarket&&state.macroMarket.instruments&&state.macroMarket.instruments.MM_CRYPTO_BTC;
    const cryptoTickReturn=num(macroCrypto&&macroCrypto.lastReturn);
    const dateObj=new Date(date+'T00:00:00Z'),month=dateObj.getUTCMonth()+1;
    const winterDemand=Math.cos((month-1)/12*Math.PI*2);
-   const eventReturns=map(m.pendingEventReturns);
    const updated=[];
    FUTURES.forEach(spec=>{
     const a=m.instruments[spec.id];if(!a)return;
     const open=isContractOpen(spec,date);
-    if(!open){if(Number.isFinite(timestamp))a.lastActiveTimestamp=timestamp;return;}
-    let dtYears,dtDays;
+    const priorTime=num(a.lastClockTimestamp,timestamp),elapsed=Number.isFinite(timestamp)?Math.max(0,timestamp-priorTime):0;
+    let dtYears=0,dtDays=Number.isFinite(timestamp)?elapsed/(24*60*60*1000):1/(273*24);
     if(Number.isFinite(timestamp)){
-     const prior=num(a.lastActiveTimestamp,timestamp),elapsed=Math.max(0,timestamp-prior);
      const annualOpenHours=spec.sessionType==='grains'?17.6:23;
-     dtYears=elapsed/(252*annualOpenHours*60*60*1000);
-     dtDays=elapsed/(24*60*60*1000);
-     a.lastActiveTimestamp=timestamp;
-    }else{dtYears=1/(252*273);dtDays=1/(273*24);}
+     if(a.lastSessionOpen===true)dtYears=elapsed/(252*annualOpenHours*60*60*1000);
+     a.lastClockTimestamp=timestamp;a.lastSessionOpen=open;
+    }else dtYears=open?1/(252*273):0;
     dtYears=clamp(dtYears,0,0.0025);dtDays=clamp(dtDays,0,.25);
+    const halfLife=clamp(num(spec.eventHalfLifeDays,4),.5,20);
+    const remainingBefore=clamp(num(m.pendingEventReturns[spec.id]),-.24,.24);
+    const remainingAfter=remainingBefore*Math.exp(-Math.LN2*dtDays/halfLife);
+    const eventDelta=remainingBefore-remainingAfter;
+    m.pendingEventReturns[spec.id]=remainingAfter;
+    m.pendingEventMoves[spec.id]=clamp(num(m.pendingEventMoves[spec.id])+eventDelta,-.24,.24);
+    if(!open)return;
     const marks=map(a.factorMarks);
     if(!a.factorMarks||!Object.keys(marks).length){
      a.factorMarks={index,energy,industrial,food,realYield,pendingOvernight,cryptoReturn:cryptoTickReturn};
@@ -355,10 +360,8 @@
     else if(spec.id==='NG')driver=clamp(energyReturn*.50+(num(e.supplyChainPressure,12)-12)*.0000018+winterDemand*.000018,-.03,.03);
     else if(spec.id==='HG')driver=industrialReturn*.32+industrialSectorReturn*.16+(num(e.gdpGrowth,2)-2)*.00008;
     else if(spec.id==='ZC')driver=foodReturn*.48+agriSectorReturn*.12+(num(e.agriculturalPressure,0)-50)*.0000007+num(e.inflation,2.4)*.00000025;
-    const halfLife=clamp(num(spec.eventHalfLifeDays,4),.5,20);
-    const eventMove=clamp(num(eventReturns[spec.id]),-.24,.24);
-    const eventCarry=eventMove>0||eventMove<0?eventMove:0;
-    const driftImpulse=dtDays>0?eventCarry*Math.LN2/halfLife*dtDays:0;
+    const driftImpulse=num(m.pendingEventMoves[spec.id]);
+    m.pendingEventMoves[spec.id]=0;
     const annualVol=spec.annualVol;
     const stochastic=annualVol*Math.sqrt(Math.max(0,dtYears))*noise();
     const old=Math.max(.0001,num(a.price,spec.seed)),rawMove=clamp(driver+driftImpulse+stochastic,-.12,.12);
@@ -372,8 +375,7 @@
     a.change=(a.price/Math.max(.0001,num(a.prevClose,a.price))-1)*100;a.lastReturn=a.price/old-1;
     a.factorMarks={index,energy,industrial,food,realYield,pendingOvernight,cryptoReturn:cryptoTickReturn};
     if(Math.abs(eventMove)>0)updated.push(spec.id);
-    // Consume an event's integrated price impulse only over the matching contract's open time.
-    if(eventMove!==0)m.pendingEventReturns[spec.id]=eventMove*Math.exp(-Math.LN2*dtDays/halfLife);
+    // Calendar-time event decay runs through weekends and maintenance; accumulated impulse is applied at next open.
    });
    Object.values(state.futuresPositions).forEach(p=>{
     const a=m.instruments[p.id];if(!a)return;
