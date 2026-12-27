@@ -295,6 +295,26 @@
         a.prev=a.price;a.price=Math.max(.01,a.price*Math.exp(logReturn));a.lastReturn=a.price/Math.max(.01,a.prev)-1;a.change=(a.price/Math.max(.01,num(a.prevClose,a.price))-1)*100;
       });
     }
+    function recordIntradayPrice(a,date,key){
+      if(!a||!(num(a.price)>0)||!date)return;
+      if(String(a.intradayHistoryDate||'')!==String(date)){
+        const prior=Array.isArray(a.intradayHistory)?a.intradayHistory:[];
+        if(prior.length>1){
+          a.lastSessionHistory=prior.slice(-900);
+          a.lastSessionHistoryDate=String(a.intradayHistoryDate||'');
+        }
+        a.intradayHistory=[];
+        const opening=num(a.prev,num(a.price));
+        if(opening>0)a.intradayHistory.push(opening);
+        a.intradayHistoryDate=String(date);
+        a.lastIntradayTickKey='';
+      }
+      if(String(a.lastIntradayTickKey||'')===String(key||''))return;
+      if(!Array.isArray(a.intradayHistory))a.intradayHistory=[];
+      a.intradayHistory.push(num(a.price));
+      if(a.intradayHistory.length>900)a.intradayHistory.splice(0,a.intradayHistory.length-900);
+      a.lastIntradayTickKey=String(key||'');
+    }
     function onMarketTick(){
       const m=ensure(),session=sessionFn()||{};
       if(session.trading===false)return {skipped:'non-trading-session'};
@@ -333,6 +353,8 @@
       updateBondAssets(curve);
       m.lastYields=Object.fromEntries(curve.map(v=>[v.key,v.yield]));
       // Decay after this tick has priced the event impulse into VIX/VOL and bond ETFs.
+      const markDate=String((clockFn()||{}).date||'');
+      Object.values(m.instruments).forEach(a=>recordIntradayPrice(a,markDate,key));
       decayEventShocks(m);
       m.lastVixBeforeTick=vix;
       m.lastIndexMark=indexNow;
@@ -406,6 +428,7 @@
         a.change=(a.price/Math.max(1e-10,num(a.prevClose,a.price))-1)*100;
         a.lastReturn=a.price/old-1;
         a.lastUpdateDate=date;a.lastUpdateTimestamp=timestamp;
+        recordIntradayPrice(a,date,key);
       });
       eventShocks.forEach(shock=>{
         const halfLife=clamp(num(shock.halfLifeDays,4),.5,30);
@@ -436,7 +459,7 @@
       return list.filter(a=>isListed(a)&&(!(options&&options.tradableOnly)||a.tradable)).sort((a,b)=>{
         const rank={ 'equity-index':0,'sector-etf':1,'volatility-etp':2,bond:3,'crypto-spot':4,'volatility-index':5};
         return (rank[a.class]??9)-(rank[b.class]??9)||String(a.ticker).localeCompare(String(b.ticker));
-      }).map(a=>Object.assign({},a,{history:a.history.slice()}));
+      }).map(a=>Object.assign({},a,{history:a.history.slice(),intradayHistory:Array.isArray(a.intradayHistory)?a.intradayHistory.slice():[],lastSessionHistory:Array.isArray(a.lastSessionHistory)?a.lastSessionHistory.slice():[]}));
     }
     function dashboard(){
       ensure();const e=econ(),m=macro(),curve=yieldCurve();
