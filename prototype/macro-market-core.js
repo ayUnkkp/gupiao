@@ -354,7 +354,7 @@
       m.lastYields=Object.fromEntries(curve.map(v=>[v.key,v.yield]));
       // Decay after this tick has priced the event impulse into VIX/VOL and bond ETFs.
       const markDate=String((clockFn()||{}).date||'');
-      Object.values(m.instruments).forEach(a=>recordIntradayPrice(a,markDate,key));
+      Object.values(m.instruments).forEach(a=>{if(a&&a.class!=='crypto-spot')recordIntradayPrice(a,markDate,key);});
       decayEventShocks(m);
       m.lastVixBeforeTick=vix;
       m.lastIndexMark=indexNow;
