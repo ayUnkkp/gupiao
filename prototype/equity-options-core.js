@@ -91,7 +91,8 @@
     function newsEventWeight(item){
       const text=String((item&&item.level)||'')+' '+String((item&&item.kind)||'')+' '+String((item&&item.title)||'');
       if(/历史级|系统性危机|金融危机|战争爆发|主权违约/.test(text))return .12;
-      if(/重大|并购|收购|破产保护|清算|监管调查|诉讼判决|FDA|临床试验|产品召回|数据泄露|网络攻击/.test(text))return .075;
+      if(/重大|并购|收购|破产保护|清算|监管调查|诉讼判决|FDA|临床试验|产品召回|数据泄露|网络攻击|重大合同|重大订单/.test(text))return .075;
+      if(/时代性突破|技术突破|科技突破|新品发布|新产品|产品发布|战略合作|产能扩张/.test(text))return .06;
       if(/政策|央行|利率决议|关税|出口管制|制裁|选举/.test(text))return .065;
       if(/财报|季度财报|earnings/.test(text))return .025;
       if(/偶发/.test(text))return .035;
@@ -102,8 +103,8 @@
       const signals=[],day=Math.max(1,num(state.day,1)),termTradingDays=Math.max(1,days*5/7);
       let premium=0;
       const add=(value,label)=>{if(value>.004){premium+=value;if(label&&!signals.includes(label))signals.push(label);}};
-      const activeShock=(target,scale,labelPrefix)=>{
-        const list=Array.isArray(target&&target.eventPriceShocks)?target.eventPriceShocks:[];
+      const activeShock=(target,scale,labelPrefix,field)=>{
+        const list=Array.isArray(target&&target[field||'eventPriceShocks'])?target[field||'eventPriceShocks']:[];
         list.forEach(shock=>{
           const tier=String(shock&&shock.tier||'routine'),base=eventTierWeight(tier)*scale;
           const followTotal=Math.max(1,num(shock.followTotal,1)),recoveryTotal=Math.max(1,num(shock.recoveryTotal,1));
@@ -112,8 +113,8 @@
           add(base*factor,labelPrefix+({routine:'日常',sporadic:'偶发',major:'重大',windfall:'主题',policy:'政策',historical:'历史级',speculative:'投机',rumor:'传闻'}[tier]||'市场')+'事件');
         });
       };
-      activeShock(stock,.9,'个股');
-      activeShock(state,.55,'市场');
+      activeShock(stock,.9,'个股','eventPriceShocks');
+      activeShock(state,.55,'市场','marketPriceShocks');
       const rumor=clamp(num(stock.rumorPressure),0,1);
       add(rumor*.065,'公司传闻');
       const stockNews=Array.isArray(stock.news)?stock.news:[];
@@ -172,6 +173,7 @@
       if(Math.abs(factor-1)<.0000001)return position;
       position.strike=Math.max(.0001,Number(position.strike)/factor);
       position.multiplier=Math.max(.0001,num(position.multiplier,CONTRACT_MULTIPLIER)*factor);
+      position.avgPremium=position.contracts>0?Math.max(0,num(position.costBasis))/(position.contracts*position.multiplier):0;
       position.splitRatio=currentRatio;
       position.id=contractId(position.stockId,position.type,position.strike,position.expiryDate,position.multiplier);
       position.lastUnderlyingPrice=Math.max(.01,num(stock.price,position.lastUnderlyingPrice));
