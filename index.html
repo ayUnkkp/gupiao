@@ -4031,8 +4031,14 @@ function ensureCompanyCorporate(x){
  if(!x.corporate||typeof x.corporate!=='object')x.corporate={};
  const c=x.corporate;
  if(!['listed','deficiency','otc','restructuring','liquidated','acquired'].includes(c.status))c.status='listed';
- ['belowOneDays','belowTenCentsDays','aboveOneDays','highPriceDays','forwardSplits','reverseSplits','forwardSplitCumulativeRatio','reverseSplitCumulativeRatio','reorgCount','stressStartDay','noticeDay','cureDeadlineDay','resolutionDay','lastSplitDay','lastReverseSplitDay','lastReverseReviewDay','lastHighReviewDay','lastRelistReviewDay','lastReorgDay'].forEach(k=>{if(!Number.isFinite(Number(c[k])))c[k]=k==='reverseSplitCumulativeRatio'||k==='forwardSplitCumulativeRatio'?1:(k.includes('Day')?-99999:0)});
+ ['belowOneDays','belowTenCentsDays','aboveOneDays','highPriceDays','forwardSplits','reverseSplits','reverseSplitCumulativeRatio','reorgCount','stressStartDay','noticeDay','cureDeadlineDay','resolutionDay','lastSplitDay','lastReverseSplitDay','lastReverseReviewDay','lastHighReviewDay','lastRelistReviewDay','lastReorgDay'].forEach(k=>{if(!Number.isFinite(Number(c[k])))c[k]=k==='reverseSplitCumulativeRatio'||k==='forwardSplitCumulativeRatio'?1:(k.includes('Day')?-99999:0)});
  if(!Array.isArray(c.history))c.history=[];
+ if(!Number.isFinite(Number(c.forwardSplitCumulativeRatio))){
+  c.forwardSplitCumulativeRatio=c.history.reduce((ratio,event)=>{
+   const match=String(event&&event.title||'').match(/实施\\s+([0-9.]+)\\s+拆\\s+1\\s+普通拆股/);
+   return match?ratio*Math.max(1,Number(match[1])||1):ratio;
+  },1);
+ }
  if(!Array.isArray(c.reverseSplitHistory))c.reverseSplitHistory=[];
  return c;
 }
