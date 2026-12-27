@@ -93,10 +93,10 @@
     visible=points.slice(-3);
     startOrdinal=visible[0].ordinal;
    }else if(chartRange==='month'){
-    startOrdinal=endOrdinal-30;
+    startOrdinal=endOrdinal-42;
     visible=points.filter(point=>point.ordinal>=startOrdinal&&point.ordinal<=endOrdinal);
    }else if(chartRange==='year'){
-    startOrdinal=endOrdinal-365;
+    startOrdinal=endOrdinal-366;
     visible=points.filter(point=>point.ordinal>=startOrdinal&&point.ordinal<=endOrdinal);
    }else if(chartRange==='all'){
     startOrdinal=points[0].ordinal;
@@ -149,20 +149,25 @@
    const dateSpan=Math.max(1,history.endOrdinal-history.startOrdinal);
    const plotted=sampled.map(sample=>{
     const point=points[sample.index];
-    return {ordinal:point.ordinal,x:left+(point.ordinal-history.startOrdinal)/dateSpan*(w-left-right),
+    return {ordinal:point.ordinal,x:left+(chartRange==='3d'?sample.index/Math.max(1,points.length-1):(point.ordinal-history.startOrdinal)/dateSpan)*(w-left-right),
      y:h-bottom-(sample.value-scale.min)/span*(h-top-bottom),value:sample.value};
    });
-   const path=smoothDatedPath(plotted);
-   const fractions=chartRange==='3d'?[0,.5,1]:[0,.25,.5,.75,1];
-   const labels=fractions.map((fraction,index)=>{
-    const target=history.startOrdinal+dateSpan*fraction;
-    let nearest=points[0],distance=Infinity;
-    points.forEach(point=>{const gap=Math.abs(point.ordinal-target);if(gap<distance){nearest=point;distance=gap;}});
-    const x=left+(w-left-right)*fraction;
-    return '<text x="'+x.toFixed(1)+'" y="'+(h-8)+'" text-anchor="'+(index===0?'start':index===fractions.length-1?'end':'middle')+'" fill="#8793a1" font-size="10">'+esc(chartAxisDateLabel(nearest.date))+'</text>';
+   const path=smoothDatedPath(plotted),singlePoint=plotted.length===1?'<circle cx="'+plotted[0].x.toFixed(1)+'" cy="'+plotted[0].y.toFixed(1)+'" r="3.5" fill="#3977c8"/>':'';
+   const tickRows=chartRange==='3d'
+    ?points.map((point,index)=>({point,fraction:points.length>1?index/(points.length-1):.5}))
+    :(chartRange==='month'?[0,.333,.667,1]:[0,.25,.5,.75,1]).map(fraction=>{
+      const target=history.startOrdinal+dateSpan*fraction;
+      let nearest=points[0],distance=Infinity;
+      points.forEach(point=>{const gap=Math.abs(point.ordinal-target);if(gap<distance){nearest=point;distance=gap;}});
+      return {point:nearest,fraction};
+    });
+   const labels=tickRows.map((row,index)=>{
+    const x=left+(w-left-right)*row.fraction;
+    const anchor=tickRows.length===1?'middle':index===0?'start':index===tickRows.length-1?'end':'middle';
+    return '<text x="'+x.toFixed(1)+'" y="'+(h-8)+'" text-anchor="'+anchor+'" fill="#8793a1" font-size="10">'+esc(chartAxisDateLabel(row.point.date))+'</text>';
    }).join('');
    svg.setAttribute('viewBox','0 0 720 232');
-   svg.innerHTML='<line x1="'+left+'" y1="'+top+'" x2="'+(w-right)+'" y2="'+top+'" stroke="#edf1f5"/><line x1="'+left+'" y1="'+((top+h-bottom)/2)+'" x2="'+(w-right)+'" y2="'+((top+h-bottom)/2)+'" stroke="#edf1f5"/><line x1="'+left+'" y1="'+(h-bottom)+'" x2="'+(w-right)+'" y2="'+(h-bottom)+'" stroke="#edf1f5"/><path d="'+path+'" fill="none" stroke="#3977c8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><text x="'+left+'" y="14" fill="#8793a1" font-size="10">'+esc(formatPrice(a,scale.max))+'</text><text x="'+left+'" y="'+(h-bottom-5)+'" fill="#8793a1" font-size="10">'+esc(formatPrice(a,scale.min))+'</text>'+labels;
+   svg.innerHTML='<line x1="'+left+'" y1="'+top+'" x2="'+(w-right)+'" y2="'+top+'" stroke="#edf1f5"/><line x1="'+left+'" y1="'+((top+h-bottom)/2)+'" x2="'+(w-right)+'" y2="'+((top+h-bottom)/2)+'" stroke="#edf1f5"/><line x1="'+left+'" y1="'+(h-bottom)+'" x2="'+(w-right)+'" y2="'+(h-bottom)+'" stroke="#edf1f5"/><path d="'+path+'" fill="none" stroke="#3977c8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'+singlePoint+'<text x="'+left+'" y="14" fill="#8793a1" font-size="10">'+esc(formatPrice(a,scale.max))+'</text><text x="'+left+'" y="'+(h-bottom-5)+'" fill="#8793a1" font-size="10">'+esc(formatPrice(a,scale.min))+'</text>'+labels;
    one('chart-title').textContent=a.name+' · '+a.ticker+' · '+chartRangeLabel();
    rootEl.querySelectorAll('[data-mm-chart]').forEach(btn=>btn.classList.toggle('active',btn.getAttribute('data-mm-chart')===selectedId));
   }
@@ -175,20 +180,25 @@
    const dateSpan=Math.max(1,history.endOrdinal-history.startOrdinal);
    const plotted=sampled.map(sample=>{
     const point=points[sample.index];
-    return {ordinal:point.ordinal,x:left+(point.ordinal-history.startOrdinal)/dateSpan*(w-left-right),
+    return {ordinal:point.ordinal,x:left+(chartRange==='3d'?sample.index/Math.max(1,points.length-1):(point.ordinal-history.startOrdinal)/dateSpan)*(w-left-right),
      y:h-bottom-(sample.value-scale.min)/span*(h-top-bottom),value:sample.value};
    });
-   const path=smoothDatedPath(plotted);
-   const fractions=chartRange==='3d'?[0,.5,1]:[0,.25,.5,.75,1];
-   const labels=fractions.map((fraction,index)=>{
-    const target=history.startOrdinal+dateSpan*fraction;
-    let nearest=points[0],distance=Infinity;
-    points.forEach(point=>{const gap=Math.abs(point.ordinal-target);if(gap<distance){nearest=point;distance=gap;}});
-    const x=left+(w-left-right)*fraction;
-    return '<text x="'+x.toFixed(1)+'" y="'+(h-9)+'" text-anchor="'+(index===0?'start':index===fractions.length-1?'end':'middle')+'" fill="#929ca8" font-size="11">'+esc(chartAxisDateLabel(nearest.date))+'</text>';
+   const path=smoothDatedPath(plotted),singlePoint=plotted.length===1?'<circle cx="'+plotted[0].x.toFixed(1)+'" cy="'+plotted[0].y.toFixed(1)+'" r="3.5" fill="#3977c8"/>':'';
+   const tickRows=chartRange==='3d'
+    ?points.map((point,index)=>({point,fraction:points.length>1?index/(points.length-1):.5}))
+    :(chartRange==='month'?[0,.333,.667,1]:[0,.25,.5,.75,1]).map(fraction=>{
+      const target=history.startOrdinal+dateSpan*fraction;
+      let nearest=points[0],distance=Infinity;
+      points.forEach(point=>{const gap=Math.abs(point.ordinal-target);if(gap<distance){nearest=point;distance=gap;}});
+      return {point:nearest,fraction};
+    });
+   const labels=tickRows.map((row,index)=>{
+    const x=left+(w-left-right)*row.fraction;
+    const anchor=tickRows.length===1?'middle':index===0?'start':index===tickRows.length-1?'end':'middle';
+    return '<text x="'+x.toFixed(1)+'" y="'+(h-9)+'" text-anchor="'+anchor+'" fill="#929ca8" font-size="11">'+esc(chartAxisDateLabel(row.point.date))+'</text>';
    }).join('');
    svg.setAttribute('viewBox','0 0 860 322');
-   svg.innerHTML='<line x1="'+left+'" y1="'+top+'" x2="'+(w-right)+'" y2="'+top+'" stroke="#edf1f5"/><line x1="'+left+'" y1="'+((top+h-bottom)/2)+'" x2="'+(w-right)+'" y2="'+((top+h-bottom)/2)+'" stroke="#edf1f5"/><line x1="'+left+'" y1="'+(h-bottom)+'" x2="'+(w-right)+'" y2="'+(h-bottom)+'" stroke="#edf1f5"/><path d="'+path+'" fill="none" stroke="#4b93e5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><text x="'+left+'" y="13" fill="#929ca8" font-size="11">'+esc(formatPrice(a,scale.max))+'</text><text x="'+left+'" y="'+(h-bottom-5)+'" fill="#929ca8" font-size="11">'+esc(formatPrice(a,scale.min))+'</text>'+labels;
+   svg.innerHTML='<line x1="'+left+'" y1="'+top+'" x2="'+(w-right)+'" y2="'+top+'" stroke="#edf1f5"/><line x1="'+left+'" y1="'+((top+h-bottom)/2)+'" x2="'+(w-right)+'" y2="'+((top+h-bottom)/2)+'" stroke="#edf1f5"/><line x1="'+left+'" y1="'+(h-bottom)+'" x2="'+(w-right)+'" y2="'+(h-bottom)+'" stroke="#edf1f5"/><path d="'+path+'" fill="none" stroke="#4b93e5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'+singlePoint+'<text x="'+left+'" y="13" fill="#929ca8" font-size="11">'+esc(formatPrice(a,scale.max))+'</text><text x="'+left+'" y="'+(h-bottom-5)+'" fill="#929ca8" font-size="11">'+esc(formatPrice(a,scale.min))+'</text>'+labels;
   }
   function renderAssetDetail(a,d){
    const panel=one('detail-overlay');if(!panel)return;
