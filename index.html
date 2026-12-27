@@ -7847,6 +7847,57 @@ HISTORICAL_MILESTONES.push(
 );
 HISTORICAL_MILESTONES.sort((a,b)=>a.date.localeCompare(b.date));
 
+/* Additional industry-linked events, 2015–2026.
+ * sector/market values are bounded simulator impulses, not reported historical returns.
+ * News detail remains factual and does not describe the model's price reaction.
+ */
+HISTORICAL_MILESTONES.push(
+ {date:'2015-01-15',title:'瑞士央行取消瑞郎兑欧元汇率下限',detail:'瑞士国家银行宣布立即取消瑞郎兑欧元1.20的最低汇率限制，并将活期存款利率进一步下调至负值。瑞郎随即大幅升值，外汇市场、跨境融资和欧洲金融机构面临重新定价。',market:-.003,sectors:{'金融':-.007,'工业':-.003,'消费':-.002,'科技':-.002},macro:{credit:.04,confidence:-.3},crossAsset:{vixPoints:3,yieldsBps:{'2Y':-2,'5Y':-3,'10Y':-3},halfLifeDays:4},reference:'Swiss National Bank 2015-01-15'},
+ {date:'2015-06-29',title:'希腊银行停业并实施资本管制',detail:'希腊政府宣布银行停业并实施资本管制，银行网点暂停营业，居民和企业受到现金提取及跨境资金转移限制。希腊债务谈判与欧元区金融稳定成为市场关注焦点。',market:-.004,sectors:{'金融':-.010,'交通':-.003,'工业':-.003,'消费':-.004,'房地产':-.003,'能源':-.002},macro:{credit:.10,confidence:-.8},crossAsset:{vixPoints:4,yieldsBps:{'2Y':-3,'5Y':-4,'10Y':-5},halfLifeDays:6},reference:'Reuters 2015-06-29'},
+ {date:'2015-12-12',title:'巴黎气候协定正式通过',detail:'联合国气候变化大会通过《巴黎协定》，各缔约方同意通过国家自主贡献等机制控制全球气温升幅，并建立长期减排和气候融资框架。能源、电力、交通和工业领域开始面对新的长期政策路径。',market:.001,sectors:{'能源':-.003,'公用事业':.004,'汽车':.003,'工业':.002,'材料':.002},macro:{confidence:.2},crossAsset:{vixPoints:0,yieldsBps:{'5Y':1,'10Y':1},halfLifeDays:4},reference:'UNFCCC 2015-12-12'},
+ {date:'2016-09-15',title:'美国消费品安全委员会宣布召回三星Galaxy Note7',detail:'美国消费品安全委员会宣布召回三星Galaxy Note7智能手机，原因是部分设备电池存在过热和起火风险。召回涉及消费者退换机、零售渠道处理和移动设备供应链安排。',market:-.001,sectors:{'消费':-.004,'零售':-.003,'科技':-.004,'半导体':-.002,'工业':-.001},reference:'U.S. CPSC 2016-09-15'},
+ {date:'2017-05-12',title:'WannaCry勒索软件攻击开始全球扩散',detail:'WannaCry勒索软件开始在全球范围传播，利用未修补的Windows系统漏洞加密文件并要求赎金。英国医疗机构、企业网络和多个国家的组织报告受到影响，网络安全与IT系统恢复工作随之展开。',market:-.001,sectors:{'科技':-.005,'医疗':-.004,'金融':-.003,'工业':-.003,'传媒':-.002},crossAsset:{vixPoints:2,yieldsBps:{'2Y':-1,'5Y':-1},halfLifeDays:3},reference:'NHS England 2017-05-12'},
+ {date:'2017-06-01',title:'美国宣布退出巴黎气候协定',detail:'美国政府宣布启动退出《巴黎协定》的程序，并说明将重新评估气候政策、能源监管和相关国际承诺。美国能源生产商、公用事业及清洁技术企业面临政策预期分化。',market:-.001,sectors:{'能源':.004,'公用事业':-.004,'汽车':-.002,'工业':-.002,'材料':-.001},macro:{confidence:-.2},reference:'Reuters 2017-06-01'},
+ {date:'2018-05-25',title:'欧盟《通用数据保护条例》开始适用',detail:'欧盟《通用数据保护条例》（GDPR）开始适用，对个人数据处理、用户同意、跨境数据传输和企业合规责任提出统一要求。互联网平台、广告技术、金融服务和媒体企业需要调整数据治理流程。',market:-.001,sectors:{'科技':-.005,'电商':-.006,'传媒':-.005,'金融':-.002,'零售':-.002},reference:'European Commission 2018-05-25'},
+ {date:'2018-10-29',title:'狮航JT610航班事故',detail:'狮航JT610航班在从雅加达起飞后坠毁。事故引发对波音737 MAX机队安全、飞行控制系统、航空公司运营和飞机制造商监管审查的关注。',market:-.001,sectors:{'工业':-.005,'交通':-.004,'材料':-.002,'金融':-.001},reference:'NTSB / Indonesian investigation record 2018-10-29'},
+ {date:'2019-03-13',title:'美国联邦航空局下令暂时停飞波音737 MAX',detail:'美国联邦航空局下令暂时停飞美国境内的波音737 MAX飞机，并要求运营该机型的航空公司停止商业飞行。随后多个国家和地区采取相同措施，制造商、航空公司和供应链进入安全审查与停飞处置阶段。',market:-.002,sectors:{'工业':-.007,'交通':-.005,'材料':-.003,'金融':-.002},crossAsset:{vixPoints:2,yieldsBps:{'2Y':-1,'5Y':-1,'10Y':-1},halfLifeDays:5},reference:'FAA / U.S. Department of Transportation 2019-03-13'},
+ {date:'2019-05-16',title:'美国将华为列入实体清单',detail:'美国商务部工业与安全局将华为及其关联实体列入实体清单，相关出口、再出口和境内转移受到许可证要求约束。半导体、通信设备、软件和跨境供应链企业开始评估合规与供货安排。',market:-.002,sectors:{'半导体':-.010,'科技':-.006,'工业':-.004,'汽车':-.002,'电商':-.001},macro:{supply:.6,confidence:-.3},crossAsset:{vixPoints:3,yieldsBps:{'2Y':-2,'5Y':-2,'10Y':-2},halfLifeDays:6},reference:'U.S. Federal Register / BIS 2019-05-16'},
+ {date:'2020-11-16',title:'Moderna公布新冠疫苗三期试验中期结果',detail:'Moderna公布其新冠疫苗三期临床试验中期分析结果，报告的疫苗有效率为94.5%。消息推动市场进一步评估疫苗供应、生产扩张和经济重新开放的时间表。',market:.005,sectors:{'医疗':.010,'交通':.006,'消费':.004,'能源':.003,'工业':.003,'零售':.002},macro:{confidence:.8},crossAsset:{vixPoints:-3,yieldsBps:{'2Y':3,'5Y':4,'10Y':5},halfLifeDays:6},reference:'Moderna 2020-11-16'},
+ {date:'2020-12-11',title:'美国食品药品监督管理局授权首款新冠疫苗紧急使用',detail:'美国食品药品监督管理局向辉瑞与BioNTech联合开发的新冠疫苗签发紧急使用授权，随后美国启动首批疫苗接种和分发。疫苗生产、冷链运输、医疗服务和公共卫生部署进入执行阶段。',market:.004,sectors:{'医疗':.009,'交通':.004,'消费':.003,'零售':.002,'工业':.002},macro:{confidence:.6},crossAsset:{vixPoints:-2,yieldsBps:{'2Y':2,'5Y':3,'10Y':3},halfLifeDays:5},reference:'U.S. FDA 2020-12-11'},
+ {date:'2021-05-07',title:'Colonial Pipeline遭勒索软件攻击并暂停管道运营',detail:'Colonial Pipeline披露遭到勒索软件攻击后暂停其管道运营，以控制网络安全事件风险。该管道承担美国东海岸重要成品油运输，运营暂停引发燃料供应、物流调度与网络安全响应措施。',market:-.002,sectors:{'能源':-.003,'交通':-.005,'零售':-.003,'科技':-.003,'工业':-.002,'消费':-.002},macro:{supply:.5,confidence:-.3},crossAsset:{vixPoints:3,yieldsBps:{'2Y':-1,'5Y':-1,'10Y':-2},halfLifeDays:4},reference:'U.S. Department of Energy 2021-05-07'},
+ {date:'2021-09-20',title:'恒大债务偿付风险引发房地产与信用市场关注',detail:'中国恒大集团面临集中到期债务与利息偿付压力，房地产项目、供应商付款及境内外债权人回收情况受到关注。市场开始评估中国房地产融资、建材需求和跨境信用风险的传导。',market:-.003,sectors:{'房地产':-.012,'金融':-.008,'材料':-.007,'建筑':-.008,'工业':-.004,'能源':-.002},macro:{credit:.12,confidence:-.7},crossAsset:{vixPoints:3,yieldsBps:{'2Y':-2,'5Y':-3,'10Y':-4},halfLifeDays:7},reference:'SEC filings / Reuters 2021-09-20'},
+ {date:'2021-11-15',title:'美国《基础设施投资与就业法案》签署生效',detail:'美国总统签署《基础设施投资与就业法案》，为道路、桥梁、公共交通、铁路、港口、电网和宽带等领域安排多年期联邦投资。联邦部门和州政府随后进入项目分配与实施阶段。',market:.003,sectors:{'工业':.007,'建筑':.008,'材料':.006,'交通':.006,'能源':.004,'公用事业':.004},macro:{growth:.05,confidence:.6},crossAsset:{vixPoints:-1,yieldsBps:{'2Y':2,'5Y':3,'10Y':4},halfLifeDays:7},reference:'The White House 2021-11-15'},
+ {date:'2022-08-09',title:'美国《芯片与科学法案》签署生效',detail:'美国《芯片与科学法案》签署生效，为美国半导体制造、研发和相关供应链提供联邦激励，并对获得部分支持的企业设置特定限制。芯片制造、设备、材料和科研机构开始进入项目申请与投资执行阶段。',market:.003,sectors:{'半导体':.016,'科技':.005,'工业':.005,'材料':.004,'能源':.002},macro:{growth:.04,confidence:.6},crossAsset:{vixPoints:-1,yieldsBps:{'2Y':2,'5Y':2,'10Y':3},halfLifeDays:7},reference:'U.S. Congress / The White House 2022-08-09'},
+ {date:'2022-08-16',title:'美国《通胀削减法案》签署生效',detail:'美国《通胀削减法案》签署成为法律，包含清洁能源、电动汽车、电池制造和国内能源供应链相关税收抵免及支出安排。企业开始评估项目资格、原产地规则和投资时间表。',market:.002,sectors:{'能源':.007,'公用事业':.006,'汽车':.006,'材料':.004,'工业':.005,'建筑':.003},macro:{growth:.04,confidence:.5},crossAsset:{vixPoints:-1,yieldsBps:{'5Y':2,'10Y':3},halfLifeDays:8},reference:'U.S. Department of Energy / IRS 2022-08-16'},
+ {date:'2022-10-07',title:'美国商务部出台先进计算与半导体制造出口管制',detail:'美国商务部工业与安全局公布针对先进计算芯片、超级计算用途和半导体制造设备的出口管制措施，并对部分美国人员支持特定中国半导体活动设置限制。相关供应商开始调整许可证、客户和跨境交付安排。',market:-.003,sectors:{'半导体':-.012,'科技':-.006,'工业':-.005,'汽车':-.003,'材料':-.002},macro:{supply:.7,confidence:-.4},crossAsset:{vixPoints:3,yieldsBps:{'2Y':2,'5Y':1,'10Y':1},halfLifeDays:7},reference:'U.S. BIS 2022-10-07'},
+ {date:'2023-01-23',title:'微软与OpenAI扩大多年期合作伙伴关系',detail:'微软宣布扩大与OpenAI的多年期合作伙伴关系，继续向其提供Azure云基础设施、超级计算资源和相关产品支持。双方表示将推动人工智能模型研发、云服务与商业产品整合。',market:.004,sectors:{'科技':.010,'半导体':.010,'工业':.004,'能源':.003,'公用事业':.003},macro:{confidence:.5},crossAsset:{vixPoints:-1,yieldsBps:{'2Y':2,'5Y':3,'10Y':3},halfLifeDays:7},reference:'Microsoft 2023-01-23'},
+ {date:'2024-05-14',title:'美国公布针对中国战略产业的301关税调整方案',detail:'美国贸易代表办公室公布针对中国电动汽车、电池、太阳能电池、半导体、钢铝和部分医疗产品等领域的301关税调整方案。相关产品的关税安排分阶段实施，企业开始评估进口成本、供应来源和本地生产计划。',market:-.002,sectors:{'汽车':-.006,'半导体':-.005,'材料':-.004,'工业':-.004,'能源':-.002,'消费':-.002},macro:{supply:.4,confidence:-.2},crossAsset:{vixPoints:2,yieldsBps:{'2Y':2,'5Y':1,'10Y':1},halfLifeDays:6},reference:'USTR 2024-05-14'},
+ {date:'2024-07-19',title:'CrowdStrike软件更新引发全球IT系统故障',detail:'CrowdStrike发布的内容配置更新导致部分Windows系统出现故障，机场、航空公司、银行、医疗机构、媒体和企业IT系统受到影响。CrowdStrike随后撤回相关更新并发布修复指引，受影响机构逐步恢复服务。',market:-.003,sectors:{'科技':-.010,'交通':-.008,'金融':-.005,'医疗':-.004,'传媒':-.004,'零售':-.003,'电商':-.003},macro:{confidence:-.3},crossAsset:{vixPoints:3,yieldsBps:{'2Y':-1,'5Y':-1,'10Y':-1},halfLifeDays:4},reference:'Reuters 2024-07-19'},
+ {date:'2025-02-26',title:'礼来宣布扩大美国药品生产设施投资',detail:'礼来宣布计划在美国建设四个新的制造设施，新增投入用于支持药品生产能力和供应链扩张。公司称，这些项目属于其持续增加美国制造与研发投入的一部分。',market:.002,sectors:{'医疗':.008,'工业':.005,'材料':.003},macro:{confidence:.2},crossAsset:{vixPoints:0,yieldsBps:{'5Y':1,'10Y':1},halfLifeDays:5},reference:'Eli Lilly 2025-02-26'},
+ {date:'2025-03-21',title:'强生公布超过550亿美元美国投资计划',detail:'强生宣布未来四年计划在美国投入超过550亿美元，涉及研发、制造能力和新建或扩建生产设施。公司表示将推进多个制造项目并扩大美国境内运营布局。',market:.002,sectors:{'医疗':.007,'工业':.005,'材料':.003},macro:{confidence:.2},crossAsset:{vixPoints:0,yieldsBps:{'5Y':1,'10Y':1},halfLifeDays:5},reference:'Johnson & Johnson 2025-03-21'},
+ {date:'2025-07-04',title:'美国《One Big Beautiful Bill Act》签署生效',detail:'美国《One Big Beautiful Bill Act》签署成为法律，对多项能源与交通税收优惠作出调整，部分清洁能源税收抵免提前结束或缩短适用期限，电动汽车相关税收抵免也设定了提前终止安排。企业需要重新评估项目资格、采购和投资进度。',market:-.002,sectors:{'汽车':-.007,'能源':-.005,'公用事业':-.005,'工业':-.003,'材料':-.002},macro:{growth:-.02,confidence:-.2},crossAsset:{vixPoints:2,yieldsBps:{'2Y':2,'5Y':3,'10Y':4},halfLifeDays:7},reference:'U.S. Congress / IRS 2025-07-04'},
+ {date:'2025-09-30',title:'辉瑞宣布与美国政府达成药品价格安排',detail:'辉瑞宣布与美国政府达成药品价格及市场准入安排，涉及部分处方药的定价承诺、政府采购和患者用药可及性。公司同时公布了相关美国制造和投资承诺。',market:-.001,sectors:{'医疗':-.003,'消费':.001,'金融':-.001,'工业':.001},macro:{confidence:.1},crossAsset:{vixPoints:0,yieldsBps:{'5Y':1,'10Y':1},halfLifeDays:4},reference:'Pfizer / The White House 2025-09-30'},
+ {date:'2026-09-24',title:'AI基础设施投资规模与存储芯片、铜供应约束受到关注',detail:'行业研究报告指出，超大规模云服务商的人工智能基础设施资本开支已达到数千亿美元级别，同时高带宽存储器、先进封装、电力设备和铜等环节面临扩产与供应约束。数据中心建设、芯片供应链和电网投资成为产业跟踪重点。',market:.002,sectors:{'半导体':.008,'科技':.005,'工业':.006,'能源':.004,'公用事业':.004,'材料':.003},macro:{growth:.03,confidence:.3},crossAsset:{vixPoints:1,yieldsBps:{'5Y':2,'10Y':3},halfLifeDays:8},reference:'S&P Global 2026-09-24'},
+ {date:'2026-12-04',title:'阿曼湾及霍尔木兹海峡周边商船安全风险升高',detail:'英国海事贸易行动组织及航运业通报显示，阿曼湾和霍尔木兹海峡周边商船遭遇袭击、火情及安全威胁，相关船舶运营方提高警戒并调整航行与风险评估。地区航运、能源运输和船舶保险安排受到关注。',market:-.003,sectors:{'能源':.010,'交通':-.007,'工业':-.004,'材料':.002,'消费':-.002,'金融':-.002},macro:{energy:1.2,supply:.7,confidence:-.4},crossAsset:{vixPoints:4,yieldsBps:{'3M':2,'2Y':-1,'5Y':3,'10Y':4},halfLifeDays:6},reference:'UKMTO / INTERTANKO 2026-12-04'}
+);
+
+/* Give existing cross-industry news its direct sector pathway without duplicating
+ * the underlying historical event or replaying an extra market shock.
+ */
+const HISTORICAL_SECTOR_DENSITY_ENRICHMENTS=[
+ {date:'2021-03-26',match:/Archegos/,sectors:{'金融':-.010,'传媒':-.004,'科技':-.003}},
+ {date:'2023-03-10',match:/硅谷银行/,sectors:{'金融':-.012,'科技':-.006,'房地产':-.004}},
+ {date:'2023-03-12',match:/稳定银行存款/,sectors:{'金融':.006,'科技':.002,'房地产':.001}},
+ {date:'2023-07-14',match:/演员工会/,sectors:{'传媒':-.008,'消费':-.002}},
+ {date:'2023-09-15',match:/汽车工人联合会/,sectors:{'汽车':-.012,'工业':-.006,'材料':-.003,'交通':-.002}},
+ {date:'2023-11-26',match:/红海航运/,sectors:{'交通':-.008,'工业':-.004,'零售':-.003,'消费':-.002,'能源':.002}},
+ {date:'2024-01-10',match:/现货比特币/,sectors:{'金融':.004,'科技':.003}},
+ {date:'2024-04-13',match:/伊朗与以色列/,sectors:{'能源':.009,'交通':-.004,'工业':-.002,'金融':-.002}}
+];
+HISTORICAL_SECTOR_DENSITY_ENRICHMENTS.forEach(patch=>{
+ const event=HISTORICAL_MILESTONES.find(item=>item.date===patch.date&&patch.match.test(String(item.title||'')));
+ if(event)event.sectors=Object.assign({},event.sectors||{},patch.sectors);
+});
 HISTORICAL_MILESTONES.sort((a,b)=>a.date.localeCompare(b.date));
 const HISTORICAL_MONTH_RECORDS=Object.keys(HISTORICAL_MONTHLY_NOTES).sort().flatMap(year=>{
  return HISTORICAL_MONTHLY_NOTES[year].map((item,index)=>{
@@ -8165,7 +8216,17 @@ const FUTURE_SECTOR_CYCLE_TEMPLATES=[
  {id:'credit_cycle',name:'信贷扩张与融资条件',detail:'信用利差、银行授信和再融资条件影响金融、建筑及高杠杆企业，资金成本变化存在滞后效应。',duration:[8,20],sectors:{'金融':.009,'建筑':.008,'工业':.004,'消费':.003}},
  {id:'health_innovation',name:'医疗创新与药品商业化',detail:'临床数据、监管审批、医保支付和生产能力共同驱动医疗创新；研发成功与商业化兑现之间存在时间差。',duration:[7,17],sectors:{'医疗':.013,'科技':.003,'工业':.002}},
  {id:'commodity_cycle',name:'大宗商品与原材料周期',detail:'资源供给纪律、库存、天气和基础设施需求推动能源、农业与工业原料价格循环，成本端向下游传导。',duration:[8,18],sectors:{'能源':.010,'农业':.008,'工业':.005,'交通':-.003,'消费':-.002}},
- {id:'defensive_rotation',name:'防御板块与风险偏好轮动',detail:'当增长和信用不确定性上升时，资金可能转向现金流更稳定的行业；风险偏好恢复后，周期板块可能重新占优。',duration:[5,12],sectors:{'医疗':.008,'水务':.008,'消费':.004,'工业':-.005,'汽车':-.004}}
+ {id:'defensive_rotation',name:'防御板块与风险偏好轮动',detail:'当增长和信用不确定性上升时，资金可能转向现金流更稳定的行业；风险偏好恢复后，周期板块可能重新占优。',duration:[5,12],sectors:{'医疗':.008,'水务':.008,'消费':.004,'工业':-.005,'汽车':-.004}},
+ {id:'real_estate_cycle',name:'商业地产与住房市场周期',detail:'融资成本、空置率、租金、住房库存和开发商再融资共同影响商业地产与住宅链条，不同地区的供需分化明显。',duration:[8,20],sectors:{'房地产':.010,'建筑':.006,'金融':.004,'材料':.003}},
+ {id:'bank_lending_cycle',name:'银行信贷与企业融资周期',detail:'银行资本、存款结构、坏账准备和企业债务到期分布改变授信意愿，金融、房地产和周期行业的融资条件会出现阶段性差异。',duration:[7,17],sectors:{'金融':.010,'房地产':.004,'建筑':.004,'工业':.003,'消费':.002}},
+ {id:'pharma_biotech_cycle',name:'生物制药研发与商业化周期',detail:'临床试验读出、监管审批、专利到期、药品支付和产能建设共同影响药品研发及商业化节奏。',duration:[7,18],sectors:{'医疗':.014,'工业':.004,'科技':.003}},
+ {id:'grid_electrification_cycle',name:'电网升级与电气化投资周期',detail:'数据中心负荷、电动交通、电网老化和储能建设改变输配电设备、工程服务与电力公司的订单周期。',duration:[9,20],sectors:{'公用事业':.010,'能源':.008,'工业':.008,'材料':.005,'建筑':.004}},
+ {id:'critical_materials_cycle',name:'关键矿产与材料供需周期',detail:'铜、锂、镍、稀土和电池材料的矿山供给、加工产能及库存变化影响汽车、半导体和工业制造成本。',duration:[8,18],sectors:{'材料':.010,'能源':.004,'汽车':-.002,'工业':.004,'半导体':.003}},
+ {id:'aerospace_transport_cycle',name:'航空航天与运输设备订单周期',detail:'航空公司机队更新、维修需求、供应商交付、国防采购和融资条件影响飞机制造、交通设备及相关材料供应商。',duration:[8,18],sectors:{'交通':.010,'工业':.007,'材料':.004,'能源':-.002}},
+ {id:'agriculture_weather_cycle',name:'农产品天气与库存周期',detail:'播种面积、天气、农作物单产、化肥成本和全球库存共同改变农产品价格及食品供应链成本。',duration:[5,13],sectors:{'农业':.012,'材料':.003,'交通':-.003,'消费':-.002}},
+ {id:'advertising_platform_cycle',name:'数字广告与媒体预算周期',detail:'企业营销预算、广告价格、隐私政策和电商转化率影响媒体平台、广告技术及线上零售商收入。',duration:[6,14],sectors:{'传媒':.010,'电商':.007,'科技':.004,'消费':.003}},
+ {id:'cybersecurity_demand_cycle',name:'网络安全与企业IT支出周期',detail:'网络攻击频率、云迁移、合规要求和企业IT预算推动安全软件、云基础设施与信息技术服务支出变化。',duration:[6,15],sectors:{'科技':.009,'金融':.004,'医疗':.004,'工业':.003}},
+ {id:'semiconductor_inventory_cycle',name:'半导体库存与产能利用率周期',detail:'终端需求、芯片库存、晶圆厂产能利用率和设备交付周期共同影响半导体、汽车电子和工业芯片订单。',duration:[6,15],sectors:{'半导体':.012,'科技':.005,'汽车':.004,'工业':.004}}
 ];
 const FUTURE_POLICY_EVENTS=[
  {title:'主要经济体贸易审查范围扩大',detail:'多个经济体重新审视关键商品原产地、出口许可和产业补贴规则。跨国企业开始调整采购路径，政策最终范围和豁免条款仍存在不确定性。',risk:{political:7,trade:11},market:-.009,macro:{growth:-.08,inflation:.12,credit:.05,supply:3,confidence:-1.5},sectors:{'半导体':-.014,'汽车':-.011,'工业':-.009,'消费':-.004}},
@@ -8289,7 +8350,7 @@ function updateFutureSimulationScenario(month){
    '模型根据GDP、就业、工业生产、实际收入、信用利差和市场信心的持续变化，将经济阶段从“'+futureCycleLabel(previousCycle)+'”调整为“'+futureCycleLabel(currentCycle)+'”。历史遗留风险和政策反应仍会影响后续路径。');
  }
  f.lastCycle=currentCycle;
- if(f.activeSectorCycles.length<2&&Math.random()<.20)startFutureSectorCycle(month);
+ if(f.activeSectorCycles.length<2&&Math.random()<.26)startFutureSectorCycle(month);
  const year=Number(month.slice(0,4)),monthNumber=Number(month.slice(5,7));
  if(year>=2028&&year%4===0&&monthNumber===10&&f.lastElectionWindow!==String(year)){
   f.lastElectionWindow=String(year);
