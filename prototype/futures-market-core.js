@@ -590,6 +590,11 @@
     crossAsset:{vixPoints:18,yieldsBps:{'2Y':18,'10Y':25},halfLifeDays:4}});
    const eventLinked=event.queued&&num(fixture.futuresMarket.pendingEventReturns.ES)<0&&
     num(fixture.futuresMarket.pendingEventReturns.GC)>0&&num(fixture.futuresMarket.pendingEventReturns.CL)!==0;
+   fixture.futuresMarket.pendingEventReturns={};
+   const cryptoEvent=bridge.onMacroEvent({date:'2020-03-17',title:'Self-test crypto contagion',market:0,macro:{},sectors:{},
+    crossAsset:{btcPct:-5,ethPct:-6,altcoinPct:-7,vixPoints:0,halfLifeDays:4}});
+   const cryptoEventTransmission=cryptoEvent.queued&&num(fixture.futuresMarket.pendingEventReturns.ES)<0&&
+    num(fixture.futuresMarket.pendingEventReturns.NQ)<num(fixture.futuresMarket.pendingEventReturns.ES);
    // Partial closes must leave only the remaining contracts' daily variation in the ledger.
    const partialState=makeState();
    let partialNow={date:'2015-01-05',time:'12:00',timestamp:Date.parse('2015-01-05T17:00:00Z'),label:'12:00'};
@@ -615,7 +620,7 @@
    gapBridge.onTick();const gapAfterCatchup=gapBridge.quote('ES').price;
    const signedOvernightGap=gapDuring<gapBefore;
    const overnightCatchupNotDoubleCounted=Math.abs(gapAfterCatchup/gapDuring-1)<.01;
-   const checks={contractCodes,expiryRules,marginFunded,variationMarked,dailySettlement,closed,sessionRules,dynamicMargin,eventLinked,partialVariation,signedOvernightGap,overnightCatchupNotDoubleCounted};
+   const checks={contractCodes,expiryRules,marginFunded,variationMarked,dailySettlement,closed,sessionRules,dynamicMargin,eventLinked,cryptoEventTransmission,partialVariation,signedOvernightGap,overnightCatchupNotDoubleCounted};
    return {ok:Object.values(checks).every(Boolean),checks};
   }
   return {version:VERSION,ensure,instruments,quote,positions,settlements,portfolioContributions,executeOrder,onTick,onMacroEvent,onMarketClose,liquidateToMaintenance,dashboard,isOpen,isContractOpen,selfTest};
