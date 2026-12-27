@@ -8970,7 +8970,6 @@ s.stocks.forEach(x=>{
 });
 
 ensureBankSystem();
-updateHistoricalTimeline();
 /* MACRO_MARKET_MODULE_INTEGRATION_V1 */
 let macroMarketBridge=null,macroMarketUIs={};
 function ensureMacroMarketBridge(){
@@ -8988,6 +8987,8 @@ if(window.MacroMarketUI&&macroMarketBridge){
   if(panel)macroMarketUIs[category]=window.MacroMarketUI.mount(panel,macroMarketBridge,{category,onChange:()=>{save(true);render();}});
  });
 }
+// The adapter must exist before the first historical replay on saved timelines.
+updateHistoricalTimeline();
 const historicalArchiveYearSelect=$('historicalArchiveYear');if(historicalArchiveYearSelect)historicalArchiveYearSelect.onchange=renderHistoricalArchive;
 $('bankDepositBtn').onclick=bankDepositCash;
 $('bankWithdrawBtn').onclick=bankWithdrawCash;
