@@ -1103,7 +1103,7 @@ function compactMarketStateForStorage(){
    x.intradaySessions=x.intradaySessions.slice(-7);
    x.intradaySessions.forEach(session=>{if(Array.isArray(session.prices)&&session.prices.length>220)session.prices=session.prices.slice(-220)});
   }
-  if(Array.isArray(x.news)&&x.news.length>24)x.news=x.news.slice(0,24);
+  if(Array.isArray(x.news)&&x.news.length>40)x.news=x.news.slice(0,40);
   if(Array.isArray(x.posts)&&x.posts.length>10)x.posts=x.posts.slice(0,10);
   if(Array.isArray(x.overnightTape)&&x.overnightTape.length>420)x.overnightTape=x.overnightTape.slice(-420);
  });
@@ -2968,9 +2968,10 @@ function newsDetailForDisplay(n,scope){
 function renderStockNews(x){
  const el=$('stockNews');if(!el)return;
  const own=(Array.isArray(x.news)?x.news:[]).map(n=>({...n,feedScope:'company'}));
- const sector=(Array.isArray(s.sectorNews)?s.sectorNews:[]).filter(n=>n.sector===x.sector).map(n=>({...n,feedScope:'sector'}));
- const items=[...own,...sector].sort((a,b)=>(Number(b.simTimestamp)||Number(b.ts)||0)-(Number(a.simTimestamp)||Number(a.ts)||0)).slice(0,24);
- const scope=$('stockNewsScope');if(scope)scope.textContent=x.sector+' · '+(x.industrySubsector||'综合业务')+' · 本公司公告';
+ const sector=(Array.isArray(s.sectorNews)?s.sectorNews:[]).filter(n=>n.sector===x.sector).map(n=>({...n,feedScope:'sector'})).sort((a,b)=>(Number(b.simTimestamp)||Number(b.ts)||0)-(Number(a.simTimestamp)||Number(a.ts)||0)).slice(0,12);
+ // Keep the company's full retained news archive visible; sector headlines must not crowd out company events or daily bulletins.
+ const items=[...own,...sector].sort((a,b)=>(Number(b.simTimestamp)||Number(b.ts)||0)-(Number(a.simTimestamp)||Number(a.ts)||0)).slice(0,52);
+ const scope=$('stockNewsScope');if(scope)scope.textContent=x.sector+' · '+(x.industrySubsector||'综合业务')+' · 公司公告 / 日常经营 / 行业动态';
  el.innerHTML=items.map(n=>{const detail=newsDetailForDisplay(n,n.feedScope);return '<div class="news"><span class="event-tag '+(n.kind||'')+'">'+(n.feedScope==='sector'?'行业消息':(n.level||'公司公告'))+'</span><b>'+newsHeadlineForDisplay(n)+'</b>'+(detail?'<div class="small">'+detail+'</div>':'')+'<div class="small muted">'+(n.simDate?(n.simDate+' '+(n.simTime||n.time||'')):'旧版本记录 · 未保存模拟日期')+(n.simDay?' · 模拟第 '+n.simDay+' 日':'')+'</div></div>'}).join('')||'<div class="muted small" style="padding:8px 0">这家公司及所属板块暂时没有新公告。</div>';
 }
 function renderDetailStats(x,change){
@@ -3549,8 +3550,8 @@ function processPendingOrders(){
 function isMajorCompanyMarketNews(n){
  if(!n)return false;
  const kind=String(n.kind||'').toLowerCase(),level=String(n.level||'');
- if(['major','sporadic','corporate','crisis','bankruptcy','recall','acquisition','merger','regulatory','historical','black'].includes(kind))return true;
- if(/重大事项|重大风险|重大合同|重大经营事件/.test(level))return true;
+ if(['major','sporadic','corporate','crisis','bankruptcy','recall','acquisition','merger','regulatory','historical','historical-company-major','black'].includes(kind))return true;
+ if(/重大事项|重大风险|重大合同|重大经营事件|重大公司历史事件/.test(level))return true;
  const headline=String(n.title||'');
  return /破产保护|申请破产|进入破产|扩大召回|全面召回|重大召回|监管调查|刑事调查|欺诈调查|财务造假|债务违约|债务重组|停止生产|全面停产|核心工厂停产|重大并购|收购要约|被收购|合并交易|重大资产出售|关键客户取消|核心客户流失|多年期.*合同|重大订单|巨额订单|临床.*失败|临床.*成功|关键临床|药物获批|监管批准|专利.*无效|数据泄露|网络攻击|制裁|出口禁令|CEO辞职|首席执行官辞职|业绩预警|大幅下调指引|重大诉讼/.test(headline);
 }
@@ -7617,7 +7618,8 @@ function applyHistoricalCompanyMilestone(event){
   realisedMove=applyNewsMarketReaction(x,sentiment,minMove,maxMove,ticks[0],ticks[1],tier);
   applyCompanyEventNetwork(x,{headline:event.title,bias:Math.sign(expected)},realisedMove,tier==='historical'?'major':tier==='major'?'major':'sporadic');
  }
- pushStockNews(x,event.eventType||'公司历史事件','historical-company',event.title,event.detail,'中性消息');
+ const newsLevel=(tier==='major'||tier==='historical')?'重大公司历史事件':(event.eventType||'公司历史事件');
+ pushStockNews(x,newsLevel,'historical-company',event.title,event.detail,'中性消息');
  if(event.newName)x.name=String(event.newName);
  if(event.newTicker){x.companyHistoryTicker=x.companyHistoryTicker||event.ticker;x.ticker=String(event.newTicker);}
  if(event.renameTo){
