@@ -63,7 +63,10 @@
    if(rule==='quarterly'&&![3,6,9,12].includes(month))continue;
    if(listedMonths&&!listedMonths.includes(month))continue;
    let lastTrade;
-   if(rule==='quarterly')lastTrade=thirdFriday(year,first.getUTCMonth());
+   if(rule==='quarterly'){
+    lastTrade=thirdFriday(year,first.getUTCMonth());
+    while(!isBusinessDay(lastTrade,isHoliday))lastTrade.setUTCDate(lastTrade.getUTCDate()-1);
+   }
    else if(rule==='cl'){
     const priorMonth=new Date(Date.UTC(year,first.getUTCMonth()-1,25));
     lastTrade=shiftBusinessDays(priorMonth,-3,isHoliday);
