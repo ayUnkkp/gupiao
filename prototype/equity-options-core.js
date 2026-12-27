@@ -100,6 +100,25 @@
       if(/日常/.test(text))return .012;
       return .02;
     }
+    function macroVolatilityRisk(sourceState){
+      const source=sourceState&&typeof sourceState==='object'?sourceState:state;
+      const macro=source.macroMarket||{},instruments=macro.instruments||{},e=source.economy||{};
+      const vix=instruments.MM_VIX||{},vixLevel=clamp(num(vix.price,19),8,140),vixChange=num(vix.change,0);
+      const credit=clamp((num(e.creditSpread,.9)-1.5)*.008,0,.06);
+      const bank=clamp((num(e.bankStress,7)-20)*.00065,0,.052);
+      const confidence=clamp((55-num(e.marketConfidence,65))*.00055,0,.03);
+      const crisis=clamp(num(source.globalCrisis&&source.globalCrisis.active&&source.globalCrisis.active.severity)*.05,0,.06);
+      const vixLevelPremium=clamp((vixLevel-22)*.0015,0,.105);
+      const vixJumpPremium=clamp((vixChange-8)*.00055,0,.04);
+      const premium=clamp(vixLevelPremium+vixJumpPremium+credit+bank+confidence+crisis,0,.24);
+      const signals=[];
+      if(vixLevel>=25||vixChange>=15)signals.push('VIX市场波动上升');
+      if(credit>.004)signals.push('信用利差扩大');
+      if(bank>.004)signals.push('银行压力升高');
+      if(confidence>.004)signals.push('市场信心下降');
+      if(crisis>.004)signals.push('系统性危机风险');
+      return {premium,signals,vixLevel,vixChange,components:{vixLevelPremium,vixJumpPremium,credit,bank,confidence,crisis}};
+    }
     function eventRiskFor(stock,days,expiryDate){
       const signals=[],day=Math.max(1,num(state.day,1)),termTradingDays=Math.max(1,days*5/7);
       let premium=0;
@@ -179,9 +198,9 @@
       const moneyness=Math.log(Math.max(.01,strike)/Math.max(.01,spot));
       const skew=type==='put'?Math.max(0,moneyness)*.22:Math.max(0,-moneyness)*.10;
       const termAdjustment=days<=7?.035:days>=90?-.015:0;
-      const marketStress=state.economy?Math.max(0,num(state.economy.bankStress)-25)*.0008:0;
+      const macroRisk=macroVolatilityRisk();
       const eventRisk=eventRiskFor(stock,days,expiryDate);
-      return {base,iv:clamp(base+skew+termAdjustment+marketStress+eventRisk.premium,.10,1.80),eventRisk,skew,termAdjustment,marketStress};
+      return {base,iv:clamp(base+skew+termAdjustment+macroRisk.premium+eventRisk.premium,.10,1.80),eventRisk,macroRisk,macroRiskPremium:macroRisk.premium,skew,termAdjustment,marketStress:macroRisk.premium};
     }
     function contractId(stockId,type,strike,expiryDate,multiplier){
       const base=String(stockId)+'|'+type+'|'+Number(strike).toFixed(2)+'|'+expiryDate;
@@ -221,7 +240,7 @@
       return {
         id:contractId(stock.id,type,k,expiryDate,deliverable),
         stockId:stock.id,ticker:stock.ticker,name:stock.name,sector:stock.sector,
-        type,strike:k,expiryDate,daysRemaining:days,spot,iv,baseIv:ivResult.base,eventIvPremium:ivResult.eventRisk.premium,eventSignals:ivResult.eventRisk.signals,daysToEarnings:ivResult.eventRisk.daysToEarnings,iv,mid,bid,ask,
+        type,strike:k,expiryDate,daysRemaining:days,spot,iv,baseIv:ivResult.base,eventIvPremium:ivResult.eventRisk.premium,macroIvPremium:ivResult.macroRiskPremium,macroRiskSignals:ivResult.macroRisk.signals,eventSignals:ivResult.eventRisk.signals,daysToEarnings:ivResult.eventRisk.daysToEarnings,iv,mid,bid,ask,
         intrinsic:roundCent(intrinsic),timeValue:roundCent(Math.max(0,mid-intrinsic)),
         delta:greeks.delta,gamma:greeks.gamma,thetaPerDay:greeks.thetaPerDay,vega:greeks.vega,
         multiplier:deliverable,spreadRate,tradable:!frozenFn(stock)
@@ -254,7 +273,7 @@
           ticker:stock?stock.ticker:p.ticker,name:stock?stock.name:p.name,
           spot:stock?num(stock.price):num(p.lastUnderlyingPrice),
           marketPrice,marketValue,costBasis,unrealizedPnl:marketValue-costBasis,
-          delta:q?q.delta:0,iv:q?q.iv:num(p.iv),eventIvPremium:q?q.eventIvPremium:0,eventSignals:q?q.eventSignals:[],daysRemaining:q?q.daysRemaining:0
+          delta:q?q.delta:0,iv:q?q.iv:num(p.iv),eventIvPremium:q?q.eventIvPremium:0,macroIvPremium:q?q.macroIvPremium:0,macroRiskSignals:q?q.macroRiskSignals:[],eventSignals:q?q.eventSignals:[],daysRemaining:q?q.daysRemaining:0
         });
       });
     }
@@ -365,7 +384,10 @@
       const callIntrinsic=blackScholes(120,100,.0001,.04,.25,'call',0).price>19.9;
       const putIntrinsic=blackScholes(80,100,.0001,.04,.25,'put',0).price>19.9;
       const noNegativeGreeks=Number.isFinite(c.delta+c.gamma+c.thetaPerDay+c.vega)&&c.delta>0&&c.delta<1&&c.gamma>0&&c.vega>0;
-      return {ok:parity&&callIntrinsic&&putIntrinsic&&noNegativeGreeks,checks:{putCallParity:parity,callIntrinsicAtExpiry:callIntrinsic,putIntrinsicAtExpiry:putIntrinsic,finiteGreeks:noNegativeGreeks}};
+      const quietRisk=macroVolatilityRisk({economy:{creditSpread:.9,bankStress:7,marketConfidence:65},macroMarket:{instruments:{MM_VIX:{price:17,change:0}}}});
+      const stressedRisk=macroVolatilityRisk({economy:{creditSpread:4.5,bankStress:80,marketConfidence:15},globalCrisis:{active:{severity:.9}},macroMarket:{instruments:{MM_VIX:{price:65,change:28}}}});
+      const macroVolatilityFeedback=stressedRisk.premium>quietRisk.premium&&stressedRisk.signals.length>=3;
+      return {ok:parity&&callIntrinsic&&putIntrinsic&&noNegativeGreeks&&macroVolatilityFeedback,checks:{putCallParity:parity,callIntrinsicAtExpiry:callIntrinsic,putIntrinsicAtExpiry:putIntrinsic,finiteGreeks:noNegativeGreeks,macroVolatilityFeedback}};
     }
     return {version:VERSION,ensure,stocks,expirations:getExpirations,quote,chain,positionRows,portfolioContributions,buy,close,onTick,selfTest};
   }
