@@ -47,7 +47,10 @@
    one('cycle').textContent='经济周期 · '+String(d.cycle||'未分类');
    const find=id=>assets.find(a=>a.id===id);
    let metrics=[];
-   if(category==='etf'){
+   if(category==='crypto'){
+    const btc=find('MM_CRYPTO_BTC'),eth=find('MM_CRYPTO_ETH');
+    metrics=[['已上市币种',assets.length+' 种','按模拟历史上市日期开放',0],['比特币 BTC',btc?formatPrice(btc,btc.price):'尚未上市',btc?pct(btc.change):'等待上市',btc?btc.change:0],['以太坊 ETH',eth?formatPrice(eth,eth.price):'尚未上市',eth?pct(eth.change):'2015-08-07 起开放',eth?eth.change:0],['交易时间','24 / 7','周末与美股休市期间继续报价',0]];
+   }else if(category==='etf'){
     const broad=find('MM_INDEX'),industry=assets.filter(a=>a.class==='sector-etf');
     metrics=[['宽基 ETF',broad?money(broad.price):'—',broad?pct(broad.change):'主指数跟踪',broad?broad.change:0],['行业 ETF',industry.length+' 只','按行业股票篮子生成',0],['覆盖行业',d.sectors.length+' 个','来源于现有公司行业分类',0],['账户现金',money(d.cash),'共用主站现金',0]];
    }else if(category==='volatility'){
@@ -59,6 +62,14 @@
    }
    one('metrics').innerHTML=metrics.map(r=>'<div class="mm-card"><div class="mm-label">'+esc(r[0])+'</div><div class="mm-value">'+esc(r[1])+'</div><div class="mm-label '+(r[3]>0?'mm-down':r[3]<0?'mm-up':'')+'">'+esc(r[2])+'</div></div>').join('');
    one('cash').textContent=money(d.cash);
+   const quantityInput=one('quantity');
+   if(category==='crypto'){
+    if(quantityInput.step!=='0.00000001'){quantityInput.step='0.00000001';quantityInput.min='0.00000001';quantityInput.value='0.01';}
+    one('actions').innerHTML='<button class="mm-btn mm-buy" data-mm-action="buy">买入</button><button class="mm-btn mm-sell" data-mm-action="sell">卖出</button>';
+   }else{
+    if(quantityInput.step!=='1'){quantityInput.step='1';quantityInput.min='1';quantityInput.value='10';}
+    one('actions').innerHTML='<button class="mm-btn mm-buy" data-mm-action="buy">买入</button><button class="mm-btn mm-sell" data-mm-action="sell">卖出</button><button class="mm-btn mm-short" data-mm-action="short">做空</button><button class="mm-btn" data-mm-action="cover">回补</button>';
+   }
    if(!assets.some(a=>a.id===selectedId))selectedId=assets.length?assets[0].id:'';
    if(!tradable.some(a=>a.id===selectedTradeId))selectedTradeId=tradable.length?tradable[0].id:'';
    one('asset-select').innerHTML=tradable.map(a=>'<option value="'+esc(a.id)+'">'+esc(a.ticker)+' · '+esc(a.name)+'</option>').join('');
@@ -67,7 +78,10 @@
    const chartChoices=assets.slice(0,category==='etf'?4:3);
    one('chart-tabs').innerHTML=chartChoices.map(a=>'<button class="mm-btn mm-tab" data-mm-chart="'+esc(a.id)+'">'+esc(a.ticker)+'</button>').join('');
    renderChart(find(selectedId)||assets[0]);
-   if(category==='bonds'){
+   if(category==='crypto'){
+    one('curve').innerHTML='';
+    one('detail').innerHTML='<div class="mm-row"><span class="mm-muted">交易机制</span><b>现货 · 24/7</b></div><div class="mm-row"><span class="mm-muted">支持数量精度</span><b>最多 8 位小数</b></div><div class="mm-row"><span class="mm-muted">做空 / 杠杆</span><b>不支持</b></div><div class="mm-note">加密货币独立于美股交易日历运行，按币种上市日期开放。价格由自身波动、比特币共同波动因子及宏观风险偏好共同驱动；当前仅模拟现货，不含交易所资金费率、链上转账或真实托管。</div>';
+   }else if(category==='bonds'){
     one('curve').innerHTML=d.yieldCurve.map(v=>'<div><small>'+esc(v.label)+'</small><b>'+Number(v.yield).toFixed(2)+'%</b></div>').join('');
     one('detail').innerHTML='<div class="mm-row"><span class="mm-muted">收益率变化对债券价格的影响</span><b>久期 + 凸性</b></div><div class="mm-note">收益率上升通常压低存量债券价格；期限越长，对利率变化通常越敏感。</div>';
    }else if(category==='volatility'){
@@ -80,7 +94,7 @@
    }
    one('positions').innerHTML=positions.map(p=>{
     const lines=[];
-    if(p.longQty>0)lines.push('<div class="mm-position"><div class="mm-row"><b>'+esc(p.ticker)+' · 多仓</b><span>'+esc(String(p.longQty))+' 份</span></div><div class="mm-row mm-muted"><span>成本 '+money(p.longAvg)+' · 现价 '+formatPrice(find(p.id),p.price)+'</span><b class="'+sign(p.longPnl)+'">'+money(p.longPnl)+'</b></div><div class="mm-row" style="margin-top:5px"><span class="mm-muted">市值 '+money(p.longValue)+'</span><button class="mm-btn mm-sell" data-mm-close="'+esc(p.id)+'" data-mm-side="sell">全额卖出</button></div></div>');
+    if(p.longQty>0)lines.push('<div class="mm-position"><div class="mm-row"><b>'+esc(p.ticker)+' · 多仓</b><span>'+esc(p.unit==='币'?Number(p.longQty).toFixed(8)+' 币':String(p.longQty)+' 份')+'</span></div><div class="mm-row mm-muted"><span>成本 '+money(p.longAvg)+' · 现价 '+formatPrice(find(p.id),p.price)+'</span><b class="'+sign(p.longPnl)+'">'+money(p.longPnl)+'</b></div><div class="mm-row" style="margin-top:5px"><span class="mm-muted">市值 '+money(p.longValue)+'</span><button class="mm-btn mm-sell" data-mm-close="'+esc(p.id)+'" data-mm-side="sell">全额卖出</button></div></div>');
     if(p.shortQty>0)lines.push('<div class="mm-position"><div class="mm-row"><b>'+esc(p.ticker)+' · 空头</b><span>'+esc(String(p.shortQty))+' 份</span></div><div class="mm-row mm-muted"><span>成本 '+money(p.shortAvg)+' · 现价 '+formatPrice(find(p.id),p.price)+'</span><b class="'+sign(p.shortPnl)+'">'+money(p.shortPnl)+'</b></div><div class="mm-row" style="margin-top:5px"><span class="mm-muted">空头负债 '+money(p.shortLiability)+'</span><button class="mm-btn" data-mm-close="'+esc(p.id)+'" data-mm-side="cover">全额回补</button></div></div>');
     return lines.join('');
    }).join('')||'<div class="mm-muted">本类别暂无持仓</div>';
