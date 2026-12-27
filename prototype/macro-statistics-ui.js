@@ -54,7 +54,7 @@
   if(opts.zeroFloor)min=Math.min(0,min);
   if(Math.abs(max-min)<.000001){max+=Math.max(1,Math.abs(max)*.08);min-=Math.max(1,Math.abs(min)*.08);}
   const spread=max-min,pad=spread*.12;min-=opts.zeroFloor?0:pad;max+=pad;
-  const x=function(i){return left+(data.length===1?.5:i/(data.length-1))*(width-left-right);};
+  const x=function(i){return left+(data.length===1 ? 0.5 : i/(data.length-1))*(width-left-right);};
   const y=function(v){return top+(max-v)/(max-min)*(height-top-bottom);};
   let grid='',yLabels='';
   for(let i=0;i<=4;i++){
@@ -165,7 +165,7 @@
   }
   function renderMacroChart(){
    const rows=aggregate(macroRows()),meta=METRICS[metric]||METRICS.inflation;
-   const limit=range==='all'?rows.length:Math.max(1,Number(range));
+   const limit=range==='all'?rows.length:Math.max(1,Math.ceil(Number(range)/(mode==='yearly'?12:1)));
    const visible=rows.slice(-limit);
    el('metric-title').textContent=meta.label;
    el('metric-note').textContent=mode==='monthly'?'月度：每个月最后一个正常交易日的收盘快照。':'年度：当年已保存的月度快照平均值；未完成的当前年份为年内平均。';
