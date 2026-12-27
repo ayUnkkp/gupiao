@@ -5797,7 +5797,8 @@ function companyStatementFor(sector,relief){
  return list[Math.floor(Math.random()*list.length)];
 }
 function triggerMacroEvent(){
- const e=macroEventScenarios[Math.floor(Math.random()*macroEventScenarios.length)],releases=[],sectorShocks=[],tier=classifyMacroSeverity(e);bankApplyMacroShock(e);
+ const e=macroEventScenarios[Math.floor(Math.random()*macroEventScenarios.length)],releases=[],sectorShocks=[],tier=classifyMacroSeverity(e);
+ const macroBefore=Object.assign({},s.economy||{});bankApplyMacroShock(e);
  registerEraNeedFromContext(e.title+' '+e.detail,eraNeedIntensityFromTier(tier),150);
  e.impacts.forEach(([sector,low,high])=>{
   const base=low+Math.random()*(high-low),affected=s.stocks.filter(x=>x.sector===sector&&!isCompanyPriceFrozen(x));
@@ -5826,6 +5827,22 @@ function triggerMacroEvent(){
  applyMacroEventNetwork(sectorShocks,e.title,tier);
  const indexMove=e.index[0]+Math.random()*(e.index[1]-e.index[0]);
  queueEventPricePath(s,'marketPriceShocks',indexMove,tier);
+ const macroAfter=s.economy||{},macroDelta={
+  growth:Number(macroAfter.gdpGrowth||0)-Number(macroBefore.gdpGrowth||0),
+  inflation:Number(macroAfter.inflation||0)-Number(macroBefore.inflation||0),
+  unemployment:Number(macroAfter.unemployment||0)-Number(macroBefore.unemployment||0),
+  credit:Number(macroAfter.creditSpread||0)-Number(macroBefore.creditSpread||0),
+  bank:Number(macroAfter.bankStress||0)-Number(macroBefore.bankStress||0),
+  supply:Number(macroAfter.supplyChainPressure||0)-Number(macroBefore.supplyChainPressure||0),
+  energy:Math.log(Math.max(.01,Number(macroAfter.energyPriceIndex)||100)/Math.max(.01,Number(macroBefore.energyPriceIndex)||100))*100,
+  health:Number(macroAfter.healthSystemPressure||0)-Number(macroBefore.healthSystemPressure||0)
+ };
+ const sectorMap={};sectorShocks.forEach(item=>{sectorMap[item.sector]=Number(item.move)||0;});
+ const vixPoints=financeClamp(indexMove<0?Math.abs(indexMove)*180:-Math.min(3,indexMove*35),-3,24);
+ const eventBridgePayload={date:simulationClock().date,title:e.title,detail:e.detail,market:indexMove,macro:macroDelta,sectors:sectorMap,
+  crossAsset:{vixPoints,yieldsBps:{},halfLifeDays:tier==='historical'?8:tier==='major'?5:3}};
+ if(macroMarketBridge&&typeof macroMarketBridge.onMacroEvent==='function')macroMarketBridge.onMacroEvent(eventBridgePayload);
+ if(futuresMarketBridge&&typeof futuresMarketBridge.onMacroEvent==='function')futuresMarketBridge.onMacroEvent(eventBridgePayload);
  pushEvent(eventSeverityLabel(tier),'macro',e.title,e.detail+' 市场参与者仍在评估政策执行、企业订单、成本和融资条件的后续变化；相关进展以主管机构及企业正式披露为准。');
  releases.forEach(({company,statement,sentiment})=>{
   pushStockNews(company,'公司回应','statement',uniqueCompanyHeadline(company,'回应近期外部环境变化'),statement,sentiment);
@@ -8128,6 +8145,7 @@ function applyHistoricalMilestone(event){
  });
  (event.legacy||[]).forEach(id=>{state.legacy[id]=Math.min(1,(Number(state.legacy[id])||0)+.24)});
  if(macroMarketBridge&&typeof macroMarketBridge.onMacroEvent==='function')macroMarketBridge.onMacroEvent(event);
+ if(futuresMarketBridge&&typeof futuresMarketBridge.onMacroEvent==='function')futuresMarketBridge.onMacroEvent(event);
  pushEvent('宏观新闻','macro',event.title,event.detail+' 事件冲击会分别进入股票与行业篮子、波动率溢价和国债收益率曲线；各资产按自身定价机制反应，并随时间衰减。');
 }
 function listHistoricalIPOCompany(event){
@@ -9223,7 +9241,7 @@ function getUpcomingOptionEvents(stock,expiryDate){
 }
 ensureMacroMarketBridge();
 if(window.FuturesMarketCore){
- futuresMarketBridge=window.FuturesMarketCore.createAdapter({state:s,clock:simulationClock,marketSession:marketSessionInfo,reservedCash:requiredShortMargin});
+ futuresMarketBridge=window.FuturesMarketCore.createAdapter({state:s,clock:simulationClock,marketSession:marketSessionInfo,reservedCash:requiredShortMargin,isHoliday:usEquityMarketHoliday});
  futuresMarketBridge.ensure();
 }
 if(window.FuturesMarketUI&&futuresMarketBridge){
@@ -9818,6 +9836,7 @@ renderCompanyFinance=function(x){
 const __macroStatisticsBaseFinishRegularSession=finishRegularSession;
 finishRegularSession=function(){
  const result=__macroStatisticsBaseFinishRegularSession();
+ // Futures settle independently at each contract's simulated Globex session close.
  recordMacroStatisticsSnapshot();
  if(macroStatisticsUI)macroStatisticsUI.render();
  save(true);
