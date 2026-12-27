@@ -25,8 +25,7 @@
   const rootEl=container.querySelector('[data-mm-root]'),one=key=>rootEl.querySelector('[data-mm="'+key+'"]');
   function formatPrice(a,v){
    if(a&&a.class==='volatility-index')return Number(v).toFixed(2);
-   if(a&&a.class==='crypto-spot')return '
-  }+Number(v||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:Number(a.precision)||6});
+   if(a&&a.class==='crypto-spot')return '$'+Number(v||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:Number(a.precision)||6});
    return money(v);
   }
   function renderChart(a){
