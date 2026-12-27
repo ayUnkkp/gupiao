@@ -240,9 +240,9 @@
       const dividendYield=clamp(expectedDividendTotal/Math.max(.01,spot)/t,0,1.5);
       const greeks=blackScholes(dividendAdjustedSpot,k,t,rate,iv,type,0);
       const intrinsic=type==='call'?Math.max(0,spot-k):Math.max(0,k-spot);
-      // A European call can trade below spot-minus-strike before an ex-dividend date.
-      // Do not impose an intrinsic-value floor that would erase the known cash dividend.
-      const mid=roundCent(Math.max(0,greeks.price));
+      // Keep the American-style intrinsic-value lower bound; discrete dividends reduce time value,
+      // while this floor approximates (but does not fully model) early exercise before ex-dividend.
+      const mid=roundCent(Math.max(intrinsic,greeks.price));
       const adv=Math.max(1000,num(stock.avgDailyVolume,100000));
       const liquidityPenalty=clamp(20000/adv,0,.06);
       const spreadRate=clamp(.015+.055/(1+days/14)+liquidityPenalty,.02,.13);
