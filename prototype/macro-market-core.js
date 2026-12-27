@@ -389,7 +389,7 @@
         const energyDriver=-energyReturn*(a.ticker==='BTC'?.012:.009)+clamp((num(e.supplyChainPressure,12)-12)*.000002,-.00015,.00015);
         let eventDriver=0;
         eventShocks.forEach(shock=>{
-          const initialPct=a.ticker==='BTC'?num(shock.btcPct):num(shock.altPct);
+          const initialPct=a.ticker==='BTC'?num(shock.btcPct):a.ticker==='ETH'?num(shock.ethPct,num(shock.altPct)):a.ticker==='SOL'?num(shock.solPct,num(shock.altPct)):num(shock.altPct);
           const halfLife=clamp(num(shock.halfLifeDays,4),.5,30);
           eventDriver+=initialPct*Math.LN2/halfLife*dtDays*clamp(num(shock.intensity,1),0,1.2);
         });
@@ -581,12 +581,16 @@
       const explicitCrypto=num(cross.cryptoPct)/100;
       const explicitBtc=num(cross.btcPct)/100;
       const explicitAlt=num(cross.altcoinPct)/100;
+      const explicitEth=num(cross.ethPct)/100;
+      const explicitSol=num(cross.solPct)/100;
       const eventBtc=explicitBtc||explicitCrypto+marketMove*.28-vixPoints*.00075-num(yieldsBps['10Y'])*.00010+tech*.045+num(macro.growth)*.00055-num(macro.inflation)*.00025;
       const eventAlt=explicitAlt||explicitCrypto+marketMove*.40-vixPoints*.00095-num(yieldsBps['10Y'])*.00013+tech*.075+num(macro.growth)*.00075-num(macro.inflation)*.00032;
-      if(Math.abs(eventBtc)>.00001||Math.abs(eventAlt)>.00001){
+      const eventEth=explicitEth||eventAlt*.88;
+      const eventSol=explicitSol||eventAlt*1.04;
+      if(Math.abs(eventBtc)>.00001||Math.abs(eventAlt)>.00001||Math.abs(eventEth)>.00001||Math.abs(eventSol)>.00001){
         if(!m.cryptoEventShocks.some(shock=>shock.key===eventKey)){
           m.cryptoEventShocks.push({key:eventKey,date:String(event&&event.date||''),title:String(event&&event.title||'宏观事件'),
-            btcPct:clamp(eventBtc,-.20,.20),altPct:clamp(eventAlt,-.25,.25),intensity:1,halfLifeDays});
+            btcPct:clamp(eventBtc,-.20,.20),ethPct:clamp(eventEth,-.25,.25),solPct:clamp(eventSol,-.25,.25),altPct:clamp(eventAlt,-.25,.25),intensity:1,halfLifeDays});
           if(m.cryptoEventShocks.length>80)m.cryptoEventShocks.splice(0,m.cryptoEventShocks.length-80);
           cryptoQueued=true;
         }
@@ -678,13 +682,18 @@
       for(let i=0;i<273;i++){shockState.dayTicks++;shockAdapter.onMarketTick();}
       const finalIntensity=Number(shockState.macroMarket.eventShocks[0]&&shockState.macroMarket.eventShocks[0].intensity)||0;
       const eventCrossAssetPremiumDecays=firstIntensity>0&&finalIntensity<firstIntensity*.52&&finalIntensity>firstIntensity*.48;
+      const cryptoEvent=shockAdapter.onMacroEvent({date:'2022-09-15',title:'测试资产特定加密事件',market:0,macro:{confidence:.1},
+        crossAsset:{btcPct:.1,ethPct:1.5,solPct:.25,altcoinPct:.35,vixPoints:0,halfLifeDays:8}});
+      const cryptoShock=shockState.macroMarket.cryptoEventShocks.find(item=>item.title==='测试资产特定加密事件');
+      const assetSpecificCryptoEvent=cryptoEvent.cryptoQueued&&cryptoShock&&cryptoShock.btcPct!==cryptoShock.ethPct&&
+        cryptoShock.ethPct!==cryptoShock.solPct&&cryptoShock.solPct!==cryptoShock.altPct;
       const checks={hostContinuousSessionAccepted:fixture.macroMarket.lastTickKey!==null,frozenAcquisitionExcludedFromSectorETF:frozenConstituentExcluded,emptySectorBasketDisabled,universeSyncIsCached:universeCacheWorks,newIPOAddsSectorInstrument:newSectorDiscovered,
         broadIndexFollowsHostIndex:broadLinked,sectorETFTracksHostStocks:sectorLinked,hostStocksAndIndexNotMutated:rootStateUnchanged,
         noInitialLongBondYieldJump:initialBondStable,initialVixBaselineStable:initialVixDoesNotArtificiallyDecay,bondRespondsToPolicyRate:bondRateLinked,yieldCurveCanInvert:yieldCurveInversionWorks,usesHostCashAndPositionMaps:ledgerLinked,
         macroPositionsEnterPortfolioTotals:accountLinked,macroPositionCostBasisAndPnl:positionCostBasisLinked,sectorRotationReadOnly:noDoubleCount,riskFeedbackChangesMarketRisk:riskFeedbackFinite,energyShockRaisesMarketRisk:energyStressMovesVix,
         macroMarginLiquidationAvailable:macroLiquidationWorks,macroLiquidationWritesLedger:macroLiquidationLedger,duplicateTickIsIdempotent:duplicateSafe,duplicateCloseIsIdempotent:closeIdempotent,
         overnightGapVolatilitySeparated:gapVolatilitySeparated,marketHaltPausesMarks:haltSafe,afterhoursQuotesFollowHost:afterhoursTracksHost,afterhoursMarketOrdersRemainBlocked:afterhoursMarketOrderBlocked,afterhoursMarginLiquidationAvailable:afterhoursExposureNotLocked&&afterhoursMarginCanClose,
-        eventCrossAssetMovesVixVolAndTreasuries,eventCrossAssetPremiumDecays};
+        eventCrossAssetMovesVixVolAndTreasuries,eventCrossAssetPremiumDecays,assetSpecificCryptoHistoricalEvents:!!assetSpecificCryptoEvent};
       return {ok:Object.values(checks).every(Boolean),checks};
     }
     return {version:VERSION,ensure,onMarketTick,onCryptoTick,onMarketClose,onMacroEvent,yieldCurve,instruments,quote,dashboard,riskTransmission,portfolioContributions,positionRows,executeOrder,shortLiability,shortMargin,hasLockedExposure,liquidateToMaintenance,selfTest};

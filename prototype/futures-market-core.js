@@ -347,12 +347,13 @@
    if(m.eventKeys.includes(key))return {queued:false,duplicate:true};
    const vixPoints=clamp(num(cross.vixPoints),-20,45),yields=map(cross.yieldsBps);
    const marketMove=clamp(num(ev.market),-.45,.45);
+   const cryptoShock=clamp(num(cross.btcPct)/100*.55+num(cross.ethPct)/100*.25+num(cross.altcoinPct)/100*.20+num(cross.cryptoPct)/100*.35,-.12,.12);
    const tech=num(sectors['科技'])+num(sectors['半导体']),energy=num(sectors['能源']),industrial=num(sectors['工业']),agri=num(sectors['农业']);
    const direct=(name)=>num(cross[name])/100;
    const rates10=num(yields['10Y']),rates2=num(yields['2Y']);
    const returns={
-    ES:marketMove*.92-vixPoints*.00035,
-    NQ:marketMove*1.08+tech*.20-vixPoints*.00042-rates2*.000045,
+    ES:marketMove*.92-vixPoints*.00035+cryptoShock*.09,
+    NQ:marketMove*1.08+tech*.20-vixPoints*.00042-rates2*.000045+cryptoShock*.16,
     CL:direct('crudePct')+num(macro.energy)/100*.32+energy*.32+num(macro.supply)*.00018,
     NG:direct('naturalGasPct')+num(macro.energy)/100*.38+energy*.24+num(macro.supply)*.00023,
     GC:direct('goldPct')-rates10*.000075+vixPoints*.00023+num(macro.inflation)*.00065,
@@ -589,6 +590,11 @@
     crossAsset:{vixPoints:18,yieldsBps:{'2Y':18,'10Y':25},halfLifeDays:4}});
    const eventLinked=event.queued&&num(fixture.futuresMarket.pendingEventReturns.ES)<0&&
     num(fixture.futuresMarket.pendingEventReturns.GC)>0&&num(fixture.futuresMarket.pendingEventReturns.CL)!==0;
+   fixture.futuresMarket.pendingEventReturns={};
+   const cryptoEvent=bridge.onMacroEvent({date:'2020-03-17',title:'Self-test crypto contagion',market:0,macro:{},sectors:{},
+    crossAsset:{btcPct:-5,ethPct:-6,altcoinPct:-7,vixPoints:0,halfLifeDays:4}});
+   const cryptoEventTransmission=cryptoEvent.queued&&num(fixture.futuresMarket.pendingEventReturns.ES)<0&&
+    num(fixture.futuresMarket.pendingEventReturns.NQ)<num(fixture.futuresMarket.pendingEventReturns.ES);
    // Partial closes must leave only the remaining contracts' daily variation in the ledger.
    const partialState=makeState();
    let partialNow={date:'2015-01-05',time:'12:00',timestamp:Date.parse('2015-01-05T17:00:00Z'),label:'12:00'};
@@ -614,7 +620,7 @@
    gapBridge.onTick();const gapAfterCatchup=gapBridge.quote('ES').price;
    const signedOvernightGap=gapDuring<gapBefore;
    const overnightCatchupNotDoubleCounted=Math.abs(gapAfterCatchup/gapDuring-1)<.01;
-   const checks={contractCodes,expiryRules,marginFunded,variationMarked,dailySettlement,closed,sessionRules,dynamicMargin,eventLinked,partialVariation,signedOvernightGap,overnightCatchupNotDoubleCounted};
+   const checks={contractCodes,expiryRules,marginFunded,variationMarked,dailySettlement,closed,sessionRules,dynamicMargin,eventLinked,cryptoEventTransmission,partialVariation,signedOvernightGap,overnightCatchupNotDoubleCounted};
    return {ok:Object.values(checks).every(Boolean),checks};
   }
   return {version:VERSION,ensure,instruments,quote,positions,settlements,portfolioContributions,executeOrder,onTick,onMacroEvent,onMarketClose,liquidateToMaintenance,dashboard,isOpen,isContractOpen,selfTest};
