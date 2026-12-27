@@ -47,6 +47,7 @@
  function createAdapter(options){
   const opt=options||{},state=opt.state||{},clock=typeof opt.clock==='function'?opt.clock:()=>({date:'2015-01-01',label:'2015-01-01'});
   const session=typeof opt.marketSession==='function'?opt.marketSession:()=>({phase:state.sessionPhase||'regular'});
+  const reservedCashFn=typeof opt.reservedCash==='function'?opt.reservedCash:()=>0;
   function market(){
    if(!state.futuresMarket||typeof state.futuresMarket!=='object'||Number(state.futuresMarket.version)!==VERSION){
     state.futuresMarket=Object.assign({version:VERSION,instruments:{},lastTickKey:'',lastIndex: num(state.index,1000),lastEnergy:100,lastIndustrial:100,lastInflation:2.4,lastPolicy:4.25,turnover:0},state.futuresMarket||{},{version:VERSION});
@@ -126,7 +127,8 @@
     const sign=action==='long'?1:-1;
     if(pos&&Math.sign(num(pos.contracts))!==sign)return {ok:false,error:'已有相反方向仓位，请先平仓后再反向开仓。'};
     const fill=sign>0?q.ask:q.bid,notional=fill*a.multiplier*n,margin=notional*a.initialMargin;
-    if(margin+commission>num(state.cash))return {ok:false,error:'可用现金不足，开仓需要支付初始保证金及手续费。'};
+    if(state.bankrupt)return {ok:false,error:'账户已破产，期货交易权限被冻结。'};
+    if(margin+commission>num(state.cash)-Math.max(0,num(reservedCashFn())))return {ok:false,error:'可用现金不足；需扣除现有空头保证金预留后再开仓。'};
     const next=pos||{id,contracts:0,avgEntry:0,lastMark:fill,initialMargin:0,collateral:0,cumulativePnl:0,openedAt:date};
     const oldQty=Math.abs(num(next.contracts)),newQty=oldQty+n;
     next.avgEntry=(num(next.avgEntry)*oldQty+fill*n)/newQty;
@@ -142,8 +144,9 @@
     if(!pos||Math.abs(num(pos.contracts))<n)return {ok:false,error:'期货持仓张数不足，无法平仓。'};
     const sign=Math.sign(num(pos.contracts)),fill=sign>0?q.bid:q.ask,ratio=n/Math.abs(num(pos.contracts));
     const collateralRelease=num(pos.collateral)*ratio,initialRelease=num(pos.initialMargin)*ratio;
-    const realized=collateralRelease-initialRelease,fee=commission;
-    state.cash+=collateralRelease-fee;state.futuresCollateral=num(state.futuresCollateral)-collateralRelease;
+    const executionAdjustment=(fill-a.price)*a.multiplier*sign*n;
+    const realized=collateralRelease-initialRelease+executionAdjustment,fee=commission;
+    state.cash+=collateralRelease+executionAdjustment-fee;state.futuresCollateral=num(state.futuresCollateral)-collateralRelease;
     pos.contracts-=sign*n;pos.collateral-=collateralRelease;pos.initialMargin-=initialRelease;pos.cumulativePnl*=1-ratio;
     const row={side:'期货平仓',ticker:a.ticker,name:a.name,instrumentId:id,q:n,unit:'张',price:fill,total:fill*a.multiplier*n,fee,realizedPnl:realized,time:(clock()||{}).label||date};
     recordTrade(row);
@@ -226,12 +229,12 @@
   function selfTest(){
    const fixture={cash:100000,day:1,index:2050,sessionPhase:'regular',economy:{policyRate:4.25,inflation:2.4,gdpGrowth:2.1,unemployment:5.2,marketConfidence:65,energyPriceIndex:100,industrialProductionIndex:100,foodPriceIndex:100,supplyChainPressure:12},futuresPositions:{},futuresCollateral:0,trades:[]};
    const bridge=createAdapter({state:fixture,clock:()=>({date:'2015-01-05',label:'2015-01-05'})});
-   const before=fixture.cash,long=bridge.executeOrder({id:'MES',side:'long',quantity:1});
-   const marginFunded=long.ok&&fixture.cash<before&&fixture.futuresCollateral>0&&fixture.futuresPositions.MES.contracts===1;
+   const before=fixture.cash,long=bridge.executeOrder({id:'ES',side:'long',quantity:1});
+   const marginFunded=long.ok&&fixture.cash<before&&fixture.futuresCollateral>0&&fixture.futuresPositions.ES.contracts===1;
    fixture.day++;fixture.index*=1.01;bridge.onTick();
    const variation=fixture.futuresPositions.MES&&fixture.futuresPositions.MES.cumulativePnl!==0;
-   const close=bridge.executeOrder({id:'MES',side:'close',quantity:1});
-   const closed=close.ok&&!fixture.futuresPositions.MES&&fixture.futuresCollateral===0;
+   const close=bridge.executeOrder({id:'ES',side:'close',quantity:1});
+   const closed=close.ok&&!fixture.futuresPositions.ES&&fixture.futuresCollateral===0;
    return {ok:marginFunded&&variation&&closed,checks:{marginFunded,variation,closed}};
   }
   return {version:VERSION,ensure,instruments,quote,positions,portfolioContributions,executeOrder,onTick,liquidateToMaintenance,dashboard,isOpen,selfTest};
