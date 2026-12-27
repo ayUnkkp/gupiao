@@ -8821,9 +8821,9 @@ switchMainPage('overview');
 
 $('leverage').onchange=()=>{estimate();investorRenderResearch(s.stocks[chosen])};$('detailLeverage').onchange=updateDetailTrade;$('detailQty').oninput=updateDetailTrade;$('buyTab').onclick=()=>changeTab('buy');$('sellTab').onclick=()=>changeTab('sell');$('shortTab').onclick=()=>changeTab('short');$('coverTab').onclick=()=>changeTab('cover');$('qty').oninput=()=>{estimate();investorRenderResearch(s.stocks[chosen])};$('submit').onclick=submitOrder;$('search').oninput=render;$('reset').onclick=()=>{if(confirm('确定清空账户并恢复初始 100,000 美元？')){localStorage.removeItem('marketSim');location.reload()}};
 /* ============================================================
-   MARKET REALISM PATCH v7
+   MARKET REALISM PATCH v8
    ============================================================ */
-const MARKET_REALISM_PATCH_VERSION = 7;
+const MARKET_REALISM_PATCH_VERSION = 8;
 if (!Number.isFinite(Number(s.marketRealismPatchVersion))) s.marketRealismPatchVersion = 0;
 if (!Array.isArray(s.dividendSettlements)) s.dividendSettlements = [];
 if (!Number.isFinite(Number(s.nextDividendSettlementId))) s.nextDividendSettlementId = 1;
