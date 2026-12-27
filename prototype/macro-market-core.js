@@ -26,15 +26,15 @@
     {id:'MM_TBILL',ticker:'TBIL',name:'短期国债 ETF',kind:'国债 ETF',class:'bond',maturity:'3M',duration:.24,convexity:.1,seed:100,tradable:true,spreadBps:4},
     {id:'MM_UST10',ticker:'UST10',name:'10 年期国债 ETF',kind:'国债 ETF',class:'bond',maturity:'10Y',duration:8.2,convexity:75,seed:100,tradable:true,spreadBps:6},
     {id:'MM_UST20',ticker:'UST20',name:'长期国债 ETF',kind:'国债 ETF',class:'bond',maturity:'20Y',duration:14.1,convexity:225,seed:100,tradable:true,spreadBps:8},
-    {id:'MM_CRYPTO_BTC',ticker:'BTC',name:'比特币',kind:'加密货币',class:'crypto-spot',listedFrom:'2009-01-03',seed:314,annualVolatility:.72,tradable:true,spreadBps:28,precision:6},
-    {id:'MM_CRYPTO_LTC',ticker:'LTC',name:'莱特币',kind:'加密货币',class:'crypto-spot',listedFrom:'2011-10-13',seed:2.25,annualVolatility:1.02,tradable:true,spreadBps:55,precision:6},
-    {id:'MM_CRYPTO_XRP',ticker:'XRP',name:'瑞波币',kind:'加密货币',class:'crypto-spot',listedFrom:'2013-01-01',seed:.024,annualVolatility:1.15,tradable:true,spreadBps:65,precision:8},
-    {id:'MM_CRYPTO_DOGE',ticker:'DOGE',name:'狗狗币',kind:'加密货币',class:'crypto-spot',listedFrom:'2013-12-06',seed:.00018,annualVolatility:1.45,tradable:true,spreadBps:95,precision:8},
-    {id:'MM_CRYPTO_ETH',ticker:'ETH',name:'以太坊',kind:'加密货币',class:'crypto-spot',listedFrom:'2015-08-07',seed:2.8,annualVolatility:1.05,tradable:true,spreadBps:38,precision:6},
-    {id:'MM_CRYPTO_BCH',ticker:'BCH',name:'比特币现金',kind:'加密货币',class:'crypto-spot',listedFrom:'2017-08-01',seed:280,annualVolatility:1.15,tradable:true,spreadBps:60,precision:6},
-    {id:'MM_CRYPTO_ADA',ticker:'ADA',name:'Cardano',kind:'加密货币',class:'crypto-spot',listedFrom:'2017-10-01',seed:.025,annualVolatility:1.25,tradable:true,spreadBps:70,precision:8},
-    {id:'MM_CRYPTO_BNB',ticker:'BNB',name:'币安币',kind:'加密货币',class:'crypto-spot',listedFrom:'2017-07-14',seed:.15,annualVolatility:1.12,tradable:true,spreadBps:55,precision:6},
-    {id:'MM_CRYPTO_SOL',ticker:'SOL',name:'Solana',kind:'加密货币',class:'crypto-spot',listedFrom:'2020-04-10',seed:.72,annualVolatility:1.35,tradable:true,spreadBps:75,precision:6}
+    {id:'MM_CRYPTO_BTC',ticker:'BTC',name:'比特币',kind:'加密货币',class:'crypto-spot',listedFrom:'2009-01-03',seed:314,annualVolatility:.72,dailyLiquidityUsd:4000000000,tradable:true,spreadBps:28,precision:6},
+    {id:'MM_CRYPTO_LTC',ticker:'LTC',name:'莱特币',kind:'加密货币',class:'crypto-spot',listedFrom:'2011-10-13',seed:2.25,annualVolatility:1.02,dailyLiquidityUsd:180000000,tradable:true,spreadBps:55,precision:6},
+    {id:'MM_CRYPTO_XRP',ticker:'XRP',name:'XRP',kind:'加密货币',class:'crypto-spot',listedFrom:'2013-01-01',seed:.024,annualVolatility:1.15,dailyLiquidityUsd:850000000,tradable:true,spreadBps:65,precision:8},
+    {id:'MM_CRYPTO_DOGE',ticker:'DOGE',name:'狗狗币',kind:'加密货币',class:'crypto-spot',listedFrom:'2013-12-06',seed:.00018,annualVolatility:1.45,dailyLiquidityUsd:450000000,tradable:true,spreadBps:95,precision:8},
+    {id:'MM_CRYPTO_ETH',ticker:'ETH',name:'以太坊',kind:'加密货币',class:'crypto-spot',listedFrom:'2015-08-07',seed:2.8,annualVolatility:1.05,dailyLiquidityUsd:2600000000,tradable:true,spreadBps:38,precision:6},
+    {id:'MM_CRYPTO_BCH',ticker:'BCH',name:'比特币现金',kind:'加密货币',class:'crypto-spot',listedFrom:'2017-08-01',seed:280,annualVolatility:1.15,dailyLiquidityUsd:120000000,tradable:true,spreadBps:60,precision:6},
+    {id:'MM_CRYPTO_ADA',ticker:'ADA',name:'Cardano',kind:'加密货币',class:'crypto-spot',listedFrom:'2017-10-01',seed:.025,annualVolatility:1.25,dailyLiquidityUsd:160000000,tradable:true,spreadBps:70,precision:8},
+    {id:'MM_CRYPTO_BNB',ticker:'BNB',name:'币安币',kind:'加密货币',class:'crypto-spot',listedFrom:'2017-07-14',seed:.15,annualVolatility:1.12,dailyLiquidityUsd:900000000,tradable:true,spreadBps:55,precision:6},
+    {id:'MM_CRYPTO_SOL',ticker:'SOL',name:'Solana',kind:'加密货币',class:'crypto-spot',listedFrom:'2020-04-10',seed:.72,annualVolatility:1.35,dailyLiquidityUsd:700000000,tradable:true,spreadBps:75,precision:6}
   ];
   const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(Number(n))?Number(n):0));
   const num=(v,d=0)=>Number.isFinite(Number(v))?Number(v):d;
@@ -57,7 +57,7 @@
     function macro(){
       if(!state.macroMarket||typeof state.macroMarket!=='object'||Number(state.macroMarket.version)!==VERSION){
         const old=state.macroMarket&&typeof state.macroMarket==='object'?state.macroMarket:{};
-        state.macroMarket=Object.assign({version:VERSION,instruments:{},stockMarks:{},marketReturns:[],intradayReturns:[],overnightReturns:[],lastMarketDay:null,lastTickKey:null,lastIndexMark:null,lastVix:19,lastYields:null,lastCloseDay:0,turnover:0,realizedVol:19,universeSyncKey:'',eventShocks:[]},old,{version:VERSION});
+        state.macroMarket=Object.assign({version:VERSION,instruments:{},stockMarks:{},marketReturns:[],intradayReturns:[],overnightReturns:[],lastMarketDay:null,lastTickKey:null,lastIndexMark:null,lastVix:19,lastYields:null,lastCloseDay:0,turnover:0,realizedVol:19,universeSyncKey:'',eventShocks:[],cryptoEventShocks:[],lastCryptoTimestamp:null,lastCryptoIndex:null,lastCryptoRealYield:null},old,{version:VERSION});
       }
       const m=state.macroMarket;
       m.instruments=safeMap(m.instruments);m.stockMarks=safeMap(m.stockMarks);
@@ -65,6 +65,7 @@
       if(!Array.isArray(m.intradayReturns))m.intradayReturns=[];
       if(!Array.isArray(m.overnightReturns))m.overnightReturns=[];
       if(!Array.isArray(m.eventShocks))m.eventShocks=[];
+      if(!Array.isArray(m.cryptoEventShocks))m.cryptoEventShocks=[];
       if(m.lastMarketDay===undefined)m.lastMarketDay=null;
       if(typeof m.universeSyncKey!=='string')m.universeSyncKey='';
       return m;
