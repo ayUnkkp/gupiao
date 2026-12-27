@@ -374,7 +374,7 @@
     }else if(Array.isArray(a.history)&&a.history.length)a.history[a.history.length-1]=a.price;
     a.change=(a.price/Math.max(.0001,num(a.prevClose,a.price))-1)*100;a.lastReturn=a.price/old-1;
     a.factorMarks={index,energy,industrial,food,realYield,pendingOvernight,cryptoReturn:cryptoTickReturn};
-    if(Math.abs(eventMove)>0)updated.push(spec.id);
+    if(Math.abs(driftImpulse)>0)updated.push(spec.id);
     // Calendar-time event decay runs through weekends and maintenance; accumulated impulse is applied at next open.
    });
    Object.values(state.futuresPositions).forEach(p=>{
