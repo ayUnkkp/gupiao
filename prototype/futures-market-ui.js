@@ -38,13 +38,36 @@
   root.insertAdjacentHTML('beforeend','<style>.fu-detail-overlay{position:fixed;inset:0;z-index:9999;display:flex;justify-content:center;background:rgba(5,8,12,.82)}.fu-detail-overlay[hidden]{display:none!important}.fu-detail-sheet{width:min(920px,100%);height:100%;overflow:auto;background:#111418;color:#e9edf2;border-left:1px solid #343a43;border-right:1px solid #343a43}.fu-detail-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;padding:13px 16px;background:rgba(17,20,24,.97);border-bottom:1px solid #30353d;backdrop-filter:blur(14px)}.fu-detail-back{border:0;background:transparent;color:#e9edf2;font-size:25px;padding:0 6px}.fu-detail-head b{font-size:17px}.fu-detail-head small{display:block;color:#929ca8}.fu-detail-body{padding:15px}.fu-detail-quote{font-size:31px;font-weight:850;font-variant-numeric:tabular-nums}.fu-detail-change{font-weight:750;margin-left:9px}.fu-detail-meta{font-size:11px;color:#929ca8;margin-top:6px}.fu-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:14px 0}.fu-detail-cell{border:1px solid #30353d;background:#1a1e23;border-radius:9px;padding:10px;min-width:0}.fu-detail-cell span{display:block;color:#929ca8;font-size:10px;margin-bottom:5px}.fu-detail-cell b{font-size:14px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.fu-detail-chartbox,.fu-detail-order{border:1px solid #30353d;background:#1a1e23;border-radius:11px;padding:12px;margin:12px 0}.fu-detail-chartbox svg{width:100%;height:auto;display:block}.fu-detail-order h3{margin:0 0 10px;font-size:14px}.fu-detail-order label{display:block;color:#929ca8;font-size:11px;margin:8px 0 4px}.fu-detail-order input{width:100%;padding:11px;border:1px solid #414852;border-radius:8px;background:#242930;color:#e9edf2}.fu-detail-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}.fu-detail-actions button{padding:11px;border-radius:9px;border:1px solid #414852;background:#262b32;color:#e9edf2;font:inherit;font-weight:750}.fu-detail-actions [data-fu-detail-action="long"]{background:#173a2d;border-color:#286b50}.fu-detail-actions [data-fu-detail-action="short"]{background:#41272d;border-color:#79414b}.fu-detail-note{font-size:10px;line-height:1.55;color:#929ca8;margin-top:10px}@media(max-width:600px){.fu-detail-body{padding:12px}.fu-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.fu-detail-quote{font-size:27px}}</style><div class="fu-detail-overlay" data-fu="detailOverlay" hidden><section class="fu-detail-sheet"><header class="fu-detail-head"><button class="fu-detail-back" type="button" data-fu-detail-close aria-label="返回">‹</button><div style="flex:1"><b data-fu="detailName">合约详情</b><small data-fu="detailCode"></small></div><span class="fu-muted" data-fu="detailDate"></span></header><div class="fu-detail-body"><div><span class="fu-detail-quote" data-fu="detailPrice">—</span><span class="fu-detail-change" data-fu="detailChange"></span></div><div class="fu-detail-meta" data-fu="detailMeta"></div><div class="fu-detail-grid" data-fu="detailGrid"></div><section class="fu-detail-chartbox"><div class="fu-head" style="padding:0 0 10px;border:0">连续合约走势 <span class="fu-muted">历史模拟报价</span></div><svg data-fu="detailChart" viewBox="0 0 720 240" role="img" aria-label="期货合约走势"></svg></section><section class="fu-detail-order"><h3>期货交易</h3><label>合约张数</label><input data-fu="detailQuantity" type="number" min="1" max="1000" step="1" value="1"><div class="fu-detail-actions"><button type="button" data-fu-detail-action="long">开多</button><button type="button" data-fu-detail-action="short">开空</button><button type="button" data-fu-detail-action="close">平仓</button></div><div class="fu-status" data-fu="detailMessage" aria-live="polite"></div><div class="fu-detail-note">合约详情展示连续主力合约的当前月份合约代码、到期日、乘数、保证金和展期成本。开仓及平仓仍使用同一个主站账户。</div></section></div></section></div>');
   detailOverlay=root.querySelector('[data-fu="detailOverlay"]');if(detailOverlay)document.body.appendChild(detailOverlay);
   function price(v){return '$'+Number(v||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:4});}
+  function futuresChartHistory(a){
+   const values=(Array.isArray(a&&a.history)?a.history:[]).map(Number).filter(v=>Number.isFinite(v)&&v>0);
+   const current=Number(a&&a.price);
+   if(Number.isFinite(current)&&current>0&&(!values.length||Math.abs(current-values[values.length-1])>1e-10))values.push(current);
+   return values;
+  }
+  function futuresChartSamples(values,limit){
+   if(values.length<=limit)return values.map((value,index)=>({index,value}));
+   const buckets=Math.max(1,Math.floor((limit-2)/2)),interior=values.length-2,indices=[0];
+   for(let bucket=0;bucket<buckets;bucket++){
+    const from=1+Math.floor(bucket*interior/buckets),to=Math.min(values.length-1,1+Math.floor((bucket+1)*interior/buckets));
+    let lowIndex=from,highIndex=from;
+    for(let i=from+1;i<to;i++){if(values[i]<values[lowIndex])lowIndex=i;if(values[i]>values[highIndex])highIndex=i;}
+    if(lowIndex<=highIndex)indices.push(lowIndex,highIndex);else indices.push(highIndex,lowIndex);
+   }
+   indices.push(values.length-1);
+   return [...new Set(indices)].sort((a,b)=>a-b).map(index=>({index,value:values[index]}));
+  }
+  function futuresChartScale(values){
+   let min=Math.min.apply(null,values),max=Math.max.apply(null,values),raw=max-min;
+   const pad=raw>1e-12?raw*.08:Math.max(Math.abs(max)*.001,.01);
+   return {min:Math.max(0,min-pad),max:max+pad};
+  }
   function renderChart(a){
    const svg=one('chart');if(!svg||!a)return;
-   const vals=(Array.isArray(a.history)?a.history:[]).concat([a.price]).slice(-100),w=720,h=220,pad=28;
-   let min=Math.min.apply(null,vals),max=Math.max.apply(null,vals);if(max-min<1e-8){max+=1;min=Math.max(0,min-1);}
-   const pts=vals.map((v,i)=>[pad+i/Math.max(1,vals.length-1)*(w-pad*2),h-pad-(v-min)/(max-min)*(h-pad*2)]);
+   const values=futuresChartHistory(a);if(!values.length){svg.innerHTML='';return;}
+   const sampled=futuresChartSamples(values,480),scale=futuresChartScale(values),w=720,h=220,pad=28,span=scale.max-scale.min||1;
+   const pts=sampled.map(p=>[pad+p.index/Math.max(1,values.length-1)*(w-pad*2),h-pad-(p.value-scale.min)/span*(h-pad*2)]);
    const path=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
-   svg.innerHTML='<line x1="24" y1="25" x2="696" y2="25" stroke="#343a43"/><line x1="24" y1="110" x2="696" y2="110" stroke="#343a43"/><line x1="24" y1="190" x2="696" y2="190" stroke="#343a43"/><path d="'+path+'" fill="none" stroke="#d88a4b" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><text x="24" y="17" fill="#929ca8" font-size="10">'+esc(price(max))+'</text><text x="24" y="210" fill="#929ca8" font-size="10">'+esc(price(min))+'</text>';
+   svg.innerHTML='<line x1="24" y1="25" x2="696" y2="25" stroke="#343a43"/><line x1="24" y1="110" x2="696" y2="110" stroke="#343a43"/><line x1="24" y1="190" x2="696" y2="190" stroke="#343a43"/><path d="'+path+'" fill="none" stroke="#d88a4b" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><text x="24" y="17" fill="#929ca8" font-size="10">'+esc(price(scale.max))+'</text><text x="24" y="210" fill="#929ca8" font-size="10">'+esc(price(scale.min))+'</text>';
    one('chartTitle').textContent=a.name+' · '+a.contractCode;
   }
   function renderDetail(a){
@@ -61,8 +84,8 @@
    one('detailMeta').textContent=(a.group||'期货')+' · 到期 '+(a.expiryDate||'—')+' · '+(a.tradable?'可交易':'当前不可交易');
    const cells=[['买一 / Bid',price(q.bid)],['卖一 / Ask',price(q.ask)],['合约乘数',Number(a.multiplier||0).toLocaleString('en-US')+' × '+(a.unit||'')],['最小价格跳动',Number(a.tickSize||0).toFixed(4)],['初始保证金率',(Number(q.initialMargin||0)*100).toFixed(1)+'%'],['维持保证金率',(Number(q.maintenance||0)*100).toFixed(1)+'%'],['动态价差',Number(q.spreadBps||0).toFixed(2)+' bps'],['年化展期 Carry',(Number(q.carryAnnual||0)*100).toFixed(2)+'%'],['合约名义价值',money(Number(a.price)*Number(a.multiplier||1))],['连续合约滚动次数',String(Number(a.rollCount||0))]];
    one('detailGrid').innerHTML=cells.map(x=>'<div class="fu-detail-cell"><span>'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></div>').join('');
-   const vals=(Array.isArray(a.history)?a.history:[]).concat([a.price]).slice(-120),svg=one('detailChart');
-   if(vals.length){let min=Math.min(...vals),max=Math.max(...vals);if(max-min<1e-8){max+=1;min=Math.max(0,min-1);}const w=720,h=240,pad=26,pts=vals.map((v,i)=>[pad+i/Math.max(1,vals.length-1)*(w-pad*2),h-pad-(v-min)/(max-min)*(h-pad*2)]),path=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');svg.innerHTML='<line x1="26" y1="24" x2="694" y2="24" stroke="#343a43"/><line x1="26" y1="120" x2="694" y2="120" stroke="#343a43"/><line x1="26" y1="214" x2="694" y2="214" stroke="#343a43"/><path d="'+path+'" fill="none" stroke="#d88a4b" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><text x="26" y="16" fill="#929ca8" font-size="10">'+esc(price(max))+'</text><text x="26" y="233" fill="#929ca8" font-size="10">'+esc(price(min))+'</text>';}
+   const values=futuresChartHistory(a),sampled=futuresChartSamples(values,560),scale=values.length?futuresChartScale(values):{min:0,max:1},svg=one('detailChart');
+   if(values.length){const w=720,h=240,pad=26,span=scale.max-scale.min||1,pts=sampled.map(p=>[pad+p.index/Math.max(1,values.length-1)*(w-pad*2),h-pad-(p.value-scale.min)/span*(h-pad*2)]),path=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');svg.innerHTML='<line x1="26" y1="24" x2="694" y2="24" stroke="#343a43"/><line x1="26" y1="120" x2="694" y2="120" stroke="#343a43"/><line x1="26" y1="214" x2="694" y2="214" stroke="#343a43"/><path d="'+path+'" fill="none" stroke="#d88a4b" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><text x="26" y="16" fill="#929ca8" font-size="10">'+esc(price(scale.max))+'</text><text x="26" y="233" fill="#929ca8" font-size="10">'+esc(price(scale.min))+'</text>';}
   }
   function render(){
    if(disposed)return;
