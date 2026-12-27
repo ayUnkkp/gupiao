@@ -256,8 +256,17 @@
       const halfSpread=Math.max(.01,mid*spreadRate/2);
       const bid=roundCent(Math.max(0,mid-halfSpread));
       const ask=roundCent(mid+halfSpread);
+      const id=contractId(stock.id,type,k,expiryDate,deliverable);
+      const historyMap=state.optionQuoteHistory&&typeof state.optionQuoteHistory==='object'?state.optionQuoteHistory:(state.optionQuoteHistory={});
+      const history=Array.isArray(historyMap[id])?historyMap[id]:(historyMap[id]=[]);
+      const sampleKey=[today(),num(state.day),String(state.sessionPhase||''),num(state.dayTicks),num(state.sessionTicks)].join('|');
+      const prior=history[history.length-1];
+      if(!prior||prior.key!==sampleKey){
+        history.push({key:sampleKey,price:mid});
+        if(history.length>60)history.splice(0,history.length-60);
+      }else prior.price=mid;
       return {
-        id:contractId(stock.id,type,k,expiryDate,deliverable),
+        id,history:history.map(point=>num(point&&point.price)).filter(value=>value>=0),
         stockId:stock.id,ticker:stock.ticker,name:stock.name,sector:stock.sector,
         type,strike:k,expiryDate,daysRemaining:days,spot,iv,baseIv:ivResult.base,eventIvPremium:ivResult.eventRisk.premium,macroIvPremium:ivResult.macroRiskPremium,macroRiskSignals:ivResult.macroRisk.signals,eventSignals:ivResult.eventRisk.signals,daysToEarnings:ivResult.eventRisk.daysToEarnings,dividendYield,nextExDate:dividendInfo.nextExDate||null,nextDividendPerShare:Math.max(0,num(dividendInfo.nextDividendPerShare)),dividendSource:String(dividendInfo.dividendSource||'暂无可用分红记录'),expectedDividendTotal,expectedDividendPv,dividendAdjustedSpot,iv,mid,bid,ask,
         intrinsic:roundCent(intrinsic),timeValue:roundCent(Math.max(0,mid-intrinsic)),
