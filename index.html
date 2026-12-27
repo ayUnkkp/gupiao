@@ -9082,7 +9082,7 @@ function getUpcomingOptionEvents(stock,expiryDate){
   events.push({date:event.date,title:event.title,tier,market:event.market,sectors:event.sectors,macro:event.macro});
  });
  getShiftedHistoricalCompanyMilestones().forEach(event=>{
-  if(event&&event.ticker===String(stock&&stock.ticker||'')&&event.date>currentDate&&event.date<=expiryDate){
+  if(event&&event.ticker===String(stock&&stock.ticker||'')&&event.date>currentDate&&event.date<='2026-12-31'&&event.date<=expiryDate){
    events.push({date:event.date,title:event.title,tier:event.tier||'sporadic',ticker:event.ticker});
   }
  });
