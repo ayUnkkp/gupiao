@@ -36,20 +36,28 @@
  function xLabel(date,mode){
   return mode==='yearly'?String(date).slice(0,4):String(date).slice(2,7);
  }
- function sampled(rows,max){
+ function sampled(rows,max,key){
   if(rows.length<=max)return rows;
-  const out=[];
-  for(let i=0;i<max;i++){
-   const index=Math.round(i*(rows.length-1)/(max-1));
-   out.push(rows[index]);
+  const buckets=Math.max(1,Math.floor((max-2)/2)),interior=rows.length-2,indices=[0];
+  const valueAt=function(index){return Number(rows[index]&&rows[index][key]);};
+  for(let bucket=0;bucket<buckets;bucket++){
+   const from=1+Math.floor(bucket*interior/buckets),to=Math.min(rows.length-1,1+Math.floor((bucket+1)*interior/buckets));
+   let lowIndex=from,highIndex=from;
+   for(let i=from+1;i<to;i++){
+    const value=valueAt(i);
+    if(value<valueAt(lowIndex))lowIndex=i;
+    if(value>valueAt(highIndex))highIndex=i;
+   }
+   if(lowIndex<=highIndex)indices.push(lowIndex,highIndex);else indices.push(highIndex,lowIndex);
   }
-  return out;
+  indices.push(rows.length-1);
+  return [...new Set(indices)].sort(function(a,b){return a-b;}).map(function(index){return rows[index];});
  }
  function lineChart(rows,key,options){
   const opts=options||{},color=opts.color||'#dd8b4b',meta=opts.meta||{digits:2,unit:''},gradientId='msAreaFill-'+(opts.id||key||'chart');
   const valid=rows.map(function(r){return {label:r.label||r.date,value:Number(r[key])};}).filter(function(r){return Number.isFinite(r.value);});
   if(!valid.length)return '<div class="ms-empty">还没有可用的历史样本。模拟市场完成更多交易日后，图表会自动形成年度和月度序列。</div>';
-  const data=sampled(valid,160),width=920,height=290,left=66,right=18,top=18,bottom=42;
+  const data=sampled(valid,160,'value'),width=920,height=290,left=66,right=18,top=18,bottom=42;
   let min=Math.min.apply(null,data.map(function(v){return v.value;})),max=Math.max.apply(null,data.map(function(v){return v.value;}));
   if(opts.zeroFloor)min=Math.min(0,min);
   if(Math.abs(max-min)<.000001){max+=Math.max(1,Math.abs(max)*.08);min-=Math.max(1,Math.abs(min)*.08);}
@@ -190,7 +198,7 @@
     return '<article class="ms-card"><span>'+item[0]+'</span><b class="'+cls+'">'+item[1]+'</b>'+(i===5?'<span>峰值日期 '+(stats.peakDate||'—')+'</span>':'')+'</article>';
    }).join('');
    const chartRows=rows.map(function(r){return {label:r.date,date:r.date,index:Number(r.index)};});
-   el('index-chart').innerHTML=lineChart(sampled(chartRows,160),'index',{title:'指数历史走势',meta:{digits:2,unit:''},mode:'monthly',color:'#55a6d9'});
+   el('index-chart').innerHTML=lineChart(sampled(chartRows,160,'index'),'index',{title:'指数历史走势',meta:{digits:2,unit:''},mode:'monthly',color:'#55a6d9'});
    const monthly=macroRows().filter(function(r){return Number(r.index)>0;}).map(function(r){return {date:r.date,index:Number(r.index)};});
    let high=0;
    const ddRows=monthly.map(function(r){
