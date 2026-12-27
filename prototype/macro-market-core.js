@@ -33,7 +33,7 @@
     {id:'MM_CRYPTO_ETH',ticker:'ETH',name:'以太坊',kind:'加密货币',class:'crypto-spot',listedFrom:'2015-08-07',seed:2.8,annualVolatility:1.05,tradable:true,spreadBps:38,precision:6},
     {id:'MM_CRYPTO_BCH',ticker:'BCH',name:'比特币现金',kind:'加密货币',class:'crypto-spot',listedFrom:'2017-08-01',seed:280,annualVolatility:1.15,tradable:true,spreadBps:60,precision:6},
     {id:'MM_CRYPTO_ADA',ticker:'ADA',name:'Cardano',kind:'加密货币',class:'crypto-spot',listedFrom:'2017-10-01',seed:.025,annualVolatility:1.25,tradable:true,spreadBps:70,precision:8},
-    {id:'MM_CRYPTO_BNB',ticker:'BNB',name:'币安币',kind:'加密货币',class:'crypto-spot',listedFrom:'2017-07-14',seed:1.5,annualVolatility:1.12,tradable:true,spreadBps:55,precision:6},
+    {id:'MM_CRYPTO_BNB',ticker:'BNB',name:'币安币',kind:'加密货币',class:'crypto-spot',listedFrom:'2017-07-14',seed:.15,annualVolatility:1.12,tradable:true,spreadBps:55,precision:6},
     {id:'MM_CRYPTO_SOL',ticker:'SOL',name:'Solana',kind:'加密货币',class:'crypto-spot',listedFrom:'2020-04-10',seed:.72,annualVolatility:1.35,tradable:true,spreadBps:75,precision:6}
   ];
   const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(Number(n))?Number(n):0));
@@ -74,6 +74,35 @@
       (Array.isArray(state.stocks)?state.stocks:[]).forEach(x=>{if(isActiveConstituent(x))names.add(String(x.sector));});
       return Array.from(names).sort((a,b)=>a.localeCompare(b,'zh-CN'));
     }
+    function bootstrapCryptoPrice(meta){
+      const currentDate=String((clockFn()||{}).date||'');
+      const baseDate=String(meta.listedFrom||'2015-01-01')>'2015-01-01'?String(meta.listedFrom):'2015-01-01';
+      if(!currentDate||currentDate<=baseDate)return {price:num(meta.seed),history:[num(meta.seed)]};
+      const start=Date.parse(baseDate+'T00:00:00Z'),end=Date.parse(currentDate+'T00:00:00Z');
+      if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)return {price:num(meta.seed),history:[num(meta.seed)]};
+      const days=Math.min(12000,Math.floor((end-start)/86400000));
+      let seed=2166136261;
+      const token=String(meta.ticker||meta.id||'CRYPTO');
+      for(let i=0;i<token.length;i++){seed^=token.charCodeAt(i);seed=Math.imul(seed,16777619);}
+      let spare=null;
+      const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return (seed+.5)/4294967296;};
+      const normal=()=>{
+        if(spare!==null){const value=spare;spare=null;return value;}
+        const u=Math.max(1e-12,random()),v=random(),r=Math.sqrt(-2*Math.log(u)),theta=2*Math.PI*v;
+        spare=r*Math.sin(theta);return r*Math.cos(theta);
+      };
+      const annualVol=clamp(num(meta.annualVolatility,.9),.25,1.8),dailySigma=annualVol/Math.sqrt(365);
+      const dailyDrift=(.06-.5*annualVol*annualVol)/365;
+      let price=Math.max(1e-10,num(meta.seed)),history=[price];
+      for(let day=1;day<=days;day++){
+        const logReturn=clamp(dailyDrift+dailySigma*normal(),-.85,.85);
+        price=Math.max(1e-10,price*Math.exp(logReturn));
+        if(day%30===0)history.push(price);
+      }
+      if(days%30!==0)history.push(price);
+      if(history.length>401)history.splice(0,history.length-401);
+      return {price,history};
+    }
     function createInstrument(meta){
       const m=macro(),old=m.instruments[meta.id];
       if(old&&typeof old==='object'){
@@ -83,8 +112,9 @@
         if(!Number.isFinite(Number(old.prevClose)))old.prevClose=old.price;
         return old;
       }
-      const price=meta.seed;
-      const item=Object.assign({},meta,{price,prev:price,prevClose:price,change:0,history:[price],lastReturn:0,createdAtDay:num(state.day,1)});
+      const bootstrap=meta.class==='crypto-spot'?bootstrapCryptoPrice(meta):{price:meta.seed,history:[meta.seed]};
+      const price=bootstrap.price;
+      const item=Object.assign({},meta,{price,prev:price,prevClose:price,change:0,history:bootstrap.history.slice(),lastReturn:0,createdAtDay:num(state.day,1)});
       m.instruments[meta.id]=item;
       return item;
     }
