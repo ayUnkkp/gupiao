@@ -1,0 +1,250 @@
+(function(root,factory){
+  const api=factory();
+  if(typeof module==='object'&&module.exports)module.exports=api;
+  if(root)root.EquityOptionsCore=api;
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+  'use strict';
+  const VERSION=1,CONTRACT_MULTIPLIER=100;
+  const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(Number(v))?Number(v):0));
+  const num=(v,d=0)=>Number.isFinite(Number(v))?Number(v):d;
+  const roundCent=v=>Math.round(Math.max(0,num(v))*100)/100;
+  const isoDate=d=>d.getUTCFullYear()+'-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+String(d.getUTCDate()).padStart(2,'0');
+  const dateObject=s=>new Date(String(s||'')+'T00:00:00Z');
+  const normalPdf=x=>Math.exp(-.5*x*x)/Math.sqrt(2*Math.PI);
+  function normalCdf(x){
+    const sign=x<0?-1:1,z=Math.abs(x)/Math.sqrt(2),t=1/(1+.3275911*z);
+    const erf=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-z*z);
+    return .5*(1+sign*erf);
+  }
+  function blackScholes(spot,strike,years,rate,vol,type,dividendYield){
+    const s=Math.max(.000001,num(spot)),k=Math.max(.000001,num(strike)),t=Math.max(1e-8,num(years)),r=clamp(rate,-.05,.30),sigma=clamp(vol,.05,3),q=clamp(dividendYield,0,.15);
+    const rootT=Math.sqrt(t),d1=(Math.log(s/k)+(r-q+.5*sigma*sigma)*t)/(sigma*rootT),d2=d1-sigma*rootT;
+    const discS=Math.exp(-q*t),discK=Math.exp(-r*t),pdf=normalPdf(d1);
+    const call=s*discS*normalCdf(d1)-k*discK*normalCdf(d2);
+    const put=k*discK*normalCdf(-d2)-s*discS*normalCdf(-d1);
+    const callDelta=discS*normalCdf(d1),putDelta=discS*(normalCdf(d1)-1);
+    const gamma=discS*pdf/(s*sigma*rootT),vega=s*discS*pdf*rootT/100;
+    const callTheta=(-s*discS*pdf*sigma/(2*rootT)-r*k*discK*normalCdf(d2)+q*s*discS*normalCdf(d1))/365;
+    const putTheta=(-s*discS*pdf*sigma/(2*rootT)+r*k*discK*normalCdf(-d2)-q*s*discS*normalCdf(-d1))/365;
+    return {
+      price:Math.max(0,type==='call'?call:put),
+      delta:type==='call'?callDelta:putDelta,
+      gamma,thetaPerDay:type==='call'?callTheta:putTheta,vega,
+      d1,d2
+    };
+  }
+  function createAdapter(options){
+    const opt=options||{},state=opt.state||{};
+    const feeFn=typeof opt.fee==='function'?opt.fee:(gross=>Math.max(1,Math.abs(gross)*.0008));
+    const clockFn=typeof opt.clock==='function'?opt.clock:(()=>({date:String(state.simDate||'2015-01-01')}));
+    const sessionFn=typeof opt.marketSession==='function'?opt.marketSession:(()=>({trading:true,continuous:true,phase:'regular'}));
+    const frozenFn=typeof opt.isPriceFrozen==='function'?opt.isPriceFrozen:(x=>['restructuring','liquidated','acquired'].includes(String(x&&x.corporate&&x.corporate.status||'')));
+    const stocks=()=>Array.isArray(state.stocks)?state.stocks:[];
+    const findStock=id=>stocks().find(x=>String(x&&x.id)===String(id))||null;
+    const today=()=>String((clockFn()||{}).date||'2015-01-01');
+    const ensure=()=>{
+      if(!Array.isArray(state.optionPositions))state.optionPositions=[];
+      if(!Array.isArray(state.optionTrades))state.optionTrades=[];
+      if(!Number.isFinite(Number(state.nextOptionTradeId)))state.nextOptionTradeId=1;
+      state.optionPositions.forEach(p=>{
+        p.contracts=Math.max(0,Math.floor(num(p.contracts)));
+        p.costBasis=Math.max(0,num(p.costBasis,num(p.avgPremium)*p.contracts*CONTRACT_MULTIPLIER));
+        p.avgPremium=p.contracts>0?p.costBasis/(p.contracts*CONTRACT_MULTIPLIER):0;
+        p.marketPrice=Math.max(0,num(p.marketPrice,p.avgPremium));
+        p.lastUnderlyingPrice=Math.max(.01,num(p.lastUnderlyingPrice,.01));
+        p.multiplier=CONTRACT_MULTIPLIER;
+      });
+      state.optionPositions=state.optionPositions.filter(p=>p&&p.contracts>0&&p.stockId!==undefined);
+      return state.optionPositions;
+    };
+    function getExpirations(){
+      const start=dateObject(today());
+      if(!Number.isFinite(start.getTime()))return [];
+      const rows=[],seen=new Set();
+      for(let offset=1;rows.length<5&&offset<=42;offset++){
+        const d=new Date(start);d.setUTCDate(d.getUTCDate()+offset);
+        if(d.getUTCDay()!==5)continue;
+        const iso=isoDate(d);if(seen.has(iso))continue;seen.add(iso);
+        const days=Math.max(1,Math.round((d.getTime()-start.getTime())/86400000));
+        rows.push({date:iso,days,label:iso+' · '+days+' 天'});
+      }
+      return rows;
+    }
+    function strikeStep(spot){
+      return spot<25?.5:spot<100?1:spot<200?2.5:spot<500?5:10;
+    }
+    function optionIv(stock,type,strike,spot,days){
+      const base=clamp(num(stock.dynamicAnnualVolatility,num(stock.annualVolatility,.30)),.10,1.20);
+      const moneyness=Math.log(Math.max(.01,strike)/Math.max(.01,spot));
+      const skew=type==='put'?Math.max(0,moneyness)*.22:Math.max(0,-moneyness)*.10;
+      const termAdjustment=days<=7?.035:days>=90?-.015:0;
+      const marketStress=state.economy?Math.max(0,num(state.economy.bankStress)-25)*.0008:0;
+      return clamp(base+skew+termAdjustment+marketStress,.10,1.80);
+    }
+    function quote(stockId,type,strike,expiryDate){
+      const stock=findStock(stockId);
+      if(!stock||!['call','put'].includes(type))return null;
+      const spot=Math.max(.01,num(stock.price,.01)),k=Math.max(.01,num(strike,.01));
+      const exp=dateObject(expiryDate),now=dateObject(today());
+      if(!Number.isFinite(exp.getTime())||!Number.isFinite(now.getTime())||exp.getTime()<now.getTime())return null;
+      const days=Math.max(0,Math.round((exp.getTime()-now.getTime())/86400000));
+      const t=Math.max(.0001,days/365),iv=optionIv(stock,type,k,spot,Math.max(1,days));
+      const rate=clamp(num(state.economy&&state.economy.policyRate,4.25)/100,0,.20);
+      const greeks=blackScholes(spot,k,t,rate,iv,type,0);
+      const intrinsic=type==='call'?Math.max(0,spot-k):Math.max(0,k-spot);
+      const mid=roundCent(Math.max(intrinsic,greeks.price));
+      const adv=Math.max(1000,num(stock.avgDailyVolume,100000));
+      const liquidityPenalty=clamp(100000/adv,0,.08);
+      const spreadRate=clamp(.025+.075/(1+days/14)+liquidityPenalty,.025,.17);
+      const halfSpread=Math.max(.01,mid*spreadRate/2);
+      const bid=roundCent(Math.max(0,mid-halfSpread));
+      const ask=roundCent(mid+halfSpread);
+      return {
+        id:String(stock.id)+'|'+type+'|'+k.toFixed(2)+'|'+expiryDate,
+        stockId:stock.id,ticker:stock.ticker,name:stock.name,sector:stock.sector,
+        type,strike:k,expiryDate,daysRemaining:days,spot,iv,mid,bid,ask,
+        intrinsic:roundCent(intrinsic),timeValue:roundCent(Math.max(0,mid-intrinsic)),
+        delta:greeks.delta,gamma:greeks.gamma,thetaPerDay:greeks.thetaPerDay,vega:greeks.vega,
+        multiplier:CONTRACT_MULTIPLIER,spreadRate,tradable:!frozenFn(stock)
+      };
+    }
+    function chain(stockId,expiryDate){
+      const stock=findStock(stockId);if(!stock)return [];
+      const spot=Math.max(.01,num(stock.price,.01)),step=strikeStep(spot);
+      const center=Math.round(spot/step)*step,rows=[];
+      for(let i=-5;i<=5;i++){
+        const strike=Math.max(step,Math.round((center+i*step)*100)/100);
+        rows.push({
+          strike,
+          call:quote(stockId,'call',strike,expiryDate),
+          put:quote(stockId,'put',strike,expiryDate)
+        });
+      }
+      return rows;
+    }
+    function getPosition(id){return ensure().find(p=>p.id===id)||null;}
+    function positionRows(){
+      return ensure().map(p=>{
+        const stock=findStock(p.stockId),q=quote(p.stockId,p.type,p.strike,p.expiryDate);
+        const marketPrice=q?q.mid:Math.max(0,num(p.marketPrice));
+        const marketValue=marketPrice*CONTRACT_MULTIPLIER*p.contracts;
+        const costBasis=Math.max(0,num(p.costBasis));
+        return Object.assign({},p,{
+          ticker:stock?stock.ticker:p.ticker,name:stock?stock.name:p.name,
+          spot:stock?num(stock.price):num(p.lastUnderlyingPrice),
+          marketPrice,marketValue,costBasis,unrealizedPnl:marketValue-costBasis,
+          delta:q?q.delta:0,iv:q?q.iv:num(p.iv),daysRemaining:q?q.daysRemaining:0
+        });
+      });
+    }
+    function portfolioContributions(){
+      const rows=positionRows();
+      return {
+        longValue:rows.reduce((sum,p)=>sum+p.marketValue,0),
+        marketValue:rows.reduce((sum,p)=>sum+p.marketValue,0),
+        costBasis:rows.reduce((sum,p)=>sum+p.costBasis,0),
+        unrealizedPnl:rows.reduce((sum,p)=>sum+p.unrealizedPnl,0),
+        openContracts:rows.reduce((sum,p)=>sum+p.contracts,0),
+        positions:rows
+      };
+    }
+    function canTrade(stock){
+      const session=sessionFn()||{};
+      if(state.bankrupt)return '账户已破产，交易权限已冻结。';
+      if(!session.trading||session.calendarClosed)return '当前市场休市，期权订单无法成交。';
+      if(!session.continuous)return '期权只在正常连续交易时段接受模拟成交。';
+      if(num(state.marketHaltTicks)>0||state.marketResumePending)return '全市场暂停撮合期间无法交易期权。';
+      if(!stock||frozenFn(stock))return '该股票当前不可交易，无法建立新的期权仓位。';
+      if((Number(stock.haltTicks)||0)>0||stock.luldResumePending)return '标的股票临时停牌或正在重新撮合，期权暂不可交易。';
+      return '';
+    }
+    function recordTrade(row){
+      state.optionTrades.unshift(Object.assign({
+        id:state.nextOptionTradeId++,time:(clockFn()||{}).label||today(),
+        date:today()
+      },row));
+      state.optionTrades=state.optionTrades.slice(0,240);
+    }
+    function buy(contractId,quantity){
+      ensure();
+      const p=String(contractId||'').split('|');
+      if(p.length!==4)return {ok:false,error:'期权合约代码无效。'};
+      const stock=findStock(p[0]),type=p[1],strike=Number(p[2]),expiry=p[3];
+      const problem=canTrade(stock);if(problem)return {ok:false,error:problem};
+      const q=Math.floor(num(quantity));
+      if(q<1||q>1000)return {ok:false,error:'合约数量须为 1 至 1,000 张。'};
+      const contract=quote(p[0],type,strike,expiry);
+      if(!contract||!contract.tradable)return {ok:false,error:'期权合约当前不可报价。'};
+      const price=contract.ask,gross=price*CONTRACT_MULTIPLIER*q,commission=Math.max(0,num(feeFn(gross)));
+      if(gross+commission>num(state.cash))return {ok:false,error:'可用现金不足。买入期权需要支付全部权利金和手续费，不提供期权杠杆。'};
+      const old=getPosition(contract.id);
+      if(old){
+        old.contracts+=q;old.costBasis+=gross+commission;
+        old.avgPremium=old.costBasis/(old.contracts*CONTRACT_MULTIPLIER);
+        old.marketPrice=contract.mid;old.lastUnderlyingPrice=contract.spot;
+      }else{
+        state.optionPositions.push({
+          id:contract.id,stockId:stock.id,ticker:stock.ticker,name:stock.name,
+          type,strike,expiryDate:expiry,multiplier:CONTRACT_MULTIPLIER,
+          contracts:q,costBasis:gross+commission,avgPremium:(gross+commission)/(q*CONTRACT_MULTIPLIER),
+          marketPrice:contract.mid,lastUnderlyingPrice:contract.spot,iv:contract.iv,
+          openedDate:today(),openedDay:num(state.day,1)
+        });
+      }
+      state.cash-=gross+commission;
+      recordTrade({action:'买入开仓',contractId:contract.id,ticker:stock.ticker,name:stock.name,type,strike,expiryDate:expiry,contracts:q,premium:price,multiplier:CONTRACT_MULTIPLIER,notional:gross,commission,total:gross+commission});
+      return {ok:true,contract,contracts:q,premium:price,total:gross+commission};
+    }
+    function close(contractId,quantity){
+      ensure();
+      const p=getPosition(contractId);if(!p)return {ok:false,error:'没有找到对应的期权持仓。'};
+      const stock=findStock(p.stockId),problem=canTrade(stock);if(problem)return {ok:false,error:problem};
+      const q=Math.floor(num(quantity,p.contracts));
+      if(q<1||q>p.contracts)return {ok:false,error:'平仓张数超过当前持仓。'};
+      const contract=quote(p.stockId,p.type,p.strike,p.expiryDate);
+      if(!contract)return {ok:false,error:'期权已到期或无法报价。'};
+      const price=contract.bid,gross=price*CONTRACT_MULTIPLIER*q,commission=Math.max(0,num(feeFn(gross)));
+      const allocatedCost=p.costBasis*(q/Math.max(1,p.contracts)),net=gross-commission,realized=net-allocatedCost;
+      state.cash+=net;
+      p.contracts-=q;p.costBasis=Math.max(0,p.costBasis-allocatedCost);
+      p.avgPremium=p.contracts>0?p.costBasis/(p.contracts*CONTRACT_MULTIPLIER):0;
+      if(p.contracts<=0)state.optionPositions=state.optionPositions.filter(x=>x.id!==p.id);
+      recordTrade({action:'卖出平仓',contractId:p.id,ticker:p.ticker,name:p.name,type:p.type,strike:p.strike,expiryDate:p.expiryDate,contracts:q,premium:price,multiplier:CONTRACT_MULTIPLIER,notional:gross,commission,total:net,realizedPnl:realized});
+      return {ok:true,contracts:q,premium:price,proceeds:net,realizedPnl:realized};
+    }
+    function onTick(){
+      ensure();
+      const date=today(),session=sessionFn()||{};
+      const expired=[];
+      state.optionPositions.forEach(p=>{
+        const stock=findStock(p.stockId);
+        if(stock){p.lastUnderlyingPrice=Math.max(.01,num(stock.price,p.lastUnderlyingPrice));}
+        const q=quote(p.stockId,p.type,p.strike,p.expiryDate);
+        if(q){p.marketPrice=q.mid;p.iv=q.iv;}
+        const due=date>p.expiryDate||(date===p.expiryDate&&['afterhours','overnight','weekend','holiday','midnight'].includes(session.phase));
+        if(due)expired.push(p);
+      });
+      expired.forEach(p=>{
+        const stock=findStock(p.stockId),spot=Math.max(.01,num(stock&&stock.price,p.lastUnderlyingPrice));
+        const intrinsic=p.type==='call'?Math.max(0,spot-p.strike):Math.max(0,p.strike-spot);
+        const payout=roundCent(intrinsic*CONTRACT_MULTIPLIER*p.contracts);
+        const cost=Math.max(0,num(p.costBasis));
+        state.cash+=payout;
+        recordTrade({action:'到期现金结算',contractId:p.id,ticker:p.ticker,name:p.name,type:p.type,strike:p.strike,expiryDate:p.expiryDate,contracts:p.contracts,premium:intrinsic,multiplier:CONTRACT_MULTIPLIER,notional:payout,commission:0,total:payout,realizedPnl:payout-cost,settlementSpot:spot});
+        state.optionPositions=state.optionPositions.filter(x=>x.id!==p.id);
+      });
+      return {marked:state.optionPositions.length,expired:expired.length};
+    }
+    function selfTest(){
+      const c=blackScholes(100,100,30/365,.04,.25,'call',0);
+      const p=blackScholes(100,100,30/365,.04,.25,'put',0);
+      const parity=Math.abs((c.price-p.price)-(100-100*Math.exp(-.04*30/365)))<.02;
+      const callIntrinsic=blackScholes(120,100,.0001,.04,.25,'call',0).price>19.9;
+      const putIntrinsic=blackScholes(80,100,.0001,.04,.25,'put',0).price>19.9;
+      const noNegativeGreeks=Number.isFinite(c.delta+c.gamma+c.thetaPerDay+c.vega)&&c.delta>0&&c.delta<1&&c.gamma>0&&c.vega>0;
+      return {ok:parity&&callIntrinsic&&putIntrinsic&&noNegativeGreeks,checks:{putCallParity:parity,callIntrinsicAtExpiry:callIntrinsic,putIntrinsicAtExpiry:putIntrinsic,finiteGreeks:noNegativeGreeks}};
+    }
+    return {version:VERSION,ensure,stocks,expirations:getExpirations,quote,chain,positionRows,portfolioContributions,buy,close,onTick,selfTest};
+  }
+  return {VERSION,CONTRACT_MULTIPLIER,createAdapter,blackScholes,normalCdf};
+});
