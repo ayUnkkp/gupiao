@@ -555,11 +555,11 @@
    bridge.onTick();
    const p=fixture.futuresPositions.ES,variation=p&&num(p.dailyVariation);
    const variationMarked=!!p&&Number.isFinite(variation)&&Math.abs(variation)>.01;
-   const beforeSettlementEquity=fixture.cash+fixture.futuresCollateral;
+   const beforeSettlementEquity=fixture.cash+fixture.futuresCollateral,cumulativeBeforeSettlement=fixture.futuresPositions.ES.cumulativePnl;
    now={date:'2015-01-05',time:'17:00',timestamp:Date.parse('2015-01-05T22:00:00Z'),label:'2015-01-05 17:00'};
    const closeTick=bridge.onTick(),afterSettlementEquity=fixture.cash+fixture.futuresCollateral;
    const dailySettlement=closeTick.updated&&Math.abs(afterSettlementEquity-beforeSettlementEquity)<.01&&
-    fixture.futuresPositions.ES.dailyVariation===0&&fixture.futuresPositions.ES.lastSettlementPrice===fixture.futuresMarket.instruments.ES.price;
+    fixture.futuresPositions.ES.dailyVariation===0&&fixture.futuresPositions.ES.lastSettlementPrice===fixture.futuresMarket.instruments.ES.price&&fixture.futuresPositions.ES.cumulativePnl===cumulativeBeforeSettlement&&Math.abs(bridge.portfolioContributions().unrealizedPnl-cumulativeBeforeSettlement)<.01;
    now={date:'2015-01-06',time:'12:00',timestamp:Date.parse('2015-01-06T17:00:00Z'),label:'2015-01-06 12:00'};
    const close=bridge.executeOrder({id:'ES',side:'close',quantity:1});
    const closed=close.ok&&!fixture.futuresPositions.ES&&fixture.futuresCollateral===0;
