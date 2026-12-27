@@ -9325,7 +9325,11 @@ function getUpcomingOptionEvents(stock,expiryDate){
 }
 ensureMacroMarketBridge();
 if(window.FuturesMarketCore){
- futuresMarketBridge=window.FuturesMarketCore.createAdapter({state:s,clock:simulationClock,marketSession:marketSessionInfo,reservedCash:requiredShortMargin,isHoliday:usEquityMarketHoliday});
+ futuresMarketBridge=window.FuturesMarketCore.createAdapter({state:s,clock:()=>{
+   const clock=simulationClock(),weekday=new Date(clock.date+'T00:00:00Z').getUTCDay();
+   const evening=(weekday===0&&clock.time>='18:00')||(weekday>=1&&weekday<=4&&clock.time>='18:00');
+   return Object.assign({},clock,{date:evening?addSimCalendarDays(clock.date,1):clock.date});
+  },marketSession:marketSessionInfo,reservedCash:requiredShortMargin,isHoliday:usEquityMarketHoliday});
  futuresMarketBridge.ensure();
 }
 if(window.FuturesMarketUI&&futuresMarketBridge){
