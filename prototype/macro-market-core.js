@@ -214,6 +214,21 @@
         });
         m.universeSyncKey=syncKey;
       }
+      if(m.historyDateMigrationVersion!==1){
+        const savedDates=Array.isArray(state.simulatedDayDates)?state.simulatedDayDates:[];
+        const today=String((clockFn()||{}).date||'2015-01-01');
+        Object.values(m.instruments).forEach(a=>{
+          if(!a||!Array.isArray(a.history))return;
+          if(!Number.isFinite(Number(a.createdAtDay)))a.createdAtDay=num(state.day,1);
+          if(!a.createdAtDate){
+            const index=Math.max(0,Math.floor(num(a.createdAtDay,1))-1);
+            a.createdAtDate=String(savedDates[index]||today);
+          }
+          const meta=BASE_ASSETS.find(item=>item.id===a.id)||a;
+          migrateInstrumentHistory(a,meta);
+        });
+        m.historyDateMigrationVersion=1;
+      }
       const currentIndex=Math.max(.01,num(state.index,1000));
       if(!Number.isFinite(Number(m.lastIndexMark))||Number(m.lastIndexMark)<=0)m.lastIndexMark=currentIndex;
       if(!Number.isFinite(Number(m.lastVix))||m.lastVix<=0)m.lastVix=19;
