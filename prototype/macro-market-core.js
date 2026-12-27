@@ -19,6 +19,7 @@
     for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619);}
     return 'SEC-'+(hash>>>0).toString(36).toUpperCase().padStart(6,'0').slice(-6);
   }
+  const BASE_ASSET_CATALOG_VERSION=2;
   const BASE_ASSETS=[
     {id:'MM_INDEX',ticker:'MKT',name:'全市场宽基 ETF',kind:'宽基指数',class:'equity-index',seed:100,tradable:true,spreadBps:7},
     {id:'MM_VIX',ticker:'VIX',name:'市场波动率指数',kind:'波动率指标',class:'volatility-index',seed:19,tradable:false,spreadBps:0},
@@ -132,7 +133,7 @@
     function ensure(){
       econ();
       const m=macro(),stocks=Array.isArray(state.stocks)?state.stocks:[];
-      const syncKey=[stocks.length,num(state.marketUniverseVersion,0),BASE_ASSETS.length].join('|');
+      const syncKey=[stocks.length,num(state.marketUniverseVersion,0),BASE_ASSETS.length,BASE_ASSET_CATALOG_VERSION].join('|');
       if(m.universeSyncKey!==syncKey){
         BASE_ASSETS.forEach(createInstrument);
         sectorNames().forEach(ensureSectorInstrument);
