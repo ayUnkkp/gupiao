@@ -1081,9 +1081,9 @@ function simulationClock(){
  let start=0,duration=1;
  if(phase==='premarket'){start=240;duration=325;}
  else if(phase==='regular'){start=565;duration=usEquityEarlyClose(dateText)?215:395;}
- else if(phase==='afterhours'){start=960;duration=240;}
+ else if(phase==='afterhours'){start=usEquityEarlyClose(dateText)?780:960;duration=240;}
  else if(phase==='midnight'){start=0;duration=30;}
- else if(phase==='overnight'){if(Number(s.overnightSegment)===0){start=1200;duration=240;}else{start=30;duration=210;}}
+ else if(phase==='overnight'){if(Number(s.overnightSegment)===0){const early=usEquityEarlyClose(dateText);start=early?1020:1200;duration=early?420:240;}else{start=30;duration=210;}}
  else if(phase==='weekend'||phase==='holiday'){start=0;duration=1440;}
  const count=phase==='regular'?regularSessionTickCount():(EXTENDED_SESSION_TICKS[phase]||1);
  const total=Math.max(0,Math.min(1439,Math.floor(start+duration*Math.min(1,ticks/count))));
@@ -3331,9 +3331,9 @@ function marketSessionInfo(){
  const weekday=weekdayNames[Math.max(0,Math.min(4,Number(s.weekdayIndex)||0))];
  const totalTicks=regularSessionTickCount(),tick=Math.max(0,Math.min(totalTicks-1,Number(s.dayTicks)||0)),earlyClose=usEquityEarlyClose(calendarDate);
  if(phase==='premarket')return {phase,label:weekday+' · 盘前 04:00–09:25',continuous:false,auction:false,trading:true,extended:true,weekday};
- if(phase==='afterhours')return {phase,label:weekday+' · 盘后 16:00–20:00',continuous:false,auction:false,trading:true,extended:true,weekday};
+ if(phase==='afterhours')return {phase,label:weekday+(earlyClose?' · 提前收盘后交易 13:00–17:00 ET':' · 盘后 16:00–20:00 ET'),continuous:false,auction:false,trading:true,extended:true,weekday};
  if(phase==='midnight')return {phase,label:'午夜结算 · 00:00–00:30',continuous:false,auction:false,trading:false,extended:false,weekday};
- if(phase==='overnight')return {phase,label:(Number(s.overnightSegment)===0?'隔夜休市 · 20:00–00:00':'隔夜休市 · 00:30–04:00'),continuous:false,auction:false,trading:false,extended:false,weekday};
+ if(phase==='overnight')return {phase,label:(Number(s.overnightSegment)===0?(earlyClose?'隔夜休市 · 17:00–00:00':'隔夜休市 · 20:00–00:00'):'隔夜休市 · 00:30–04:00'),continuous:false,auction:false,trading:false,extended:false,weekday};
  if(phase==='weekend'){
   const name=Number(s.weekendDay)===0?'周六':'周日';
   return {phase,label:name+' · 周末休市（新闻与风险积累）',continuous:false,auction:false,trading:false,extended:false,weekday:name};
@@ -6557,8 +6557,9 @@ function rollMarketEvent(eventScale,allowCircuit){
   if(kind==='sporadic'){triggerSporadicCompanyEvent();return}
   if(kind==='rumor'){triggerRumorEvent();return}
   if(kind==='circuit'){
-   const drop=.07+Math.random()*.02;s.index*=1-drop;
+   const drop=.07+Math.random()*.02;
    s.stocks.forEach(x=>{if(isCompanyPriceFrozen(x))return;x.prev=x.price;x.price=Math.max(.01,x.price*(1-drop*(.72+Math.random()*.45)))});
+   updateWeightedMarketIndex();
    s.marketHaltTicks=8;
    pushEvent('交易临时暂停','extreme','交易所启动临时停市安排','市场出现异常波动，交易所依据模拟规则暂停全市场交易。暂停期间将继续进行风险监测，恢复交易时间以系统公告为准。');return;
   }
@@ -6666,7 +6667,7 @@ function simulateMarketParticipants(x){
  const vwap=Number(x.dayVwapHistory&&x.dayVwapHistory[x.dayVwapHistory.length-1])||Number(x.dayOpen)||Number(x.price)||1;
  const vwapGap=financeClamp(Math.log(Math.max(.01,Number(x.price)||.01)/Math.max(.01,vwap)),-.12,.12);
  const book=x.orderBook||{},spreadBps=Number(book.spreadBps)||0;
- const depthRatio=((Math.max(0,Number(book.bidDepth)||0)+Math.max(0,Number(book.askDepth)||0))/Math.max(1,adv/273))*(1-rumorPressure*.32);
+ const depthRatio=((Math.max(0,Number(book.bidDepth)||0)+Math.max(0,Number(book.askDepth)||0))/Math.max(1,adv/regularSessionTickCount()))*(1-rumorPressure*.32);
  const liquidityStress=financeClamp((spreadBps/70)*.55+Math.max(0,1-depthRatio)*.65+rumorPressure*.42,0,2.2);
  const latest=x.fin&&x.fin.lastDaily||{},revenue=Math.max(1,Number(latest.revenue)||1);
  const cashFlowSignal=financeClamp((Number(latest.operatingCashFlow)||0)/revenue*.85+(Number(latest.freeCashFlow)||0)/revenue*.55,-.55,.55);
@@ -6747,7 +6748,7 @@ function beginNextPremarket(afterWeekend){
  else{s.weekdayIndex=(Math.max(0,Number(s.weekdayIndex)||0)+1)%5;s.calendarDay=(Number(s.calendarDay)||0)+1;}
  s.day=(Number(s.day)||1)+1;
  s.stocks.forEach(x=>{x.premarketTape=[];x.overnightTape=[];});
- setMarketSession('premarket');applyDeclaredDividendExDates(s.day);settleDueDividendPayments(s.day);applyPendingOvernightMoves();captureWeightedMarketIndexBase(s.index);
+ setMarketSession('premarket');applyDeclaredDividendExDates(s.day);settleDueDividendPayments(s.day);applyPendingOvernightMoves();updateWeightedMarketIndex();captureWeightedMarketIndexBase(s.index);
  s.marketCircuitLevel=0;s.marketHaltTicks=0;s.marketResumePending=false;s.marketDayPath=null;
  pushEvent('盘前交易','', '模拟市场进入第 '+s.day+' 个交易日盘前阶段',
   '隔夜及周末积累的信息开始反映在指示性报价中。盘前流动性较低，仅接受限价单；正式日K开盘价将在正常交易开始时确定。');
@@ -6940,6 +6941,7 @@ function finishRegularSession(){
   x.afterhoursTape=[];x.extendedHoursVolume=0;x.extremeDailyCapDay=0;
  });
  settleBusinessDay(closedDay);generateDailyCompanyNews(closedDay);chargeMarginInterest();
+ updateWeightedMarketIndex();
  updateSectorCapitalRotation(closedDay);
  s.marketDayPath=null;s.indexDayOpen=Math.max(1,Number(s.index)||1);
  pushEvent('交易日','', '模拟市场第 '+closedDay+' 个交易日收盘',
@@ -8926,7 +8928,7 @@ function updateWeightedMarketIndex() {
  let currentCap=0;
  members.forEach(base=>{
   const x=s.stocks.find(z=>String(z.id)===String(base.id));
-  if(x)currentCap+=Math.max(0,Number(x.price)||0)*Math.max(0,Number(base.shares)||0);
+  if(x){ensureCompanyMarketProfile(x);currentCap+=Math.max(0,Number(x.price)||0)*Math.max(0,Number(x.freeFloatShares)||0);}
  });
  s.index=Math.max(1,Number(s.indexConstituentBaseValue)||Number(s.index)||1000)*currentCap/baseCap;
  return s.index;
@@ -9104,6 +9106,8 @@ function applyDeclaredDividendExDates(dayNumber) {
    b.liabilities=Number(b.debt||0)+Number(b.payables||0);b.equity=b.assets-b.liabilities;
    const oldPrice=Math.max(.01,Number(x.price)||.01);
    x.prev=oldPrice;x.price=Math.max(.01,oldPrice-dps);
+   if(f.valuation){f.valuation.anchorPrice=Math.max(.01,(Number(f.valuation.anchorPrice)||oldPrice)-dps);f.valuation.targetPrice=Math.max(.01,(Number(f.valuation.targetPrice)||oldPrice)-dps);}
+   (s.pendingOrders||[]).forEach(order=>{if(String(order.stockId)!==String(x.id))return;['limitPrice','stopPrice','highWater','lowWater','triggerPrice'].forEach(k=>{if(Number(order[k])>0)order[k]=Math.max(.01,Number(order[k])-dps);});});
    d.status='ex-dividend';d.exProcessedDay=Number(dayNumber)||Number(s.day)||1;
    if(!Array.isArray(f.dividendHistory))f.dividendHistory=[];
    f.dividendHistory.unshift({day:dayNumber,amount:distribution,perShare:dps,shares:x.sharesOutstanding,exDay:dayNumber,payDay:Number(d.payDay)||dayNumber+10});
