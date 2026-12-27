@@ -211,8 +211,22 @@
       const underlyingSwitch=pageQuery('[data-eo-page="underlying-switch"]');
       const expirySwitch=pageQuery('[data-eo-page="expiry-switch"]');
       const contractSwitch=pageQuery('[data-eo-page="contract-switch"]');
-      if(underlyingSwitch){underlyingSwitch.innerHTML=underlying.innerHTML;underlyingSwitch.value=String(selectedStockId);}
-      if(expirySwitch){expirySwitch.innerHTML=expiry.innerHTML;expirySwitch.value=String(selectedExpiry);}
+      if(underlyingSwitch){
+        const signature=Array.from(underlying.options||[]).map(option=>String(option.value)+'|'+String(option.textContent)).join(';');
+        if(underlyingSwitch.getAttribute('data-options-signature')!==signature){
+          underlyingSwitch.innerHTML=underlying.innerHTML;
+          underlyingSwitch.setAttribute('data-options-signature',signature);
+        }
+        underlyingSwitch.value=String(selectedStockId);
+      }
+      if(expirySwitch){
+        const signature=Array.from(expiry.options||[]).map(option=>String(option.value)+'|'+String(option.textContent)).join(';');
+        if(expirySwitch.getAttribute('data-options-signature')!==signature){
+          expirySwitch.innerHTML=expiry.innerHTML;
+          expirySwitch.setAttribute('data-options-signature',signature);
+        }
+        expirySwitch.value=String(selectedExpiry);
+      }
       if(contractSwitch){
         const rows=currentChain(),contracts=[];
         rows.forEach(row=>{if(row.call)contracts.push(row.call);if(row.put)contracts.push(row.put);});
