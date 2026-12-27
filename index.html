@@ -8821,9 +8821,9 @@ switchMainPage('overview');
 
 $('leverage').onchange=()=>{estimate();investorRenderResearch(s.stocks[chosen])};$('detailLeverage').onchange=updateDetailTrade;$('detailQty').oninput=updateDetailTrade;$('buyTab').onclick=()=>changeTab('buy');$('sellTab').onclick=()=>changeTab('sell');$('shortTab').onclick=()=>changeTab('short');$('coverTab').onclick=()=>changeTab('cover');$('qty').oninput=()=>{estimate();investorRenderResearch(s.stocks[chosen])};$('submit').onclick=submitOrder;$('search').oninput=render;$('reset').onclick=()=>{if(confirm('确定清空账户并恢复初始 100,000 美元？')){localStorage.removeItem('marketSim');location.reload()}};
 /* ============================================================
-   MARKET REALISM PATCH v7
+   MARKET REALISM PATCH v8
    ============================================================ */
-const MARKET_REALISM_PATCH_VERSION = 7;
+const MARKET_REALISM_PATCH_VERSION = 8;
 if (!Number.isFinite(Number(s.marketRealismPatchVersion))) s.marketRealismPatchVersion = 0;
 if (!Array.isArray(s.dividendSettlements)) s.dividendSettlements = [];
 if (!Number.isFinite(Number(s.nextDividendSettlementId))) s.nextDividendSettlementId = 1;
@@ -8867,7 +8867,10 @@ function applyHistoricalCompanyBaseline2014(x) {
  ensureCompanyFinance(x);
  const marketCap=Number(baseline[0])*1e9,revenue=Number(baseline[1])*1e9;
  const price=Math.max(.01,Number(x.price)||.01),oldRevenue=Math.max(1,Number(x.fin.annualRevenue)||1);
- const factor=revenue/oldRevenue,shares=marketCap/price;
+ const historyModel=HISTORICAL_STOCK_MAP[x.companyHistoryTicker||x.ticker]||HISTORICAL_STOCK_MAP[x.ticker]||{};
+ const referencePrice=Number(historyModel.initialPrice)>0?Number(historyModel.initialPrice):price;
+ const isOpeningSession=Number(s.day||1)===1&&Number(s.calendarDay||0)===0;
+ const factor=revenue/oldRevenue,shares=marketCap/referencePrice;
  x.sharesOutstanding=shares;x.fin.sharesOutstanding=shares;x.fin.initialMarketCap=marketCap;x.fin.annualRevenue=revenue;
  x.fin.employees=Math.max(8,Math.round((Number(x.fin.employees)||8)*factor));
  scaleHistoricalMoneyRecord(x.fin.balance,factor);
@@ -8893,13 +8896,14 @@ function applyHistoricalCompanyBaseline2014(x) {
   b.liabilities=(Number(b.debt)||0)+(Number(b.payables)||0);b.equity=b.assets-b.liabilities;
  }
  if(x.fin.valuation){
-  x.fin.valuation.baseAnnualRevenue=revenue;x.fin.valuation.anchorPrice=price;
-  x.fin.valuation.targetPrice=price;x.fin.valuation.annualizedRevenue=revenue;
+  x.fin.valuation.baseAnnualRevenue=revenue;x.fin.valuation.annualizedRevenue=revenue;
+  if(isOpeningSession){x.fin.valuation.anchorPrice=referencePrice;x.fin.valuation.targetPrice=referencePrice;}
  }
  x.historicalBaselineV7=true;
  x.historicalCapitalization={
   asOf:'2014-12-31',marketCapUSD:marketCap,
   shareCountBasis:'adjusted-price-equivalent',
+  referencePriceUSD:referencePrice,
   priceBasis:'split-and-dividend-adjusted monthly reference, not raw daily close',
   revenueBasis:'approximate FY2014 reported revenue'
  };
@@ -9227,10 +9231,14 @@ investorCompanyQuality=function(x){
  return financeClamp(base+adjustment,0,100);
 };
 
-/* Apply 2014 calibration only to a brand-new 2015 opening state. Existing
-   progressed saves are not silently rewritten. */
-if(Number(s.day||1)===1&&Number(s.calendarDay||0)===0){
- (s.stocks||[]).forEach(x=>applyHistoricalCompanyBaseline2014(x));
+/* One-time migration applies to untouched opening stocks in both new and
+   existing saves. Current market quotes, player positions and trade history
+   are retained; only company scale, equivalent shares and finance values are
+   calibrated. IPOs and later historical listings have no 2014 baseline. */
+if(Number(s.marketRealismPatchVersion||0)<MARKET_REALISM_PATCH_VERSION){
+ let calibrated=0;
+ (s.stocks||[]).forEach(x=>{if(applyHistoricalCompanyBaseline2014(x))calibrated++;});
+ s.marketRealismMigration={version:MARKET_REALISM_PATCH_VERSION,calibratedCompanies:calibrated,appliedAt:simulationClock().label};
 }
 (s.stocks||[]).forEach(updateShortBorrowMarket);
 s.marketRealismPatchVersion=MARKET_REALISM_PATCH_VERSION;
