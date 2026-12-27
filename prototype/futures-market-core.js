@@ -233,13 +233,14 @@
    ensure();const a=market().instruments[String(id||'')];if(!a)return null;
    const rates=marginRates(a),tickSize=Math.max(.0000001,num(a.tickSize,.01));
    const clockState=clock()||{},date=String(clockState.date||'');
-   const sessionOpen=isContractOpen(a,date);
+   const sessionOpen=isContractOpen(a,date),risk=marginRates(a);
    let liquidityMultiplier=1;
    if(a.sessionType==='grains'&&sessionOpen)liquidityMultiplier=.92;
-   const half=Math.max(tickSize/2,a.price*num(a.spreadBps)/20000*liquidityMultiplier);
+   const stressSpread=clamp(1+risk.stress*1.35,1,2.15),effectiveSpreadBps=num(a.spreadBps)*liquidityMultiplier*stressSpread;
+   const half=Math.max(tickSize/2,a.price*effectiveSpreadBps/20000);
    const bid=Math.max(tickSize,Math.floor((a.price-half)/tickSize+1e-9)*tickSize);
    const ask=Math.ceil((a.price+half)/tickSize-1e-9)*tickSize;
-   return Object.assign({},a,{bid,ask,notional:a.price*a.multiplier,
+   return Object.assign({},a,{bid,ask,spreadBps:effectiveSpreadBps,notional:a.price*a.multiplier,
     initialMargin:rates.initial,maintenance:rates.maintenance,marginStress:rates.stress,
     initialMarginRate:rates.initial,maintenanceMarginRate:rates.maintenance,carryAnnual:impliedCarryAnnual(a,String((clock()||{}).date||'')),
     initialMarginPerContract:a.price*a.multiplier*rates.initial,
@@ -468,7 +469,7 @@
     else if(spec.id==='ZC')driver=foodReturn*.48+agriSectorReturn*.12+(num(e.agriculturalPressure,0)-50)*.0000007+num(e.inflation,2.4)*.00000025;
     const driftImpulse=num(m.pendingEventMoves[spec.id]);
     m.pendingEventMoves[spec.id]=0;
-    const annualVol=spec.annualVol;
+    const stressVol=marginRates(spec).stress,annualVol=spec.annualVol*clamp(1+stressVol*(spec.group==='能源'?1.35:.95),1,2.35);
     const stochastic=annualVol*Math.sqrt(Math.max(0,dtYears))*noise();
     const old=Math.max(.0001,num(a.price,spec.seed)),rawMove=clamp(driver+driftImpulse+carryImpulse+stochastic,-.12,.12);
     const tickSize=Math.max(.0000001,num(spec.tickSize,.01));
