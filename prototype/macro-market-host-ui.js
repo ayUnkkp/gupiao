@@ -91,36 +91,84 @@
    const minutes=Number(match[1])*60+Number(match[2]);
    if(a&&a.class==='crypto-spot')return Math.max(0,Math.min(1,minutes/1440));
    if(!a||!a.tradable)return 1;
-   return Math.max(0,Math.min(1,(minutes-570)/390));
+   return Math.max(0,Math.min(1,(minutes-240)/960));
+  }
+  function seededDailyPath(a,open,close,date){
+   const from=Math.max(.0000001,Number(open)||Number(close)||.01),to=Math.max(.0000001,Number(close)||from),count=40;
+   let seed=2166136261,textSeed=String(a&&(a.id||a.ticker)||'ASSET')+'|'+String(date||'');
+   for(let i=0;i<textSeed.length;i++){seed^=textSeed.charCodeAt(i);seed=Math.imul(seed,16777619);}
+   const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return (seed+.5)/4294967296;};
+   let spare=null;
+   const normal=()=>{
+    if(spare!==null){const value=spare;spare=null;return value;}
+    const u=Math.max(1e-12,random()),v=random(),r=Math.sqrt(-2*Math.log(u)),theta=2*Math.PI*v;
+    spare=r*Math.sin(theta);return r*Math.cos(theta);
+   };
+   let wave;
+   if(a&&a.class==='crypto-spot')wave=Math.min(.055,Math.max(.006,Number(a.annualVolatility||.9)/Math.sqrt(365)*.72));
+   else if(a&&a.class==='bond')wave=.0032;
+   else if(a&&a.class==='volatility-index')wave=.018;
+   else if(a&&a.class==='volatility-etp')wave=.024;
+   else wave=.009;
+   const logMove=Math.log(to/from),increments=[];
+   let cumulative=0;
+   for(let i=1;i<count-1;i++){cumulative+=normal();increments.push(cumulative);}
+   const terminal=increments.length?increments[increments.length-1]:0;
+   const maxDeviation=Math.max(.000001,...increments.map((value,index)=>Math.abs(value-terminal*(index+1)/(count-1))));
+   const prices=[from];
+   for(let i=1;i<count-1;i++){
+    const t=i/(count-1),bridge=increments[i-1]-terminal*t;
+    prices.push(from*Math.exp(logMove*t+(bridge/maxDeviation)*wave));
+   }
+   prices.push(to);
+   return prices;
+  }
+  function buildDatedSessions(a){
+   const daily=buildDatedHistory(a),stored=Array.isArray(a&&a.intradaySessions)?a.intradaySessions:[];
+   const byDate=new Map();
+   stored.forEach(session=>{
+    if(!session||!session.date||!Array.isArray(session.prices))return;
+    const values=session.prices.map(Number).filter(v=>Number.isFinite(v)&&v>0);
+    if(values.length)byDate.set(String(session.date),values);
+   });
+   const lastDate=String(a&&a.lastSessionHistoryDate||'');
+   if(lastDate&&Array.isArray(a.lastSessionHistory)&&a.lastSessionHistory.length>1){
+    byDate.set(lastDate,a.lastSessionHistory.map(Number).filter(v=>Number.isFinite(v)&&v>0));
+   }
+   const liveDate=String(a&&a.intradayHistoryDate||'');
+   if(liveDate&&Array.isArray(a.intradayHistory)&&a.intradayHistory.length>1){
+    byDate.set(liveDate,a.intradayHistory.map(Number).filter(v=>Number.isFinite(v)&&v>0));
+   }
+   return daily.map((point,index)=>{
+    const previous=index>0?daily[index-1].value:point.value;
+    let prices=byDate.get(point.date);
+    const isCurrent=point.date===chartAsOf&&!!(a&&a.tradable||a&&a.class==='crypto-spot');
+    if(!prices||prices.length<2)prices=seededDailyPath(a,previous,point.value,point.date);
+    else prices=prices.slice();
+    if(isCurrent&&Number(a&&a.price)>0){
+     if(prices.length>1)prices[prices.length-1]=Number(a.price);
+     else prices.push(Number(a.price));
+    }
+    return {date:point.date,ordinal:point.ordinal,prices,complete:!isCurrent,current:isCurrent};
+   });
   }
   function chartHistory(a){
-   const points=buildDatedHistory(a);
-   if(!points.length)return {points:[],startOrdinal:NaN,endOrdinal:NaN,currentDate:''};
-   const lastPoint=points[points.length-1];
-   const currentDate=chartAsOf||lastPoint.date;
-   const currentOrdinal=chartDateOrdinal(currentDate);
-   const endOrdinal=Number.isFinite(currentOrdinal)?currentOrdinal+1:lastPoint.ordinal+1;
-   let startOrdinal=points[0].ordinal,visible=points;
+   const sessions=buildDatedSessions(a);
+   if(!sessions.length)return {sessions:[],startOrdinal:NaN,endOrdinal:NaN,currentDate:''};
+   const last=sessions[sessions.length-1],currentDate=last.date;
+   const endOrdinal=last.ordinal+1;
+   let startOrdinal=sessions[0].ordinal,visible=sessions;
    if(chartRange==='3d'){
-    visible=points.slice(-3);
-    startOrdinal=visible[0].ordinal;
+    visible=sessions.slice(-3);startOrdinal=visible[0].ordinal;
    }else if(chartRange==='month'){
-    startOrdinal=endOrdinal-42;
-    visible=points.filter(point=>point.ordinal>=startOrdinal&&point.ordinal<endOrdinal);
+    startOrdinal=endOrdinal-42;visible=sessions.filter(session=>session.ordinal>=startOrdinal&&session.ordinal<endOrdinal);
    }else if(chartRange==='year'){
-    startOrdinal=endOrdinal-366;
-    visible=points.filter(point=>point.ordinal>=startOrdinal&&point.ordinal<endOrdinal);
+    startOrdinal=endOrdinal-366;visible=sessions.filter(session=>session.ordinal>=startOrdinal&&session.ordinal<endOrdinal);
    }else if(chartRange==='all'){
-    startOrdinal=points[0].ordinal;
-    visible=points.filter(point=>point.ordinal<endOrdinal);
+    startOrdinal=sessions[0].ordinal;visible=sessions.filter(session=>session.ordinal<endOrdinal);
    }
-   if(!visible.length)visible=points.slice(-1);
-   return {points:visible,startOrdinal,endOrdinal,currentDate};
-  }
-  function chartPointX(point,index,history,a){
-   if(chartRange==='3d')return (index+chartDayProgress(a,point.date))/Math.max(1,history.points.length);
-   const span=Math.max(1,history.endOrdinal-history.startOrdinal);
-   return (point.ordinal-history.startOrdinal+chartDayProgress(a,point.date))/span;
+   if(!visible.length)visible=sessions.slice(-1);
+   return {sessions:visible,startOrdinal,endOrdinal,currentDate};
   }
   function chartRangeLabel(){
    return chartRange==='3d'?'最近 3 天':chartRange==='month'?'最近一个月':chartRange==='year'?'最近一年':'全部历史';
@@ -129,15 +177,48 @@
    if(!date)return '';
    return chartRange==='3d'||chartRange==='month'?date.slice(5):date.slice(0,7);
   }
+  function chartRenderPoints(history,a,w,h,left,right,top,bottom){
+   const allValues=history.sessions.flatMap(session=>session.prices);
+   const scale=chartScale(allValues),span=scale.max-scale.min||1;
+   const count=history.sessions.length,dateSpan=Math.max(1,history.endOrdinal-history.startOrdinal);
+   const maxPerDay=chartRange==='3d'?900:chartRange==='month'?32:chartRange==='year'?12:5;
+   const points=[];
+   history.sessions.forEach((session,index)=>{
+    const values=session.prices,sampled=fluctuationSeries(values,Math.min(values.length,maxPerDay));
+    const progress=session.current?chartDayProgress(a,session.date):1;
+    const slotIndex=chartRange==='3d'?index:(session.ordinal-history.startOrdinal);
+    sampled.forEach(sample=>{
+     const fraction=sample.index/Math.max(1,values.length-1);
+     const dayProgress=session.current?progress*fraction:fraction;
+     const normalized=chartRange==='3d'?(slotIndex+dayProgress)/Math.max(1,count):(slotIndex+dayProgress)/dateSpan;
+     points.push({date:session.date,ordinal:session.ordinal,session:index,value:sample.value,
+      x:left+Math.max(0,Math.min(1,normalized))*(w-left-right),
+      y:h-bottom-(sample.value-scale.min)/span*(h-top-bottom)});
+    });
+   });
+   return {points,scale,allValues};
+  }
   function smoothDatedPath(points){
    if(!points.length)return '';
-   const groups=[];let group=[];
-   points.forEach((point,index)=>{
-    if(index&&point.ordinal-points[index-1].ordinal>4){if(group.length)groups.push(group);group=[];}
-    group.push([point.x,point.y]);
+   const groups=[];let group=[],priorSession=null;
+   points.forEach(point=>{
+    if(group.length&&point.session!==priorSession){groups.push(group);group=[];}
+    group.push([point.x,point.y]);priorSession=point.session;
    });
    if(group.length)groups.push(group);
    return groups.map(smoothLinePath).join(' ');
+  }
+  function chartTickRows(history){
+   const sessions=history.sessions;
+   if(chartRange==='3d')return sessions.map((session,index)=>({date:session.date,fraction:(index+.5)/Math.max(1,sessions.length)}));
+   const span=Math.max(1,history.endOrdinal-history.startOrdinal);
+   const fractions=chartRange==='month'?[0,.333,.667,1]:[0,.25,.5,.75,1];
+   return fractions.map(fraction=>{
+    const target=history.startOrdinal+span*fraction;
+    let nearest=sessions[0],distance=Infinity;
+    sessions.forEach(session=>{const gap=Math.abs(session.ordinal-target);if(gap<distance){nearest=session;distance=gap;}});
+    return {date:nearest.date,fraction};
+   });
   }
   function assetSparkline(a){
    const points=buildDatedHistory(a).slice(-45),values=points.map(point=>point.value);
@@ -159,63 +240,43 @@
   }
   function renderChart(a){
    const svg=one('chart');if(!svg||!a)return;
-   const history=chartHistory(a),points=history.points;
-   if(!points.length){svg.innerHTML='';return;}
-   const values=points.map(point=>point.value),sampled=fluctuationSeries(values,values.length),scale=chartScale(values);
-   const w=720,h=232,left=30,right=14,top=22,bottom=42,span=scale.max-scale.min||1;
-   const dateSpan=Math.max(1,history.endOrdinal-history.startOrdinal);
-   const plotted=sampled.map(sample=>{
-    const point=points[sample.index];
-    return {ordinal:point.ordinal,x:left+chartPointX(point,sample.index,history,a)*(w-left-right),
-     y:h-bottom-(sample.value-scale.min)/span*(h-top-bottom),value:sample.value};
-   });
-   const path=smoothDatedPath(plotted),singlePoint=plotted.length===1?'<circle cx="'+plotted[0].x.toFixed(1)+'" cy="'+plotted[0].y.toFixed(1)+'" r="3.5" fill="#3977c8"/>':'';
-   const tickRows=chartRange==='3d'
-    ?points.map((point,index)=>({point,fraction:(index+.5)/Math.max(1,points.length)}))
-    :(chartRange==='month'?[0,.333,.667,1]:[0,.25,.5,.75,1]).map(fraction=>{
-      const target=history.startOrdinal+dateSpan*fraction;
-      let nearest=points[0],distance=Infinity;
-      points.forEach(point=>{const gap=Math.abs(point.ordinal-target);if(gap<distance){nearest=point;distance=gap;}});
-      return {point:nearest,fraction};
-    });
+   const history=chartHistory(a),sessions=history.sessions;
+   if(!sessions.length){svg.innerHTML='';return;}
+   const w=720,h=252,left=30,right=14,top=22,bottom=46;
+   const plotted=chartRenderPoints(history,a,w,h,left,right,top,bottom),points=plotted.points,scale=plotted.scale;
+   const path=smoothDatedPath(points),tickRows=chartTickRows(history);
    const labels=tickRows.map((row,index)=>{
     const x=left+(w-left-right)*row.fraction;
     const anchor=tickRows.length===1?'middle':index===0?'start':index===tickRows.length-1?'end':'middle';
-    return '<text x="'+x.toFixed(1)+'" y="'+(h-8)+'" text-anchor="'+anchor+'" fill="#8793a1" font-size="10">'+esc(chartAxisDateLabel(row.point.date))+'</text>';
+    return '<text x="'+x.toFixed(1)+'" y="'+(h-8)+'" text-anchor="'+anchor+'" fill="#8793a1" font-size="10">'+esc(chartAxisDateLabel(row.date))+'</text>';
    }).join('');
-   svg.setAttribute('viewBox','0 0 720 232');
-   svg.innerHTML='<line x1="'+left+'" y1="'+top+'" x2="'+(w-right)+'" y2="'+top+'" stroke="#edf1f5"/><line x1="'+left+'" y1="'+((top+h-bottom)/2)+'" x2="'+(w-right)+'" y2="'+((top+h-bottom)/2)+'" stroke="#edf1f5"/><line x1="'+left+'" y1="'+(h-bottom)+'" x2="'+(w-right)+'" y2="'+(h-bottom)+'" stroke="#edf1f5"/><path d="'+path+'" fill="none" stroke="#3977c8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'+singlePoint+'<text x="'+left+'" y="14" fill="#8793a1" font-size="10">'+esc(formatPrice(a,scale.max))+'</text><text x="'+left+'" y="'+(h-bottom-5)+'" fill="#8793a1" font-size="10">'+esc(formatPrice(a,scale.min))+'</text>'+labels;
+   const separators=chartRange==='3d'?sessions.slice(1).map((session,index)=>{
+    const x=left+(w-left-right)*(index+1)/sessions.length;
+    return '<line x1="'+x.toFixed(1)+'" y1="'+top+'" x2="'+x.toFixed(1)+'" y2="'+(h-bottom)+'" stroke="#aab4be" stroke-width="1" stroke-dasharray="3 5" opacity=".45"/>';
+   }).join(''):'';
+   svg.setAttribute('viewBox','0 0 720 252');
+   svg.innerHTML='<line x1="'+left+'" y1="'+top+'" x2="'+(w-right)+'" y2="'+top+'" stroke="#edf1f5"/><line x1="'+left+'" y1="'+((top+h-bottom)/2)+'" x2="'+(w-right)+'" y2="'+((top+h-bottom)/2)+'" stroke="#edf1f5"/><line x1="'+left+'" y1="'+(h-bottom)+'" x2="'+(w-right)+'" y2="'+(h-bottom)+'" stroke="#edf1f5"/>'+separators+'<path d="'+path+'" fill="none" stroke="#3977c8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><text x="'+left+'" y="14" fill="#8793a1" font-size="10">'+esc(formatPrice(a,scale.max))+'</text><text x="'+left+'" y="'+(h-bottom-5)+'" fill="#8793a1" font-size="10">'+esc(formatPrice(a,scale.min))+'</text>'+labels;
    one('chart-title').textContent=a.name+' · '+a.ticker+' · '+chartRangeLabel();
    rootEl.querySelectorAll('[data-mm-chart]').forEach(btn=>btn.classList.toggle('active',btn.getAttribute('data-mm-chart')===selectedId));
   }
   function drawDetailChart(a){
    const svg=one('detail-chart');if(!svg||!a)return;
-   const history=chartHistory(a),points=history.points;
-   if(!points.length){svg.innerHTML='';return;}
-   const values=points.map(point=>point.value),sampled=fluctuationSeries(values,values.length),scale=chartScale(values);
-   const w=860,h=322,left=42,right=14,top=20,bottom=44,span=scale.max-scale.min||1;
-   const dateSpan=Math.max(1,history.endOrdinal-history.startOrdinal);
-   const plotted=sampled.map(sample=>{
-    const point=points[sample.index];
-    return {ordinal:point.ordinal,x:left+chartPointX(point,sample.index,history,a)*(w-left-right),
-     y:h-bottom-(sample.value-scale.min)/span*(h-top-bottom),value:sample.value};
-   });
-   const path=smoothDatedPath(plotted),singlePoint=plotted.length===1?'<circle cx="'+plotted[0].x.toFixed(1)+'" cy="'+plotted[0].y.toFixed(1)+'" r="3.5" fill="#3977c8"/>':'';
-   const tickRows=chartRange==='3d'
-    ?points.map((point,index)=>({point,fraction:(index+.5)/Math.max(1,points.length)}))
-    :(chartRange==='month'?[0,.333,.667,1]:[0,.25,.5,.75,1]).map(fraction=>{
-      const target=history.startOrdinal+dateSpan*fraction;
-      let nearest=points[0],distance=Infinity;
-      points.forEach(point=>{const gap=Math.abs(point.ordinal-target);if(gap<distance){nearest=point;distance=gap;}});
-      return {point:nearest,fraction};
-    });
+   const history=chartHistory(a),sessions=history.sessions;
+   if(!sessions.length){svg.innerHTML='';return;}
+   const w=860,h=342,left=42,right=14,top=20,bottom=46;
+   const plotted=chartRenderPoints(history,a,w,h,left,right,top,bottom),points=plotted.points,scale=plotted.scale;
+   const path=smoothDatedPath(points),tickRows=chartTickRows(history);
    const labels=tickRows.map((row,index)=>{
     const x=left+(w-left-right)*row.fraction;
     const anchor=tickRows.length===1?'middle':index===0?'start':index===tickRows.length-1?'end':'middle';
-    return '<text x="'+x.toFixed(1)+'" y="'+(h-9)+'" text-anchor="'+anchor+'" fill="#929ca8" font-size="11">'+esc(chartAxisDateLabel(row.point.date))+'</text>';
+    return '<text x="'+x.toFixed(1)+'" y="'+(h-9)+'" text-anchor="'+anchor+'" fill="#929ca8" font-size="11">'+esc(chartAxisDateLabel(row.date))+'</text>';
    }).join('');
-   svg.setAttribute('viewBox','0 0 860 322');
-   svg.innerHTML='<line x1="'+left+'" y1="'+top+'" x2="'+(w-right)+'" y2="'+top+'" stroke="#edf1f5"/><line x1="'+left+'" y1="'+((top+h-bottom)/2)+'" x2="'+(w-right)+'" y2="'+((top+h-bottom)/2)+'" stroke="#edf1f5"/><line x1="'+left+'" y1="'+(h-bottom)+'" x2="'+(w-right)+'" y2="'+(h-bottom)+'" stroke="#edf1f5"/><path d="'+path+'" fill="none" stroke="#4b93e5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'+singlePoint+'<text x="'+left+'" y="13" fill="#929ca8" font-size="11">'+esc(formatPrice(a,scale.max))+'</text><text x="'+left+'" y="'+(h-bottom-5)+'" fill="#929ca8" font-size="11">'+esc(formatPrice(a,scale.min))+'</text>'+labels;
+   const separators=chartRange==='3d'?sessions.slice(1).map((session,index)=>{
+    const x=left+(w-left-right)*(index+1)/sessions.length;
+    return '<line x1="'+x.toFixed(1)+'" y1="'+top+'" x2="'+x.toFixed(1)+'" y2="'+(h-bottom)+'" stroke="#aab4be" stroke-width="1" stroke-dasharray="3 5" opacity=".45"/>';
+   }).join(''):'';
+   svg.setAttribute('viewBox','0 0 860 342');
+   svg.innerHTML='<line x1="'+left+'" y1="'+top+'" x2="'+(w-right)+'" y2="'+top+'" stroke="#edf1f5"/><line x1="'+left+'" y1="'+((top+h-bottom)/2)+'" x2="'+(w-right)+'" y2="'+((top+h-bottom)/2)+'" stroke="#edf1f5"/><line x1="'+left+'" y1="'+(h-bottom)+'" x2="'+(w-right)+'" y2="'+(h-bottom)+'" stroke="#edf1f5"/>'+separators+'<path d="'+path+'" fill="none" stroke="#4b93e5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><text x="'+left+'" y="13" fill="#929ca8" font-size="11">'+esc(formatPrice(a,scale.max))+'</text><text x="'+left+'" y="'+(h-bottom-5)+'" fill="#929ca8" font-size="11">'+esc(formatPrice(a,scale.min))+'</text>'+labels;
   }
   function renderAssetDetail(a,d){
    const panel=one('detail-overlay');if(!panel)return;
