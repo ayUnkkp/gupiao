@@ -58,7 +58,7 @@
     function macro(){
       if(!state.macroMarket||typeof state.macroMarket!=='object'||Number(state.macroMarket.version)!==VERSION){
         const old=state.macroMarket&&typeof state.macroMarket==='object'?state.macroMarket:{};
-        state.macroMarket=Object.assign({version:VERSION,instruments:{},stockMarks:{},marketReturns:[],intradayReturns:[],overnightReturns:[],lastMarketDay:null,lastTickKey:null,lastIndexMark:null,lastVix:19,lastYields:null,lastCloseDay:0,turnover:0,realizedVol:19,universeSyncKey:'',eventShocks:[],cryptoEventShocks:[],lastCryptoTimestamp:null,lastCryptoIndex:null,lastCryptoRealYield:null},old,{version:VERSION});
+        state.macroMarket=Object.assign({version:VERSION,instruments:{},stockMarks:{},marketReturns:[],intradayReturns:[],overnightReturns:[],lastMarketDay:null,lastTickKey:null,lastIndexMark:null,lastVix:19,lastYields:null,lastCloseDay:0,turnover:0,realizedVol:19,universeSyncKey:'',eventShocks:[],cryptoEventShocks:[],lastCryptoTimestamp:null,lastCryptoIndex:null,lastCryptoRealYield:null,lastCryptoNQMark:null,lastCryptoVixMark:null,lastCryptoEnergyIndex:null,lastCryptoIndustrialIndex:null,lastCryptoSectorMarks:{}},old,{version:VERSION});
       }
       const m=state.macroMarket;
       m.instruments=safeMap(m.instruments);m.stockMarks=safeMap(m.stockMarks);
@@ -67,6 +67,7 @@
       if(!Array.isArray(m.overnightReturns))m.overnightReturns=[];
       if(!Array.isArray(m.eventShocks))m.eventShocks=[];
       if(!Array.isArray(m.cryptoEventShocks))m.cryptoEventShocks=[];
+      m.lastCryptoSectorMarks=safeMap(m.lastCryptoSectorMarks);
       if(m.lastMarketDay===undefined)m.lastMarketDay=null;
       if(typeof m.universeSyncKey!=='string')m.universeSyncKey='';
       return m;
@@ -361,12 +362,17 @@
       const btc=crypto.find(a=>a.ticker==='BTC'),btcShock=randomNormal(),ownMarketIndex=Math.max(.01,num(state.index,1000));
       const indexReturn=Number.isFinite(Number(m.lastCryptoIndex))?ownMarketIndex/Math.max(.01,num(m.lastCryptoIndex))-1:0;
       const futures=state.futuresMarket&&state.futuresMarket.instruments||{};
-      const nqReturn=num(futures.NQ&&futures.NQ.lastReturn);
+      const nqPrice=num(futures.NQ&&futures.NQ.price),nqPrior=num(m.lastCryptoNQMark,nqPrice),nqReturn=nqPrice>0&&nqPrior>0?nqPrice/nqPrior-1:0;
+      const vixPrice=num(m.instruments.MM_VIX&&m.instruments.MM_VIX.price,19),vixPrior=num(m.lastCryptoVixMark,vixPrice),vixChange=vixPrice/Math.max(.01,vixPrior)-1;
       const e=econ(),risk=riskTransmission();
+      const energyIndex=num(e.energyPriceIndex,100),energyPrior=num(m.lastCryptoEnergyIndex,energyIndex),energyReturn=energyIndex/Math.max(.01,energyPrior)-1;
+      const industrialIndex=num(e.industrialProductionIndex,100),industrialPrior=num(m.lastCryptoIndustrialIndex,industrialIndex),industrialReturn=industrialIndex/Math.max(.01,industrialPrior)-1;
       const tenYearYield=num(m.lastYields&&m.lastYields['10Y'],num(e.policyRate,4.25)),realYield=tenYearYield-num(e.inflation,2.4);
       const realYieldChange=Number.isFinite(Number(m.lastCryptoRealYield))?realYield-num(m.lastCryptoRealYield):0;
+      const techRows=Object.values(m.instruments).filter(a=>a&&a.class==='sector-etf'&&['科技','半导体'].includes(String(a.sector||''))&&num(a.price)>0);
+      const techReturns=techRows.map(a=>{const key=String(a.id),prior=num(m.lastCryptoSectorMarks[key],num(a.price));m.lastCryptoSectorMarks[key]=num(a.price);return num(a.price)/Math.max(.000001,prior)-1;});
+      const techReturn=techReturns.length?techReturns.reduce((sum,v)=>sum+v,0)/techReturns.length:0;
       const confidence=num(e.marketConfidence,65),riskAnnual=clamp((confidence-50)/50*.22-risk.fear*.35+(num(e.gdpGrowth,2)-2)*.012,-.75,.55);
-      const vixChange=num(m.instruments.MM_VIX&&m.instruments.MM_VIX.lastReturn);
       const eventShocks=Array.isArray(m.cryptoEventShocks)?m.cryptoEventShocks:[];
       crypto.forEach(a=>{
         const old=Math.max(1e-10,num(a.price,a.seed)),vol=clamp(num(a.annualVolatility,.9),.35,1.8);
@@ -377,9 +383,10 @@
         const weekend=new Date(date+'T00:00:00Z').getUTCDay();
         const weekendVol=(weekend===0||weekend===6)?1.10:1;
         const effectiveVol=vol*weekendVol;
-        const equityDriver=indexReturn*betaEquity+nqReturn*betaNasdaq;
+        const equityDriver=indexReturn*betaEquity+nqReturn*betaNasdaq+techReturn*(a.ticker==='BTC'?.055:.085)+industrialReturn*(a.ticker==='BTC'?.018:.025);
         const realRateDriver=-realYieldChange*(a.ticker==='BTC'?.00075:.0009);
         const intradayRiskDriver=-vixChange*(a.ticker==='BTC'?.012:.016);
+        const energyDriver=-energyReturn*(a.ticker==='BTC'?.012:.009)+clamp((num(e.supplyChainPressure,12)-12)*.000002,-.00015,.00015);
         let eventDriver=0;
         eventShocks.forEach(shock=>{
           const initialPct=a.ticker==='BTC'?num(shock.btcPct):num(shock.altPct);
@@ -387,7 +394,7 @@
           eventDriver+=initialPct*Math.LN2/halfLife*dtDays*clamp(num(shock.intensity,1),0,1.2);
         });
         const returnLog=(riskAnnual-.5*effectiveVol*effectiveVol)*dtYears+
-          effectiveVol*Math.sqrt(Math.max(0,dtYears))*correlatedShock+equityDriver+realRateDriver+intradayRiskDriver+eventDriver;
+          effectiveVol*Math.sqrt(Math.max(0,dtYears))*correlatedShock+equityDriver+realRateDriver+intradayRiskDriver+energyDriver+eventDriver;
         a.prev=old;a.price=Math.max(1e-10,old*Math.exp(clamp(returnLog,-.14,.14)));
         if(!Number.isFinite(Number(a.prevClose))||Number(a.prevClose)<=0)a.prevClose=old;
         if(!a.lastCryptoHistoryDate||a.lastCryptoHistoryDate!==date){
@@ -405,7 +412,7 @@
         shock.intensity=clamp(num(shock.intensity,1)*Math.exp(-Math.LN2*dtDays/halfLife),0,1.2);
       });
       m.cryptoEventShocks=eventShocks.filter(shock=>num(shock.intensity)>.006);
-      m.lastCryptoIndex=ownMarketIndex;m.lastCryptoRealYield=realYield;
+      m.lastCryptoIndex=ownMarketIndex;m.lastCryptoRealYield=realYield;m.lastCryptoNQMark=nqPrice;m.lastCryptoVixMark=vixPrice;m.lastCryptoEnergyIndex=energyIndex;m.lastCryptoIndustrialIndex=industrialIndex;
       return {updated:true,count:crypto.length,date,dtDays};
     }
     function onMarketClose(dayNumber){
