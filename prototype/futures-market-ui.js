@@ -53,7 +53,7 @@
     if(Number.isFinite(ordinal)&&Number.isFinite(value)&&value>0)byDate.set(date,{date,ordinal,value});
    }
    const liveDate=String(chartAsOf||a&&(a.lastDate||'')||''),liveOrdinal=futuresDateOrdinal(liveDate),livePrice=Number(a&&a.price);
-   if(Number.isFinite(liveOrdinal)&&Number.isFinite(livePrice)&&livePrice>0){
+   if(Number.isFinite(liveOrdinal)&&Number.isFinite(livePrice)&&livePrice>0&&((a&&a.tradable)||byDate.has(liveDate)||String(a&&a.lastDate||'')===liveDate)){
     const current=byDate.get(liveDate);
     if(current)current.value=livePrice;
     else byDate.set(liveDate,{date:liveDate,ordinal:liveOrdinal,value:livePrice});
