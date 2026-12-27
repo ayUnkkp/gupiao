@@ -51,18 +51,23 @@
    if(lowIndex<=highIndex)indices.push(lowIndex,highIndex);else indices.push(highIndex,lowIndex);
   }
   indices.push(rows.length-1);
-  return [...new Set(indices)].sort(function(a,b){return a-b;}).map(function(index){return rows[index];});
+  const sourceCount=Number(rows[0]&&rows[0].__sampleCount)||rows.length;
+  return [...new Set(indices)].sort(function(a,b){return a-b;}).map(function(index){
+   const row=rows[index],sourceIndex=Number.isFinite(Number(row&&row.__sampleIndex))?Number(row.__sampleIndex):index;
+   return Object.assign({},row,{__sampleIndex:sourceIndex,__sampleCount:sourceCount});
+  });
  }
  function lineChart(rows,key,options){
   const opts=options||{},color=opts.color||'#dd8b4b',meta=opts.meta||{digits:2,unit:''},gradientId='msAreaFill-'+(opts.id||key||'chart');
-  const valid=rows.map(function(r){return {label:r.label||r.date,value:Number(r[key])};}).filter(function(r){return Number.isFinite(r.value);});
+  const valid=rows.map(function(r,i){return {label:r.label||r.date,value:Number(r[key]),__sampleIndex:Number.isFinite(Number(r.__sampleIndex))?Number(r.__sampleIndex):i,__sampleCount:Number(r.__sampleCount)||rows.length};}).filter(function(r){return Number.isFinite(r.value);});
   if(!valid.length)return '<div class="ms-empty">还没有可用的历史样本。模拟市场完成更多交易日后，图表会自动形成年度和月度序列。</div>';
   const data=sampled(valid,160,'value'),width=920,height=290,left=66,right=18,top=18,bottom=42;
   let min=Math.min.apply(null,data.map(function(v){return v.value;})),max=Math.max.apply(null,data.map(function(v){return v.value;}));
   if(opts.zeroFloor)min=Math.min(0,min);
   if(Math.abs(max-min)<.000001){max+=Math.max(1,Math.abs(max)*.08);min-=Math.max(1,Math.abs(min)*.08);}
   const spread=max-min,pad=spread*.12;min-=opts.zeroFloor?0:pad;max+=pad;
-  const x=function(i){return left+(data.length===1 ? 0.5 : i/(data.length-1))*(width-left-right);};
+  const sourceCount=Number(data[0]&&data[0].__sampleCount)||data.length;
+  const x=function(i){const sourceIndex=Number(data[i]&&data[i].__sampleIndex);const progress=data.length===1?0.5:(Number.isFinite(sourceIndex)?sourceIndex/Math.max(1,sourceCount-1):i/(data.length-1));return left+progress*(width-left-right);};
   const y=function(v){return top+(max-v)/(max-min)*(height-top-bottom);};
   let grid='',yLabels='';
   for(let i=0;i<=4;i++){
