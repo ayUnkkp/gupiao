@@ -821,11 +821,15 @@
       const closeIdempotent=close1.updated&&fixture.macroMarket.instruments.MM_INDEX.history.length===historyLength;
       fixture.day++;fixture.calendarDay++;fixture.dayTicks=0;fixture.index*=.95;a.onMarketTick();
       const overnight=m=>m.overnightReturns.length===1&&m.intradayReturns.length===3&&m.realizedVol<120;
-      const extState={cash:10000,index:1000,day:1,calendarDay:1,dayTicks:273,sessionTicks:1,sessionPhase:'afterhours',economy:Object.assign({},DEFAULT_ECONOMY),stocks:[{id:9,sector:'科技',price:100,sharesOutstanding:100000}],hold:{},shortHold:{MM_VOL_ETP:{q:4,avg:100}},marginHold:{},trades:[]};
+      const extState={cash:10000,index:1000,day:1,calendarDay:1,dayTicks:273,sessionTicks:1,sessionPhase:'afterhours',simDate:'2026-12-26',economy:Object.assign({},DEFAULT_ECONOMY),stocks:[{id:9,sector:'科技',price:100,sharesOutstanding:100000}],hold:{},shortHold:{MM_VOL_ETP:{q:4,avg:100}},marginHold:{},trades:[]};
       const extAdapter=createAdapter({state:extState,marketSession:()=>({phase:'afterhours',trading:true,continuous:false})});
       extAdapter.ensure();const extBroad0=extAdapter.quote('MM_INDEX').price;extState.index*=1.02;extState.sessionTicks++;
       const extTick=extAdapter.onMarketTick(),afterhoursTracksHost=extTick.updated&&Math.abs(extAdapter.quote('MM_INDEX').price/extBroad0-1-.02)<1e-8;
       const afterhoursMarketOrderBlocked=!extAdapter.executeOrder({id:'MM_INDEX',side:'buy',quantity:1}).ok;
+      const afterhoursIndexNotTradable=extAdapter.quote('MM_INDEX').tradable===false;
+      const afterhoursCryptoRemainsTradable=extAdapter.quote('MM_CRYPTO_BTC').tradable===true;
+      const afterhoursTradableList=extAdapter.instruments({tradableOnly:true});
+      const afterhoursFilteredListCorrect=!afterhoursTradableList.some(a=>a.id==='MM_INDEX')&&afterhoursTradableList.some(a=>a.id==='MM_CRYPTO_BTC');
       const afterhoursExposureLocked=extAdapter.hasLockedExposure();
       const afterhoursLiquidation=extAdapter.liquidateToMaintenance();
       const afterhoursMarginDeferred=afterhoursExposureLocked&&afterhoursLiquidation.length===0&&!!extState.shortHold.MM_VOL_ETP;
@@ -869,7 +873,7 @@
         noInitialLongBondYieldJump:initialBondStable,initialVixBaselineStable:initialVixDoesNotArtificiallyDecay,bondRespondsToPolicyRate:bondRateLinked,yieldCurveCanInvert:yieldCurveInversionWorks,usesHostCashAndPositionMaps:ledgerLinked,
         macroPositionsEnterPortfolioTotals:accountLinked,macroPositionCostBasisAndPnl:positionCostBasisLinked,sectorRotationReadOnly:noDoubleCount,riskFeedbackChangesMarketRisk:riskFeedbackFinite,energyShockRaisesMarketRisk:energyStressMovesVix,
         macroMarginLiquidationAvailable:macroLiquidationWorks,macroLiquidationWritesLedger:macroLiquidationLedger,duplicateTickIsIdempotent:duplicateSafe,duplicateCloseIsIdempotent:closeIdempotent,
-        overnightGapVolatilitySeparated:gapVolatilitySeparated,marketHaltPausesMarks:haltSafe,afterhoursQuotesFollowHost:afterhoursTracksHost,afterhoursMarketOrdersRemainBlocked:afterhoursMarketOrderBlocked,afterhoursMarginLiquidationDeferredUntilContinuous:afterhoursMarginDeferred,
+        overnightGapVolatilitySeparated:gapVolatilitySeparated,marketHaltPausesMarks:haltSafe,afterhoursQuotesFollowHost:afterhoursTracksHost,afterhoursMarketOrdersRemainBlocked:afterhoursMarketOrderBlocked,afterhoursETFsHideFromTradableList:afterhoursIndexNotTradable&&afterhoursFilteredListCorrect,afterhoursCryptoRemainsTradable,afterhoursMarginLiquidationDeferredUntilContinuous:afterhoursMarginDeferred,
         eventCrossAssetMovesVixVolAndTreasuries,eventCrossAssetPremiumDecays,assetSpecificCryptoHistoricalEvents:!!assetSpecificCryptoEvent};
       return {ok:Object.values(checks).every(Boolean),checks};
     }
