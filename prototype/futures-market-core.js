@@ -9,13 +9,13 @@
  'use strict';
  const VERSION=1;
  const FUTURES=[
-  {id:'MES',ticker:'MES',name:'微型标普500期货',group:'股指',unit:'指数点',multiplier:5,seed:2050,annualVol:.205,initialMargin:.12,maintenance:.09,spreadBps:1.6,fee:1.35,quarterly:true,rollYield:.001},
-  {id:'MNQ',ticker:'MNQ',name:'微型纳斯达克100期货',group:'股指',unit:'指数点',multiplier:2,seed:4200,annualVol:.275,initialMargin:.14,maintenance:.105,spreadBps:2.1,fee:1.45,quarterly:true,rollYield:.0015},
-  {id:'MCL',ticker:'MCL',name:'微型WTI原油期货',group:'能源',unit:'桶',multiplier:100,seed:52.7,annualVol:.43,initialMargin:.16,maintenance:.12,spreadBps:4,fee:1.55,quarterly:false,rollYield:.012},
-  {id:'MGC',ticker:'MGC',name:'微型黄金期货',group:'贵金属',unit:'金衡盎司',multiplier:10,seed:1184,annualVol:.17,initialMargin:.10,maintenance:.075,spreadBps:2.4,fee:1.5,quarterly:false,rollYield:.003},
-  {id:'SIL',ticker:'SIL',name:'微型白银期货',group:'贵金属',unit:'金衡盎司',multiplier:1000,seed:15.7,annualVol:.34,initialMargin:.17,maintenance:.13,spreadBps:5,fee:1.6,quarterly:false,rollYield:.006},
-  {id:'QG',ticker:'QG',name:'迷你天然气期货',group:'能源',unit:'MMBtu',multiplier:2500,seed:2.95,annualVol:.68,initialMargin:.21,maintenance:.16,spreadBps:8,fee:1.65,quarterly:false,rollYield:.025},
-  {id:'MHG',ticker:'MHG',name:'微型铜期货',group:'工业金属',unit:'磅',multiplier:2500,seed:2.85,annualVol:.30,initialMargin:.14,maintenance:.105,spreadBps:5,fee:1.55,quarterly:false,rollYield:.008},
+  {id:'ES',ticker:'ES',name:'E-mini 标普500期货',group:'股指',unit:'指数点',multiplier:50,seed:2050,annualVol:.205,initialMargin:.10,maintenance:.075,spreadBps:1.6,fee:2.25,quarterly:true,rollYield:.001},
+  {id:'NQ',ticker:'NQ',name:'E-mini 纳斯达克100期货',group:'股指',unit:'指数点',multiplier:20,seed:4200,annualVol:.275,initialMargin:.12,maintenance:.09,spreadBps:2.1,fee:2.25,quarterly:true,rollYield:.0015},
+  {id:'CL',ticker:'CL',name:'WTI 轻质低硫原油期货',group:'能源',unit:'桶',multiplier:1000,seed:52.7,annualVol:.43,initialMargin:.14,maintenance:.105,spreadBps:4,fee:2.5,quarterly:false,rollYield:.012},
+  {id:'GC',ticker:'GC',name:'COMEX 黄金期货',group:'贵金属',unit:'金衡盎司',multiplier:100,seed:1184,annualVol:.17,initialMargin:.09,maintenance:.0675,spreadBps:2.4,fee:2.5,quarterly:false,rollYield:.003},
+  {id:'SI',ticker:'SI',name:'COMEX 白银期货',group:'贵金属',unit:'金衡盎司',multiplier:5000,seed:15.7,annualVol:.34,initialMargin:.15,maintenance:.1125,spreadBps:5,fee:2.5,quarterly:false,rollYield:.006},
+  {id:'NG',ticker:'NG',name:'Henry Hub 天然气期货',group:'能源',unit:'MMBtu',multiplier:10000,seed:2.95,annualVol:.68,initialMargin:.20,maintenance:.15,spreadBps:8,fee:2.5,quarterly:false,rollYield:.025},
+  {id:'HG',ticker:'HG',name:'COMEX 铜期货',group:'工业金属',unit:'磅',multiplier:25000,seed:2.85,annualVol:.30,initialMargin:.12,maintenance:.09,spreadBps:5,fee:2.5,quarterly:false,rollYield:.008},
   {id:'ZC',ticker:'ZC',name:'玉米期货',group:'农产品',unit:'蒲式耳',multiplier:5000,seed:3.85,annualVol:.27,initialMargin:.13,maintenance:.0975,spreadBps:5,fee:1.5,quarterly:false,rollYield:.004}
  ];
  const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(Number(v))?Number(v):0));
