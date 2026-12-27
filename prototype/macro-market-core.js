@@ -340,8 +340,8 @@
       return {updated:true,indexReturn,vix,curve};
     }
     function onCryptoTick(){
-      const m=ensure(),date=String((clockFn()||{}).date||'');
-      const key=[num(state.day,1),num(state.calendarDay,0),String(state.sessionPhase||''),num(state.dayTicks,0),num(state.sessionTicks,0)].join('|');
+      const clock=clockFn()||{},date=String(clock.date||'');
+      const m=ensure(),key=[num(state.day,1),num(state.calendarDay,0),String(state.sessionPhase||''),num(state.dayTicks,0),num(state.sessionTicks,0),String(clock.time||'')].join('|');
       if(m.lastCryptoTickKey===key)return {skipped:'duplicate-crypto-tick'};
       m.lastCryptoTickKey=key;
       const crypto=Object.values(m.instruments).filter(a=>a&&a.class==='crypto-spot'&&isListed(a));
@@ -350,16 +350,44 @@
         let u=0,v=0;while(u===0)u=Math.random();while(v===0)v=Math.random();
         return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);
       };
-      const btc=crypto.find(a=>a.ticker==='BTC'),btcShock=randomNormal();
-      const e=econ(),risk=riskTransmission(),ticksPerYear=365*273;
-      const riskAnnual=clamp((num(e.marketConfidence,65)-50)/50*.28-risk.fear*.32+(num(e.gdpGrowth,2)-2)*.018,-.65,.55);
+      const timestamp=num(clock.timestamp,NaN);
+      const yearMs=365.25*24*60*60*1000;
+      const dtYears=Number.isFinite(timestamp)&&Number.isFinite(Number(m.lastCryptoTimestamp))?
+        clamp(Math.max(0,timestamp-num(m.lastCryptoTimestamp))/yearMs,0,.0025):
+        (Number.isFinite(timestamp)?0:1/(365*273));
+      const dtDays=dtYears*365.25;
+      if(Number.isFinite(timestamp))m.lastCryptoTimestamp=timestamp;
+      const btc=crypto.find(a=>a.ticker==='BTC'),btcShock=randomNormal(),ownMarketIndex=Math.max(.01,num(state.index,1000));
+      const indexReturn=Number.isFinite(Number(m.lastCryptoIndex))?ownMarketIndex/Math.max(.01,num(m.lastCryptoIndex))-1:0;
+      const futures=state.futuresMarket&&state.futuresMarket.instruments||{};
+      const nqReturn=num(futures.NQ&&futures.NQ.lastReturn);
+      const e=econ(),risk=riskTransmission();
+      const yieldCurve=m.lastYields||yieldCurve(),realYield=num(yieldCurve.find(v=>v.key==='10Y')&&yieldCurve.find(v=>v.key==='10Y').yield,num(e.policyRate,4.25))-num(e.inflation,2.4);
+      const realYieldChange=Number.isFinite(Number(m.lastCryptoRealYield))?realYield-num(m.lastCryptoRealYield):0;
+      const confidence=num(e.marketConfidence,65),riskAnnual=clamp((confidence-50)/50*.22-risk.fear*.35+(num(e.gdpGrowth,2)-2)*.012,-.75,.55);
+      const vixChange=num(m.instruments.MM_VIX&&m.instruments.MM_VIX.lastReturn);
+      const eventShocks=Array.isArray(m.cryptoEventShocks)?m.cryptoEventShocks:[];
       crypto.forEach(a=>{
         const old=Math.max(1e-10,num(a.price,a.seed)),vol=clamp(num(a.annualVolatility,.9),.35,1.8);
-        const ownShock=randomNormal(),correlation=a.ticker==='BTC'?btcShock:.58*btcShock+.815*ownShock;
-        const idioVol=vol*(a.ticker==='BTC'?1:.86);
-        const macroTilt=riskAnnual*(a.ticker==='BTC'?1:(a.ticker==='DOGE'?.72:.90));
-        const returnLog=(macroTilt-.5*idioVol*idioVol)/ticksPerYear+idioVol/Math.sqrt(ticksPerYear)*correlation;
-        a.prev=old;a.price=Math.max(1e-10,old*Math.exp(clamp(returnLog,-.12,.12)));
+        const betaEquity=a.ticker==='BTC'?.22:a.ticker==='ETH'?.27:a.ticker==='DOGE'?.12:.17;
+        const betaNasdaq=a.ticker==='BTC'?.13:a.ticker==='ETH'?.18:a.ticker==='DOGE'?.09:.11;
+        const rho=a.ticker==='BTC'?0:clamp(.62+Math.min(.18,risk.fear*.14),.62,.80);
+        const ownShock=randomNormal(),correlatedShock=a.ticker==='BTC'?btcShock:rho*btcShock+Math.sqrt(1-rho*rho)*ownShock;
+        const weekend=new Date(date+'T00:00:00Z').getUTCDay();
+        const weekendVol=(weekend===0||weekend===6)?1.10:1;
+        const effectiveVol=vol*weekendVol;
+        const equityDriver=indexReturn*betaEquity+nqReturn*betaNasdaq;
+        const realRateDriver=-realYieldChange*(a.ticker==='BTC'?.00075:.0009);
+        const intradayRiskDriver=-vixChange*(a.ticker==='BTC'?.012:.016);
+        let eventDriver=0;
+        eventShocks.forEach(shock=>{
+          const initialPct=a.ticker==='BTC'?num(shock.btcPct):num(shock.altPct);
+          const halfLife=clamp(num(shock.halfLifeDays,4),.5,30);
+          eventDriver+=initialPct*Math.LN2/halfLife*dtDays*clamp(num(shock.intensity,1),0,1.2);
+        });
+        const returnLog=(riskAnnual-.5*effectiveVol*effectiveVol)*dtYears+
+          effectiveVol*Math.sqrt(Math.max(0,dtYears))*correlatedShock+equityDriver+realRateDriver+intradayRiskDriver+eventDriver;
+        a.prev=old;a.price=Math.max(1e-10,old*Math.exp(clamp(returnLog,-.14,.14)));
         if(!Number.isFinite(Number(a.prevClose))||Number(a.prevClose)<=0)a.prevClose=old;
         if(!a.lastCryptoHistoryDate||a.lastCryptoHistoryDate!==date){
           a.prevClose=old;a.lastCryptoHistoryDate=date;
@@ -369,9 +397,15 @@
         }else if(Array.isArray(a.history)&&a.history.length)a.history[a.history.length-1]=a.price;
         a.change=(a.price/Math.max(1e-10,num(a.prevClose,a.price))-1)*100;
         a.lastReturn=a.price/old-1;
-        a.lastUpdateDate=date;
+        a.lastUpdateDate=date;a.lastUpdateTimestamp=timestamp;
       });
-      return {updated:true,count:crypto.length,date};
+      eventShocks.forEach(shock=>{
+        const halfLife=clamp(num(shock.halfLifeDays,4),.5,30);
+        shock.intensity=clamp(num(shock.intensity,1)*Math.exp(-Math.LN2*dtDays/halfLife),0,1.2);
+      });
+      m.cryptoEventShocks=eventShocks.filter(shock=>num(shock.intensity)>.006);
+      m.lastCryptoIndex=ownMarketIndex;m.lastCryptoRealYield=realYield;
+      return {updated:true,count:crypto.length,date,dtDays};
     }
     function onMarketClose(dayNumber){
       const m=ensure(),day=num(dayNumber,num(state.day,1));
@@ -514,32 +548,43 @@
     }
     function onMacroEvent(event){
       const e=econ(),m=ensure(),text=String(event&&event.title||'')+' '+String(event&&event.detail||'');
-      const cross=event&&event.crossAsset;
-      let crossAssetQueued=false;
-      if(cross&&typeof cross==='object'){
-        const vixPoints=clamp(num(cross.vixPoints),-20,45),rawYields=cross.yieldsBps||{};
-        const yieldsBps={};
-        ['3M','1Y','2Y','5Y','10Y'].forEach(key=>{yieldsBps[key]=clamp(num(rawYields[key]),-60,60);});
-        const hasYieldShock=Object.values(yieldsBps).some(value=>Math.abs(value)>.001);
-        const halfLifeDays=clamp(num(cross.halfLifeDays,5),.25,45);
-        if(Math.abs(vixPoints)>.001||hasYieldShock){
-          const key=String(event.date||'')+'|'+String(event.title||'historical-event');
-          if(!m.eventShocks.some(shock=>shock.key===key)){
-            m.eventShocks.push({
-              key,title:String(event.title||'历史宏观事件'),date:String(event.date||''),
-              vixPoints,yieldsBps,intensity:1,halfLifeDays,
-              decayPerTick:Math.pow(.5,1/(halfLifeDays*273)),ticksElapsed:0
-            });
-            if(m.eventShocks.length>48)m.eventShocks.splice(0,m.eventShocks.length-48);
-            crossAssetQueued=true;
-          }
+      const cross=event&&event.crossAsset&&typeof event.crossAsset==='object'?event.crossAsset:{};
+      let crossAssetQueued=false,cryptoQueued=false;
+      const vixPoints=clamp(num(cross.vixPoints),-20,45),rawYields=cross.yieldsBps||{},yieldsBps={};
+      ['3M','1Y','2Y','5Y','10Y'].forEach(key=>{yieldsBps[key]=clamp(num(rawYields[key]),-60,60);});
+      const hasYieldShock=Object.values(yieldsBps).some(value=>Math.abs(value)>.001);
+      const eventKey=String(event&&event.date||'')+'|'+String(event&&event.title||'historical-event');
+      const halfLifeDays=clamp(num(cross.halfLifeDays,4),.5,30);
+      if(Math.abs(vixPoints)>.001||hasYieldShock){
+        if(!m.eventShocks.some(shock=>shock.key===eventKey)){
+          m.eventShocks.push({key:eventKey,title:String(event&&event.title||'历史宏观事件'),date:String(event&&event.date||''),
+            vixPoints,yieldsBps,intensity:1,halfLifeDays,decayPerTick:Math.pow(.5,1/(halfLifeDays*273)),ticksElapsed:0});
+          if(m.eventShocks.length>48)m.eventShocks.splice(0,m.eventShocks.length-48);
+          crossAssetQueued=true;
+        }
+      }
+      const macro=event&&event.macro&&typeof event.macro==='object'?event.macro:{};
+      const sectors=event&&event.sectors&&typeof event.sectors==='object'?event.sectors:{};
+      const marketMove=clamp(num(event&&event.market),-.45,.45);
+      const tech=num(sectors['科技'])+num(sectors['半导体']);
+      const explicitCrypto=num(cross.cryptoPct)/100;
+      const explicitBtc=num(cross.btcPct)/100;
+      const explicitAlt=num(cross.altcoinPct)/100;
+      const eventBtc=explicitBtc||explicitCrypto+marketMove*.28-vixPoints*.00075-num(yieldsBps['10Y'])*.00010+tech*.045+num(macro.growth)*.00055-num(macro.inflation)*.00025;
+      const eventAlt=explicitAlt||explicitCrypto+marketMove*.40-vixPoints*.00095-num(yieldsBps['10Y'])*.00013+tech*.075+num(macro.growth)*.00075-num(macro.inflation)*.00032;
+      if(Math.abs(eventBtc)>.00001||Math.abs(eventAlt)>.00001){
+        if(!m.cryptoEventShocks.some(shock=>shock.key===eventKey)){
+          m.cryptoEventShocks.push({key:eventKey,date:String(event&&event.date||''),title:String(event&&event.title||'宏观事件'),
+            btcPct:clamp(eventBtc,-.20,.20),altPct:clamp(eventAlt,-.25,.25),intensity:1,halfLifeDays});
+          if(m.cryptoEventShocks.length>80)m.cryptoEventShocks.splice(0,m.cryptoEventShocks.length-80);
+          cryptoQueued=true;
         }
       }
       let source='canonical economy state';
       if(/央行|利率|加息|降息/.test(text))source='state.economy.policyRate';
       else if(/能源|油价|天然气|粮食|供应链|战争|关税/.test(text))source='state.economy.inflation/energyPriceIndex/supplyChainPressure';
       else if(/衰退|失业|消费疲弱|需求下降/.test(text))source='state.economy.gdpGrowth/unemployment';
-      return {observed:true,source,policyRate:num(e.policyRate),crossAssetQueued};
+      return {observed:true,source,policyRate:num(e.policyRate),crossAssetQueued,cryptoQueued};
     }
     function selfTest(){
       const fixture={cash:100000,index:1000,day:1,calendarDay:0,dayTicks:1,sessionPhase:'regular',
