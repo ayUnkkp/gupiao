@@ -145,7 +145,7 @@
     return {id:p.id,ticker:a.ticker,name:a.name,group:a.group,unit:a.unit,contracts:signed,quantity:qty,
      direction:signed>0?'多头':'空头',price:a.price,avgEntry:num(p.avgEntry),notional:qty*a.price*a.multiplier,
      unrealizedPnl:(a.price-num(p.avgEntry))*a.multiplier*signed,collateral:num(p.collateral),
-     initialMargin:num(p.initialMargin),maintenanceMargin:q.maintenancePerContract*qty,
+     initialMargin:num(p.initialMargin),maintenanceMargin:q.maintenancePerContract*qty,initialMarginRate:q.initialMargin,maintenanceMarginRate:q.maintenance,marginStress:q.marginStress,
      cumulativePnl:num(p.cumulativePnl),expiryDate:a.expiryDate,contractCode:a.contractCode,rollCount:num(a.rollCount)};
    }).filter(Boolean);
   }
@@ -282,7 +282,7 @@
     let dtYears;
     if(Number.isFinite(timestamp)){
      const prior=num(a.lastActiveTimestamp,timestamp),elapsed=Math.max(0,timestamp-prior);
-     const annualOpenHours=spec.sessionType==='grains'?12.5:23;
+     const annualOpenHours=spec.sessionType==='grains'?17.6:23;
      dtYears=elapsed/(252*annualOpenHours*60*60*1000);
      a.lastActiveTimestamp=timestamp;
     }else dtYears=1/(252*273);
@@ -340,6 +340,31 @@
    const liquidated=liquidateToMaintenance();
    return {updated:true,liquidated,eventImpulses:updated};
   }
+  function onMarketClose(dayNumber){
+   ensure();const m=market(),day=num(dayNumber,num(state.day,1));
+   if(num(m.lastSettlementDay)===day)return {skipped:'duplicate-settlement'};
+   const settled=[];
+   Object.values(state.futuresPositions).forEach(p=>{
+    if(!p||!Math.abs(num(p.contracts)))return;
+    const variation=num(p.dailyVariation);
+    if(Math.abs(variation)>0){
+     state.cash+=variation;
+     p.collateral-=variation;
+     state.futuresCollateral=num(state.futuresCollateral)-variation;
+    }
+    p.dailyVariation=0;
+    p.lastSettlementPrice=num(m.instruments[p.id]&&m.instruments[p.id].price,p.lastMark);
+    p.settlementDay=day;
+    settled.push(p.id);
+   });
+   FUTURES.forEach(spec=>{
+    const a=m.instruments[spec.id];if(!a)return;
+    a.settlementPrice=a.price;a.settlementDate=(clock()||{}).date||null;
+   });
+   m.lastSettlementDay=day;
+   const liquidated=liquidateToMaintenance();
+   return {settled,liquidated};
+  }
   function dashboard(){
    const rows=positions(),contrib=portfolioContributions();
    return {cash:num(state.cash),collateral:contrib.collateral,notional:contrib.notional,maintenance:contrib.maintenanceMargin,
@@ -356,7 +381,7 @@
    const closed=close.ok&&!fixture.futuresPositions.ES&&fixture.futuresCollateral===0;
    return {ok:marginFunded&&variation&&closed,checks:{marginFunded,variation,closed}};
   }
-  return {version:VERSION,ensure,instruments,quote,positions,portfolioContributions,executeOrder,onTick,liquidateToMaintenance,dashboard,isOpen,selfTest};
+  return {version:VERSION,ensure,instruments,quote,positions,portfolioContributions,executeOrder,onTick,onMacroEvent,onMarketClose,liquidateToMaintenance,dashboard,isOpen,isContractOpen,selfTest};
  }
  return {VERSION,createAdapter};
 });
