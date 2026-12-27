@@ -601,7 +601,19 @@
    const partialClose=partialBridge.executeOrder({id:'ES',side:'close',quantity:1});
    const varAfter=num(partialState.futuresPositions.ES&&partialState.futuresPositions.ES.dailyVariation);
    const partialVariation=partialOpen.ok&&partialClose.ok&&Math.abs(varAfter-varBefore*.5)<.02;
-   const checks={contractCodes,expiryRules,marginFunded,variationMarked,dailySettlement,closed,sessionRules,dynamicMargin,eventLinked,partialVariation};
+   const gapState=makeState();gapState.pendingOvernightIndexLogReturn=0;gapState.sessionPhase='overnight';
+   let gapNow={date:'2015-01-06',time:'02:00',timestamp:Date.parse('2015-01-06T07:00:00Z'),label:'02:00'};
+   const gapBridge=createAdapter({state:gapState,clock:()=>gapNow,marketSession:()=>({phase:'overnight',trading:true}),isHoliday:()=>false});
+   gapBridge.ensure();gapBridge.onTick();const gapBefore=gapBridge.quote('ES').price;
+   gapState.pendingOvernightIndexLogReturn=-.08;
+   gapNow={date:'2015-01-06',time:'02:15',timestamp:Date.parse('2015-01-06T07:15:00Z'),label:'02:15'};
+   gapBridge.onTick();const gapDuring=gapBridge.quote('ES').price;
+   gapState.index*=Math.exp(-.08);gapState.pendingOvernightIndexLogReturn=0;
+   gapNow={date:'2015-01-06',time:'04:00',timestamp:Date.parse('2015-01-06T09:00:00Z'),label:'04:00'};
+   gapBridge.onTick();const gapAfterCatchup=gapBridge.quote('ES').price;
+   const signedOvernightGap=gapDuring<gapBefore;
+   const overnightCatchupNotDoubleCounted=Math.abs(gapAfterCatchup/gapDuring-1)<.01;
+   const checks={contractCodes,expiryRules,marginFunded,variationMarked,dailySettlement,closed,sessionRules,dynamicMargin,eventLinked,partialVariation,signedOvernightGap,overnightCatchupNotDoubleCounted};
    return {ok:Object.values(checks).every(Boolean),checks};
   }
   return {version:VERSION,ensure,instruments,quote,positions,settlements,portfolioContributions,executeOrder,onTick,onMacroEvent,onMarketClose,liquidateToMaintenance,dashboard,isOpen,isContractOpen,selfTest};
