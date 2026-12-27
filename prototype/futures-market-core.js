@@ -241,7 +241,7 @@
    const ask=Math.ceil((a.price+half)/tickSize-1e-9)*tickSize;
    return Object.assign({},a,{bid,ask,notional:a.price*a.multiplier,
     initialMargin:rates.initial,maintenance:rates.maintenance,marginStress:rates.stress,
-    initialMarginRate:rates.initial,maintenanceMarginRate:rates.maintenance,
+    initialMarginRate:rates.initial,maintenanceMarginRate:rates.maintenance,carryAnnual:impliedCarryAnnual(a,String((clock()||{}).date||'')),
     initialMarginPerContract:a.price*a.multiplier*rates.initial,
     maintenancePerContract:a.price*a.multiplier*rates.maintenance,
     tradable:!!sessionOpen});
