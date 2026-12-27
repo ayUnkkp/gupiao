@@ -192,17 +192,18 @@
    return chartRange==='3d'||chartRange==='month'?date.slice(5):date.slice(0,7);
   }
   function futuresSparkline(a){
-   const sessions=futuresBuildSessions(a).slice(-3);
-   let values=sessions.flatMap(session=>Array.isArray(session.prices)?session.prices:[]).map(Number).filter(v=>Number.isFinite(v)&&v>0);
-   if(values.length<2){
-    const price=Math.max(.0000001,Number(a&&a.price)||.01);
-    values=seededFuturesDailyPath(a,price,price,chartAsOf||String(a&&a.lastDate||'2015-01-01'));
-   }
+   // Match the contract detail "当天" chart: one session only, with the
+   // live trace growing from the left edge toward the current session time.
+   const sessions=futuresBuildSessions(a),session=sessions.length?sessions[sessions.length-1]:null;
+   if(!session||!Array.isArray(session.prices)||!session.prices.length)return '';
+   const values=session.prices.map(Number).filter(v=>Number.isFinite(v)&&v>0);
+   if(values.length<2)return '';
+   const progress=session.current?futuresDayProgress(a,session.date):1;
    const sampled=futuresChartSamples(values,64),scale=futuresChartScale(values),span=scale.max-scale.min||1;
-   const pts=sampled.map(p=>[2+p.index/Math.max(1,values.length-1)*76,26-(p.value-scale.min)/span*22]);
+   const pts=sampled.map(p=>[2+(p.index/Math.max(1,values.length-1))*progress*76,26-(p.value-scale.min)/span*22]);
    const path=futuresSmoothPath(pts);
    const color=values[values.length-1]>=values[0]?'#d83252':'#159568';
-   return '<svg class="fu-row-spark" viewBox="0 0 80 30" preserveAspectRatio="none" aria-label="期货价格走势预览"><path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+   return '<svg class="fu-row-spark" viewBox="0 0 80 30" preserveAspectRatio="none" aria-label="期货当日价格走势；从左向右推进"><path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   }
   function futuresChartSamples(values,limit){
    if(values.length<=limit)return values.map((value,index)=>({index,value}));
