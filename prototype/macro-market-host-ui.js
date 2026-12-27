@@ -227,22 +227,23 @@
    });
   }
   function assetSparkline(a){
-   const sessions=buildDatedSessions(a).slice(-3);
-   let values=sessions.flatMap(session=>Array.isArray(session.prices)?session.prices:[]).map(Number).filter(v=>Number.isFinite(v)&&v>0);
-   // New listings may have only one dated quote. Reuse the same deterministic
-   // intraday bridge as the detail chart so the market list is not blank.
-   if(values.length<2){
-    const price=Math.max(.0000001,Number(a&&a.price)||.01);
-    values=seededDailyPath(a,price,price,chartAsOf||String(a&&a.createdAtDate||'2015-01-01'));
-   }
+   // Homepage mini-chart and the detail "当天" chart use the same single
+   // intraday session. While it is live, reveal only the elapsed left-to-right
+   // portion; after the session completes, keep that full session frozen.
+   const sessions=buildDatedSessions(a);
+   const session=sessions.length?sessions[sessions.length-1]:null;
+   if(!session||!Array.isArray(session.prices)||!session.prices.length)return '';
+   const values=session.prices.map(Number).filter(v=>Number.isFinite(v)&&v>0);
+   if(values.length<2)return '';
+   const progress=session.current?chartDayProgress(a,session.date):1;
    const sampled=fluctuationSeries(values,64);
    let min=Math.min.apply(null,values),max=Math.max.apply(null,values);
    if(max-min<1e-10){const mid=(max+min)/2;min=mid-.01;max=mid+.01;}
    const pad=(max-min)*.06;min=Math.max(0,min-pad);max+=pad;
-   const pts=sampled.map(p=>[2+p.index/Math.max(1,values.length-1)*76,26-(p.value-min)/(max-min||1)*22]);
+   const pts=sampled.map(p=>[2+(p.index/Math.max(1,values.length-1))*progress*76,26-(p.value-min)/(max-min||1)*22]);
    const path=smoothLinePath(pts);
    const color=values[values.length-1]>=values[0]?'#d84d59':'#159568';
-   return '<svg class="mm-row-spark" viewBox="0 0 80 30" preserveAspectRatio="none" aria-label="价格走势预览"><path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+   return '<svg class="mm-row-spark" viewBox="0 0 80 30" preserveAspectRatio="none" aria-label="当日价格走势；从左向右推进"><path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   }
   function chartScale(values){
    let min=Math.min.apply(null,values),max=Math.max.apply(null,values),raw=max-min;
