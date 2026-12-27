@@ -8915,6 +8915,8 @@ function captureWeightedMarketIndexBase(indexValue) {
  const members=[];let total=0;
  (s.stocks||[]).forEach(x=>{
   if(!x||!(Number(x.price)>0))return;
+  const corporateStatus=ensureCompanyCorporate(x).status;
+  if(corporateStatus==='acquired'||corporateStatus==='liquidated')return;
   ensureCompanyMarketProfile(x);
   const shares=Math.max(0,Number(x.freeFloatShares)||0),cap=Math.max(0,Number(x.price)||0)*shares;
   if(cap>0){members.push({id:x.id,shares,basePrice:Number(x.price),baseMarketCap:cap});total+=cap;}
@@ -8930,7 +8932,7 @@ function updateWeightedMarketIndex() {
   const x=s.stocks.find(z=>String(z.id)===String(base.id));
   if(x){ensureCompanyMarketProfile(x);currentCap+=Math.max(0,Number(x.price)||0)*Math.max(0,Number(x.freeFloatShares)||0);}
  });
- s.index=Math.max(1,Number(s.indexConstituentBaseValue)||Number(s.index)||1000)*currentCap/baseCap;
+ s.index=Math.max(1,Math.max(1,Number(s.indexConstituentBaseValue)||Number(s.index)||1000)*currentCap/baseCap);
  return s.index;
 }
 
@@ -9093,6 +9095,7 @@ function applyDeclaredDividendExDates(dayNumber) {
   const f=x.fin||{},b=f.balance||{},rows=Array.isArray(f.dividendDeclarations)?f.dividendDeclarations:[];
   rows.forEach(d=>{
    if(d.status!=='declared'||Number(d.exDay)>Number(dayNumber))return;
+   if(isCompanyPriceFrozen(x)){d.status='cancelled';d.cancelledDay=dayNumber;return;}
    const dps=Math.max(0,Number(d.perShare)||0),distribution=Math.max(0,Number(d.distribution)||0);
    if(!(dps>0&&distribution>0)||Number(b.cash)<distribution){
     d.status='cancelled';d.cancelledDay=dayNumber;
@@ -9224,6 +9227,7 @@ if(Number(s.day||1)===1&&Number(s.calendarDay||0)===0){
  (s.stocks||[]).forEach(x=>applyHistoricalCompanyBaseline2014(x));
 }
 (s.stocks||[]).forEach(updateShortBorrowMarket);
+s.marketRealismPatchVersion=MARKET_REALISM_PATCH_VERSION;
 
 render();bankRender();
  window.addEventListener('pagehide',()=>save(true));
