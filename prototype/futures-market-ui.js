@@ -68,29 +68,116 @@
    const sinceSessionOpen=(minutes-1080+1440)%1440;
    return Math.max(0,Math.min(1,sinceSessionOpen/1380));
   }
-  function futuresChartHistory(a){
-   const points=futuresDatedHistory(a);
-   if(!points.length)return {points:[],startOrdinal:NaN,endOrdinal:NaN,currentDate:''};
-   const lastPoint=points[points.length-1],currentDate=chartAsOf||lastPoint.date;
-   const currentOrdinal=futuresDateOrdinal(currentDate);
-   const endOrdinal=Number.isFinite(currentOrdinal)?currentOrdinal+1:lastPoint.ordinal+1;
-   let startOrdinal=points[0].ordinal,visible=points;
-   if(chartRange==='3d'){
-    visible=points.slice(-3);startOrdinal=visible[0].ordinal;
-   }else if(chartRange==='month'){
-    startOrdinal=endOrdinal-42;visible=points.filter(point=>point.ordinal>=startOrdinal&&point.ordinal<endOrdinal);
-   }else if(chartRange==='year'){
-    startOrdinal=endOrdinal-366;visible=points.filter(point=>point.ordinal>=startOrdinal&&point.ordinal<endOrdinal);
-   }else if(chartRange==='all'){
-    startOrdinal=points[0].ordinal;visible=points.filter(point=>point.ordinal<endOrdinal);
+  function seededFuturesDailyPath(a,open,close,date){
+   const from=Math.max(.0000001,Number(open)||Number(close)||.01),to=Math.max(.0000001,Number(close)||from),count=40;
+   let seed=2166136261,textSeed=String(a&&(a.id||a.ticker)||'FUTURE')+'|'+String(date||'');
+   for(let i=0;i<textSeed.length;i++){seed^=textSeed.charCodeAt(i);seed=Math.imul(seed,16777619);}
+   const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return (seed+.5)/4294967296;};
+   let spare=null;
+   const normal=()=>{
+    if(spare!==null){const value=spare;spare=null;return value;}
+    const u=Math.max(1e-12,random()),v=random(),r=Math.sqrt(-2*Math.log(u)),theta=2*Math.PI*v;
+    spare=r*Math.sin(theta);return r*Math.cos(theta);
+   };
+   const wave=Math.min(.028,Math.max(.004,Number(a&&a.dailyVolatility||.22)/Math.sqrt(252)*.72));
+   const logMove=Math.log(to/from),increments=[];
+   let cumulative=0;
+   for(let i=1;i<count-1;i++){cumulative+=normal();increments.push(cumulative);}
+   const terminal=increments.length?increments[increments.length-1]:0;
+   const maxDeviation=Math.max(.000001,...increments.map((value,index)=>Math.abs(value-terminal*(index+1)/(count-1))));
+   const prices=[from];
+   for(let i=1;i<count-1;i++){
+    const t=i/(count-1),bridge=increments[i-1]-terminal*t;
+    prices.push(from*Math.exp(logMove*t+(bridge/maxDeviation)*wave));
    }
-   if(!visible.length)visible=points.slice(-1);
-   return {points:visible,startOrdinal,endOrdinal,currentDate};
+   prices.push(to);
+   return prices;
   }
-  function futuresPointX(point,index,history,a){
-   if(chartRange==='3d')return (index+futuresDayProgress(a,point.date))/Math.max(1,history.points.length);
+  function futuresBuildSessions(a){
+   const daily=futuresDatedHistory(a),stored=Array.isArray(a&&a.intradaySessions)?a.intradaySessions:[];
+   const byDate=new Map();
+   stored.forEach(session=>{
+    if(!session||!session.date||!Array.isArray(session.prices))return;
+    const values=session.prices.map(Number).filter(v=>Number.isFinite(v)&&v>0);
+    if(values.length)byDate.set(String(session.date),values);
+   });
+   const lastDate=String(a&&a.lastSessionHistoryDate||'');
+   if(lastDate&&Array.isArray(a.lastSessionHistory)&&a.lastSessionHistory.length>1){
+    byDate.set(lastDate,a.lastSessionHistory.map(Number).filter(v=>Number.isFinite(v)&&v>0));
+   }
+   const liveDate=String(a&&a.intradayHistoryDate||'');
+   if(liveDate&&Array.isArray(a.intradayHistory)&&a.intradayHistory.length>1){
+    byDate.set(liveDate,a.intradayHistory.map(Number).filter(v=>Number.isFinite(v)&&v>0));
+   }
+   return daily.map((point,index)=>{
+    const previous=index>0?daily[index-1].value:point.value;
+    let prices=byDate.get(point.date);
+    const isCurrent=point.date===chartAsOf&&!!(a&&a.tradable);
+    if(!prices||prices.length<2)prices=seededFuturesDailyPath(a,previous,point.value,point.date);
+    else prices=prices.slice();
+    if(isCurrent&&Number(a&&a.price)>0&&prices.length>1)prices[prices.length-1]=Number(a.price);
+    return {date:point.date,ordinal:point.ordinal,prices,complete:!isCurrent,current:isCurrent};
+   });
+  }
+  function futuresChartHistory(a){
+   const sessions=futuresBuildSessions(a);
+   if(!sessions.length)return {sessions:[],startOrdinal:NaN,endOrdinal:NaN,currentDate:''};
+   const last=sessions[sessions.length-1],endOrdinal=last.ordinal+1;
+   let startOrdinal=sessions[0].ordinal,visible=sessions;
+   if(chartRange==='3d'){
+    visible=sessions.slice(-3);startOrdinal=visible[0].ordinal;
+   }else if(chartRange==='month'){
+    startOrdinal=endOrdinal-42;visible=sessions.filter(session=>session.ordinal>=startOrdinal&&session.ordinal<endOrdinal);
+   }else if(chartRange==='year'){
+    startOrdinal=endOrdinal-366;visible=sessions.filter(session=>session.ordinal>=startOrdinal&&session.ordinal<endOrdinal);
+   }else if(chartRange==='all'){
+    startOrdinal=sessions[0].ordinal;visible=sessions.filter(session=>session.ordinal<endOrdinal);
+   }
+   if(!visible.length)visible=sessions.slice(-1);
+   return {sessions:visible,startOrdinal,endOrdinal,currentDate:last.date};
+  }
+  function futuresChartPoints(history,a,w,h,left,right,top,bottom){
+   const allValues=history.sessions.flatMap(session=>session.prices);
+   const scale=futuresChartScale(allValues),span=scale.max-scale.min||1;
+   const count=history.sessions.length,dateSpan=Math.max(1,history.endOrdinal-history.startOrdinal);
+   const maxPerDay=chartRange==='3d'?900:chartRange==='month'?32:chartRange==='year'?12:5;
+   const points=[];
+   history.sessions.forEach((session,index)=>{
+    const values=session.prices,sampled=futuresChartSamples(values,Math.min(values.length,maxPerDay));
+    const progress=session.current?futuresDayProgress(a,session.date):1;
+    const slotIndex=chartRange==='3d'?index:(session.ordinal-history.startOrdinal);
+    sampled.forEach(sample=>{
+     const fraction=sample.index/Math.max(1,values.length-1);
+     const dayProgress=session.current?progress*fraction:fraction;
+     const normalized=chartRange==='3d'?(slotIndex+dayProgress)/Math.max(1,count):(slotIndex+dayProgress)/dateSpan;
+     points.push({date:session.date,ordinal:session.ordinal,session:index,value:sample.value,
+      x:left+Math.max(0,Math.min(1,normalized))*(w-left-right),
+      y:h-bottom-(sample.value-scale.min)/span*(h-top-bottom)});
+    });
+   });
+   return {points,scale,allValues};
+  }
+  function futuresSmoothDatedPath(points){
+   if(!points.length)return '';
+   const groups=[];let group=[],priorSession=null;
+   points.forEach(point=>{
+    if(group.length&&point.session!==priorSession){groups.push(group);group=[];}
+    group.push([point.x,point.y]);priorSession=point.session;
+   });
+   if(group.length)groups.push(group);
+   return groups.map(futuresSmoothPath).join(' ');
+  }
+  function futuresTickRows(history){
+   const sessions=history.sessions;
+   if(chartRange==='3d')return sessions.map((session,index)=>({date:session.date,fraction:(index+.5)/Math.max(1,sessions.length)}));
    const span=Math.max(1,history.endOrdinal-history.startOrdinal);
-   return (point.ordinal-history.startOrdinal+futuresDayProgress(a,point.date))/span;
+   const fractions=chartRange==='month'?[0,.333,.667,1]:[0,.25,.5,.75,1];
+   return fractions.map(fraction=>{
+    const target=history.startOrdinal+span*fraction;
+    let nearest=sessions[0],distance=Infinity;
+    sessions.forEach(session=>{const gap=Math.abs(session.ordinal-target);if(gap<distance){nearest=session;distance=gap;}});
+    return {date:nearest.date,fraction};
+   });
   }
   function futuresRangeLabel(){
    return chartRange==='3d'?'最近 3 天':chartRange==='month'?'最近一个月':chartRange==='year'?'最近一年':'全部历史';
@@ -149,32 +236,22 @@
   }
   function renderChart(a){
    const svg=one('chart');if(!svg||!a)return;
-   const history=futuresChartHistory(a),points=history.points;
-   if(!points.length){svg.innerHTML='';return;}
-   const values=points.map(point=>point.value),sampled=futuresChartSamples(values,values.length),scale=futuresChartScale(values);
-   const w=720,h=246,left=30,right=14,top=22,bottom=44,span=scale.max-scale.min||1;
-   const dateSpan=Math.max(1,history.endOrdinal-history.startOrdinal);
-   const plotted=sampled.map(sample=>{
-    const point=points[sample.index];
-    return {ordinal:point.ordinal,x:left+futuresPointX(point,sample.index,history,a)*(w-left-right),
-     y:h-bottom-(sample.value-scale.min)/span*(h-top-bottom),value:sample.value};
-   });
-   const path=futuresSmoothDatedPath(plotted),singlePoint=plotted.length===1?'<circle cx="'+plotted[0].x.toFixed(1)+'" cy="'+plotted[0].y.toFixed(1)+'" r="3.5" fill="#d88a4b"/>':'';
-   const tickRows=chartRange==='3d'
-    ?points.map((point,index)=>({point,fraction:(index+.5)/Math.max(1,points.length)}))
-    :(chartRange==='month'?[0,.333,.667,1]:[0,.25,.5,.75,1]).map(fraction=>{
-      const target=history.startOrdinal+dateSpan*fraction;
-      let nearest=points[0],distance=Infinity;
-      points.forEach(point=>{const gap=Math.abs(point.ordinal-target);if(gap<distance){nearest=point;distance=gap;}});
-      return {point:nearest,fraction};
-    });
+   const history=futuresChartHistory(a),sessions=history.sessions;
+   if(!sessions.length){svg.innerHTML='';return;}
+   const w=720,h=266,left=30,right=14,top=22,bottom=46;
+   const plotted=futuresChartPoints(history,a,w,h,left,right,top,bottom),points=plotted.points,scale=plotted.scale;
+   const path=futuresSmoothDatedPath(points),tickRows=futuresTickRows(history);
    const labels=tickRows.map((row,index)=>{
     const x=left+(w-left-right)*row.fraction;
     const anchor=tickRows.length===1?'middle':index===0?'start':index===tickRows.length-1?'end':'middle';
-    return '<text x="'+x.toFixed(1)+'" y="'+(h-8)+'" text-anchor="'+anchor+'" fill="#929ca8" font-size="10">'+esc(futuresAxisDateLabel(row.point.date))+'</text>';
+    return '<text x="'+x.toFixed(1)+'" y="'+(h-8)+'" text-anchor="'+anchor+'" fill="#929ca8" font-size="10">'+esc(futuresAxisDateLabel(row.date))+'</text>';
    }).join('');
-   svg.setAttribute('viewBox','0 0 720 246');
-   svg.innerHTML='<line x1="'+left+'" y1="'+top+'" x2="'+(w-right)+'" y2="'+top+'" stroke="#343a43"/><line x1="'+left+'" y1="'+((top+h-bottom)/2)+'" x2="'+(w-right)+'" y2="'+((top+h-bottom)/2)+'" stroke="#343a43"/><line x1="'+left+'" y1="'+(h-bottom)+'" x2="'+(w-right)+'" y2="'+(h-bottom)+'" stroke="#343a43"/><path d="'+path+'" fill="none" stroke="#d88a4b" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>'+singlePoint+'<text x="'+left+'" y="14" fill="#929ca8" font-size="10">'+esc(price(scale.max))+'</text><text x="'+left+'" y="'+(h-bottom-5)+'" fill="#929ca8" font-size="10">'+esc(price(scale.min))+'</text>'+labels;
+   const separators=chartRange==='3d'?sessions.slice(1).map((session,index)=>{
+    const x=left+(w-left-right)*(index+1)/sessions.length;
+    return '<line x1="'+x.toFixed(1)+'" y1="'+top+'" x2="'+x.toFixed(1)+'" y2="'+(h-bottom)+'" stroke="#89939e" stroke-width="1" stroke-dasharray="3 5" opacity=".45"/>';
+   }).join(''):'';
+   svg.setAttribute('viewBox','0 0 720 266');
+   svg.innerHTML='<line x1="'+left+'" y1="'+top+'" x2="'+(w-right)+'" y2="'+top+'" stroke="#343a43"/><line x1="'+left+'" y1="'+((top+h-bottom)/2)+'" x2="'+(w-right)+'" y2="'+((top+h-bottom)/2)+'" stroke="#343a43"/><line x1="'+left+'" y1="'+(h-bottom)+'" x2="'+(w-right)+'" y2="'+(h-bottom)+'" stroke="#343a43"/>'+separators+'<path d="'+path+'" fill="none" stroke="#d88a4b" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><text x="'+left+'" y="14" fill="#929ca8" font-size="10">'+esc(price(scale.max))+'</text><text x="'+left+'" y="'+(h-bottom-5)+'" fill="#929ca8" font-size="10">'+esc(price(scale.min))+'</text>'+labels;
    one('chartTitle').textContent=a.name+' · '+a.contractCode+' · '+futuresRangeLabel();
   }
   function renderDetail(a){
@@ -192,33 +269,23 @@
    one('detailOverlay').querySelectorAll('[data-fu-detail-range]').forEach(button=>button.classList.toggle('active',button.getAttribute('data-fu-detail-range')===chartRange));
    const cells=[['买一 / Bid',price(q.bid)],['卖一 / Ask',price(q.ask)],['合约乘数',Number(a.multiplier||0).toLocaleString('en-US')+' × '+(a.unit||'')],['最小价格跳动',Number(a.tickSize||0).toFixed(4)],['初始保证金率',(Number(q.initialMargin||0)*100).toFixed(1)+'%'],['维持保证金率',(Number(q.maintenance||0)*100).toFixed(1)+'%'],['动态价差',Number(q.spreadBps||0).toFixed(2)+' bps'],['年化展期 Carry',(Number(q.carryAnnual||0)*100).toFixed(2)+'%'],['合约名义价值',money(Number(a.price)*Number(a.multiplier||1))],['连续合约滚动次数',String(Number(a.rollCount||0))]];
    one('detailGrid').innerHTML=cells.map(x=>'<div class="fu-detail-cell"><span>'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></div>').join('');
-   const history=futuresChartHistory(a),points=history.points,values=points.map(point=>point.value);
-   const sampled=futuresChartSamples(values,values.length),scale=values.length?futuresChartScale(values):{min:0,max:1},svg=one('detailChart');
-   if(values.length){
-    const w=720,h=286,left=40,right=14,top=20,bottom=44,span=scale.max-scale.min||1,dateSpan=Math.max(1,history.endOrdinal-history.startOrdinal);
-    const plotted=sampled.map(sample=>{
-     const point=points[sample.index];
-     return {ordinal:point.ordinal,x:left+futuresPointX(point,sample.index,history,a)*(w-left-right),
-      y:h-bottom-(sample.value-scale.min)/span*(h-top-bottom),value:sample.value};
-    });
-    const path=futuresSmoothDatedPath(plotted),singlePoint=plotted.length===1?'<circle cx="'+plotted[0].x.toFixed(1)+'" cy="'+plotted[0].y.toFixed(1)+'" r="3.5" fill="#d88a4b"/>':'';
-    const tickRows=chartRange==='3d'
-     ?points.map((point,index)=>({point,fraction:(index+.5)/Math.max(1,points.length)}))
-     :(chartRange==='month'?[0,.333,.667,1]:[0,.25,.5,.75,1]).map(fraction=>{
-       const target=history.startOrdinal+dateSpan*fraction;
-       let nearest=points[0],distance=Infinity;
-       points.forEach(point=>{const gap=Math.abs(point.ordinal-target);if(gap<distance){nearest=point;distance=gap;}});
-       return {point:nearest,fraction};
-     });
+   const history=futuresChartHistory(a),sessions=history.sessions,svg=one('detailChart');
+   if(sessions.length){
+    const w=720,h=306,left=40,right=14,top=20,bottom=46;
+    const plotted=futuresChartPoints(history,a,w,h,left,right,top,bottom),points=plotted.points,scale=plotted.scale;
+    const path=futuresSmoothDatedPath(points),tickRows=futuresTickRows(history);
     const labels=tickRows.map((row,index)=>{
      const x=left+(w-left-right)*row.fraction;
      const anchor=tickRows.length===1?'middle':index===0?'start':index===tickRows.length-1?'end':'middle';
-     return '<text x="'+x.toFixed(1)+'" y="'+(h-8)+'" text-anchor="'+anchor+'" fill="#929ca8" font-size="11">'+esc(futuresAxisDateLabel(row.point.date))+'</text>';
+     return '<text x="'+x.toFixed(1)+'" y="'+(h-8)+'" text-anchor="'+anchor+'" fill="#929ca8" font-size="11">'+esc(futuresAxisDateLabel(row.date))+'</text>';
     }).join('');
-    svg.setAttribute('viewBox','0 0 720 286');
-    svg.innerHTML='<line x1="'+left+'" y1="'+top+'" x2="'+(w-right)+'" y2="'+top+'" stroke="#343a43"/><line x1="'+left+'" y1="'+((top+h-bottom)/2)+'" x2="'+(w-right)+'" y2="'+((top+h-bottom)/2)+'" stroke="#343a43"/><line x1="'+left+'" y1="'+(h-bottom)+'" x2="'+(w-right)+'" y2="'+(h-bottom)+'" stroke="#343a43"/><path d="'+path+'" fill="none" stroke="#d88a4b" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>'+singlePoint+'<text x="'+left+'" y="14" fill="#929ca8" font-size="10">'+esc(price(scale.max))+'</text><text x="'+left+'" y="'+(h-bottom-5)+'" fill="#929ca8" font-size="10">'+esc(price(scale.min))+'</text>'+labels;
+    const separators=chartRange==='3d'?sessions.slice(1).map((session,index)=>{
+     const x=left+(w-left-right)*(index+1)/sessions.length;
+     return '<line x1="'+x.toFixed(1)+'" y1="'+top+'" x2="'+x.toFixed(1)+'" y2="'+(h-bottom)+'" stroke="#89939e" stroke-width="1" stroke-dasharray="3 5" opacity=".45"/>';
+    }).join(''):'';
+    svg.setAttribute('viewBox','0 0 720 306');
+    svg.innerHTML='<line x1="'+left+'" y1="'+top+'" x2="'+(w-right)+'" y2="'+top+'" stroke="#343a43"/><line x1="'+left+'" y1="'+((top+h-bottom)/2)+'" x2="'+(w-right)+'" y2="'+((top+h-bottom)/2)+'" stroke="#343a43"/><line x1="'+left+'" y1="'+(h-bottom)+'" x2="'+(w-right)+'" y2="'+(h-bottom)+'" stroke="#343a43"/>'+separators+'<path d="'+path+'" fill="none" stroke="#d88a4b" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><text x="'+left+'" y="14" fill="#929ca8" font-size="10">'+esc(price(scale.max))+'</text><text x="'+left+'" y="'+(h-bottom-5)+'" fill="#929ca8" font-size="10">'+esc(price(scale.min))+'</text>'+labels;
    }else svg.innerHTML='';
-
   }
   function render(){
    if(disposed)return;
