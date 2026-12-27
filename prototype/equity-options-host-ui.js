@@ -105,19 +105,20 @@
         return;
       }
       const contracts=pos?pos.contracts:0,spot=c.spot,qtyHeld=Number(state.hold&&state.hold[c.stockId]&&state.hold[c.stockId].q)||0;
-      const estimate=c.ask*100*n,fee=Math.max(1,estimate*.0008),coverage=c.type==='put'?Math.min(qtyHeld,n*100):0;
+      const estimate=c.ask*c.multiplier*n,fee=Math.max(1,estimate*.0008),coverage=c.type==='put'?Math.min(qtyHeld,n*c.multiplier):0;
       box.innerHTML='<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><div><b style="font-size:18px">'+esc(c.ticker)+' '+(c.type==='call'?'CALL':'PUT')+'</b><span class="eo-tag">'+esc(c.expiryDate)+'</span></div><b style="font-size:19px">'+money(c.mid)+'</b></div>'+
-        '<div class="eo-detail"><div><span>标的现价</span><b>'+money(spot)+'</b></div><div><span>行权价</span><b>'+money(c.strike)+'</b></div><div><span>买入 Ask / 卖出 Bid</span><b>'+money(c.ask)+' / '+money(c.bid)+'</b></div><div><span>隐含波动率 IV</span><b>'+pct(c.iv)+'</b></div><div><span>Delta</span><b>'+c.delta.toFixed(3)+'</b></div><div><span>Gamma</span><b>'+c.gamma.toFixed(4)+'</b></div><div><span>Theta / 日</span><b>'+money(c.thetaPerDay)+'</b></div><div><span>Vega / 1% IV</span><b>'+money(c.vega)+'</b></div><div><span>剩余期限</span><b>'+c.daysRemaining+' 天</b></div></div>'+
+        '<div class="eo-detail"><div><span>标的现价</span><b>'+money(spot)+'</b></div><div><span>行权价</span><b>'+money(c.strike)+'</b></div><div><span>买入 Ask / 卖出 Bid</span><b>'+money(c.ask)+' / '+money(c.bid)+'</b></div><div><span>基础 IV / 事件溢价</span><b>'+pct(c.baseIv)+' / +'+(c.eventIvPremium*100).toFixed(1)+' pp</b></div><div><span>总隐含波动率 IV</span><b>'+pct(c.iv)+'</b></div><div><span>Delta</span><b>'+c.delta.toFixed(3)+'</b></div><div><span>Gamma</span><b>'+c.gamma.toFixed(4)+'</b></div><div><span>Theta / 日</span><b>'+money(c.thetaPerDay)+'</b></div><div><span>Vega / 1% IV</span><b>'+money(c.vega)+'</b></div><div><span>剩余期限</span><b>'+c.daysRemaining+' 天</b></div><div><span>每张对应股数</span><b>'+c.multiplier+' 股</b></div></div>'+
         '<div class="eo-muted">内在价值 '+money(c.intrinsic)+' · 时间价值 '+money(c.timeValue)+' · 当前持仓 '+contracts+' 张</div>'+
-        (c.type==='put'?'<div class="eo-note">该 Put 每张对应 100 股；你当前持有 '+qtyHeld+' 股该标的，按所选数量计算的名义覆盖约 '+coverage+' 股。现金结算不会自动交付或卖出股票。</div>':'');
+        (c.eventSignals&&c.eventSignals.length?'<div class="eo-note">当前事件风险：'+esc(c.eventSignals.join('、'))+'。事件溢价会随事件风险消退而下降；财报公布后，预期财报溢价释放可能形成 IV Crush。</div>':'<div class="eo-note">当前没有额外的事件波动率溢价。财报、公司重大消息、行业与宏观事件仍会通过事件风险改变期权 IV。</div>')+
+        (c.type==='put'?'<div class="eo-note">该 Put 每张当前对应 '+c.multiplier+' 股；你当前持有 '+qtyHeld+' 股该标的，按所选数量计算的名义覆盖约 '+coverage+' 股。现金结算不会自动交付或卖出股票。</div>':'');
       container.querySelector('[data-eo-action="buy"]').disabled=!c.tradable;
       container.querySelector('[data-eo-action="close"]').disabled=!(contracts>0)||!c.tradable;
-      el('cost-preview').textContent='预计买入 '+n+' 张：权利金 '+money(estimate)+' + 手续费约 '+money(fee)+' = '+money(estimate+fee)+'。最大损失为这笔总支出；每张合约对应 100 股。';
+      el('cost-preview').textContent='预计买入 '+n+' 张：权利金 '+money(estimate)+' + 手续费约 '+money(fee)+' = '+money(estimate+fee)+'。最大损失为这笔总支出；每张当前对应 '+c.multiplier+' 股。';
     }
     function renderPositions(){
       const rows=bridge.positionRows();
       el('position-count').textContent=rows.reduce((sum,p)=>sum+p.contracts,0)+' 张';
-      el('positions').innerHTML=rows.length?rows.map(p=>'<div class="eo-position"><div><b>'+esc(p.ticker)+' '+(p.type==='call'?'CALL':'PUT')+' '+money(p.strike)+'</b><span class="eo-tag">'+esc(p.expiryDate)+'</span><div class="eo-muted">'+p.contracts+' 张 · 成本 '+money(p.avgPremium)+' / 股 · 现价 '+money(p.marketPrice)+'</div><div class="'+(p.unrealizedPnl>=0?'eo-positive':'eo-negative')+'">'+signed(p.unrealizedPnl)+' · 市值 '+money(p.marketValue)+'</div></div><button class="eo-btn" data-eo-close="'+esc(p.id)+'">全部平仓</button></div>').join(''):'<div class="eo-empty">暂无期权持仓</div>';
+      el('positions').innerHTML=rows.length?rows.map(p=>'<div class="eo-position"><div><b>'+esc(p.ticker)+' '+(p.type==='call'?'CALL':'PUT')+' '+money(p.strike)+'</b><span class="eo-tag">'+esc(p.expiryDate)+'</span><div class="eo-muted">'+p.contracts+' 张 · 每张 '+p.multiplier+' 股 · 成本 '+money(p.avgPremium)+' / 股 · 现价 '+money(p.marketPrice)+'</div><div class="'+(p.unrealizedPnl>=0?'eo-positive':'eo-negative')+'">'+signed(p.unrealizedPnl)+' · 市值 '+money(p.marketValue)+'</div></div><button class="eo-btn" data-eo-close="'+esc(p.id)+'">全部平仓</button></div>').join(''):'<div class="eo-empty">暂无期权持仓</div>';
     }
     function renderHistory(){
       const rows=Array.isArray(state.optionTrades)?state.optionTrades.slice(0,8):[];
