@@ -83,7 +83,13 @@
   function isOpen(date){
    const d=new Date(String(date||'')+'T00:00:00Z');
    if(!Number.isFinite(d.getTime()))return false;
-   return d.getUTCDay()>=1&&d.getUTCDay()<=5;
+   const weekday=d.getUTCDay(),clockState=clock()||{},time=String(clockState.time||'12:00');
+   const sessionInfo=session()||{};
+   if(weekday===6||sessionInfo.phase==='holiday'||state.sessionPhase==='holiday')return false;
+   if(weekday===0&&time<'18:00')return false;
+   if(weekday===5&&time>='18:00')return false;
+   if(weekday>=1&&weekday<=4&&time>='18:00'&&time<'19:00')return false;
+   return weekday>=0&&weekday<=5;
   }
   function quote(id){
    ensure();const a=market().instruments[String(id||'')];if(!a)return null;
