@@ -395,7 +395,7 @@
       const session=sessionFn()||{},isCrypto=a.class==='crypto-spot';
       if(!isCrypto&&(session.trading===false||session.continuous===false))return {ok:false,error:'当前交易时段不支持连续撮合。'};
       if(state.bankrupt)return {ok:false,error:'账户已破产，交易权限被冻结。'};
-      if(num(state.marketHaltTicks)>0||state.marketResumePending)return {ok:false,error:'市场熔断或恢复撮合期间无法交易。'};
+      if(!isCrypto&&(num(state.marketHaltTicks)>0||state.marketResumePending))return {ok:false,error:'美股市场熔断或恢复撮合期间无法交易。'};
       const action=String(o.side||o.action||'').toLowerCase();
       const requestedQuantity=num(o.quantity),q=isCrypto?Math.floor(requestedQuantity*1e8)/1e8:Math.floor(requestedQuantity);
       if(!(q>0)||(!isCrypto&&q<1))return {ok:false,error:isCrypto?'请输入有效的加密货币数量（最多 8 位小数）。':'请输入大于零的整数数量。'};
