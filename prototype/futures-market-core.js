@@ -279,14 +279,15 @@
     const a=m.instruments[spec.id];if(!a)return;
     const open=isContractOpen(spec,date);
     if(!open){if(Number.isFinite(timestamp))a.lastActiveTimestamp=timestamp;return;}
-    let dtYears;
+    let dtYears,dtDays;
     if(Number.isFinite(timestamp)){
      const prior=num(a.lastActiveTimestamp,timestamp),elapsed=Math.max(0,timestamp-prior);
      const annualOpenHours=spec.sessionType==='grains'?17.6:23;
      dtYears=elapsed/(252*annualOpenHours*60*60*1000);
+     dtDays=elapsed/(24*60*60*1000);
      a.lastActiveTimestamp=timestamp;
-    }else dtYears=1/(252*273);
-    dtYears=clamp(dtYears,0,0.0025);
+    }else{dtYears=1/(252*273);dtDays=1/(273*24);}
+    dtYears=clamp(dtYears,0,0.0025);dtDays=clamp(dtDays,0,.25);
     const marks=map(a.factorMarks);
     if(!a.factorMarks||!Object.keys(marks).length){
      a.factorMarks={index,energy,industrial,food,realYield,pendingOvernight,cryptoReturn:cryptoTickReturn};
@@ -308,7 +309,7 @@
     else if(spec.id==='NG')driver=clamp(energyReturn*.50+(num(e.supplyChainPressure,12)-12)*.0000018+winterDemand*.000018,-.03,.03);
     else if(spec.id==='HG')driver=industrialReturn*.32+industrialSectorReturn*.16+(num(e.gdpGrowth,2)-2)*.00008;
     else if(spec.id==='ZC')driver=foodReturn*.48+agriSectorReturn*.12+(num(e.agriculturalPressure,0)-50)*.0000007+num(e.inflation,2.4)*.00000025;
-    const dtDays=dtYears*365.25,halfLife=clamp(num(spec.eventHalfLifeDays,4),.5,20);
+    const halfLife=clamp(num(spec.eventHalfLifeDays,4),.5,20);
     const eventMove=clamp(num(eventReturns[spec.id]),-.24,.24);
     const eventCarry=eventMove>0||eventMove<0?eventMove:0;
     const driftImpulse=dtDays>0?eventCarry*Math.LN2/halfLife*dtDays:0;
