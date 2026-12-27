@@ -6827,6 +6827,7 @@ function ensureMarketParticipants(x){
  if(!Number.isFinite(Number(x.shortBorrowRate)))x.shortBorrowRate=financeClamp(.35+Number(x.annualVolatility||.25)*2.2+(1-Number(x.freeFloatPct||.6))*1.2,.15,18);
  ['marketParticipantVolume','playerVolumeToday','retailNetFlowToday','institutionalNetFlowToday','shortOpenedToday','shortCoveredToday','volumeEventImpulse','volumeEventTicks','volumeEventTotalTicks'].forEach(k=>{if(!Number.isFinite(Number(x[k])))x[k]=0});
  if(!Number.isFinite(Number(x.marketVolumeCluster)))x.marketVolumeCluster=1;
+ if(!Number.isFinite(Number(x.marketRealizedShockCluster)))x.marketRealizedShockCluster=1;
  if(!Number.isFinite(Number(x.marketMakerInventoryPressure)))x.marketMakerInventoryPressure=0;
 }
 function simulateMarketParticipants(x){
@@ -7148,7 +7149,7 @@ function beginRegularSession(){
   x.dayOpen=open;x.dayHistory=[open];x.dayVolumeHistory=[0];x.dayPlayerVolumeHistory=[0];x.dayVwapHistory=[open];
   x.volumeToday=0;x.playerVolumeToday=0;x.marketParticipantVolume=0;
   x.lastChartVolumeTotal=0;x.lastChartPlayerVolumeTotal=0;x.extendedHoursVolume=0;
-  x.marketVolumeCluster=1;x.marketMakerInventoryPressure=0;
+  x.marketVolumeCluster=1;x.marketRealizedShockCluster=1;x.marketMakerInventoryPressure=0;
   x.retailNetFlowToday=0;x.institutionalNetFlowToday=0;x.shortOpenedToday=0;x.shortCoveredToday=0;
   x.currentDailyKline=null;ensureDayFlowHistory(x);
   if(Array.isArray(x.intradaySessions)){
@@ -7406,7 +7407,18 @@ function tickRegularSession(){
    const realizedAbsMove=Math.abs(Math.log(Math.max(.01,x.price)/priceBeforeTick));
    const expectedTickSigma=Math.max(.00015,effectiveAnnualVolatility/Math.sqrt(252*sessionTicks));
    const shockRatio=realizedAbsMove/expectedTickSigma;
-   const priceActivity=financeClamp(.84+Math.max(0,shockRatio-.70)*.30,.78,3.35);
+   // Realized price shocks lift same-tick turnover; an EWMA carries part of the
+   // activity into following quotes instead of making volume a one-tick spike.
+   const priorShockCluster=financeClamp(Number(x.marketRealizedShockCluster)||1,.55,3.5);
+   const realizedShockUnit=financeClamp(shockRatio,0,4.5);
+   const shockCluster=financeClamp(priorShockCluster*.78+realizedShockUnit*.22,.55,3.5);
+   x.marketRealizedShockCluster=shockCluster;
+   const immediateShockActivity=Math.max(0,shockRatio-.75)*.235;
+   const clusteredShockActivity=Math.max(0,shockCluster-1)*.095;
+   // Downside stress adds a modest, bounded turnover premium; it does not force
+   // every red tick to be high-volume and does not replace the base volume model.
+   const downsideStress=financeClamp(Math.max(0,-Math.log(Math.max(.01,x.price)/priceBeforeTick)-expectedTickSigma)*.55,0,.16);
+   const priceActivity=financeClamp(.88+immediateShockActivity+clusteredShockActivity+downsideStress,.78,2.85);
    const sessionTrend=Math.abs(Math.log(Math.max(.01,x.price)/Math.max(.01,Number(x.dayOpen)||priceBeforeTick)));
    const trendActivity=1+Math.min(.18,sessionTrend*.75);
    const flowActivity=1+Math.min(.16,Math.abs(Number(x.marketFlowPressure)||0)*.16);
