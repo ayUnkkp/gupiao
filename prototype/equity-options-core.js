@@ -168,7 +168,7 @@
       premium=clamp(premium,0,.42);
       return {premium,signals,daysToEarnings:Number.isFinite(daysToEarnings)?daysToEarnings:null,earningsPremium};
     }
-    function optionIv(stock,type,strike,spot,days){
+    function optionIv(stock,type,strike,spot,days,expiryDate){
       const base=clamp(num(stock.dynamicAnnualVolatility,num(stock.annualVolatility,.30)),.10,1.20);
       const moneyness=Math.log(Math.max(.01,strike)/Math.max(.01,spot));
       const skew=type==='put'?Math.max(0,moneyness)*.22:Math.max(0,-moneyness)*.10;
