@@ -136,7 +136,7 @@
    const svg=one('chart');if(!svg||!a)return;
    const history=futuresChartHistory(a),points=history.points;
    if(!points.length){svg.innerHTML='';return;}
-   const values=points.map(point=>point.value),sampled=futuresChartSamples(values,480),scale=futuresChartScale(values);
+   const values=points.map(point=>point.value),sampled=futuresChartSamples(values,values.length),scale=futuresChartScale(values);
    const w=720,h=246,left=30,right=14,top=22,bottom=44,span=scale.max-scale.min||1;
    const dateSpan=Math.max(1,history.endOrdinal-history.startOrdinal);
    const plotted=sampled.map(sample=>{
@@ -178,7 +178,7 @@
    const cells=[['买一 / Bid',price(q.bid)],['卖一 / Ask',price(q.ask)],['合约乘数',Number(a.multiplier||0).toLocaleString('en-US')+' × '+(a.unit||'')],['最小价格跳动',Number(a.tickSize||0).toFixed(4)],['初始保证金率',(Number(q.initialMargin||0)*100).toFixed(1)+'%'],['维持保证金率',(Number(q.maintenance||0)*100).toFixed(1)+'%'],['动态价差',Number(q.spreadBps||0).toFixed(2)+' bps'],['年化展期 Carry',(Number(q.carryAnnual||0)*100).toFixed(2)+'%'],['合约名义价值',money(Number(a.price)*Number(a.multiplier||1))],['连续合约滚动次数',String(Number(a.rollCount||0))]];
    one('detailGrid').innerHTML=cells.map(x=>'<div class="fu-detail-cell"><span>'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></div>').join('');
    const history=futuresChartHistory(a),points=history.points,values=points.map(point=>point.value);
-   const sampled=futuresChartSamples(values,560),scale=values.length?futuresChartScale(values):{min:0,max:1},svg=one('detailChart');
+   const sampled=futuresChartSamples(values,values.length),scale=values.length?futuresChartScale(values):{min:0,max:1},svg=one('detailChart');
    if(values.length){
     const w=720,h=286,left=40,right=14,top=20,bottom=44,span=scale.max-scale.min||1,dateSpan=Math.max(1,history.endOrdinal-history.startOrdinal);
     const plotted=sampled.map(sample=>{
