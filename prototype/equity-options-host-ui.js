@@ -1,0 +1,176 @@
+(function(root,factory){
+  const api=factory();
+  if(typeof module==='object'&&module.exports)module.exports=api;
+  if(root)root.EquityOptionsUI=api;
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+  'use strict';
+  const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+  const money=v=>'$'+Number(v||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const signed=v=>(Number(v)>=0?'+':'')+money(v);
+  const pct=v=>(Number(v||0)*100).toFixed(1)+'%';
+  function mount(container,bridge,options){
+    if(!container||!bridge)throw new Error('EquityOptionsUI requires a container and adapter.');
+    const opt=options||{},state=opt.state||{},onChange=typeof opt.onChange==='function'?opt.onChange:()=>{};
+    let selectedStockId='',selectedExpiry='',selectedContractId='',lastError='',lastMessage='';
+    const css='<style>'+
+      '.eo-root{color:#17212d;font:13px/1.5 system-ui,-apple-system,"PingFang SC",sans-serif}.eo-root *{box-sizing:border-box}.eo-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px}.eo-title{font-size:20px;font-weight:850}.eo-muted{font-size:11px;color:#7a8794}.eo-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.eo-card,.eo-panel{border:1px solid #e5eaf0;border-radius:11px;background:#fff;min-width:0}.eo-card{padding:12px}.eo-card span{display:block;color:#788593;font-size:11px}.eo-card b{display:block;font-size:20px;font-variant-numeric:tabular-nums;margin-top:3px}.eo-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,.85fr);gap:10px;margin-top:11px}.eo-panel{overflow:hidden}.eo-panel-head{padding:11px 13px;border-bottom:1px solid #edf0f3;font-weight:750;display:flex;justify-content:space-between;gap:10px;align-items:center}.eo-panel-body{padding:12px 13px}.eo-controls{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:10px}.eo-controls label,.eo-form label{display:block;font-size:11px;color:#718091;margin-bottom:4px}.eo-select,.eo-input{width:100%;padding:9px 10px;border:1px solid #dce3ea;border-radius:8px;background:#fff;color:#17212d;font:inherit;min-width:0}.eo-table-wrap{overflow:auto}.eo-table{width:100%;border-collapse:collapse;min-width:680px}.eo-table th,.eo-table td{padding:8px 7px;border-bottom:1px solid #eff2f5;text-align:right;font-size:11px;white-space:nowrap;font-variant-numeric:tabular-nums}.eo-table th{color:#778593;font-size:10px}.eo-table th:first-child,.eo-table td:first-child{text-align:left}.eo-strike{font-weight:800}.eo-option-btn{border:1px solid #dce5ed;background:#f8fafc;border-radius:7px;padding:5px 7px;color:#1b3348;font:inherit;cursor:pointer}.eo-option-btn.selected{border-color:#3a78b8;background:#edf5ff;color:#185b98}.eo-option-btn:disabled{opacity:.4;cursor:not-allowed}.eo-positive{color:#16845c}.eo-negative{color:#c64e58}.eo-detail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:10px 0}.eo-detail>div{background:#f6f8fa;border-radius:8px;padding:8px}.eo-detail span{display:block;color:#7b8794;font-size:10px}.eo-detail b{font-size:13px;font-variant-numeric:tabular-nums}.eo-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.eo-btn{border:1px solid #d7e0e8;background:#fff;color:#263545;padding:9px 11px;border-radius:8px;font:inherit;font-weight:700;cursor:pointer}.eo-btn.primary{background:#172b3d;color:#fff;border-color:#172b3d}.eo-btn.put{background:#eef4ff;border-color:#cdddf5;color:#245a91}.eo-btn:disabled{opacity:.4;cursor:not-allowed}.eo-form{margin-top:11px}.eo-form small{display:block;color:#788593;font-size:10px;margin-top:6px;line-height:1.55}.eo-position{border-bottom:1px solid #eff2f5;padding:9px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}.eo-position:last-child{border-bottom:0}.eo-status{min-height:18px;margin:8px 0;font-size:11px;color:#718091}.eo-status.error{color:#c64e58}.eo-status.success{color:#16845c}.eo-note{padding:10px 12px;border-radius:8px;background:#f6f8fa;color:#73808d;font-size:10px;line-height:1.65;margin-top:10px}.eo-tag{display:inline-block;padding:2px 6px;border-radius:5px;background:#eef3f8;color:#526478;font-size:10px;margin-left:5px}.eo-empty{padding:16px 8px;text-align:center;color:#8a96a2;font-size:12px}@media(max-width:850px){.eo-layout{grid-template-columns:1fr}.eo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.eo-controls{grid-template-columns:1fr 1fr}.eo-title{font-size:18px}.eo-detail{grid-template-columns:repeat(2,minmax(0,1fr))}}'+
+      '</style>';
+    container.innerHTML=css+'<section class="eo-root" data-eo-root>'+
+      '<div class="eo-head"><div><div class="eo-title">美股期权市场</div><div class="eo-muted">个股 Call / Put · 标准合约乘数 100 · USD 权利金</div></div><span class="eo-tag">模拟期权链</span></div>'+
+      '<div class="eo-grid" data-eo="metrics"></div>'+
+      '<div class="eo-layout"><div style="display:grid;gap:10px;align-content:start">'+
+      '<section class="eo-panel"><div class="eo-panel-head"><span>期权链</span><span class="eo-muted" data-eo="spot-label"></span></div><div class="eo-panel-body"><div class="eo-controls"><div><label for="eoUnderlying">标的股票</label><select class="eo-select" id="eoUnderlying" data-eo="underlying"></select></div><div><label for="eoExpiry">到期日</label><select class="eo-select" id="eoExpiry" data-eo="expiry"></select></div></div><div class="eo-muted" style="margin:0 0 7px">点击 Call 或 Put 权利金选择合约；买入按卖价 Ask 成交。</div><div class="eo-table-wrap"><table class="eo-table"><thead><tr><th>行权价</th><th>Call 买价</th><th>Call 卖价</th><th>Put 买价</th><th>Put 卖价</th></tr></thead><tbody data-eo="chain"></tbody></table></div></div></section>'+
+      '<section class="eo-panel"><div class="eo-panel-head"><span>我的期权持仓</span><span class="eo-muted" data-eo="position-count">0 张</span></div><div class="eo-panel-body" data-eo="positions"><div class="eo-empty">暂无期权持仓</div></div></section>'+
+      '<section class="eo-panel"><div class="eo-panel-head">最近期权成交</div><div class="eo-panel-body" data-eo="history"><div class="eo-empty">暂无期权成交记录</div></div></section>'+
+      '</div><div style="display:grid;gap:10px;align-content:start">'+
+      '<section class="eo-panel"><div class="eo-panel-head"><span>合约详情</span><span class="eo-muted" data-eo="selected-label">请选择合约</span></div><div class="eo-panel-body">'+
+      '<div data-eo="contract"><div class="eo-empty">从左侧期权链中选择 Call 或 Put。</div></div>'+
+      '<div class="eo-form"><label for="eoQuantity">合约张数</label><input class="eo-input" type="number" id="eoQuantity" data-eo="quantity" min="1" max="1000" step="1" value="1"><small data-eo="cost-preview">每张合约代表 100 股标的。买方最大损失为支付的全部权利金及手续费。</small></div>'+
+      '<div class="eo-actions"><button class="eo-btn primary" type="button" data-eo-action="buy" disabled>买入开仓</button><button class="eo-btn put" type="button" data-eo-action="close" disabled>卖出平仓</button></div>'+
+      '<div class="eo-status" data-eo="status" aria-live="polite"></div></div></section>'+
+      '<section class="eo-panel"><div class="eo-panel-head">期权合约规则</div><div class="eo-panel-body"><div class="eo-note" style="margin-top:0">Call：标的价格高于行权价时具有内在价值。Put：标的价格低于行权价时具有内在价值。权利金由标的价格、行权价、剩余期限、隐含波动率和政策利率共同决定。<br><br>当前版本支持买入开仓、加仓与卖出平仓；每张合约对应 100 股，买入时全额支付权利金，不使用杠杆。到期时按内在价值现金结算；未行权价值归零。<br><br>这是简化的模拟股票期权：不支持裸卖、价差组合、提前行权、真实交易所行情或真实期权保证金制度。</div></div></section>'+
+      '</div></div></section>';
+    const el=name=>container.querySelector('[data-eo="'+name+'"]');
+    const underlying=container.querySelector('[data-eo="underlying"]');
+    const expiry=container.querySelector('[data-eo="expiry"]');
+    const quantity=container.querySelector('[data-eo="quantity"]');
+    const stocks=()=>bridge.stocks().filter(x=>x&&Number(x.price)>0);
+    const validStock=x=>x&&!['liquidated','acquired','restructuring'].includes(String(x.corporate&&x.corporate.status||''));
+    function currentStock(){return stocks().find(x=>String(x.id)===String(selectedStockId))||stocks().find(validStock)||stocks()[0]||null;}
+    function currentExpirations(){return bridge.expirations();}
+    function currentChain(){return bridge.chain(selectedStockId,selectedExpiry);}
+    function selectedContract(){
+      const all=currentChain();
+      for(const row of all){if(row.call&&row.call.id===selectedContractId)return row.call;if(row.put&&row.put.id===selectedContractId)return row.put;}
+      return null;
+    }
+    function heldPosition(contract){return contract?bridge.positionRows().find(p=>p.id===contract.id)||null:null;}
+    function setStatus(message,error){
+      lastMessage=error?'':String(message||'');lastError=error?String(message||''):'';
+      const box=el('status');if(box){box.textContent=lastError||lastMessage;box.className='eo-status'+(lastError?' error':lastMessage?' success':'');}
+    }
+    function syncSelectors(){
+      const available=stocks().filter(validStock);
+      if(!available.some(x=>String(x.id)===String(selectedStockId)))selectedStockId=String((available[0]||{}).id||'');
+      const currentOptions=Array.from(underlying.options||[]).map(x=>x.value).join('|');
+      const nextOptions=available.map(x=>String(x.id)).join('|');
+      if(currentOptions!==nextOptions){
+        const prior=selectedStockId;
+        underlying.innerHTML=available.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' · '+esc(x.ticker)+' · '+money(x.price)+'</option>').join('');
+        if(available.some(x=>String(x.id)===String(prior)))underlying.value=prior;
+      }else if(selectedStockId)underlying.value=selectedStockId;
+      const exps=currentExpirations();
+      if(!exps.some(x=>x.date===selectedExpiry))selectedExpiry=(exps[0]||{}).date||'';
+      const expiryOptions=exps.map(x=>x.date+'|'+x.label).join(';');
+      const oldExpiry=Array.from(expiry.options||[]).map(x=>x.value+'|'+x.textContent).join(';');
+      if(oldExpiry!==expiryOptions){
+        expiry.innerHTML=exps.map(x=>'<option value="'+esc(x.date)+'">'+esc(x.label)+'</option>').join('');
+        expiry.value=selectedExpiry;
+      }else if(selectedExpiry)expiry.value=selectedExpiry;
+    }
+    function renderMetrics(){
+      const c=bridge.portfolioContributions(),exp=currentExpirations();
+      el('metrics').innerHTML=[
+        ['持仓市值',money(c.marketValue)],
+        ['未实现盈亏',signed(c.unrealizedPnl)],
+        ['持有合约',c.openContracts+' 张'],
+        ['可选到期日',exp.length+' 个']
+      ].map((x,i)=>'<div class="eo-card"><span>'+x[0]+'</span><b class="'+(i===1?(c.unrealizedPnl>=0?'eo-positive':'eo-negative'):'')+'">'+x[1]+'</b></div>').join('');
+    }
+    function renderChain(){
+      const stock=currentStock();
+      el('spot-label').textContent=stock?stock.ticker+' · '+money(stock.price):'暂无可用标的';
+      if(!stock||!selectedExpiry){el('chain').innerHTML='<tr><td colspan="5" class="eo-empty">暂无可用期权合约</td></tr>';return;}
+      const rows=currentChain();
+      if(!rows.length){el('chain').innerHTML='<tr><td colspan="5" class="eo-empty">暂无合约报价</td></tr>';return;}
+      el('chain').innerHTML=rows.map(row=>{
+        const call=row.call,put=row.put;
+        const chosenCall=call&&call.id===selectedContractId,chosenPut=put&&put.id===selectedContractId;
+        return '<tr><td class="eo-strike">'+money(row.strike)+'</td>'+
+          '<td><button class="eo-option-btn '+(chosenCall?'selected':'')+'" data-eo-select="'+esc(call&&call.id)+'">'+money(call&&call.bid)+'</button></td>'+
+          '<td><button class="eo-option-btn '+(chosenCall?'selected':'')+'" data-eo-select="'+esc(call&&call.id)+'">'+money(call&&call.ask)+'</button></td>'+
+          '<td><button class="eo-option-btn '+(chosenPut?'selected':'')+'" data-eo-select="'+esc(put&&put.id)+'">'+money(put&&put.bid)+'</button></td>'+
+          '<td><button class="eo-option-btn '+(chosenPut?'selected':'')+'" data-eo-select="'+esc(put&&put.id)+'">'+money(put&&put.ask)+'</button></td></tr>';
+      }).join('');
+      if(!selectedContractId&&rows.length){const atm=rows.reduce((best,row)=>Math.abs(row.strike-stock.price)<Math.abs(best.strike-stock.price)?row:best,rows[0]);selectedContractId=(atm.call||atm.put||{}).id||'';}
+    }
+    function renderContract(){
+      const c=selectedContract(),pos=heldPosition(c),n=Math.max(1,Math.floor(Number(quantity.value)||1)),box=el('contract');
+      el('selected-label').textContent=c?(c.type==='call'?'看涨 Call':'看跌 Put')+' · '+c.ticker:'请选择合约';
+      if(!c){
+        box.innerHTML='<div class="eo-empty">从左侧期权链中选择 Call 或 Put。</div>';
+        container.querySelector('[data-eo-action="buy"]').disabled=true;
+        container.querySelector('[data-eo-action="close"]').disabled=true;
+        el('cost-preview').textContent='每张合约代表 100 股标的。';
+        return;
+      }
+      const contracts=pos?pos.contracts:0,spot=c.spot,qtyHeld=Number(state.hold&&state.hold[c.stockId]&&state.hold[c.stockId].q)||0;
+      const estimate=c.ask*100*n,fee=Math.max(1,estimate*.0008),coverage=c.type==='put'?Math.min(qtyHeld,n*100):0;
+      box.innerHTML='<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap"><div><b style="font-size:18px">'+esc(c.ticker)+' '+(c.type==='call'?'CALL':'PUT')+'</b><span class="eo-tag">'+esc(c.expiryDate)+'</span></div><b style="font-size:19px">'+money(c.mid)+'</b></div>'+
+        '<div class="eo-detail"><div><span>标的现价</span><b>'+money(spot)+'</b></div><div><span>行权价</span><b>'+money(c.strike)+'</b></div><div><span>买入 Ask / 卖出 Bid</span><b>'+money(c.ask)+' / '+money(c.bid)+'</b></div><div><span>隐含波动率 IV</span><b>'+pct(c.iv)+'</b></div><div><span>Delta</span><b>'+c.delta.toFixed(3)+'</b></div><div><span>Gamma</span><b>'+c.gamma.toFixed(4)+'</b></div><div><span>Theta / 日</span><b>'+money(c.thetaPerDay)+'</b></div><div><span>Vega / 1% IV</span><b>'+money(c.vega)+'</b></div><div><span>剩余期限</span><b>'+c.daysRemaining+' 天</b></div></div>'+
+        '<div class="eo-muted">内在价值 '+money(c.intrinsic)+' · 时间价值 '+money(c.timeValue)+' · 当前持仓 '+contracts+' 张</div>'+
+        (c.type==='put'?'<div class="eo-note">该 Put 每张对应 100 股；你当前持有 '+qtyHeld+' 股该标的，按所选数量计算的名义覆盖约 '+coverage+' 股。现金结算不会自动交付或卖出股票。</div>':'');
+      container.querySelector('[data-eo-action="buy"]').disabled=!c.tradable;
+      container.querySelector('[data-eo-action="close"]').disabled=!(contracts>0)||!c.tradable;
+      el('cost-preview').textContent='预计买入 '+n+' 张：权利金 '+money(estimate)+' + 手续费约 '+money(fee)+' = '+money(estimate+fee)+'。最大损失为这笔总支出；每张合约对应 100 股。';
+    }
+    function renderPositions(){
+      const rows=bridge.positionRows();
+      el('position-count').textContent=rows.reduce((sum,p)=>sum+p.contracts,0)+' 张';
+      el('positions').innerHTML=rows.length?rows.map(p=>'<div class="eo-position"><div><b>'+esc(p.ticker)+' '+(p.type==='call'?'CALL':'PUT')+' '+money(p.strike)+'</b><span class="eo-tag">'+esc(p.expiryDate)+'</span><div class="eo-muted">'+p.contracts+' 张 · 成本 '+money(p.avgPremium)+' / 股 · 现价 '+money(p.marketPrice)+'</div><div class="'+(p.unrealizedPnl>=0?'eo-positive':'eo-negative')+'">'+signed(p.unrealizedPnl)+' · 市值 '+money(p.marketValue)+'</div></div><button class="eo-btn" data-eo-close="'+esc(p.id)+'">全部平仓</button></div>').join(''):'<div class="eo-empty">暂无期权持仓</div>';
+    }
+    function renderHistory(){
+      const rows=Array.isArray(state.optionTrades)?state.optionTrades.slice(0,8):[];
+      el('history').innerHTML=rows.length?rows.map(t=>'<div class="eo-position"><div><b>'+esc(t.action)+' · '+esc(t.ticker)+' '+String(t.type||'').toUpperCase()+' '+money(t.strike)+'</b><div class="eo-muted">'+esc(t.date)+' · '+esc(t.expiryDate)+' · '+t.contracts+' 张 · 权利金 '+money(t.premium)+'</div></div><b class="'+(num(t.realizedPnl)>=0?'eo-positive':'eo-negative')+'">'+(Number.isFinite(Number(t.realizedPnl))?signed(t.realizedPnl):money(t.total))+'</b></div>').join(''):'<div class="eo-empty">暂无期权成交记录</div>';
+    }
+    function render(){
+      syncSelectors();
+      renderMetrics();
+      renderChain();
+      renderContract();
+      renderPositions();
+      renderHistory();
+      if(lastError||lastMessage)setStatus(lastError||lastMessage,!!lastError);
+    }
+    function selectedClick(id){
+      selectedContractId=String(id||'');
+      renderChain();renderContract();setStatus('',false);
+    }
+    underlying.addEventListener('change',()=>{
+      selectedStockId=underlying.value;selectedContractId='';render();setStatus('',false);
+    });
+    expiry.addEventListener('change',()=>{
+      selectedExpiry=expiry.value;selectedContractId='';render();setStatus('',false);
+    });
+    container.addEventListener('click',event=>{
+      const selectBtn=event.target.closest('[data-eo-select]');
+      if(selectBtn){selectedClick(selectBtn.getAttribute('data-eo-select'));return;}
+      const closeBtn=event.target.closest('[data-eo-close]');
+      if(closeBtn){
+        const pos=bridge.positionRows().find(p=>p.id===closeBtn.getAttribute('data-eo-close'));if(!pos)return;
+        const result=bridge.close(pos.id,pos.contracts);
+        if(!result.ok){setStatus(result.error,true);return;}
+        setStatus('已平仓 '+result.contracts+' 张，已实现盈亏 '+signed(result.realizedPnl),false);onChange();render();return;
+      }
+      const action=event.target.closest('[data-eo-action]');
+      if(!action)return;
+      const c=selectedContract();if(!c)return;
+      const n=Math.max(1,Math.floor(Number(quantity.value)||1));
+      let result;
+      if(action.getAttribute('data-eo-action')==='buy'){
+        result=bridge.buy(c.id,n);
+        if(result.ok)setStatus('已买入开仓 '+n+' 张，支付 '+money(result.total),false);
+      }else{
+        const pos=heldPosition(c);if(!pos){setStatus('没有可平仓的合约。',true);return;}
+        result=bridge.close(c.id,Math.min(n,pos.contracts));
+        if(result.ok)setStatus('已卖出平仓 '+result.contracts+' 张，已实现盈亏 '+signed(result.realizedPnl),false);
+      }
+      if(!result.ok){setStatus(result.error||'期权交易失败。',true);return;}
+      onChange();render();
+    });
+    quantity.addEventListener('input',()=>renderContract());
+    render();
+    return {render,dispose(){container.innerHTML='';}};
+  }
+  return {mount};
+});
