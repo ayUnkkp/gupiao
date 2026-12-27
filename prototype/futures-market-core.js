@@ -7,16 +7,16 @@
  if(root)root.FuturesMarketCore=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
  'use strict';
- const VERSION=2;
+ const VERSION=3;
  const FUTURES=[
-  {id:'ES',ticker:'ES',name:'E-mini 标普500期货',group:'股指',unit:'指数点',multiplier:50,tickSize:.25,seed:2050,annualVol:.205,initialMargin:.10,maintenance:.075,spreadBps:1.6,fee:2.25,quarterly:true,rollYield:.001},
-  {id:'NQ',ticker:'NQ',name:'E-mini 纳斯达克100期货',group:'股指',unit:'指数点',multiplier:20,tickSize:.25,seed:4200,annualVol:.275,initialMargin:.12,maintenance:.09,spreadBps:2.1,fee:2.25,quarterly:true,rollYield:.0015},
-  {id:'CL',ticker:'CL',name:'WTI 轻质低硫原油期货',group:'能源',unit:'桶',multiplier:1000,tickSize:.01,seed:52.7,annualVol:.43,initialMargin:.14,maintenance:.105,spreadBps:4,fee:2.5,quarterly:false,rollYield:.012},
-  {id:'GC',ticker:'GC',name:'COMEX 黄金期货',group:'贵金属',unit:'金衡盎司',multiplier:100,tickSize:.1,seed:1184,annualVol:.17,initialMargin:.09,maintenance:.0675,spreadBps:2.4,fee:2.5,quarterly:false,rollYield:.003},
-  {id:'SI',ticker:'SI',name:'COMEX 白银期货',group:'贵金属',unit:'金衡盎司',multiplier:5000,tickSize:.005,seed:15.7,annualVol:.34,initialMargin:.15,maintenance:.1125,spreadBps:5,fee:2.5,quarterly:false,rollYield:.006},
-  {id:'NG',ticker:'NG',name:'Henry Hub 天然气期货',group:'能源',unit:'MMBtu',multiplier:10000,tickSize:.001,seed:2.95,annualVol:.68,initialMargin:.20,maintenance:.15,spreadBps:8,fee:2.5,quarterly:false,rollYield:.025},
-  {id:'HG',ticker:'HG',name:'COMEX 铜期货',group:'工业金属',unit:'磅',multiplier:25000,tickSize:.0005,seed:2.85,annualVol:.30,initialMargin:.12,maintenance:.09,spreadBps:5,fee:2.5,quarterly:false,rollYield:.008},
-  {id:'ZC',ticker:'ZC',name:'玉米期货',group:'农产品',unit:'蒲式耳',multiplier:5000,tickSize:.0025,seed:3.85,annualVol:.27,initialMargin:.13,maintenance:.0975,spreadBps:5,fee:1.5,quarterly:false,rollYield:.004,sessionType:'grains'}
+  {id:'ES',ticker:'ES',name:'E-mini 标普500期货',group:'股指',unit:'指数点',multiplier:50,tickSize:.25,seed:2050,annualVol:.205,initialMargin:.10,maintenance:.075,spreadBps:1.6,fee:2.25,quarterly:true,expiryRule:'quarterly',rollYield:.001},
+  {id:'NQ',ticker:'NQ',name:'E-mini 纳斯达克100期货',group:'股指',unit:'指数点',multiplier:20,tickSize:.25,seed:4200,annualVol:.275,initialMargin:.12,maintenance:.09,spreadBps:2.1,fee:2.25,quarterly:true,expiryRule:'quarterly',rollYield:.0015},
+  {id:'CL',ticker:'CL',name:'WTI 轻质低硫原油期货',group:'能源',unit:'桶',multiplier:1000,tickSize:.01,seed:52.7,annualVol:.43,initialMargin:.14,maintenance:.105,spreadBps:4,fee:2.5,quarterly:false,expiryRule:'cl',rollYield:.012},
+  {id:'GC',ticker:'GC',name:'COMEX 黄金期货',group:'贵金属',unit:'金衡盎司',multiplier:100,tickSize:.1,seed:1184,annualVol:.17,initialMargin:.09,maintenance:.0675,spreadBps:2.4,fee:2.5,quarterly:false,expiryRule:'third-last-business-day',rollYield:.003},
+  {id:'SI',ticker:'SI',name:'COMEX 白银期货',group:'贵金属',unit:'金衡盎司',multiplier:5000,tickSize:.005,seed:15.7,annualVol:.34,initialMargin:.15,maintenance:.1125,spreadBps:5,fee:2.5,quarterly:false,expiryRule:'third-last-business-day',rollYield:.006},
+  {id:'NG',ticker:'NG',name:'Henry Hub 天然气期货',group:'能源',unit:'MMBtu',multiplier:10000,tickSize:.001,seed:2.95,annualVol:.68,initialMargin:.20,maintenance:.15,spreadBps:8,fee:2.5,quarterly:false,expiryRule:'ng',rollYield:.025},
+  {id:'HG',ticker:'HG',name:'COMEX 铜期货',group:'工业金属',unit:'磅',multiplier:25000,tickSize:.0005,seed:2.85,annualVol:.30,initialMargin:.12,maintenance:.09,spreadBps:5,fee:2.5,quarterly:false,expiryRule:'third-last-business-day',rollYield:.008},
+  {id:'ZC',ticker:'ZC',name:'玉米期货',group:'农产品',unit:'蒲式耳',multiplier:5000,tickSize:.0025,seed:3.85,annualVol:.27,initialMargin:.13,maintenance:.0975,spreadBps:5,fee:1.5,quarterly:false,expiryRule:'corn',rollYield:.004,sessionType:'grains'}
  ];
  const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(Number(v))?Number(v):0));
  const num=(v,d=0)=>Number.isFinite(Number(v))?Number(v):d;
@@ -27,22 +27,62 @@
   const first=new Date(Date.UTC(year,monthIndex,1)),offset=(5-first.getUTCDay()+7)%7;
   return new Date(Date.UTC(year,monthIndex,1+offset+14));
  }
- function expiryFor(date,quarterly){
-  const now=new Date(String(date||'2015-01-01')+'T00:00:00Z');
-  if(!Number.isFinite(now.getTime()))return '2015-01-16';
-  for(let offset=0;offset<30;offset++){
-   const d=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+offset,1));
-   const month=d.getUTCMonth()+1;
-   if(quarterly&&![3,6,9,12].includes(month))continue;
-   const expiry=thirdFriday(d.getUTCFullYear(),d.getUTCMonth());
-   const days=(expiry.getTime()-now.getTime())/86400000;
-   if(days>5)return iso(expiry);
-  }
-  return '2015-01-16';
+ function isBusinessDay(date,isHoliday){
+  const day=date.getUTCDay();
+  return day!==0&&day!==6&&!(typeof isHoliday==='function'&&isHoliday(iso(date)));
  }
- function contractCode(expiry){
-  const d=new Date(expiry+'T00:00:00Z'),month=d.getUTCMonth()+1;
-  return MONTH_CODES[month]+String(d.getUTCFullYear()).slice(-2);
+ function shiftBusinessDays(date,amount,isHoliday){
+  const d=new Date(date.getTime()),direction=amount<0?-1:1;
+  let left=Math.abs(Math.trunc(amount));
+  while(left>0){
+   d.setUTCDate(d.getUTCDate()+direction);
+   if(isBusinessDay(d,isHoliday))left--;
+  }
+  while(!isBusinessDay(d,isHoliday))d.setUTCDate(d.getUTCDate()+direction);
+  return d;
+ }
+ function thirdLastBusinessDay(year,monthIndex,isHoliday){
+  const d=new Date(Date.UTC(year,monthIndex+1,0));
+  while(!isBusinessDay(d,isHoliday))d.setUTCDate(d.getUTCDate()-1);
+  return shiftBusinessDays(d,-2,isHoliday);
+ }
+ function previousBusinessDay(date,isHoliday){
+  let d=new Date(date.getTime());
+  do{d.setUTCDate(d.getUTCDate()-1);}while(!isBusinessDay(d,isHoliday));
+  return d;
+ }
+ function expiryFor(date,spec,isHoliday){
+  const now=new Date(String(date||'2015-01-01')+'T00:00:00Z');
+  if(!Number.isFinite(now.getTime()))return {expiryDate:'2015-01-16',contractMonth:'2015-01'};
+  const rule=String(spec&&spec.expiryRule|| (spec&&spec.quarterly?'quarterly':'third-last-business-day'));
+  const listedMonths=rule==='corn'?[3,5,7,9,12]:null;
+  const leadDays=Math.max(1,num(spec&&spec.rollLeadDays,5));
+  for(let offset=0;offset<40;offset++){
+   const first=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth()+offset,1));
+   const month=first.getUTCMonth()+1,year=first.getUTCFullYear();
+   if(rule==='quarterly'&&![3,6,9,12].includes(month))continue;
+   if(listedMonths&&!listedMonths.includes(month))continue;
+   let lastTrade;
+   if(rule==='quarterly')lastTrade=thirdFriday(year,first.getUTCMonth());
+   else if(rule==='cl'){
+    const priorMonth=new Date(Date.UTC(year,first.getUTCMonth()-1,25));
+    lastTrade=shiftBusinessDays(priorMonth,-3,isHoliday);
+   }else if(rule==='ng'){
+    lastTrade=shiftBusinessDays(first,-3,isHoliday);
+   }else if(rule==='corn'){
+    lastTrade=previousBusinessDay(new Date(Date.UTC(year,first.getUTCMonth(),15)),isHoliday);
+   }else lastTrade=thirdLastBusinessDay(year,first.getUTCMonth(),isHoliday);
+   const days=(lastTrade.getTime()-now.getTime())/86400000;
+   if(days>leadDays){
+    const contractMonth=String(year)+'-'+String(month).padStart(2,'0');
+    return {expiryDate:iso(lastTrade),contractMonth};
+   }
+  }
+  return {expiryDate:'2015-01-16',contractMonth:'2015-01'};
+ }
+ function contractCode(contractMonth){
+  const parts=String(contractMonth||'2015-01').split('-'),month=Number(parts[1])||1,year=Number(parts[0])||2015;
+  return MONTH_CODES[month]+String(year).slice(-2);
  }
  function createAdapter(options){
   const opt=options||{},state=opt.state||{},clock=typeof opt.clock==='function'?opt.clock:()=>({date:'2015-01-01',label:'2015-01-01'});
