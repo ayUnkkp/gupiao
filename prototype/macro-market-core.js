@@ -587,7 +587,7 @@
         eventCrossAssetMovesVixVolAndTreasuries,eventCrossAssetPremiumDecays};
       return {ok:Object.values(checks).every(Boolean),checks};
     }
-    return {version:VERSION,ensure,onMarketTick,onMarketClose,onMacroEvent,yieldCurve,instruments,quote,dashboard,riskTransmission,portfolioContributions,positionRows,executeOrder,shortLiability,shortMargin,hasLockedExposure,liquidateToMaintenance,selfTest};
+    return {version:VERSION,ensure,onMarketTick,onCryptoTick,onMarketClose,onMacroEvent,yieldCurve,instruments,quote,dashboard,riskTransmission,portfolioContributions,positionRows,executeOrder,shortLiability,shortMargin,hasLockedExposure,liquidateToMaintenance,selfTest};
   }
   return {VERSION,createAdapter};
 });
