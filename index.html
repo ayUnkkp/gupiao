@@ -9318,7 +9318,7 @@ function getOptionDividendInfo(stock,expiryDate){
  }
  const dividendYield=financeClamp(expectedDividendTotal/spot/(expiryDays/365),0,.15);
  return {
-  dividendYield,expectedDividendTotal,nextExDate,
+  dividendYield,expectedDividendTotal,expectedDividendEvents:expectedEvents,nextExDate,
   nextDividendPerShare:nextExDay?(confirmedByDay.get(nextExDay)?Number(confirmedByDay.get(nextExDay).perShare)||0:latestDps):0,
   dividendSource:nextConfirmed?'已公告':nextExDay?'按历史分红估算':'暂无可用分红记录',
   expectedDividendCount:expectedEvents.length
