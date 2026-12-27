@@ -1147,16 +1147,18 @@ function applyIndustryFinanceProfile(x,base){
  return p;
 }
 
+// Global player reset v20: every browser that loads this deployment clears its prior simulation save once.
+// Local saves are per-browser, so the reset is enforced on each player's next visit.
 // One-time full reset of every player's browser-local simulation save.
 // Each browser backs up its old save when possible, then rebuilds the market from the current 2015 seed.
-const MARKET_SIM_RESET_VERSION=19;
+const MARKET_SIM_RESET_VERSION=20;
 const marketSimResetVersion=Number(localStorage.getItem('marketSimResetVersion')||0);
 let forceFreshMarketStart=marketSimResetVersion<MARKET_SIM_RESET_VERSION;
 if(forceFreshMarketStart){
  const priorMarketSave=localStorage.getItem('marketSim');
  if(priorMarketSave){
-  let backupKey='marketSim_backup_full_reset_v19',suffix=1;
-  while(localStorage.getItem(backupKey)){suffix++;backupKey='marketSim_backup_full_reset_v19_'+suffix;}
+  let backupKey='marketSim_backup_full_reset_v20',suffix=1;
+  while(localStorage.getItem(backupKey)){suffix++;backupKey='marketSim_backup_full_reset_v20_'+suffix;}
   // Back up when quota permits, but a full localStorage must never block the requested reset.
   try{localStorage.setItem(backupKey,priorMarketSave);}
   catch(backupError){console.warn('旧模拟存档备份空间不足；按用户要求继续清理旧行情存档。',backupError);}
