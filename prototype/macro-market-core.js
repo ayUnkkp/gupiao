@@ -335,7 +335,8 @@
       if(num(m.lastCloseDay)===day)return {skipped:'duplicate-close'};
       m.lastCloseDay=day;
       Object.values(m.instruments).forEach(a=>{
-        if(!a||!Number.isFinite(Number(a.price)))return;
+        // Crypto keeps its own 24/7 daily mark stream; do not overwrite it at US equity close.
+        if(!a||a.class==='crypto-spot'||!Number.isFinite(Number(a.price)))return;
         a.prevClose=num(a.history&&a.history.length?a.history[a.history.length-1]:a.price,a.price);
         a.change=(a.price/Math.max(.01,a.prevClose)-1)*100;
         if(!Array.isArray(a.history))a.history=[];
