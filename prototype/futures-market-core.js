@@ -7,7 +7,7 @@
  if(root)root.FuturesMarketCore=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
  'use strict';
- const VERSION=1;
+ const VERSION=2;
  const FUTURES=[
   {id:'ES',ticker:'ES',name:'E-mini 标普500期货',group:'股指',unit:'指数点',multiplier:50,tickSize:.25,seed:2050,annualVol:.205,initialMargin:.10,maintenance:.075,spreadBps:1.6,fee:2.25,quarterly:true,rollYield:.001},
   {id:'NQ',ticker:'NQ',name:'E-mini 纳斯达克100期货',group:'股指',unit:'指数点',multiplier:20,tickSize:.25,seed:4200,annualVol:.275,initialMargin:.12,maintenance:.09,spreadBps:2.1,fee:2.25,quarterly:true,rollYield:.0015},
@@ -16,7 +16,7 @@
   {id:'SI',ticker:'SI',name:'COMEX 白银期货',group:'贵金属',unit:'金衡盎司',multiplier:5000,tickSize:.005,seed:15.7,annualVol:.34,initialMargin:.15,maintenance:.1125,spreadBps:5,fee:2.5,quarterly:false,rollYield:.006},
   {id:'NG',ticker:'NG',name:'Henry Hub 天然气期货',group:'能源',unit:'MMBtu',multiplier:10000,tickSize:.001,seed:2.95,annualVol:.68,initialMargin:.20,maintenance:.15,spreadBps:8,fee:2.5,quarterly:false,rollYield:.025},
   {id:'HG',ticker:'HG',name:'COMEX 铜期货',group:'工业金属',unit:'磅',multiplier:25000,tickSize:.0005,seed:2.85,annualVol:.30,initialMargin:.12,maintenance:.09,spreadBps:5,fee:2.5,quarterly:false,rollYield:.008},
-  {id:'ZC',ticker:'ZC',name:'玉米期货',group:'农产品',unit:'蒲式耳',multiplier:5000,tickSize:.0025,seed:3.85,annualVol:.27,initialMargin:.13,maintenance:.0975,spreadBps:5,fee:1.5,quarterly:false,rollYield:.004}
+  {id:'ZC',ticker:'ZC',name:'玉米期货',group:'农产品',unit:'蒲式耳',multiplier:5000,tickSize:.0025,seed:3.85,annualVol:.27,initialMargin:.13,maintenance:.0975,spreadBps:5,fee:1.5,quarterly:false,rollYield:.004,sessionType:'grains'}
  ];
  const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(Number(v))?Number(v):0));
  const num=(v,d=0)=>Number.isFinite(Number(v))?Number(v):d;
@@ -80,16 +80,40 @@
    });
    return m;
   }
-  function isOpen(date){
+  function isContractOpen(spec,date){
    const d=new Date(String(date||'')+'T00:00:00Z');
    if(!Number.isFinite(d.getTime()))return false;
    const weekday=d.getUTCDay(),clockState=clock()||{},time=String(clockState.time||'12:00');
    const sessionInfo=session()||{};
-   if(weekday===6||sessionInfo.phase==='holiday'||state.sessionPhase==='holiday')return false;
-   if(weekday===0&&time<'18:00')return false;
-   if(weekday===5&&time>='18:00')return false;
-   if(weekday>=1&&weekday<=4&&time>='18:00'&&time<'19:00')return false;
-   return weekday>=0&&weekday<=5;
+   if(weekday===6||sessionInfo.phase==='holiday'||sessionInfo.calendarClosed||state.sessionPhase==='holiday')return false;
+   if(spec&&spec.sessionType==='grains'){
+    if(weekday===0)return time>='20:00';
+    if(weekday===5)return time<'08:45'||(time>='09:30'&&time<'14:20');
+    if(weekday>=1&&weekday<=4)return time<'08:45'||(time>='09:30'&&time<'14:20')||time>='20:00';
+    return false;
+   }
+   if(weekday===0)return time>='18:00';
+   if(weekday===5)return time<'17:00';
+   if(weekday>=1&&weekday<=4)return time<'17:00'||time>='18:00';
+   return false;
+  }
+  function isOpen(date){
+   return FUTURES.some(spec=>isContractOpen(spec,date));
+  }
+  function marginRates(spec){
+   const e=state.economy||{},macro=state.macroMarket||{},assets=macro.instruments||{};
+   const vix=num(assets.MM_VIX&&assets.MM_VIX.price,19);
+   const crypto=assets.MM_CRYPTO_BTC,btcChange=num(crypto&&crypto.change);
+   const crisis=state.globalCrisis&&state.globalCrisis.active?num(state.globalCrisis.active.severity):0;
+   const creditStress=clamp((num(e.creditSpread,.9)-.8)/5,0,1);
+   const bankStress=clamp(num(e.bankStress,7)/100,0,1);
+   const volStress=clamp((vix-18)/55,0,1);
+   const confidenceStress=clamp((55-num(e.marketConfidence,65))/55,0,1);
+   const cryptoStress=clamp(Math.max(0,-btcChange-5)/35,0,.5);
+   const stress=clamp(creditStress*.20+bankStress*.16+volStress*.24+confidenceStress*.18+clamp(crisis,0,1)*.16+cryptoStress*.06,0,.85);
+   const initial=clamp(spec.initialMargin*(1+stress),spec.initialMargin,.65);
+   const maintenance=clamp(spec.maintenance*(1+stress*1.15),spec.maintenance,initial*.92);
+   return {stress,initial,maintenance};
   }
   function quote(id){
    ensure();const a=market().instruments[String(id||'')];if(!a)return null;
