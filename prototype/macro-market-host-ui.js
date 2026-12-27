@@ -116,7 +116,8 @@
    one('asset-select').innerHTML=tradable.map(a=>'<option value="'+esc(a.id)+'">'+esc(a.ticker)+' · '+esc(a.name)+'</option>').join('');
    one('asset-select').value=selectedTradeId;
    one('crypto-cards').style.display=category==='crypto'?'grid':'none';
-   one('crypto-cards').innerHTML=category==='crypto'?assets.slice(0,3).map(a=>'<button type="button" class="mm-crypto-card" data-mm-select="'+esc(a.id)+'"><b>'+esc(a.name)+' · '+esc(a.ticker)+'</b><strong>'+esc(formatPrice(a,a.price))+'</strong><small class="'+sign(a.change)+'">'+pct(a.change)+'</small></button>').join(''):'';
+   const cryptoFeatured=['MM_CRYPTO_BTC','MM_CRYPTO_ETH','MM_CRYPTO_SOL','MM_CRYPTO_XRP','MM_CRYPTO_BNB','MM_CRYPTO_DOGE','MM_CRYPTO_LTC','MM_CRYPTO_ADA','MM_CRYPTO_BCH'].map(find).filter(Boolean);
+   one('crypto-cards').innerHTML=category==='crypto'?cryptoFeatured.slice(0,3).map(a=>'<button type="button" class="mm-crypto-card" data-mm-select="'+esc(a.id)+'"><b>'+esc(a.name)+' · '+esc(a.ticker)+'</b><strong>'+esc(formatPrice(a,a.price))+'</strong><small class="'+sign(a.change)+'">'+pct(a.change)+'</small></button>').join(''):'';
    one('assets').innerHTML=assets.map(a=>'<tr><td><span class="mm-asset">'+esc(a.name)+'</span><span class="mm-ticker">'+esc(a.ticker)+'</span></td><td>'+esc(formatPrice(a,a.price))+'</td><td class="'+sign(a.change)+'">'+pct(a.change)+'</td><td>'+esc(a.kind)+'</td><td><button class="mm-btn" data-mm-select="'+esc(a.id)+'">详情</button></td></tr>').join('')||'<tr><td colspan="5" class="mm-muted">当前类别暂无资产</td></tr>';
    const chartChoices=assets.slice(0,category==='etf'?4:3);
    one('chart-tabs').innerHTML=chartChoices.map(a=>'<button class="mm-btn mm-tab" data-mm-chart="'+esc(a.id)+'">'+esc(a.ticker)+'</button>').join('');
