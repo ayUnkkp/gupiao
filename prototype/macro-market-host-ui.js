@@ -76,7 +76,9 @@
    drawDetailChart(a);
    const actions=one('detail-actions'),qty=one('detail-overlay').querySelector('[data-mm-detail-quantity]');
    one('detail-trade').style.display=a.tradable?'block':'none';
-   qty.step=isCrypto?'0.00000001':'1';qty.min=isCrypto?'0.00000001':'1';if(isCrypto&&(!Number(qty.value)||Number(qty.value)>=1))qty.value='0.01';
+   const priorDetailAsset=qty.getAttribute('data-mm-qty-asset');
+   qty.step=isCrypto?'0.00000001':'1';qty.min=isCrypto?'0.00000001':'1';
+   if(priorDetailAsset!==a.id){qty.value=isCrypto?'0.01':'10';qty.setAttribute('data-mm-qty-asset',a.id);}
    actions.innerHTML=isCrypto?'<button type="button" data-mm-detail-action="buy">买入</button><button type="button" data-mm-detail-action="sell">卖出</button>':isVix?'':'<button type="button" data-mm-detail-action="buy">买入</button><button type="button" data-mm-detail-action="sell">卖出</button><button type="button" data-mm-detail-action="short">做空</button><button type="button" data-mm-detail-action="cover">回补</button>';
    one('detail-note').textContent=isCrypto?'加密货币现货 24/7 连续报价，最多支持 8 位小数；不支持裸做空或杠杆。交易和持仓与主站账户共享。':a.class==='bond'?'国债 ETF 的价格受对应期限收益率变化、久期和凸性影响；这里显示的是模拟 ETF 报价，不是直接持有到期的单只国债。':isVix?'VIX 类指标用于观察市场风险水平，不是可直接买卖的证券。':'行情、成交、现金及持仓由主站账户统一管理。';
   }
