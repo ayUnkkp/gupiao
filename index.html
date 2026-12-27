@@ -3644,9 +3644,10 @@ function validateOrderDraft(){
 }
 function submitOrder(){
  syncOrderDraftFromControls(detailOpen?'detail':'main');
- const type=orderDraft.type||'market',validation=validateOrderDraft(),x=s.stocks[chosen];
+ const type=orderDraft.type||'market',validation=validateOrderDraft(),x=s.stocks[chosen],session=marketSessionInfo();
  if(validation)return alert(validation);
- if(type==='market'){if(!marketSessionInfo().continuous)return alert('当前处于'+marketSessionInfo().label+'，此阶段仅接受限价单；市价单请在连续交易时段提交。');activeOrderExecutionType='market';const execution=marketExecutionPrice(x,side,Math.floor(+$('qty').value),x.price);const ok=trade(execution,false);activeOrderExecutionType=null;return ok}
+ if(!session.continuous&&type!=='limit')return alert('当前时段仅接受限价单；市价、止损和跟踪止损订单需要在连续交易时段提交。');
+ if(type==='market'){if(!session.continuous)return alert('当前处于'+session.label+'，市价单请在连续交易时段提交。');activeOrderExecutionType='market';const execution=marketExecutionPrice(x,side,Math.floor(+$('qty').value),x.price);const ok=trade(execution,false);activeOrderExecutionType=null;return ok}
  const order={id:s.nextOrderId++,stockId:x.id,side,type,qty:Math.floor(+$('qty').value),leverage:Math.max(1,Number($('leverage').value)||1),limitPrice:Number(orderDraft.limitPrice)||0,stopPrice:Number(orderDraft.stopPrice)||0,trailValue:Number(orderDraft.trailValue)||2,trailUnit:orderDraft.trailUnit||'percent',triggered:false,createdDay:s.day||1,createdTick:s.dayTicks||0,expiresDay:(Number(s.day)||1)+30,highWater:x.price,lowWater:x.price,createdAt:simulationClock().label};
  if(type==='limit'&&orderLimitMatches(order,x.price)){activeOrderExecutionType='limit';const ok=trade(orderLimitFillPrice(order,x.price),false);activeOrderExecutionType=null;return ok}
  s.pendingOrders.unshift(order);s.pendingOrders=s.pendingOrders.slice(0,100);save();render();alert('订单已提交，达到条件后将自动执行。可在「我的账户 → 待成交订单」查看或撤销。');return true;
@@ -3664,7 +3665,7 @@ function processPendingOrders(){
    s.orderHistory=s.orderHistory.slice(0,100);continue;
   }
   if(isCompanyPriceFrozen(x)||(x.haltTicks||0)>0||x.luldResumePending)continue;
-  if(!marketSessionInfo().continuous&&['stopMarket','trailingStopMarket'].includes(order.type))continue;
+  if(!currentSession.continuous&&order.type!=='limit')continue;
   const price=Number(x.price)||0;if(!(price>0))continue;
   let fillPrice=null;
   if(order.type==='limit'){if(orderLimitMatches(order,price))fillPrice=orderLimitFillPrice(order,price)}
@@ -7230,7 +7231,7 @@ function tickTradableExtendedSession(phase){
     bankMacroSectorDriftPerTick(x.sector)*.35+crisisSectorDriftPerTick(x.sector)*.45));
    if(overnight) {const band=equityOvernightPriceBand(x,clockState);nextPrice=financeClamp(nextPrice,band.lower,band.upper);}
    x.price=nextPrice;
-   if(phase==='afterhours'&&isEquity23x5Active(clockState.date)&&clockState.time>='19:30'&&clockState.time<'20:00'&&x.overnightReferenceDate!==clockState.date){
+   if(phase==='afterhours'&&isEquity23x5Active(clockState.date)&&clockState.time>='19:20'&&clockState.time<'19:30'){
     x.overnightReferenceDate=clockState.date;x.overnightReferencePrice=x.price;
    }
    const adv=Math.max(1000,Number(x.avgDailyVolume)||1000),activity=phase==='premarket'?.045:overnight?.012:.060;
