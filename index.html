@@ -8128,6 +8128,7 @@ function applyHistoricalMilestone(event){
  });
  (event.legacy||[]).forEach(id=>{state.legacy[id]=Math.min(1,(Number(state.legacy[id])||0)+.24)});
  if(macroMarketBridge&&typeof macroMarketBridge.onMacroEvent==='function')macroMarketBridge.onMacroEvent(event);
+ if(futuresMarketBridge&&typeof futuresMarketBridge.onMacroEvent==='function')futuresMarketBridge.onMacroEvent(event);
  pushEvent('宏观新闻','macro',event.title,event.detail+' 事件冲击会分别进入股票与行业篮子、波动率溢价和国债收益率曲线；各资产按自身定价机制反应，并随时间衰减。');
 }
 function listHistoricalIPOCompany(event){
@@ -9818,6 +9819,7 @@ renderCompanyFinance=function(x){
 const __macroStatisticsBaseFinishRegularSession=finishRegularSession;
 finishRegularSession=function(){
  const result=__macroStatisticsBaseFinishRegularSession();
+ if(futuresMarketBridge&&typeof futuresMarketBridge.onMarketClose==='function')futuresMarketBridge.onMarketClose(s.day);
  recordMacroStatisticsSnapshot();
  if(macroStatisticsUI)macroStatisticsUI.render();
  save(true);
