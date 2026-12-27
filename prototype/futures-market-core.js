@@ -175,13 +175,21 @@
     let a=m.instruments[spec.id];
     const nextContract=expiryFor(date,spec,isHolidayFn);
     if(!a){
-     a=Object.assign({},spec,{price:spec.seed,prev:spec.seed,prevClose:spec.seed,change:0,history:[spec.seed],
-      lastDate:date,expiryDate:nextContract.expiryDate,contractMonth:nextContract.contractMonth,contractCode:contractCode(nextContract.contractMonth),rollCount:0,factorMarks:{}});
+     a=Object.assign({},spec,{price:spec.seed,prev:spec.seed,prevClose:spec.seed,change:0,history:[spec.seed],historyDates:[date],
+      createdAtDate:date,createdAtDay:num(state.day,1),lastDate:date,expiryDate:nextContract.expiryDate,contractMonth:nextContract.contractMonth,contractCode:contractCode(nextContract.contractMonth),rollCount:0,factorMarks:{}});
      m.instruments[spec.id]=a;
     }else{
      Object.assign(a,spec);
      if(!(num(a.price)>0))a.price=spec.seed;
      if(!Array.isArray(a.history))a.history=[a.price];
+     if(!Array.isArray(a.historyDates)||a.historyDates.length!==a.history.length){
+      const savedDates=Array.isArray(state.simulatedDayDates)?state.simulatedDayDates:[];
+      const closeDates=savedDates.slice(-Math.max(0,a.history.length-1));
+      const firstDate=String(a.createdAtDate||closeDates[0]||a.lastDate||date);
+      a.historyDates=[firstDate,...closeDates].slice(-a.history.length);
+      while(a.historyDates.length<a.history.length)a.historyDates.unshift('');
+     }
+     if(!a.createdAtDate)a.createdAtDate=String(a.historyDates[0]||date);
      if(!a.contractMonth){
       // Migration from the earlier generic third-Friday calendar: preserve marks and positions.
       a.contractMonth=nextContract.contractMonth;a.expiryDate=nextContract.expiryDate;
@@ -251,6 +259,7 @@
    ensure();return FUTURES.map(x=>{
     const a=quote(x.id);if(!a)return null;
     a.history=Array.isArray(a.history)?a.history.slice():[];
+    a.historyDates=Array.isArray(a.historyDates)?a.historyDates.slice():[];
     a.intradayHistory=Array.isArray(a.intradayHistory)?a.intradayHistory.slice():[];
     a.lastSessionHistory=Array.isArray(a.lastSessionHistory)?a.lastSessionHistory.slice():[];
     return a;
@@ -502,11 +511,19 @@
     const old=Math.max(.0001,num(a.price,spec.seed)),rawMove=clamp(driver+driftImpulse+carryImpulse+stochastic,-.12,.12);
     const tickSize=Math.max(.0000001,num(spec.tickSize,.01));
     a.prev=old;a.price=Math.max(tickSize,Math.round(old*Math.exp(rawMove)/tickSize)*tickSize);
+    if(!Array.isArray(a.history))a.history=[];
+    if(!Array.isArray(a.historyDates))a.historyDates=[];
     if(a.lastDate!==date){
      a.prevClose=old;a.lastDate=date;
-     if(!Array.isArray(a.history))a.history=[];
-     a.history.push(a.price);if(a.history.length>1200)a.history.splice(0,a.history.length-1200);
-    }else if(Array.isArray(a.history)&&a.history.length)a.history[a.history.length-1]=a.price;
+     a.history.push(a.price);a.historyDates.push(date);
+     if(a.history.length>12001){a.history.splice(0,a.history.length-12001);a.historyDates.splice(0,a.historyDates.length-12001);}
+    }else if(a.history.length){
+     a.history[a.history.length-1]=a.price;
+     if(a.historyDates.length)a.historyDates[a.historyDates.length-1]=date;
+     else a.historyDates.push(date);
+    }else{
+     a.history.push(a.price);a.historyDates.push(date);
+    }
     a.change=(a.price/Math.max(.0001,num(a.prevClose,a.price))-1)*100;a.lastReturn=a.price/old-1;
     a.factorMarks={index,energy,industrial,food,realYield,pendingOvernight,cryptoReturn:cryptoTickReturn};
     recordIntradayPrice(a,date,key);
