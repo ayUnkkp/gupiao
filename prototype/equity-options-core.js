@@ -39,6 +39,7 @@
     const clockFn=typeof opt.clock==='function'?opt.clock:(()=>({date:String(state.simDate||'2015-01-01')}));
     const sessionFn=typeof opt.marketSession==='function'?opt.marketSession:(()=>({trading:true,continuous:true,phase:'regular'}));
     const closedDateFn=typeof opt.isMarketClosedDate==='function'?opt.isMarketClosedDate:(()=>false);
+    const upcomingEventsFn=typeof opt.getUpcomingEvents==='function'?opt.getUpcomingEvents:(()=>[]);
     const frozenFn=typeof opt.isPriceFrozen==='function'?opt.isPriceFrozen:(x=>['restructuring','liquidated','acquired'].includes(String(x&&x.corporate&&x.corporate.status||'')));
     const splitRatioFn=stock=>{const c=stock&&stock.corporate||{};return Math.max(.0000001,num(c.forwardSplitCumulativeRatio,1))/Math.max(.0000001,num(c.reverseSplitCumulativeRatio,1));};
     const stocks=()=>Array.isArray(state.stocks)?state.stocks:[];
@@ -99,7 +100,7 @@
       if(/日常/.test(text))return .012;
       return .02;
     }
-    function eventRiskFor(stock,days){
+    function eventRiskFor(stock,days,expiryDate){
       const signals=[],day=Math.max(1,num(state.day,1)),termTradingDays=Math.max(1,days*5/7);
       let premium=0;
       const add=(value,label)=>{if(value>.004){premium+=value;if(label&&!signals.includes(label))signals.push(label);}};
@@ -141,6 +142,20 @@
         const decay=[1,.55,.25][age]||0;
         add(newsEventWeight(item)*decay*.45,'宏观事件');
       });
+      const upcoming=upcomingEventsFn(stock,expiryDate)||[];
+      upcoming.slice(0,12).forEach(event=>{
+        const eventDate=dateObject(event&&event.date),currentDate=dateObject(today());
+        const daysUntil=Number.isFinite(eventDate.getTime())?Math.round((eventDate.getTime()-currentDate.getTime())/86400000*5/7):Infinity;
+        if(daysUntil<=0||daysUntil>termTradingDays)return;
+        const sectorMatch=!!(event.sectors&&Object.prototype.hasOwnProperty.call(event.sectors,String(stock.sector||'')));
+        const companyMatch=!!event.ticker&&String(event.ticker)===String(stock.ticker);
+        const macroEvent=!!event.market||!!event.macro||Number.isFinite(Number(event.policyRate));
+        if(!sectorMatch&&!companyMatch&&!macroEvent)return;
+        const tier=String(event.tier||'sporadic'),base=eventTierWeight(tier);
+        const proximity=daysUntil<=1?.82:daysUntil<=3?.62:daysUntil<=5?.43:daysUntil<=10?.25:.12;
+        const relevance=companyMatch?1:sectorMatch?1:macroEvent?.32:0;
+        add(base*proximity*relevance,'即将发生 · '+String(event.title||'市场事件')+' · '+Math.ceil(daysUntil)+' 个交易日');
+      });
       const fin=stock.fin||{},daysSettled=num(fin.daysSettled),nextQuarter=num(fin.nextQuarterAt);
       const daysToEarnings=nextQuarter>0?nextQuarter-daysSettled:Infinity;
       let earningsPremium=0;
@@ -159,7 +174,7 @@
       const skew=type==='put'?Math.max(0,moneyness)*.22:Math.max(0,-moneyness)*.10;
       const termAdjustment=days<=7?.035:days>=90?-.015:0;
       const marketStress=state.economy?Math.max(0,num(state.economy.bankStress)-25)*.0008:0;
-      const eventRisk=eventRiskFor(stock,days);
+      const eventRisk=eventRiskFor(stock,days,expiryDate);
       return {base,iv:clamp(base+skew+termAdjustment+marketStress+eventRisk.premium,.10,1.80),eventRisk,skew,termAdjustment,marketStress};
     }
     function contractId(stockId,type,strike,expiryDate,multiplier){
@@ -186,7 +201,7 @@
       const exp=dateObject(expiryDate),now=dateObject(today());
       if(!Number.isFinite(exp.getTime())||!Number.isFinite(now.getTime())||exp.getTime()<now.getTime())return null;
       const days=Math.max(0,Math.round((exp.getTime()-now.getTime())/86400000));
-      const t=Math.max(.0001,days/365),ivResult=optionIv(stock,type,k,spot,Math.max(1,days)),iv=ivResult.iv,deliverable=Math.max(.0001,num(multiplier,CONTRACT_MULTIPLIER));
+      const t=Math.max(.0001,days/365),ivResult=optionIv(stock,type,k,spot,Math.max(1,days),expiryDate),iv=ivResult.iv,deliverable=Math.max(.0001,num(multiplier,CONTRACT_MULTIPLIER));
       const rate=clamp(num(state.economy&&state.economy.policyRate,4.25)/100,0,.20);
       const greeks=blackScholes(spot,k,t,rate,iv,type,0);
       const intrinsic=type==='call'?Math.max(0,spot-k):Math.max(0,k-spot);
