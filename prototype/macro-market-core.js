@@ -380,7 +380,7 @@
       ensure();const rows=[];
       Object.values(macro().instruments).forEach(a=>{
         const h=state.hold&&state.hold[a.id],sh=state.shortHold&&state.shortHold[a.id];
-        if((h&&num(h.q)>0)||(sh&&num(sh.q)>0)){const longQty=num(h&&h.q),shortQty=num(sh&&sh.q),longAvg=num(h&&h.avg),shortAvg=num(sh&&sh.avg),longPnl=(a.price-longAvg)*longQty,shortPnl=(shortAvg-a.price)*shortQty;rows.push({id:a.id,ticker:a.ticker,name:a.name,price:a.price,longQty,shortQty,longAvg,shortAvg,longValue:longQty*a.price,shortLiability:shortQty*a.price,longPnl,shortPnl,unrealizedPnl:longPnl+shortPnl,marketValue:(longQty-shortQty)*a.price,tradable:a.tradable});}
+        if((h&&num(h.q)>0)||(sh&&num(sh.q)>0)){const longQty=num(h&&h.q),shortQty=num(sh&&sh.q),longAvg=num(h&&h.avg),shortAvg=num(sh&&sh.avg),longPnl=(a.price-longAvg)*longQty,shortPnl=(shortAvg-a.price)*shortQty;rows.push({id:a.id,ticker:a.ticker,name:a.name,price:a.price,longQty,shortQty,longAvg,shortAvg,longValue:longQty*a.price,shortLiability:shortQty*a.price,longPnl,shortPnl,unrealizedPnl:longPnl+shortPnl,marketValue:(longQty-shortQty)*a.price,tradable:a.tradable,unit:a.class==='crypto-spot'?'币':'份'});}
       });
       return rows;
     }
