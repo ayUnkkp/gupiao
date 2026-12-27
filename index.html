@@ -1180,7 +1180,10 @@ function simulationClock(){
   if(isEquity23x5Active(dateText)&&weekendDay===-1){start=1260;duration=180;}
   else if(isEquity23x5Active(dateText)&&weekendDay===1){start=0;duration=1260;}
   else{start=0;duration=1440;}
- }else if(phase==='holiday'){start=0;duration=isEquity23x5Active(dateText)?1260:1440;}
+ }else if(phase==='holiday'){
+  start=Math.max(0,Math.min(1439,Number(s.holidayStartMinute)||0));
+  duration=Math.max(1,(isEquity23x5Active(dateText)?1260:1440)-start);
+ }
  const count=phase==='regular'?regularSessionTickCount():extendedSessionTickCount(phase,dateText);
  const total=Math.max(0,Math.min(1439,Math.floor(start+duration*Math.min(1,ticks/count))));
  const hh=Math.floor(total/60),mm=total%60,time=pad(hh)+':'+pad(mm);
@@ -3461,15 +3464,15 @@ function refreshSyntheticOrderBook(x,force){
  if(!x)return null;
  ensureCompanyMarketProfile(x);
  const day=Math.max(1,Number(s.day)||1),tick=Math.max(0,Number(s.dayTicks)||0);
- const price=Math.max(.01,Number(x.price)||.01);
+ const price=Math.max(.01,Number(x.price)||.01),session=marketSessionInfo();
+ const phaseKey=[session.phase,Number(s.sessionTicks)||0,Number(s.dayTicks)||0].join('|');
  const old=x.orderBook;
- if(!force&&old&&Number(old.day)===day&&Number(old.tick)===tick&&Math.abs(Number(old.mid)-price)<1e-8)return old;
+ if(!force&&old&&Number(old.day)===day&&Number(old.tick)===tick&&old.phaseKey===phaseKey&&Math.abs(Number(old.mid)-price)<1e-8)return old;
  const adv=Math.max(1000,Number(x.avgDailyVolume)||1000);
  const cap=price*Math.max(1,Number(x.sharesOutstanding)||1);
  const floatPct=financeClamp(Number(x.freeFloatPct)||.6,.08,.95);
  const vol=financeClamp(Number(x.dynamicAnnualVolatility)||Number(x.annualVolatility)||.25,.08,.98);
  const otc=x.corporate&&x.corporate.status==='otc';
- const session=marketSessionInfo();
  const makerPressure=financeClamp(Number(x.marketMakerInventoryPressure)||0,-1.5,1.5);
  const macroRisk=macroMarketBridge?macroMarketBridge.riskTransmission():null;
  const macroSpreadMultiplier=macroRisk?macroRisk.spreadMultiplier:1;
@@ -3497,7 +3500,7 @@ function refreshSyntheticOrderBook(x,force){
   bids.push({price:bidPrice,size:bidSize});asks.push({price:askPrice,size:askSize});
  }
  const bidDepth=bids.reduce((sum,v)=>sum+v.size,0),askDepth=asks.reduce((sum,v)=>sum+v.size,0);
- x.orderBook={day,tick,mid:price,spreadBps:baseSpreadBps,spread:asks[0].price-bids[0].price,
+ x.orderBook={day,tick,phaseKey,mid:price,spreadBps:baseSpreadBps,spread:asks[0].price-bids[0].price,
   imbalance:(bidDepth-askDepth)/Math.max(1,bidDepth+askDepth),bidDepth,askDepth,bids,asks,flow};
  return x.orderBook;
 }
@@ -7013,12 +7016,35 @@ function equityOvernightPriceBand(x,clockState){
  const clock=clockState||simulationClock(),referenceDate=String(clock.time||'')>='21:00'?clock.date:addSimCalendarDays(clock.date,-1);
  const close=Math.max(.01,Number(x&&x.lastRegularClose)||Number(x&&x.previousRegularClose)||Number(x&&x.price)||.01);
  const evening=String(x&&x.overnightReferenceDate||'')===referenceDate?Number(x.overnightReferencePrice):NaN;
- const reference=Number.isFinite(evening)&&evening>0?(close+evening)/2:close;
- return {reference,lower:Math.max(.01,reference*.80),upper:reference*1.20};
+ const references=[close];
+ if(Number.isFinite(evening)&&evening>0)references.push(evening);
+ let lower=Math.max(...references.map(v=>v*.80)),upper=Math.min(...references.map(v=>v*1.20));
+ if(lower>upper){
+  const midpoint=references.reduce((sum,v)=>sum+v,0)/references.length;
+  lower=midpoint*.80;upper=midpoint*1.20;
+ }
+ return {reference:references.reduce((sum,v)=>sum+v,0)/references.length,lower:Math.max(.01,lower),upper:Math.max(lower,upper)};
 }
+function equityTradingHoursSelfTest(){
+ const checks={
+  preLaunchLegacy:!isEquity23x5Active('2026-12-05'),
+  launchDayActive:isEquity23x5Active('2026-12-06'),
+  sundayNightOpen:isEquity23x5OvernightTradable('2026-12-06','21:00'),
+  overnightLastMinute:isEquity23x5OvernightTradable('2026-12-07','03:54'),
+  overnightCutoffClosed:!isEquity23x5OvernightTradable('2026-12-07','03:55'),
+  maintenanceClosed:!isEquity23x5OvernightTradable('2026-12-07','20:30'),
+  fridayNightClosed:!isEquity23x5OvernightTradable('2026-12-11','21:00'),
+  sundayBeforeHolidayClosed:!isEquity23x5OvernightTradable('2027-01-17','21:00'),
+  holidayEveningReopens:isEquity23x5OvernightTradable('2027-01-18','21:00')
+ };
+ return {ok:Object.values(checks).every(Boolean),checks};
+}
+
 function enterCalendarClosure(dateText){
  const date=new Date(dateText+'T00:00:00Z');
  if(!Number.isFinite(date.getTime()))throw new Error('Invalid simulated closure date: '+dateText);
+ const priorClock=simulationClock(),priorParts=String(priorClock.time||'00:00').split(':').map(Number);
+ const priorMinute=Math.max(0,Math.min(1439,(priorParts[0]||0)*60+(priorParts[1]||0)));
  const base=Date.UTC(2015,0,1),weekday=date.getUTCDay();
  if(weekday===0||weekday===6){
   const friday=new Date(date);
@@ -7033,6 +7059,7 @@ function enterCalendarClosure(dateText){
   s.calendarDay=Math.max(0,Math.round((date.getTime()-base)/86400000));
   s.weekdayIndex=weekday-1;
   s.weekendDay=0;
+  s.holidayStartMinute=priorMinute;
   setMarketSession('holiday');
   pushEvent('交易所休市','macro',dateText+' 美国股票市场节假日休市',
    '交易所全天休市。新闻、宏观风险、行业事件和公司事件继续运行，待结算的价格影响将在下一次开市时反映。');
@@ -7042,7 +7069,7 @@ function beginNextPremarketOnDate(dateText,advanceTradingDay){
  const base=Date.UTC(2015,0,1),date=new Date(dateText+'T00:00:00Z');
  s.calendarDay=Math.max(0,Math.round((date.getTime()-base)/86400000));
  s.weekdayIndex=(date.getUTCDay()+6)%7;
- s.weekendDay=0;
+ s.weekendDay=0;s.holidayStartMinute=0;
  if(advanceTradingDay!==false)s.day=(Number(s.day)||1)+1;
  s.stocks.forEach(x=>{x.premarketTape=[];if(advanceTradingDay!==false)x.overnightTape=[];});
  setMarketSession('premarket');applyPendingOvernightMoves();
@@ -7054,7 +7081,7 @@ function begin23x5OvernightSession(){
  const startDate=simulationClock().date,nextDate=addSimCalendarDays(startDate,1),nextWeekday=new Date(nextDate+'T00:00:00Z').getUTCDay();
  const base=Date.UTC(2015,0,1),start=new Date(startDate+'T00:00:00Z');
  s.calendarDay=Math.max(0,Math.round((start.getTime()-base)/86400000));
- s.weekdayIndex=(start.getUTCDay()+6)%7;s.weekendDay=0;s.overnightSegment=0;
+ s.weekdayIndex=(start.getUTCDay()+6)%7;s.weekendDay=0;s.overnightSegment=0;s.holidayStartMinute=0;
  if(nextWeekday===6||nextWeekday===0){
   s.weekdayIndex=5;s.weekendDay=-1;setMarketSession('weekend');
   pushEvent('周末休市','','美股进入周末休市','周五 20:00 ET 后不再撮合美股，市场将在周日 21:00 ET 重新开放。');
@@ -7295,7 +7322,7 @@ function tickClosedMarketSession(phase){
    if(Number(s.overnightSegment)===0){s.overnightSegment=1;setMarketSession('overnight');}
    else setMarketSession('overnightPause');
   }else if(phase==='overnightPause'&&isEquity23x5Active(clockState.date)){
-   if(isEquityMarketClosedDate(clockState.date))setMarketSession('holiday');
+   if(isEquityMarketClosedDate(clockState.date))enterCalendarClosure(clockState.date);
    else beginNextPremarketOnDate(clockState.date,false);
   }else if(phase==='midnight'){
    if(Number(s.weekdayIndex)===4){s.weekendDay=0;setMarketSession('weekend');}
