@@ -325,6 +325,12 @@
         Math.max(0,num(e.supplyChainPressure,12)-12)*.07+
         energyStress+foodStress+crisisStress,0,55);
     }
+    function isInstrumentTradableNow(a,sessionValue){
+      if(!a||!a.tradable)return false;
+      if(a.class==='crypto-spot')return true;
+      const session=sessionValue||sessionFn()||{};
+      return session.trading!==false&&session.continuous!==false;
+    }
     function quote(id){
       ensure();const a=macro().instruments[id];if(!a)return null;
       const e=econ(),stress=1+Math.max(0,35-num(e.marketConfidence,65))*.012+num(e.bankStress,7)*.002;
@@ -339,7 +345,7 @@
       else if(session.extended)liquidityFactor*=1.35;
       const bps=num(a.spreadBps,10)*stress*risk.spreadMultiplier*liquidityFactor,half=num(a.price)*bps/20000;
       if(!isListed(a))return null;
-      return {id:a.id,ticker:a.ticker,name:a.name,price:num(a.price),bid:Math.max(a.class==='crypto-spot'?1e-10:.0001,num(a.price)-half),ask:num(a.price)+half,spreadBps:bps,tradable:!!a.tradable,kind:a.kind,class:a.class,precision:num(a.precision,2)};
+      return {id:a.id,ticker:a.ticker,name:a.name,price:num(a.price),bid:Math.max(a.class==='crypto-spot'?1e-10:.0001,num(a.price)-half),ask:num(a.price)+half,spreadBps:bps,tradable:isInstrumentTradableNow(a,session),kind:a.kind,class:a.class,precision:num(a.precision,2)};
     }
     function updateVix(indexReturn,isNewDay){
       const m=macro();
@@ -596,11 +602,11 @@
       return {updated:true,day};
     }
     function instruments(options){
-      ensure();const list=Object.values(macro().instruments);
-      return list.filter(a=>isListed(a)&&(!(options&&options.tradableOnly)||a.tradable)).sort((a,b)=>{
+      ensure();const list=Object.values(macro().instruments),session=sessionFn()||{};
+      return list.filter(a=>isListed(a)&&(!(options&&options.tradableOnly)||isInstrumentTradableNow(a,session))).sort((a,b)=>{
         const rank={ 'equity-index':0,'sector-etf':1,'volatility-etp':2,bond:3,'crypto-spot':4,'volatility-index':5};
         return (rank[a.class]??9)-(rank[b.class]??9)||String(a.ticker).localeCompare(String(b.ticker));
-      }).map(a=>Object.assign({},a,{history:a.history.slice(),historyDates:Array.isArray(a.historyDates)?a.historyDates.slice():[],intradayHistory:Array.isArray(a.intradayHistory)?a.intradayHistory.slice():[],lastSessionHistory:Array.isArray(a.lastSessionHistory)?a.lastSessionHistory.slice():[],intradaySessions:ensureIntradaySessionStorage(a).map(v=>Object.assign({},v,{prices:v.prices.slice()}))}));
+      }).map(a=>Object.assign({},a,{tradable:isInstrumentTradableNow(a,session),history:a.history.slice(),historyDates:Array.isArray(a.historyDates)?a.historyDates.slice():[],intradayHistory:Array.isArray(a.intradayHistory)?a.intradayHistory.slice():[],lastSessionHistory:Array.isArray(a.lastSessionHistory)?a.lastSessionHistory.slice():[],intradaySessions:ensureIntradaySessionStorage(a).map(v=>Object.assign({},v,{prices:v.prices.slice()}))}));
     }
     function dashboard(){
       ensure();const e=econ(),m=macro(),curve=yieldCurve();
@@ -630,7 +636,7 @@
       ensure();const rows=[];
       Object.values(macro().instruments).forEach(a=>{
         const h=state.hold&&state.hold[a.id],sh=state.shortHold&&state.shortHold[a.id];
-        if((h&&num(h.q)>0)||(sh&&num(sh.q)>0)){const longQty=num(h&&h.q),shortQty=num(sh&&sh.q),longAvg=num(h&&h.avg),shortAvg=num(sh&&sh.avg),longPnl=(a.price-longAvg)*longQty,shortPnl=(shortAvg-a.price)*shortQty;rows.push({id:a.id,ticker:a.ticker,name:a.name,price:a.price,longQty,shortQty,longAvg,shortAvg,longValue:longQty*a.price,shortLiability:shortQty*a.price,longPnl,shortPnl,unrealizedPnl:longPnl+shortPnl,marketValue:(longQty-shortQty)*a.price,tradable:a.tradable,unit:a.class==='crypto-spot'?'币':'份'});}
+        if((h&&num(h.q)>0)||(sh&&num(sh.q)>0)){const longQty=num(h&&h.q),shortQty=num(sh&&sh.q),longAvg=num(h&&h.avg),shortAvg=num(sh&&sh.avg),longPnl=(a.price-longAvg)*longQty,shortPnl=(shortAvg-a.price)*shortQty;rows.push({id:a.id,ticker:a.ticker,name:a.name,price:a.price,longQty,shortQty,longAvg,shortAvg,longValue:longQty*a.price,shortLiability:shortQty*a.price,longPnl,shortPnl,unrealizedPnl:longPnl+shortPnl,marketValue:(longQty-shortQty)*a.price,tradable:isInstrumentTradableNow(a),unit:a.class==='crypto-spot'?'币':'份'});}
       });
       return rows;
     }
@@ -646,6 +652,7 @@
       if(!isCrypto&&(session.trading===false||(!session.continuous&&!session.extended)))return {ok:false,error:'当前交易时段不支持撮合。'};
       if(state.bankrupt)return {ok:false,error:'账户已破产，交易权限被冻结。'};
       if(!isCrypto&&(num(state.marketHaltTicks)>0||state.marketResumePending))return {ok:false,error:'美股市场熔断或恢复撮合期间无法交易。'};
+      if(!isInstrumentTradableNow(a,session))return {ok:false,error:isCrypto?'该加密资产当前不可交易。':'该资产当前不在允许的连续撮合时段。'};
       const action=String(o.side||o.action||'').toLowerCase();
       const requestedQuantity=num(o.quantity),q=isCrypto?Math.floor(requestedQuantity*1e8)/1e8:Math.floor(requestedQuantity);
       if(!(q>0)||(!isCrypto&&q<1))return {ok:false,error:isCrypto?'请输入有效的加密货币数量（最多 8 位小数）。':'请输入大于零的整数数量。'};
