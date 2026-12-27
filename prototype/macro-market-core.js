@@ -379,13 +379,52 @@
         a.prev=a.price;a.price=Math.max(.01,a.price*Math.exp(logReturn));a.lastReturn=a.price/Math.max(.01,a.prev)-1;a.change=(a.price/Math.max(.01,num(a.prevClose,a.price))-1)*100;
       });
     }
+    function ensureIntradaySessionStorage(a){
+      if(!a)return [];
+      if(!Array.isArray(a.intradaySessions))a.intradaySessions=[];
+      if(a.intradaySessionsVersion!==1){
+        const legacy=[];
+        if(Array.isArray(a.lastSessionHistory)&&a.lastSessionHistory.length){
+          const date=String(a.lastSessionHistoryDate||'');
+          if(date)legacy.push({date,prices:a.lastSessionHistory.map(Number).filter(v=>v>0),complete:true,current:false});
+        }
+        if(Array.isArray(a.intradayHistory)&&a.intradayHistory.length){
+          const date=String(a.intradayHistoryDate||'');
+          if(date)legacy.push({date,prices:a.intradayHistory.map(Number).filter(v=>v>0),complete:false,current:true});
+        }
+        legacy.forEach(item=>{
+          if(!item.prices.length)return;
+          const existing=a.intradaySessions.findIndex(v=>v&&String(v.date)===item.date);
+          if(existing>=0)a.intradaySessions[existing]=item;
+          else a.intradaySessions.push(item);
+        });
+        a.intradaySessionsVersion=1;
+      }
+      a.intradaySessions=a.intradaySessions.filter(v=>v&&v.date&&Array.isArray(v.prices)&&v.prices.length)
+        .sort((x,y)=>String(x.date).localeCompare(String(y.date))).slice(-7);
+      return a.intradaySessions;
+    }
+    function saveIntradaySession(a,date,prices,complete){
+      if(!a||!date||!Array.isArray(prices)||!prices.length)return;
+      const sessions=ensureIntradaySessionStorage(a),values=prices.map(Number).filter(v=>Number.isFinite(v)&&v>0);
+      if(!values.length)return;
+      const row={date:String(date),prices:values.slice(-900),complete:!!complete,current:!complete};
+      const index=sessions.findIndex(v=>String(v.date)===String(date));
+      if(index>=0)sessions[index]=row;else sessions.push(row);
+      sessions.sort((x,y)=>String(x.date).localeCompare(String(y.date)));
+      if(sessions.length>7)sessions.splice(0,sessions.length-7);
+      a.intradaySessionsVersion=1;
+    }
     function recordIntradayPrice(a,date,key){
       if(!a||!(num(a.price)>0)||!date)return;
+      ensureIntradaySessionStorage(a);
       if(String(a.intradayHistoryDate||'')!==String(date)){
         const prior=Array.isArray(a.intradayHistory)?a.intradayHistory:[];
-        if(prior.length>1){
+        const priorDate=String(a.intradayHistoryDate||'');
+        if(prior.length){
           a.lastSessionHistory=prior.slice(-900);
-          a.lastSessionHistoryDate=String(a.intradayHistoryDate||'');
+          a.lastSessionHistoryDate=priorDate;
+          if(priorDate)saveIntradaySession(a,priorDate,prior,true);
         }
         a.intradayHistory=[];
         const opening=num(a.prev,num(a.price));
@@ -393,11 +432,13 @@
         a.intradayHistoryDate=String(date);
         a.lastIntradayTickKey='';
       }
-      if(String(a.lastIntradayTickKey||'')===String(key||''))return;
-      if(!Array.isArray(a.intradayHistory))a.intradayHistory=[];
-      a.intradayHistory.push(num(a.price));
-      if(a.intradayHistory.length>900)a.intradayHistory.splice(0,a.intradayHistory.length-900);
-      a.lastIntradayTickKey=String(key||'');
+      if(String(a.lastIntradayTickKey||'')!==String(key||'')){
+        if(!Array.isArray(a.intradayHistory))a.intradayHistory=[];
+        a.intradayHistory.push(num(a.price));
+        if(a.intradayHistory.length>900)a.intradayHistory.splice(0,a.intradayHistory.length-900);
+        a.lastIntradayTickKey=String(key||'');
+      }
+      saveIntradaySession(a,String(date),a.intradayHistory,false);
     }
     function onMarketTick(){
       const m=ensure(),session=sessionFn()||{};
@@ -557,7 +598,7 @@
       return list.filter(a=>isListed(a)&&(!(options&&options.tradableOnly)||a.tradable)).sort((a,b)=>{
         const rank={ 'equity-index':0,'sector-etf':1,'volatility-etp':2,bond:3,'crypto-spot':4,'volatility-index':5};
         return (rank[a.class]??9)-(rank[b.class]??9)||String(a.ticker).localeCompare(String(b.ticker));
-      }).map(a=>Object.assign({},a,{history:a.history.slice(),historyDates:Array.isArray(a.historyDates)?a.historyDates.slice():[],intradayHistory:Array.isArray(a.intradayHistory)?a.intradayHistory.slice():[],lastSessionHistory:Array.isArray(a.lastSessionHistory)?a.lastSessionHistory.slice():[]}));
+      }).map(a=>Object.assign({},a,{history:a.history.slice(),historyDates:Array.isArray(a.historyDates)?a.historyDates.slice():[],intradayHistory:Array.isArray(a.intradayHistory)?a.intradayHistory.slice():[],lastSessionHistory:Array.isArray(a.lastSessionHistory)?a.lastSessionHistory.slice():[],intradaySessions:ensureIntradaySessionStorage(a).map(v=>Object.assign({},v,{prices:v.prices.slice()}))}));
     }
     function dashboard(){
       ensure();const e=econ(),m=macro(),curve=yieldCurve();
