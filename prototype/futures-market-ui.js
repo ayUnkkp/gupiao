@@ -49,7 +49,7 @@
    if(!selected)return;
    selectedId=selected.id;
    one('asof').textContent='模拟日期 '+(opt.clock&&opt.clock().date||'')+' · 合约自动滚动';
-   one('statusTag').textContent=stats.marketOpen?'期货市场交易中':'期货周六休市';
+   one('statusTag').textContent=stats.marketOpen?'期货市场交易中':'期货休市 / 维护中';
    one('metrics').innerHTML=[
     ['活跃合约',rows.length+' 只'],
     ['期货名义敞口',money(stats.notional)],
