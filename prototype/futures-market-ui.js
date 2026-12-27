@@ -10,7 +10,7 @@
  const sign=v=>Number(v)>=0?'fu-up':'fu-down';
  function mount(container,bridge,options){
   if(!container||!bridge)throw new Error('FuturesMarketUI requires a container and bridge.');
-  const opt=options||{};let selectedId='MES',lastError='',disposed=false,detailOpen=false,chartRange='3d';
+  const opt=options||{};let selectedId='MES',lastError='',disposed=false,detailOpen=false,chartRange='3d',chartAsOf='',chartTime='';
   const css='<style>'+
    '.fu-root{color:#e8edf2;font:13px/1.55 system-ui,-apple-system,"PingFang SC",sans-serif}.fu-root *{box-sizing:border-box}.fu-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:12px}.fu-title{font-size:21px;font-weight:850}.fu-note{font-size:11px;color:#929ca8;margin-top:3px}.fu-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}.fu-card,.fu-panel{background:#1b1e22;border:1px solid #343a43;border-radius:12px;min-width:0}.fu-card{padding:12px}.fu-card span{display:block;color:#9aa3ae;font-size:11px}.fu-card b{display:block;font-size:19px;margin-top:4px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.fu-layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(270px,.85fr);gap:10px;margin-top:12px}.fu-head{padding:12px 14px;border-bottom:1px solid #30363f;font-weight:800;display:flex;align-items:center;justify-content:space-between;gap:9px}.fu-body{padding:12px 14px}.fu-table-wrap{overflow:auto}.fu-table{width:100%;border-collapse:collapse}.fu-table th,.fu-table td{padding:10px 9px;border-bottom:1px solid #30363f;text-align:right;font-size:12px;white-space:nowrap}.fu-table th:first-child,.fu-table td:first-child{text-align:left}.fu-table th{color:#9aa3ae;font-size:10px}.fu-asset-row{cursor:pointer;transition:background .12s}.fu-asset-row:hover,.fu-asset-row:focus{background:#242a31;outline:none}.fu-price-cell{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:132px}.fu-row-spark{display:block;width:70px;height:30px;flex:none}.fu-row-price{font-weight:750;font-variant-numeric:tabular-nums}.fu-muted{color:#929ca8;font-size:11px}.fu-symbol{font-weight:800}.fu-tag{display:inline-block;padding:3px 7px;border-radius:6px;background:#2c3036;color:#b8c1cb;font-size:10px}.fu-btn{border:1px solid #414852;background:#262b32;color:#e8edf2;border-radius:8px;padding:8px 11px;font:inherit;cursor:pointer}.fu-btn:disabled{opacity:.42;cursor:not-allowed}.fu-btn.active{background:#3a281b;border-color:#b86e34;color:#f2a15d}.fu-long{background:#173a2d;border-color:#286b50;color:#c5f7df}.fu-short{background:#41272d;border-color:#79414b;color:#ffdce0}.fu-close{background:#30353d}.fu-select,.fu-input{width:100%;border:1px solid #414852;background:#242930;color:#e8edf2;border-radius:8px;padding:9px;margin:5px 0 11px;font:inherit}.fu-form{display:grid;grid-template-columns:1fr 1fr;gap:8px}.fu-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.fu-status{min-height:20px;margin:8px 0;font-size:11px;color:#9aa3ae}.fu-status.error{color:#f07a87}.fu-status.success{color:#50ca9b}.fu-chart{display:block;width:100%;height:auto}.fu-position{padding:11px 0;border-bottom:1px solid #30363f}.fu-position:last-child{border:0}.fu-row{display:flex;align-items:center;justify-content:space-between;gap:9px}.fu-up{color:#2ab782}.fu-down{color:#f06b79}.fu-small{font-size:10px;color:#929ca8}.fu-explain{margin-top:9px;font-size:10px;line-height:1.55;color:#89939f}@media(max-width:760px){.fu-layout{grid-template-columns:1fr}.fu-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.fu-body{padding:11px}.fu-card b{font-size:17px}}'+
    '</style>';
@@ -60,22 +60,37 @@
    }
    return [...byDate.values()].sort((x,y)=>x.ordinal-y.ordinal);
   }
+  function futuresDayProgress(a,date){
+   if(!date||date!==chartAsOf)return 1;
+   const match=String(chartTime||'').match(/^(\d{1,2}):(\d{2})/);
+   if(!match||!a||!a.tradable)return 1;
+   const minutes=Number(match[1])*60+Number(match[2]);
+   const sinceSessionOpen=(minutes-1080+1440)%1440;
+   return Math.max(0,Math.min(1,sinceSessionOpen/1380));
+  }
   function futuresChartHistory(a){
    const points=futuresDatedHistory(a);
-   if(!points.length)return {points:[],startOrdinal:NaN,endOrdinal:NaN};
-   const endOrdinal=points[points.length-1].ordinal;
+   if(!points.length)return {points:[],startOrdinal:NaN,endOrdinal:NaN,currentDate:''};
+   const lastPoint=points[points.length-1],currentDate=chartAsOf||lastPoint.date;
+   const currentOrdinal=futuresDateOrdinal(currentDate);
+   const endOrdinal=Number.isFinite(currentOrdinal)?currentOrdinal+1:lastPoint.ordinal+1;
    let startOrdinal=points[0].ordinal,visible=points;
    if(chartRange==='3d'){
     visible=points.slice(-3);startOrdinal=visible[0].ordinal;
    }else if(chartRange==='month'){
-    startOrdinal=endOrdinal-42;visible=points.filter(point=>point.ordinal>=startOrdinal&&point.ordinal<=endOrdinal);
+    startOrdinal=endOrdinal-42;visible=points.filter(point=>point.ordinal>=startOrdinal&&point.ordinal<endOrdinal);
    }else if(chartRange==='year'){
-    startOrdinal=endOrdinal-366;visible=points.filter(point=>point.ordinal>=startOrdinal&&point.ordinal<=endOrdinal);
+    startOrdinal=endOrdinal-366;visible=points.filter(point=>point.ordinal>=startOrdinal&&point.ordinal<endOrdinal);
    }else if(chartRange==='all'){
-    startOrdinal=points[0].ordinal;visible=points;
+    startOrdinal=points[0].ordinal;visible=points.filter(point=>point.ordinal<endOrdinal);
    }
    if(!visible.length)visible=points.slice(-1);
-   return {points:visible,startOrdinal,endOrdinal};
+   return {points:visible,startOrdinal,endOrdinal,currentDate};
+  }
+  function futuresPointX(point,index,history,a){
+   if(chartRange==='3d')return (index+futuresDayProgress(a,point.date))/Math.max(1,history.points.length);
+   const span=Math.max(1,history.endOrdinal-history.startOrdinal);
+   return (point.ordinal-history.startOrdinal+futuresDayProgress(a,point.date))/span;
   }
   function futuresRangeLabel(){
    return chartRange==='3d'?'最近 3 天':chartRange==='month'?'最近一个月':chartRange==='year'?'最近一年':'全部历史';
@@ -141,12 +156,12 @@
    const dateSpan=Math.max(1,history.endOrdinal-history.startOrdinal);
    const plotted=sampled.map(sample=>{
     const point=points[sample.index];
-    return {ordinal:point.ordinal,x:left+(chartRange==='3d'?sample.index/Math.max(1,points.length-1):(point.ordinal-history.startOrdinal)/dateSpan)*(w-left-right),
+    return {ordinal:point.ordinal,x:left+futuresPointX(point,sample.index,history,a)*(w-left-right),
      y:h-bottom-(sample.value-scale.min)/span*(h-top-bottom),value:sample.value};
    });
    const path=futuresSmoothDatedPath(plotted),singlePoint=plotted.length===1?'<circle cx="'+plotted[0].x.toFixed(1)+'" cy="'+plotted[0].y.toFixed(1)+'" r="3.5" fill="#d88a4b"/>':'';
    const tickRows=chartRange==='3d'
-    ?points.map((point,index)=>({point,fraction:points.length>1?index/(points.length-1):.5}))
+    ?points.map((point,index)=>({point,fraction:(index+.5)/Math.max(1,points.length)}))
     :(chartRange==='month'?[0,.333,.667,1]:[0,.25,.5,.75,1]).map(fraction=>{
       const target=history.startOrdinal+dateSpan*fraction;
       let nearest=points[0],distance=Infinity;
@@ -183,12 +198,12 @@
     const w=720,h=286,left=40,right=14,top=20,bottom=44,span=scale.max-scale.min||1,dateSpan=Math.max(1,history.endOrdinal-history.startOrdinal);
     const plotted=sampled.map(sample=>{
      const point=points[sample.index];
-     return {ordinal:point.ordinal,x:left+(chartRange==='3d'?sample.index/Math.max(1,points.length-1):(point.ordinal-history.startOrdinal)/dateSpan)*(w-left-right),
+     return {ordinal:point.ordinal,x:left+futuresPointX(point,sample.index,history,a)*(w-left-right),
       y:h-bottom-(sample.value-scale.min)/span*(h-top-bottom),value:sample.value};
     });
     const path=futuresSmoothDatedPath(plotted),singlePoint=plotted.length===1?'<circle cx="'+plotted[0].x.toFixed(1)+'" cy="'+plotted[0].y.toFixed(1)+'" r="3.5" fill="#d88a4b"/>':'';
     const tickRows=chartRange==='3d'
-     ?points.map((point,index)=>({point,fraction:points.length>1?index/(points.length-1):.5}))
+     ?points.map((point,index)=>({point,fraction:(index+.5)/Math.max(1,points.length)}))
      :(chartRange==='month'?[0,.333,.667,1]:[0,.25,.5,.75,1]).map(fraction=>{
        const target=history.startOrdinal+dateSpan*fraction;
        let nearest=points[0],distance=Infinity;
@@ -207,6 +222,7 @@
   }
   function render(){
    if(disposed)return;
+   const clock=opt.clock?opt.clock():{};chartAsOf=String(clock.date||'');chartTime=String(clock.time||'');
    const rows=bridge.instruments(),pos=bridge.positions(),stats=bridge.dashboard(),selected=rows.find(x=>x.id===selectedId)||rows[0];
    if(!selected)return;
    selectedId=selected.id;
