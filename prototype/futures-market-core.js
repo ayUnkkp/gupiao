@@ -69,7 +69,7 @@
    }
    else if(rule==='cl'){
     const priorMonth=new Date(Date.UTC(year,first.getUTCMonth()-1,25));
-    lastTrade=shiftBusinessDays(priorMonth,-3,isHoliday);
+    lastTrade=shiftBusinessDays(priorMonth,isBusinessDay(priorMonth,isHoliday)?-3:-4,isHoliday);
    }else if(rule==='ng'){
     lastTrade=shiftBusinessDays(first,-3,isHoliday);
    }else if(rule==='corn'){
