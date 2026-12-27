@@ -1482,6 +1482,7 @@ function portfolioSnapshot(){
  if(optionsMarketBridge){const options=optionsMarketBridge.portfolioContributions();longValue+=options.longValue;}
  let futuresCollateral=0,futuresMaintenance=0,futuresSessionPnl=0;
  if(futuresMarketBridge){const futureAccount=futuresMarketBridge.portfolioContributions();futuresCollateral=futureAccount.collateral;futuresMaintenance=futureAccount.maintenanceMargin;futuresSessionPnl=Number(futureAccount.sessionPnl)||0;}
+ // Futures mark-to-market is already reflected in futuresCollateral; this field is for PnL display only.
  const marginDebt=totalMarginDebt(),bankAssets=bankTotalAssets(),bankLoanDebt=bankLoanTotal(),equity=s.cash+longValue-shortLiability-marginDebt+bankAssets-bankLoanDebt+futuresCollateral;
  const maintenance=leveragedLongValue*.06+shortLiability*.25+futuresMaintenance;
  return {longValue,shortLiability,leveragedLongValue,marginDebt,bankAssets,bankLoanDebt,futuresCollateral,futuresMaintenance,futuresSessionPnl,equity,maintenance,availableCash:s.cash-requiredShortMargin()};
