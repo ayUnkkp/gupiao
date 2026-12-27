@@ -330,11 +330,13 @@
       const e=econ(),stress=1+Math.max(0,35-num(e.marketConfidence,65))*.012+num(e.bankStress,7)*.002;
       const risk=riskTransmission();
       let liquidityFactor=1;
+      const session=sessionFn()||{};
       if(a.class==='crypto-spot'){
         const date=String((clockFn()||{}).date||''),weekday=new Date(date+'T00:00:00Z').getUTCDay();
         if(weekday===0||weekday===6)liquidityFactor*=1.28;
         if(num(a.dailyLiquidityUsd)>0)liquidityFactor*=clamp(Math.pow(250000000/num(a.dailyLiquidityUsd),.09),.82,1.35);
-      }
+      }else if(session.phase==='overnight')liquidityFactor*=2.15;
+      else if(session.extended)liquidityFactor*=1.35;
       const bps=num(a.spreadBps,10)*stress*risk.spreadMultiplier*liquidityFactor,half=num(a.price)*bps/20000;
       if(!isListed(a))return null;
       return {id:a.id,ticker:a.ticker,name:a.name,price:num(a.price),bid:Math.max(a.class==='crypto-spot'?1e-10:.0001,num(a.price)-half),ask:num(a.price)+half,spreadBps:bps,tradable:!!a.tradable,kind:a.kind,class:a.class,precision:num(a.precision,2)};
