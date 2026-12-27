@@ -102,7 +102,7 @@
   function submit(order){
    const result=bridge.executeOrder(order),status=one('status');
    if(!result.ok){lastError=result.error||'订单未执行。';status.textContent=lastError;status.className='mm-status error';if(typeof opt.onError==='function')opt.onError(result);return result;}
-   lastError='';status.textContent='已执行：'+result.instrument.ticker+' '+result.quantity+(category==='crypto'?' 币':' 份')+' · '+money(result.price);status.className='mm-status success';
+   lastError='';status.textContent='已执行：'+result.instrument.ticker+' '+result.quantity+(category==='crypto'?' 币':' 份')+' · '+formatPrice(result.instrument,result.price);status.className='mm-status success';
    if(typeof opt.onChange==='function')opt.onChange(result);render();return result;
   }
   function onClick(e){
