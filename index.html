@@ -9956,7 +9956,7 @@ render();bankRender();
   if(macroMarketBridge)macroMarketBridge.onCryptoTick();
   if(futuresMarketBridge)futuresMarketBridge.onTick();
   checkMarginAndLiquidate();
-  if(activeMainPage==='market'&&activeMarketCategory==='crypto'&&macroMarketUIs.crypto)macroMarketUIs.crypto.render();
+  if(activeMainPage==='market'&&macroMarketUIs[activeMarketCategory])macroMarketUIs[activeMarketCategory].render();
   if(activeMainPage==='market'&&activeMarketCategory==='futures'&&futuresMarketUI)futuresMarketUI.render();
   save(false);
   const bankPanel=document.querySelector('[data-page-panel="bank"]');
