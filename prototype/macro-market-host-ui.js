@@ -277,11 +277,11 @@
    if(!sessions.length){svg.innerHTML='';return;}
    const w=860,h=342,left=42,right=14,top=20,bottom=46;
    const plotted=chartRenderPoints(history,a,w,h,left,right,top,bottom),points=plotted.points,scale=plotted.scale;
-   const path=smoothDatedPath(points),tickRows=chartTickRows(history);
+   const path=smoothDatedPath(points),tickRows=chartTickRows(history,a);
    const labels=tickRows.map((row,index)=>{
     const x=left+(w-left-right)*row.fraction;
     const anchor=tickRows.length===1?'middle':index===0?'start':index===tickRows.length-1?'end':'middle';
-    return '<text x="'+x.toFixed(1)+'" y="'+(h-9)+'" text-anchor="'+anchor+'" fill="#929ca8" font-size="11">'+esc(chartAxisDateLabel(row.date))+'</text>';
+    return '<text x="'+x.toFixed(1)+'" y="'+(h-9)+'" text-anchor="'+anchor+'" fill="#929ca8" font-size="11">'+esc(row.timeLabel?row.date:chartAxisDateLabel(row.date))+'</text>';
    }).join('');
    const separators=chartRange==='3d'?sessions.slice(1).map((session,index)=>{
     const x=left+(w-left-right)*(index+1)/sessions.length;
