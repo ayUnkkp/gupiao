@@ -2967,12 +2967,35 @@ function newsDetailForDisplay(n,scope){
 }
 function renderStockNews(x){
  const el=$('stockNews');if(!el)return;
- const own=(Array.isArray(x.news)?x.news:[]).map(n=>({...n,feedScope:'company'}));
- const sector=(Array.isArray(s.sectorNews)?s.sectorNews:[]).filter(n=>n.sector===x.sector).map(n=>({...n,feedScope:'sector'})).sort((a,b)=>(Number(b.simTimestamp)||Number(b.ts)||0)-(Number(a.simTimestamp)||Number(a.ts)||0)).slice(0,12);
- // Keep the company's full retained news archive visible; sector headlines must not crowd out company events or daily bulletins.
- const items=[...own,...sector].sort((a,b)=>(Number(b.simTimestamp)||Number(b.ts)||0)-(Number(a.simTimestamp)||Number(a.ts)||0)).slice(0,52);
- const scope=$('stockNewsScope');if(scope)scope.textContent=x.sector+' · '+(x.industrySubsector||'综合业务')+' · 公司公告 / 日常经营 / 行业动态';
- el.innerHTML=items.map(n=>{const detail=newsDetailForDisplay(n,n.feedScope);return '<div class="news"><span class="event-tag '+(n.kind||'')+'">'+(n.feedScope==='sector'?'行业消息':(n.level||'公司公告'))+'</span><b>'+newsHeadlineForDisplay(n)+'</b>'+(detail?'<div class="small">'+detail+'</div>':'')+'<div class="small muted">'+(n.simDate?(n.simDate+' '+(n.simTime||n.time||'')):'旧版本记录 · 未保存模拟日期')+(n.simDay?' · 模拟第 '+n.simDay+' 日':'')+'</div></div>'}).join('')||'<div class="muted small" style="padding:8px 0">这家公司及所属板块暂时没有新公告。</div>';
+ const sortNews=(a,b)=>(Number(b.simTimestamp)||Number(b.ts)||0)-(Number(a.simTimestamp)||Number(a.ts)||0);
+ const tickerSet=new Set([x.ticker,x.companyHistoryTicker].filter(Boolean).map(v=>String(v).toUpperCase()));
+ const ownByKey=new Map();
+ (Array.isArray(x.news)?x.news:[]).forEach(n=>{
+  if(!n)return;
+  const key=[n.simTimestamp||n.ts||'',n.kind||'',n.title||''].join('|');
+  ownByKey.set(key,{...n,feedScope:'company'});
+ });
+ // Older saves can have company bulletins only in the central news archive.
+ (Array.isArray(s.news)?s.news:[]).forEach(n=>{
+  if(!n||n.scope!=='company')return;
+  const ticker=String(n.ticker||'').toUpperCase();
+  const belongs=ticker?tickerSet.has(ticker):(Number(n.companyId)===Number(x.id));
+  if(!belongs)return;
+  const key=[n.simTimestamp||n.ts||'',n.kind||'',n.title||''].join('|');
+  if(!ownByKey.has(key))ownByKey.set(key,{...n,feedScope:'company'});
+ });
+ const own=[...ownByKey.values()];
+ const sector=(Array.isArray(s.sectorNews)?s.sectorNews:[]).filter(n=>n&&n.sector===x.sector).map(n=>({...n,feedScope:'sector'})).sort(sortNews).slice(0,12);
+ // A sharp move can be caused by a market-wide shock rather than a company announcement.
+ // Show the actual macro/systemic headlines that also appear on the homepage.
+ const macro=(Array.isArray(s.marketNews)?s.marketNews:[]).filter(n=>n&&n.scope==='market').map(n=>({...n,feedScope:'market'})).sort(sortNews).slice(0,10);
+ const items=[...own,...sector,...macro].sort(sortNews).slice(0,62);
+ const scope=$('stockNewsScope');if(scope)scope.textContent=x.sector+' · 公司公告 / 日常经营 / 行业动态 / 宏观市场';
+ el.innerHTML=items.map(n=>{
+  const detail=newsDetailForDisplay(n,n.feedScope);
+  const label=n.feedScope==='sector'?'行业消息':n.feedScope==='market'?'宏观市场':(n.level||'公司公告');
+  return '<div class="news"><span class="event-tag '+(n.kind||'')+'">'+label+'</span><b>'+newsHeadlineForDisplay(n)+'</b>'+(detail?'<div class="small">'+detail+'</div>':'')+'<div class="small muted">'+(n.simDate?(n.simDate+' '+(n.simTime||n.time||'')):'旧版本记录 · 未保存模拟日期')+(n.simDay?' · 模拟第 '+n.simDay+' 日':'')+'</div></div>';
+ }).join('')||'<div class="muted small" style="padding:8px 0">这家公司及所属板块暂时没有新公告或相关市场事件。</div>';
 }
 function renderDetailStats(x,change){
  const shares=Math.max(1,Number(x.sharesOutstanding)||1);
