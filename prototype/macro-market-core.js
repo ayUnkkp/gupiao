@@ -444,7 +444,7 @@
       const m=ensure(),session=sessionFn()||{};
       if(session.trading===false)return {skipped:'non-trading-session'};
       if(num(state.marketHaltTicks)>0||state.marketResumePending)return {skipped:'market-halt'};
-      if(session.phase&&!['regular','continuous','opening-auction','closing-auction','premarket','afterhours'].includes(session.phase))return {skipped:'non-tradable-session'};
+      if(session.phase&&!['regular','continuous','opening-auction','closing-auction','premarket','afterhours','overnight'].includes(session.phase))return {skipped:'non-tradable-session'};
       const key=[num(state.day,1),num(state.calendarDay,0),String(state.sessionPhase||session.phase||'regular'),num(state.dayTicks,0),num(state.sessionTicks,0)].join('|');
       if(m.lastTickKey===key)return {skipped:'duplicate-tick'};
       m.lastTickKey=key;
@@ -478,13 +478,13 @@
       updateBondAssets(curve);
       m.lastYields=Object.fromEntries(curve.map(v=>[v.key,v.yield]));
       // Decay after this tick has priced the event impulse into VIX/VOL and bond ETFs.
-      const markDate=String((clockFn()||{}).date||'');
+      const markClock=clockFn()||{},markDate=String(markClock.tradeDate||markClock.date||'');
       Object.values(m.instruments).forEach(a=>{if(a&&a.class!=='crypto-spot')recordIntradayPrice(a,markDate,key);});
       decayEventShocks(m);
       m.lastVixBeforeTick=vix;
       m.lastIndexMark=indexNow;
       m.lastMarketDay=currentDay;
-      m.lastUpdateDate=(clockFn()||{}).date||null;
+      m.lastUpdateDate=markDate||null;
       m.turnover++;
       return {updated:true,indexReturn,vix,curve};
     }
@@ -641,7 +641,7 @@
       ensure();const o=order||{},id=String(o.instrumentId||o.id||''),a=macro().instruments[id];
       if(!a||!a.tradable||!isListed(a))return {ok:false,error:'该工具尚未上市或不可交易。'};
       const session=sessionFn()||{},isCrypto=a.class==='crypto-spot';
-      if(!isCrypto&&(session.trading===false||session.continuous===false))return {ok:false,error:'当前交易时段不支持连续撮合。'};
+      if(!isCrypto&&(session.trading===false||(!session.continuous&&!session.extended)))return {ok:false,error:'当前交易时段不支持撮合。'};
       if(state.bankrupt)return {ok:false,error:'账户已破产，交易权限被冻结。'};
       if(!isCrypto&&(num(state.marketHaltTicks)>0||state.marketResumePending))return {ok:false,error:'美股市场熔断或恢复撮合期间无法交易。'};
       const action=String(o.side||o.action||'').toLowerCase();
