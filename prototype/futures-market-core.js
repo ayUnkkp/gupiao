@@ -91,11 +91,12 @@
   const isHolidayFn=typeof opt.isHoliday==='function'?opt.isHoliday:()=>false;
   function market(){
    if(!state.futuresMarket||typeof state.futuresMarket!=='object'||Number(state.futuresMarket.version)!==VERSION){
-    state.futuresMarket=Object.assign({version:VERSION,instruments:{},lastTickKey:'',lastIndex:num(state.index,1000),lastEnergy:100,lastIndustrial:100,lastFood:100,lastInflation:2.4,lastPolicy:4.25,lastRealYield:0,lastPendingOvernightIndex:0,lastClockTimestamp:null,pendingEventReturns:{},pendingEventMoves:{},eventKeys:[],lastSettlementDay:0,turnover:0},state.futuresMarket||{},{version:VERSION});
+    state.futuresMarket=Object.assign({version:VERSION,instruments:{},lastTickKey:'',lastIndex:num(state.index,1000),lastEnergy:100,lastIndustrial:100,lastFood:100,lastInflation:2.4,lastPolicy:4.25,lastRealYield:0,lastPendingOvernightIndex:0,lastClockTimestamp:null,pendingEventReturns:{},pendingEventMoves:{},eventKeys:[],sectorMarks:{},lastSettlementDay:0,turnover:0},state.futuresMarket||{},{version:VERSION});
    }
    state.futuresMarket.instruments=map(state.futuresMarket.instruments);
    state.futuresMarket.pendingEventReturns=map(state.futuresMarket.pendingEventReturns);
    state.futuresMarket.pendingEventMoves=map(state.futuresMarket.pendingEventMoves);
+   state.futuresMarket.sectorMarks=map(state.futuresMarket.sectorMarks);
    if(!Array.isArray(state.futuresMarket.eventKeys))state.futuresMarket.eventKeys=[];
    return state.futuresMarket;
   }
@@ -298,10 +299,18 @@
    return {queued:true,returns};
   }
   function sectorReturn(sectors){
-   const rows=Object.values(map(state.macroMarket&&state.macroMarket.instruments));
-   const matched=rows.filter(a=>a&&a.class==='sector-etf'&&sectors.includes(String(a.sector||''))&&Number.isFinite(Number(a.lastReturn)));
+   const m=market(),rows=Object.values(map(state.macroMarket&&state.macroMarket.instruments));
+   const matched=rows.filter(a=>a&&a.class==='sector-etf'&&sectors.includes(String(a.sector||''))&&num(a.price)>0);
    if(!matched.length)return 0;
-   return matched.reduce((sum,a)=>sum+num(a.lastReturn),0)/matched.length;
+   let weighted=0,total=0;
+   matched.forEach(a=>{
+    const id=String(a.id),price=num(a.price),prior=num(m.sectorMarks[id],price);
+    const ret=price/Math.max(.000001,prior)-1;
+    const weight=Math.max(1,num(a.marketCap,num(a.weight,1)));
+    weighted+=clamp(ret,-.25,.25)*weight;total+=weight;
+    m.sectorMarks[id]=price;
+   });
+   return weighted/Math.max(1,total);
   }
   function onTick(){
    ensure();const clockState=clock()||{},date=String(clockState.date||''),m=market();
