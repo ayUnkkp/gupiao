@@ -9957,6 +9957,7 @@ render();bankRender();
   if(futuresMarketBridge)futuresMarketBridge.onTick();
   checkMarginAndLiquidate();
   if(activeMainPage==='market'&&macroMarketUIs[activeMarketCategory])macroMarketUIs[activeMarketCategory].render();
+  if(activeMainPage==='market'&&activeMarketCategory==='options'&&optionsMarketUI)optionsMarketUI.render();
   if(activeMainPage==='market'&&activeMarketCategory==='futures'&&futuresMarketUI)futuresMarketUI.render();
   save(false);
   const bankPanel=document.querySelector('[data-page-panel="bank"]');
