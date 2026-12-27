@@ -202,9 +202,14 @@
     function riskTransmission(){
       const existing=state.macroMarket;
       if(!existing||Number(existing.version)!==VERSION||!existing.instruments||!existing.instruments.MM_VIX)ensure();
-      const vix=num(macro().instruments.MM_VIX&&macro().instruments.MM_VIX.price,19);
-      const fear=clamp((vix-20)/32,0,1.25);
-      return {vix,fear,riskAppetiteSignal:-fear,
+      const m=macro(),vix=num(m.instruments.MM_VIX&&m.instruments.MM_VIX.price,19);
+      const futures=state.futuresMarket&&state.futuresMarket.instruments||{};
+      const esChange=num(futures.ES&&futures.ES.change),nqChange=num(futures.NQ&&futures.NQ.change);
+      const btc=m.instruments.MM_CRYPTO_BTC,btcChange=num(btc&&btc.change);
+      const futuresFear=clamp(Math.max(0,-(.55*esChange+.45*nqChange)-1)*.022,0,.34);
+      const cryptoFear=clamp(Math.max(0,-btcChange-4)*.009,0,.25);
+      const fear=clamp((vix-20)/32+futuresFear+cryptoFear,0,1.25);
+      return {vix,fear,futuresFear,cryptoFear,futuresIndexChange:.55*esChange+.45*nqChange,bitcoinDailyChange:btcChange,riskAppetiteSignal:-fear,
         marketIndexDrift:clamp(-fear*.0000035,-.0000044,0),
         volatilityMultiplier:clamp(1+fear*.24,1,1.30),
         spreadMultiplier:clamp(1+fear*.45,1,1.48),
@@ -236,7 +241,14 @@
     function quote(id){
       ensure();const a=macro().instruments[id];if(!a)return null;
       const e=econ(),stress=1+Math.max(0,35-num(e.marketConfidence,65))*.012+num(e.bankStress,7)*.002;
-      const risk=riskTransmission(),bps=num(a.spreadBps,10)*stress*risk.spreadMultiplier,half=num(a.price)*bps/20000;
+      const risk=riskTransmission();
+      let liquidityFactor=1;
+      if(a.class==='crypto-spot'){
+        const date=String((clockFn()||{}).date||''),weekday=new Date(date+'T00:00:00Z').getUTCDay();
+        if(weekday===0||weekday===6)liquidityFactor*=1.28;
+        if(num(a.dailyLiquidityUsd)>0)liquidityFactor*=clamp(Math.pow(250000000/num(a.dailyLiquidityUsd),.09),.82,1.35);
+      }
+      const bps=num(a.spreadBps,10)*stress*risk.spreadMultiplier*liquidityFactor,half=num(a.price)*bps/20000;
       if(!isListed(a))return null;
       return {id:a.id,ticker:a.ticker,name:a.name,price:num(a.price),bid:Math.max(a.class==='crypto-spot'?1e-10:.0001,num(a.price)-half),ask:num(a.price)+half,spreadBps:bps,tradable:!!a.tradable,kind:a.kind,class:a.class,precision:num(a.precision,2)};
     }
