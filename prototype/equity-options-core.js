@@ -38,6 +38,7 @@
     const feeFn=typeof opt.fee==='function'?opt.fee:(gross=>Math.max(1,Math.abs(gross)*.0008));
     const clockFn=typeof opt.clock==='function'?opt.clock:(()=>({date:String(state.simDate||'2015-01-01')}));
     const sessionFn=typeof opt.marketSession==='function'?opt.marketSession:(()=>({trading:true,continuous:true,phase:'regular'}));
+    const closedDateFn=typeof opt.isMarketClosedDate==='function'?opt.isMarketClosedDate:(()=>false);
     const frozenFn=typeof opt.isPriceFrozen==='function'?opt.isPriceFrozen:(x=>['restructuring','liquidated','acquired'].includes(String(x&&x.corporate&&x.corporate.status||'')));
     const stocks=()=>Array.isArray(state.stocks)?state.stocks:[];
     const findStock=id=>stocks().find(x=>String(x&&x.id)===String(id))||null;
@@ -64,8 +65,10 @@
       for(let offset=1;rows.length<5&&offset<=42;offset++){
         const d=new Date(start);d.setUTCDate(d.getUTCDate()+offset);
         if(d.getUTCDay()!==5)continue;
-        const iso=isoDate(d);if(seen.has(iso))continue;seen.add(iso);
-        const days=Math.max(1,Math.round((d.getTime()-start.getTime())/86400000));
+        let expiry=d;
+        if(closedDateFn(isoDate(expiry))){expiry=new Date(expiry);expiry.setUTCDate(expiry.getUTCDate()-1);while([0,6].includes(expiry.getUTCDay())||closedDateFn(isoDate(expiry)))expiry.setUTCDate(expiry.getUTCDate()-1);}
+        const iso=isoDate(expiry);if(seen.has(iso)||iso<=today())continue;seen.add(iso);
+        const days=Math.max(1,Math.round((expiry.getTime()-start.getTime())/86400000));
         rows.push({date:iso,days,label:iso+' · '+days+' 天'});
       }
       return rows;
@@ -94,8 +97,8 @@
       const intrinsic=type==='call'?Math.max(0,spot-k):Math.max(0,k-spot);
       const mid=roundCent(Math.max(intrinsic,greeks.price));
       const adv=Math.max(1000,num(stock.avgDailyVolume,100000));
-      const liquidityPenalty=clamp(100000/adv,0,.08);
-      const spreadRate=clamp(.025+.075/(1+days/14)+liquidityPenalty,.025,.17);
+      const liquidityPenalty=clamp(20000/adv,0,.06);
+      const spreadRate=clamp(.015+.055/(1+days/14)+liquidityPenalty,.02,.13);
       const halfSpread=Math.max(.01,mid*spreadRate/2);
       const bid=roundCent(Math.max(0,mid-halfSpread));
       const ask=roundCent(mid+halfSpread);
@@ -221,7 +224,8 @@
         if(stock){p.lastUnderlyingPrice=Math.max(.01,num(stock.price,p.lastUnderlyingPrice));}
         const q=quote(p.stockId,p.type,p.strike,p.expiryDate);
         if(q){p.marketPrice=q.mid;p.iv=q.iv;}
-        const due=date>p.expiryDate||(date===p.expiryDate&&['afterhours','overnight','weekend','holiday','midnight'].includes(session.phase));
+        const terminated=!!(stock&&stock.corporate&&['acquired','liquidated'].includes(String(stock.corporate.status||'')));
+        const due=terminated||date>p.expiryDate||(date===p.expiryDate&&['afterhours','overnight','weekend','holiday','midnight'].includes(session.phase));
         if(due)expired.push(p);
       });
       expired.forEach(p=>{
