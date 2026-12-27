@@ -362,7 +362,7 @@
       const futures=state.futuresMarket&&state.futuresMarket.instruments||{};
       const nqReturn=num(futures.NQ&&futures.NQ.lastReturn);
       const e=econ(),risk=riskTransmission();
-      const yieldCurve=m.lastYields||yieldCurve(),realYield=num(yieldCurve.find(v=>v.key==='10Y')&&yieldCurve.find(v=>v.key==='10Y').yield,num(e.policyRate,4.25))-num(e.inflation,2.4);
+      const tenYearYield=num(m.lastYields&&m.lastYields['10Y'],num(e.policyRate,4.25)),realYield=tenYearYield-num(e.inflation,2.4);
       const realYieldChange=Number.isFinite(Number(m.lastCryptoRealYield))?realYield-num(m.lastCryptoRealYield):0;
       const confidence=num(e.marketConfidence,65),riskAnnual=clamp((confidence-50)/50*.22-risk.fear*.35+(num(e.gdpGrowth,2)-2)*.012,-.75,.55);
       const vixChange=num(m.instruments.MM_VIX&&m.instruments.MM_VIX.lastReturn);
