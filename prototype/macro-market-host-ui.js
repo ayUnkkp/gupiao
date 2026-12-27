@@ -18,10 +18,10 @@
  function mount(container,bridge,options){
   if(!container||!bridge)throw new Error('MacroMarketUI requires a container and adapter.');
   const opt=options||{},category=categoryConfig[opt.category]?opt.category:'etf';
-  let selectedId='',selectedTradeId='',selectedDetailId='',chartRange='intraday',disposed=false,lastError='';
+  let selectedId='',selectedTradeId='',selectedDetailId='',chartRange='3d',chartAsOf='',disposed=false,lastError='';
   const cfg=categoryConfig[category];
   const css="\n.mm-root{color:#17202b;font:13px/1.5 system-ui,-apple-system,\"PingFang SC\",sans-serif;color-scheme:light}\n.mm-root *{box-sizing:border-box}\n.mm-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}\n.mm-card,.mm-panel{border:1px solid #e8ecf0;border-radius:11px;background:#fff;min-width:0}\n.mm-card{padding:12px}\n.mm-label,.mm-muted{font-size:11px;color:#7b8794}\n.mm-value{font-size:21px;font-weight:800;margin:3px 0;font-variant-numeric:tabular-nums;color:#17202b}\n.mm-up{color:#d83252}.mm-down{color:#159568}\n.mm-row{display:flex;align-items:center;justify-content:space-between;gap:8px}\n.mm-panel{overflow:hidden}\n.mm-head{padding:12px 14px;border-bottom:1px solid #e8ecf0;font-weight:750;display:flex;justify-content:space-between;gap:10px;color:#263746;background:#fff}\n.mm-body{padding:12px 14px}\n.mm-layout{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(270px,.85fr);gap:10px;margin-top:10px}\n.mm-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}\n.mm-table{width:100%;border-collapse:collapse}\n.mm-table th,.mm-table td{padding:9px 10px;border-bottom:1px solid #edf0f3;text-align:right;font-size:12px;white-space:nowrap;color:#263746}\n.mm-table th{color:#87919c;font-size:10px;background:#fafbfc}\n.mm-table th:first-child,.mm-table td:first-child{text-align:left}\n.mm-asset{font-weight:750;color:#17202b}\n.mm-asset-row{cursor:pointer;transition:background .12s}\n.mm-asset-row:hover,.mm-asset-row:focus{background:#f8fafc;outline:none}\n.mm-price-cell{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:122px}\n.mm-row-spark{display:block;width:88px;height:28px;flex:none}\n.mm-row-price{font-weight:750;font-variant-numeric:tabular-nums;color:#17202b}\n.mm-ticker{font-size:10px;color:#89939e;margin-left:5px}\n.mm-btn{border:1px solid #dfe4e9;background:#fff;color:#263746;padding:7px 10px;border-radius:7px;cursor:pointer;font:inherit}\n.mm-btn:hover{border-color:#b9c5d0;background:#f8fafc}\n.mm-btn:disabled{opacity:.45;cursor:not-allowed}\n.mm-buy{background:#eff8f3;color:#147b56;border-color:#b9dfcd}\n.mm-sell{background:#fff1f2;color:#b43e49;border-color:#ecc7cb}\n.mm-short{background:#fff6ed;color:#9a5726;border-color:#efd3b9}\n.mm-select,.mm-input{width:100%;padding:8px;border:1px solid #dfe4e9;border-radius:7px;background:#fff;color:#17202b;margin:4px 0 9px}\n.mm-select:focus,.mm-input:focus{outline:2px solid #b9d8f1;outline-offset:1px}\n.mm-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}\n.mm-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}\n.mm-chart{display:block;width:100%;height:auto}\n.mm-tabs{display:flex;gap:5px;flex-wrap:wrap}\n.mm-tab.active{background:#eaf3ff;color:#2468a8;border-color:#b9d4f1}\n.mm-bars{display:grid;gap:8px}\n.mm-bar-row{display:grid;grid-template-columns:80px minmax(40px,1fr) 65px;gap:8px;align-items:center;font-size:11px}\n.mm-track{height:8px;background:#edf1f5;border-radius:8px;overflow:hidden}\n.mm-track i{display:block;height:100%;border-radius:8px}\n.mm-curve{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}\n.mm-curve>div{background:#f7f9fb;border:1px solid #edf0f3;border-radius:7px;padding:8px;text-align:center}\n.mm-curve small{display:block;color:#87919c;font-size:10px}\n.mm-curve b{font-size:13px;color:#263746}\n.mm-position{border-bottom:1px solid #edf0f3;padding:8px 0;color:#263746}\n.mm-position:last-child{border:0}\n.mm-status{font-size:11px;color:#7b8794;min-height:18px;margin:7px 0}\n.mm-status.error{color:#b43e49}.mm-status.success{color:#08734d}\n.mm-note{font-size:10px;color:#87919c;line-height:1.55;margin-top:8px}\n.mm-intro{font-size:11px;color:#7b8794;margin:2px 0 12px}\n@media(max-width:850px){.mm-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.mm-layout{grid-template-columns:1fr}}\n@media(max-width:520px){.mm-curve{grid-template-columns:repeat(3,minmax(0,1fr))}.mm-bar-row{grid-template-columns:65px minmax(30px,1fr) 56px}.mm-value{font-size:19px}.mm-head{padding:11px 12px}.mm-body{padding:11px 12px}}\n";
-  container.innerHTML='<style>'+css+'</style><section class="mm-root" data-mm-root><div class="mm-row" style="margin-bottom:2px"><div><div style="font-size:19px;font-weight:850">'+cfg.title+'</div><div class="mm-muted" data-mm="asof"></div></div><span class="mm-muted" data-mm="cycle"></span></div><div class="mm-intro">'+cfg.intro+'</div><div class="mm-grid" data-mm="metrics"></div><div class="mm-layout"><div style="display:grid;gap:10px;align-content:start"><section class="mm-panel"><div class="mm-head"><span>'+ (category==='etf'?'ETF 资产列表':category==='volatility'?'波动率指标与工具':category==='crypto'?'加密货币现货':category==='bonds'?'美国国债 ETF':'资产列表')+'</span><span class="mm-muted">模拟报价 · USD</span></div><div class="mm-table-wrap"><table class="mm-table"><thead><tr><th>资产</th><th>价格 / 走势</th><th>涨跌</th><th>类型</th></tr></thead><tbody data-mm="assets"></tbody></table></div></section><section class="mm-panel"><div class="mm-head"><span data-mm="chart-title">资产走势</span><div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap"><div class="mm-tabs" data-mm="chart-tabs"></div><div class="mm-tabs" data-mm="chart-ranges"><button class="mm-btn mm-tab" type="button" data-mm-range="intraday">盘中</button><button class="mm-btn mm-tab" type="button" data-mm-range="history">历史</button></div></div></div><div class="mm-body"><svg class="mm-chart" data-mm="chart" viewBox="0 0 720 210" role="img" aria-label="资产价格走势"></svg></div></section></div><div style="display:grid;gap:10px;align-content:start"><section class="mm-panel"><div class="mm-head">交易台 <span class="mm-muted">共用主站账户</span></div><div class="mm-body"><div class="mm-form-grid"><div><label class="mm-label">可交易资产</label><select class="mm-select" data-mm="asset-select"></select></div><div><label class="mm-label">数量 / 份额</label><input class="mm-input" data-mm="quantity" type="number" min="1" step="1" value="10"></div></div><div class="mm-actions" data-mm="actions"><button class="mm-btn mm-buy" data-mm-action="buy">买入</button><button class="mm-btn mm-sell" data-mm-action="sell">卖出</button><button class="mm-btn mm-short" data-mm-action="short">做空</button><button class="mm-btn" data-mm-action="cover">回补</button></div><div class="mm-status" data-mm="status" aria-live="polite"></div><div class="mm-row"><span class="mm-muted">账户现金</span><b data-mm="cash">$0.00</b></div><div class="mm-note">交易、手续费、保证金和持仓均由主站账户账本统一管理。</div></div></section><section class="mm-panel"><div class="mm-head" data-mm="detail-title">'+(category==='etf'?'行业 ETF 轮动':category==='volatility'?'VIX 风险反馈':'国债收益率曲线')+'</div><div class="mm-body"><div class="mm-curve" data-mm="curve"></div><div class="mm-bars" data-mm="detail"></div></div></section><section class="mm-panel"><div class="mm-head">本类别持仓</div><div class="mm-body" data-mm="positions"><div class="mm-muted">暂无持仓</div></div></section></div></div><div class="mm-note">'+(category==='etf'?'MKT 跟踪主站宽基指数；行业 ETF 以对应公司股票篮子计算。':category==='volatility'?'VIX 是观察指标，不可直接下单；VOL 是可交易的波动率 ETP。': 'TBIL 对应 3 个月期限，UST10 对应 10 年期限，UST20 对应长期国债。')+' 不会创建第二份现金、时间或股票价格状态。</div></section>';
+  container.innerHTML='<style>'+css+'</style><section class="mm-root" data-mm-root><div class="mm-row" style="margin-bottom:2px"><div><div style="font-size:19px;font-weight:850">'+cfg.title+'</div><div class="mm-muted" data-mm="asof"></div></div><span class="mm-muted" data-mm="cycle"></span></div><div class="mm-intro">'+cfg.intro+'</div><div class="mm-grid" data-mm="metrics"></div><div class="mm-layout"><div style="display:grid;gap:10px;align-content:start"><section class="mm-panel"><div class="mm-head"><span>'+ (category==='etf'?'ETF 资产列表':category==='volatility'?'波动率指标与工具':category==='crypto'?'加密货币现货':category==='bonds'?'美国国债 ETF':'资产列表')+'</span><span class="mm-muted">模拟报价 · USD</span></div><div class="mm-table-wrap"><table class="mm-table"><thead><tr><th>资产</th><th>价格 / 走势</th><th>涨跌</th><th>类型</th></tr></thead><tbody data-mm="assets"></tbody></table></div></section><section class="mm-panel"><div class="mm-head"><span data-mm="chart-title">资产走势</span><div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap"><div class="mm-tabs" data-mm="chart-tabs"></div><div class="mm-tabs" data-mm="chart-ranges"><button class="mm-btn mm-tab" type="button" data-mm-range="3d">3天</button><button class="mm-btn mm-tab" type="button" data-mm-range="month">一个月</button><button class="mm-btn mm-tab" type="button" data-mm-range="year">一年</button><button class="mm-btn mm-tab" type="button" data-mm-range="all">历史</button></div></div></div><div class="mm-body"><svg class="mm-chart" data-mm="chart" viewBox="0 0 720 210" role="img" aria-label="资产价格走势"></svg></div></section></div><div style="display:grid;gap:10px;align-content:start"><section class="mm-panel"><div class="mm-head">交易台 <span class="mm-muted">共用主站账户</span></div><div class="mm-body"><div class="mm-form-grid"><div><label class="mm-label">可交易资产</label><select class="mm-select" data-mm="asset-select"></select></div><div><label class="mm-label">数量 / 份额</label><input class="mm-input" data-mm="quantity" type="number" min="1" step="1" value="10"></div></div><div class="mm-actions" data-mm="actions"><button class="mm-btn mm-buy" data-mm-action="buy">买入</button><button class="mm-btn mm-sell" data-mm-action="sell">卖出</button><button class="mm-btn mm-short" data-mm-action="short">做空</button><button class="mm-btn" data-mm-action="cover">回补</button></div><div class="mm-status" data-mm="status" aria-live="polite"></div><div class="mm-row"><span class="mm-muted">账户现金</span><b data-mm="cash">$0.00</b></div><div class="mm-note">交易、手续费、保证金和持仓均由主站账户账本统一管理。</div></div></section><section class="mm-panel"><div class="mm-head" data-mm="detail-title">'+(category==='etf'?'行业 ETF 轮动':category==='volatility'?'VIX 风险反馈':'国债收益率曲线')+'</div><div class="mm-body"><div class="mm-curve" data-mm="curve"></div><div class="mm-bars" data-mm="detail"></div></div></section><section class="mm-panel"><div class="mm-head">本类别持仓</div><div class="mm-body" data-mm="positions"><div class="mm-muted">暂无持仓</div></div></section></div></div><div class="mm-note">'+(category==='etf'?'MKT 跟踪主站宽基指数；行业 ETF 以对应公司股票篮子计算。':category==='volatility'?'VIX 是观察指标，不可直接下单；VOL 是可交易的波动率 ETP。': 'TBIL 对应 3 个月期限，UST10 对应 10 年期限，UST20 对应长期国债。')+' 不会创建第二份现金、时间或股票价格状态。</div></section>';
   let detailOverlay=null;
   const rootEl=container.querySelector('[data-mm-root]'),one=key=>key==='detail-overlay'?detailOverlay:key.indexOf('detail-')===0&&detailOverlay?detailOverlay.querySelector('[data-mm="'+key+'"]'):rootEl.querySelector('[data-mm="'+key+'"]');
   rootEl.insertAdjacentHTML('beforeend','<style>.mm-crypto-cards{display:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:12px 0}
@@ -60,7 +60,7 @@
 .mm-detail-actions [data-mm-detail-action="short"]{background:#eef3ff;color:#315fa8;border-color:#c8d6f5}
 .mm-detail-foot{font-size:10px;color:#87919c;line-height:1.55;margin-top:10px}
 @media(max-width:600px){.mm-crypto-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.mm-crypto-card{padding:10px}.mm-crypto-card strong{font-size:16px}.mm-detail-body{padding:12px}.mm-detail-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.mm-detail-price{font-size:27px}}
-</style><div class="mm-crypto-cards" data-mm="crypto-cards"></div><div class="mm-detail-overlay" data-mm="detail-overlay" hidden><section class="mm-detail-sheet"><header class="mm-detail-head"><button class="mm-detail-back" type="button" data-mm-detail-close aria-label="返回">‹</button><div class="mm-detail-title"><b data-mm="detail-name">资产详情</b><small data-mm="detail-ticker"></small></div><span class="mm-muted" data-mm="detail-date"></span></header><div class="mm-detail-body"><div><span class="mm-detail-price" data-mm="detail-price">—</span><span class="mm-detail-change" data-mm="detail-change"></span></div><div class="mm-detail-meta" data-mm="detail-meta"></div><div class="mm-detail-stats" data-mm="detail-stats"></div><section class="mm-detail-chart-card"><div class="mm-detail-chart-head"><span>价格走势</span><div class="mm-tabs" data-mm="detail-range-tabs"><button class="mm-btn mm-tab" type="button" data-mm-detail-range="intraday">盘中</button><button class="mm-btn mm-tab" type="button" data-mm-detail-range="history">历史</button></div></div><svg class="mm-detail-chart" data-mm="detail-chart" viewBox="0 0 860 300" role="img" aria-label="资产价格走势"></svg></section><section class="mm-detail-trade" data-mm="detail-trade"><h3>交易</h3><label>数量 / 份额</label><input data-mm-detail-quantity type="number" min="1" step="1" value="10"><div class="mm-detail-actions" data-mm="detail-actions"></div><div class="mm-status" data-mm="detail-status" aria-live="polite"></div></section><div class="mm-detail-foot" data-mm="detail-note"></div></div></section></div>');
+</style><div class="mm-crypto-cards" data-mm="crypto-cards"></div><div class="mm-detail-overlay" data-mm="detail-overlay" hidden><section class="mm-detail-sheet"><header class="mm-detail-head"><button class="mm-detail-back" type="button" data-mm-detail-close aria-label="返回">‹</button><div class="mm-detail-title"><b data-mm="detail-name">资产详情</b><small data-mm="detail-ticker"></small></div><span class="mm-muted" data-mm="detail-date"></span></header><div class="mm-detail-body"><div><span class="mm-detail-price" data-mm="detail-price">—</span><span class="mm-detail-change" data-mm="detail-change"></span></div><div class="mm-detail-meta" data-mm="detail-meta"></div><div class="mm-detail-stats" data-mm="detail-stats"></div><section class="mm-detail-chart-card"><div class="mm-detail-chart-head"><span>价格走势</span><div class="mm-tabs" data-mm="detail-range-tabs"><button class="mm-btn mm-tab" type="button" data-mm-detail-range="3d">3天</button><button class="mm-btn mm-tab" type="button" data-mm-detail-range="month">一个月</button><button class="mm-btn mm-tab" type="button" data-mm-detail-range="year">一年</button><button class="mm-btn mm-tab" type="button" data-mm-detail-range="all">历史</button></div></div><svg class="mm-detail-chart" data-mm="detail-chart" viewBox="0 0 860 300" role="img" aria-label="资产价格走势"></svg></section><section class="mm-detail-trade" data-mm="detail-trade"><h3>交易</h3><label>数量 / 份额</label><input data-mm-detail-quantity type="number" min="1" step="1" value="10"><div class="mm-detail-actions" data-mm="detail-actions"></div><div class="mm-status" data-mm="detail-status" aria-live="polite"></div></section><div class="mm-detail-foot" data-mm="detail-note"></div></div></section></div>');
   detailOverlay=rootEl.querySelector('[data-mm="detail-overlay"]');if(detailOverlay)document.body.appendChild(detailOverlay);
   function formatPrice(a,v){
    if(a&&a.class==='volatility-index')return Number(v).toFixed(2);
@@ -93,25 +93,73 @@
    }
    return path;
   }
-  function chartUsesIntraday(a){
-   return chartRange==='intraday'&&!!(a&&((Array.isArray(a.intradayHistory)&&a.intradayHistory.length>1)||(Array.isArray(a.lastSessionHistory)&&a.lastSessionHistory.length>1)));
+  function chartDateOrdinal(value){
+   const match=String(value||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+   if(!match)return NaN;
+   const time=Date.UTC(Number(match[1]),Number(match[2])-1,Number(match[3]));
+   return Number.isFinite(time)?time/86400000:NaN;
+  }
+  function buildDatedHistory(a){
+   const values=Array.isArray(a&&a.history)?a.history:[];
+   const dates=Array.isArray(a&&a.historyDates)?a.historyDates:[];
+   const byDate=new Map();
+   for(let i=0;i<Math.min(values.length,dates.length);i++){
+    const date=String(dates[i]||''),price=Number(values[i]),ordinal=chartDateOrdinal(date);
+    if(Number.isFinite(ordinal)&&Number.isFinite(price)&&price>0)byDate.set(date,{date,ordinal,value:price});
+   }
+   const liveDate=String(a&&(a.intradayHistoryDate||a.lastUpdateDate)||'');
+   const liveOrdinal=chartDateOrdinal(liveDate),livePrice=Number(a&&a.price);
+   if(Number.isFinite(liveOrdinal)&&Number.isFinite(livePrice)&&livePrice>0){
+    const current=byDate.get(liveDate);
+    if(current)current.value=livePrice;
+    else byDate.set(liveDate,{date:liveDate,ordinal:liveOrdinal,value:livePrice});
+   }
+   if(!byDate.size&&Number.isFinite(livePrice)&&livePrice>0&&chartAsOf){
+    const ordinal=chartDateOrdinal(chartAsOf);
+    if(Number.isFinite(ordinal))byDate.set(chartAsOf,{date:chartAsOf,ordinal,value:livePrice});
+   }
+   return [...byDate.values()].sort((x,y)=>x.ordinal-y.ordinal);
   }
   function chartHistory(a){
-   const live=Array.isArray(a&&a.intradayHistory)?a.intradayHistory:[];
-   const prior=Array.isArray(a&&a.lastSessionHistory)?a.lastSessionHistory:[];
-   const useLive=chartRange==='intraday'&&live.length>1,usePrior=chartRange==='intraday'&&!useLive&&prior.length>1;
-   const source=useLive?live:usePrior?prior:(Array.isArray(a&&a.history)?a.history:[]);
-   const values=source.map(Number).filter(v=>Number.isFinite(v)&&v>0);
-   const current=Number(a&&a.price);
-   if(!useLive&&!usePrior&&Number.isFinite(current)&&current>0&&(!values.length||Math.abs(current-values[values.length-1])>1e-10))values.push(current);
-   return values;
+   const points=buildDatedHistory(a);
+   if(!points.length)return {points:[],startOrdinal:NaN,endOrdinal:NaN};
+   const endOrdinal=points[points.length-1].ordinal;
+   let startOrdinal=points[0].ordinal,visible=points;
+   if(chartRange==='3d'){
+    visible=points.slice(-3);
+    startOrdinal=visible[0].ordinal;
+   }else if(chartRange==='month'){
+    startOrdinal=endOrdinal-30;
+    visible=points.filter(point=>point.ordinal>=startOrdinal&&point.ordinal<=endOrdinal);
+   }else if(chartRange==='year'){
+    startOrdinal=endOrdinal-365;
+    visible=points.filter(point=>point.ordinal>=startOrdinal&&point.ordinal<=endOrdinal);
+   }else if(chartRange==='all'){
+    startOrdinal=points[0].ordinal;
+    visible=points;
+   }
+   if(!visible.length)visible=points.slice(-1);
+   return {points:visible,startOrdinal,endOrdinal};
+  }
+  function chartRangeLabel(){
+   return chartRange==='3d'?'最近 3 天':chartRange==='month'?'最近一个月':chartRange==='year'?'最近一年':'全部历史';
+  }
+  function chartAxisDateLabel(date){
+   if(!date)return '';
+   return chartRange==='3d'||chartRange==='month'?date.slice(5):date.slice(0,7);
+  }
+  function smoothDatedPath(points){
+   if(!points.length)return '';
+   const groups=[];let group=[];
+   points.forEach((point,index)=>{
+    if(index&&point.ordinal-points[index-1].ordinal>4){if(group.length)groups.push(group);group=[];}
+    group.push([point.x,point.y]);
+   });
+   if(group.length)groups.push(group);
+   return groups.map(smoothLinePath).join(' ');
   }
   function assetSparkline(a){
-   const live=Array.isArray(a&&a.intradayHistory)?a.intradayHistory:[];
-   const previous=Array.isArray(a&&a.lastSessionHistory)?a.lastSessionHistory:[];
-   const daily=Array.isArray(a&&a.history)?a.history:[];
-   const source=live.length>1?live:previous.length>1?previous:daily;
-   const values=source.map(Number).filter(v=>Number.isFinite(v)&&v>0);
+   const points=buildDatedHistory(a).slice(-45),values=points.map(point=>point.value);
    if(values.length<2)return '';
    const sampled=fluctuationSeries(values,64);
    let min=Math.min.apply(null,values),max=Math.max.apply(null,values);
@@ -120,7 +168,7 @@
    const pts=sampled.map(p=>[2+p.index/Math.max(1,values.length-1)*76,26-(p.value-min)/(max-min||1)*22]);
    const path=smoothLinePath(pts);
    const color=values[values.length-1]>=values[0]?'#d84d59':'#159568';
-   return '<svg class="mm-row-spark" viewBox="0 0 80 30" preserveAspectRatio="none" aria-label="逐次价格波动"><path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+   return '<svg class="mm-row-spark" viewBox="0 0 80 30" preserveAspectRatio="none" aria-label="每日价格走势"><path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   }
   function chartScale(values){
    let min=Math.min.apply(null,values),max=Math.max.apply(null,values),raw=max-min;
@@ -130,21 +178,53 @@
   }
   function renderChart(a){
    const svg=one('chart');if(!svg||!a)return;
-   const values=chartHistory(a);if(!values.length){svg.innerHTML='';return;}
-   const sampled=fluctuationSeries(values,480),scale=chartScale(values),w=720,h=210,pad=24,span=scale.max-scale.min||1;
-   const pts=sampled.map(p=>[pad+p.index/Math.max(1,values.length-1)*(w-pad*2),h-pad-(p.value-scale.min)/span*(h-pad*2)]);
-   const d=smoothLinePath(pts);
-   svg.innerHTML='<line x1="24" y1="24" x2="696" y2="24" stroke="#edf1f5"/><line x1="24" y1="104" x2="696" y2="104" stroke="#edf1f5"/><line x1="24" y1="186" x2="696" y2="186" stroke="#edf1f5"/><path d="'+d+'" fill="none" stroke="#3977c8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><text x="24" y="17" fill="#8793a1" font-size="10">'+esc(formatPrice(a,scale.max))+'</text><text x="24" y="205" fill="#8793a1" font-size="10">'+esc(formatPrice(a,scale.min))+'</text>';
-   one('chart-title').textContent=a.name+' · '+a.ticker+(chartUsesIntraday(a)?' · 盘中波动':' · 历史走势');
+   const history=chartHistory(a),points=history.points;
+   if(!points.length){svg.innerHTML='';return;}
+   const values=points.map(point=>point.value),sampled=fluctuationSeries(values,480),scale=chartScale(values);
+   const w=720,h=232,left=30,right=14,top=22,bottom=42,span=scale.max-scale.min||1;
+   const dateSpan=Math.max(1,history.endOrdinal-history.startOrdinal);
+   const plotted=sampled.map(sample=>{
+    const point=points[sample.index];
+    return {ordinal:point.ordinal,x:left+(point.ordinal-history.startOrdinal)/dateSpan*(w-left-right),
+     y:h-bottom-(sample.value-scale.min)/span*(h-top-bottom),value:sample.value};
+   });
+   const path=smoothDatedPath(plotted);
+   const fractions=chartRange==='3d'?[0,.5,1]:[0,.25,.5,.75,1];
+   const labels=fractions.map((fraction,index)=>{
+    const target=history.startOrdinal+dateSpan*fraction;
+    let nearest=points[0],distance=Infinity;
+    points.forEach(point=>{const gap=Math.abs(point.ordinal-target);if(gap<distance){nearest=point;distance=gap;}});
+    const x=left+(w-left-right)*fraction;
+    return '<text x="'+x.toFixed(1)+'" y="'+(h-8)+'" text-anchor="'+(index===0?'start':index===fractions.length-1?'end':'middle')+'" fill="#8793a1" font-size="10">'+esc(chartAxisDateLabel(nearest.date))+'</text>';
+   }).join('');
+   svg.setAttribute('viewBox','0 0 720 232');
+   svg.innerHTML='<line x1="'+left+'" y1="'+top+'" x2="'+(w-right)+'" y2="'+top+'" stroke="#edf1f5"/><line x1="'+left+'" y1="'+((top+h-bottom)/2)+'" x2="'+(w-right)+'" y2="'+((top+h-bottom)/2)+'" stroke="#edf1f5"/><line x1="'+left+'" y1="'+(h-bottom)+'" x2="'+(w-right)+'" y2="'+(h-bottom)+'" stroke="#edf1f5"/><path d="'+path+'" fill="none" stroke="#3977c8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><text x="'+left+'" y="14" fill="#8793a1" font-size="10">'+esc(formatPrice(a,scale.max))+'</text><text x="'+left+'" y="'+(h-bottom-5)+'" fill="#8793a1" font-size="10">'+esc(formatPrice(a,scale.min))+'</text>'+labels;
+   one('chart-title').textContent=a.name+' · '+a.ticker+' · '+chartRangeLabel();
    rootEl.querySelectorAll('[data-mm-chart]').forEach(btn=>btn.classList.toggle('active',btn.getAttribute('data-mm-chart')===selectedId));
   }
   function drawDetailChart(a){
    const svg=one('detail-chart');if(!svg||!a)return;
-   const values=chartHistory(a);if(!values.length){svg.innerHTML='';return;}
-   const sampled=fluctuationSeries(values,560),scale=chartScale(values),w=860,h=300,left=42,right=12,top=18,bottom=28,span=scale.max-scale.min||1;
-   const pts=sampled.map(p=>[left+p.index/Math.max(1,values.length-1)*(w-left-right),h-bottom-(p.value-scale.min)/span*(h-top-bottom)]);
-   const path=smoothLinePath(pts);
-   svg.innerHTML='<line x1="'+left+'" y1="'+top+'" x2="'+(w-right)+'" y2="'+top+'" stroke="#30353d"/><line x1="'+left+'" y1="'+((top+h-bottom)/2)+'" x2="'+(w-right)+'" y2="'+((top+h-bottom)/2)+'" stroke="#30353d"/><line x1="'+left+'" y1="'+(h-bottom)+'" x2="'+(w-right)+'" y2="'+(h-bottom)+'" stroke="#30353d"/><path d="'+path+'" fill="none" stroke="#4b93e5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><text x="'+left+'" y="12" fill="#929ca8" font-size="11">'+esc(formatPrice(a,scale.max))+'</text><text x="'+left+'" y="'+(h-5)+'" fill="#929ca8" font-size="11">'+esc(formatPrice(a,scale.min))+'</text>';
+   const history=chartHistory(a),points=history.points;
+   if(!points.length){svg.innerHTML='';return;}
+   const values=points.map(point=>point.value),sampled=fluctuationSeries(values,560),scale=chartScale(values);
+   const w=860,h=322,left=42,right=14,top=20,bottom=44,span=scale.max-scale.min||1;
+   const dateSpan=Math.max(1,history.endOrdinal-history.startOrdinal);
+   const plotted=sampled.map(sample=>{
+    const point=points[sample.index];
+    return {ordinal:point.ordinal,x:left+(point.ordinal-history.startOrdinal)/dateSpan*(w-left-right),
+     y:h-bottom-(sample.value-scale.min)/span*(h-top-bottom),value:sample.value};
+   });
+   const path=smoothDatedPath(plotted);
+   const fractions=chartRange==='3d'?[0,.5,1]:[0,.25,.5,.75,1];
+   const labels=fractions.map((fraction,index)=>{
+    const target=history.startOrdinal+dateSpan*fraction;
+    let nearest=points[0],distance=Infinity;
+    points.forEach(point=>{const gap=Math.abs(point.ordinal-target);if(gap<distance){nearest=point;distance=gap;}});
+    const x=left+(w-left-right)*fraction;
+    return '<text x="'+x.toFixed(1)+'" y="'+(h-9)+'" text-anchor="'+(index===0?'start':index===fractions.length-1?'end':'middle')+'" fill="#929ca8" font-size="11">'+esc(chartAxisDateLabel(nearest.date))+'</text>';
+   }).join('');
+   svg.setAttribute('viewBox','0 0 860 322');
+   svg.innerHTML='<line x1="'+left+'" y1="'+top+'" x2="'+(w-right)+'" y2="'+top+'" stroke="#edf1f5"/><line x1="'+left+'" y1="'+((top+h-bottom)/2)+'" x2="'+(w-right)+'" y2="'+((top+h-bottom)/2)+'" stroke="#edf1f5"/><line x1="'+left+'" y1="'+(h-bottom)+'" x2="'+(w-right)+'" y2="'+(h-bottom)+'" stroke="#edf1f5"/><path d="'+path+'" fill="none" stroke="#4b93e5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><text x="'+left+'" y="13" fill="#929ca8" font-size="11">'+esc(formatPrice(a,scale.max))+'</text><text x="'+left+'" y="'+(h-bottom-5)+'" fill="#929ca8" font-size="11">'+esc(formatPrice(a,scale.min))+'</text>'+labels;
   }
   function renderAssetDetail(a,d){
    const panel=one('detail-overlay');if(!panel)return;
@@ -181,6 +261,7 @@
   function render(){
    if(disposed)return;
    const d=bridge.dashboard(),allAssets=bridge.instruments(),assets=allAssets.filter(cfg.filter),tradable=assets.filter(a=>a.tradable),assetIds=new Set(assets.map(a=>a.id));
+   chartAsOf=String(d.asOf||'');
    const positions=bridge.positionRows().filter(p=>assetIds.has(p.id));
    one('asof').textContent=d.asOf||'模拟时间由主站统一提供';
    one('cycle').textContent='经济周期 · '+String(d.cycle||'未分类');
@@ -253,7 +334,7 @@
    if(typeof opt.onChange==='function')opt.onChange(result);render();return result;
   }
   function onClick(e){
-   const range=e.target.closest('[data-mm-range]');if(range){chartRange=range.getAttribute('data-mm-range')==='history'?'history':'intraday';render();return;}
+   const range=e.target.closest('[data-mm-range]');if(range){chartRange=range.getAttribute('data-mm-range');render();return;}
    const chart=e.target.closest('[data-mm-chart]');if(chart){selectedId=chart.getAttribute('data-mm-chart');render();return;}
    const select=e.target.closest('[data-mm-select]');if(select){selectedId=select.getAttribute('data-mm-select');selectedDetailId=selectedId;const a=bridge.instruments().find(x=>x.id===selectedId);if(a&&a.tradable)selectedTradeId=selectedId;render();return;}
    const close=e.target.closest('[data-mm-close]');if(close){const id=close.getAttribute('data-mm-close'),side=close.getAttribute('data-mm-side'),p=bridge.positionRows().find(x=>x.id===id);if(!p)return;submit({instrumentId:id,side,quantity:side==='sell'?p.longQty:p.shortQty});return;}
@@ -262,7 +343,7 @@
   rootEl.addEventListener('click',onClick);
   rootEl.addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===' ')&&e.target.closest('[data-mm-select].mm-asset-row')){e.preventDefault();e.target.closest('[data-mm-select].mm-asset-row').click();}});
   function onDetailClick(e){
-   const range=e.target.closest('[data-mm-detail-range]');if(range){chartRange=range.getAttribute('data-mm-detail-range')==='history'?'history':'intraday';render();return;}
+   const range=e.target.closest('[data-mm-detail-range]');if(range){chartRange=range.getAttribute('data-mm-detail-range');render();return;}
    const back=e.target.closest('[data-mm-detail-close]');if(back){selectedDetailId='';render();return;}
    const action=e.target.closest('[data-mm-detail-action]');if(action){const quantity=one('detail-overlay').querySelector('[data-mm-detail-quantity]').value;const result=submit({instrumentId:selectedDetailId,side:action.getAttribute('data-mm-detail-action'),quantity});if(result.ok)one('detail-status').textContent='订单已成交：'+result.instrument.ticker+' · '+result.quantity+(category==='crypto'?' 币':' 份');}
   }
