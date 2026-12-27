@@ -32,6 +32,9 @@
       '</div></div></section>';
     container.insertAdjacentHTML('beforeend','<style>.eo-detail-overlay{position:fixed;inset:0;z-index:10000;display:flex;justify-content:center;background:rgba(5,8,12,.84)}.eo-detail-overlay[hidden]{display:none!important}.eo-detail-sheet{width:min(920px,100%);height:100%;overflow:auto;background:#111418;color:#e9edf2;border-left:1px solid #343a43;border-right:1px solid #343a43}.eo-detail-head{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:12px;padding:13px 16px;background:rgba(17,20,24,.97);border-bottom:1px solid #30353d;backdrop-filter:blur(14px)}.eo-detail-back{border:0;background:transparent;color:#e9edf2;font-size:25px;padding:0 6px;cursor:pointer}.eo-detail-heading{flex:1;min-width:0}.eo-detail-heading b{display:block;font-size:17px}.eo-detail-heading small{color:#929ca8}.eo-detail-body{padding:15px}.eo-detail-quote{font-size:30px;font-weight:850;font-variant-numeric:tabular-nums}.eo-detail-type{font-weight:750;margin-left:9px}.eo-detail-meta{font-size:11px;color:#929ca8;margin-top:6px}.eo-detail-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:14px 0}.eo-detail-cell{border:1px solid #30353d;background:#1a1e23;border-radius:9px;padding:10px;min-width:0}.eo-detail-cell span{display:block;color:#929ca8;font-size:10px;margin-bottom:5px}.eo-detail-cell b{font-size:14px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.eo-detail-chartbox,.eo-detail-trade{border:1px solid #30353d;background:#1a1e23;border-radius:11px;padding:12px;margin:12px 0}.eo-detail-chartbox svg{width:100%;height:auto;display:block}.eo-detail-trade h3{margin:0 0 8px;font-size:14px}.eo-detail-trade label{display:block;color:#929ca8;font-size:11px;margin:8px 0 4px}.eo-detail-trade input{width:100%;padding:11px;border:1px solid #414852;border-radius:8px;background:#242930;color:#e9edf2}.eo-detail-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.eo-detail-actions button{padding:11px;border-radius:9px;border:1px solid #414852;background:#262b32;color:#e9edf2;font:inherit;font-weight:750}.eo-detail-actions [data-eo-page-action="buy"]{background:#145e48;border-color:#237d61}.eo-detail-actions [data-eo-page-action="close"]{background:#25354b;border-color:#3e5a7c}.eo-detail-note{font-size:10px;color:#929ca8;line-height:1.55;margin-top:10px}@media(max-width:600px){.eo-detail-body{padding:12px}.eo-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.eo-detail-quote{font-size:27px}}</style><div class="eo-detail-overlay" data-eo-page="overlay" hidden><section class="eo-detail-sheet"><header class="eo-detail-head"><button class="eo-detail-back" type="button" data-eo-page-close aria-label="返回">‹</button><div class="eo-detail-heading"><b data-eo-page="name">期权合约</b><small data-eo-page="code"></small></div><span class="eo-muted" data-eo-page="date"></span></header><div class="eo-detail-body"><div><span class="eo-detail-quote" data-eo-page="price">—</span><span class="eo-detail-type" data-eo-page="type"></span></div><div class="eo-detail-meta" data-eo-page="meta"></div><div class="eo-detail-grid" data-eo-page="grid"></div><section class="eo-detail-chartbox"><div style="font-size:13px;font-weight:750;margin-bottom:8px">到期盈亏示意 <span style="font-size:10px;font-weight:400;color:#929ca8">每股 · 未计手续费</span></div><svg data-eo-page="payoff" viewBox="0 0 720 240" role="img" aria-label="期权到期盈亏示意图"></svg></section><section class="eo-detail-trade"><h3>期权交易</h3><label>合约张数</label><input data-eo-page="quantity" type="number" min="1" max="1000" step="1" value="1"><div class="eo-detail-actions"><button type="button" data-eo-page-action="buy">买入开仓</button><button type="button" data-eo-page-action="close">卖出平仓</button></div><div class="eo-status" data-eo-page="status" aria-live="polite"></div><div class="eo-detail-note" data-eo-page="note"></div></section></div></section></div>');
     const el=name=>container.querySelector('[data-eo="'+name+'"]');
+    const detailOverlay=pageQuery('[data-eo-page="overlay"]');
+    const pageQuery=selector=>detailOverlay.querySelector(selector);
+    if(detailOverlay)document.body.appendChild(detailOverlay);
     const underlying=container.querySelector('[data-eo="underlying"]');
     const expiry=container.querySelector('[data-eo="expiry"]');
     const quantity=container.querySelector('[data-eo="quantity"]');
@@ -128,32 +131,32 @@
       el('history').innerHTML=rows.length?rows.map(t=>'<div class="eo-position"><div><b>'+esc(t.action)+' · '+esc(t.ticker)+' '+String(t.type||'').toUpperCase()+' '+money(t.strike)+'</b><div class="eo-muted">'+esc(t.date)+' · '+esc(t.expiryDate)+' · '+t.contracts+' 张 · 权利金 '+money(t.premium)+'</div></div><b class="'+(num(t.realizedPnl)>=0?'eo-positive':'eo-negative')+'">'+(Number.isFinite(Number(t.realizedPnl))?signed(t.realizedPnl):money(t.total))+'</b></div>').join(''):'<div class="eo-empty">暂无期权成交记录</div>';
     }
     function renderOptionDetail(){
-      const overlay=container.querySelector('[data-eo-page="overlay"]');if(!overlay)return;
+      const overlay=detailOverlay;if(!overlay)return;
       const c=selectedContract();
       if(!detailOpen||!c){overlay.hidden=true;return;}
       overlay.hidden=false;
-      const pos=heldPosition(c),qty=Math.max(1,Math.floor(Number(container.querySelector('[data-eo-page="quantity"]').value)||1));
+      const pos=heldPosition(c),qty=Math.max(1,Math.floor(Number(pageQuery('[data-eo-page="quantity"]').value)||1));
       const stock=currentStock();
       const date=(typeof opt.clock==='function'?(opt.clock()||{}).date:'')||'';
-      container.querySelector('[data-eo-page="name"]').textContent=c.ticker+' · '+(c.type==='call'?'看涨期权 Call':'看跌期权 Put');
-      container.querySelector('[data-eo-page="code"]').textContent=c.expiryDate+' · 行权价 '+money(c.strike)+' · 每张 '+c.multiplier+' 股';
-      container.querySelector('[data-eo-page="date"]').textContent=date;
-      container.querySelector('[data-eo-page="price"]').textContent=money(c.mid);
-      container.querySelector('[data-eo-page="type"]').textContent=(c.type==='call'?'CALL':'PUT')+' · '+(c.tradable?'可交易':'不可交易');
-      container.querySelector('[data-eo-page="meta"]').textContent='标的 '+c.ticker+' · 现价 '+money(c.spot)+' · 剩余 '+c.daysRemaining+' 天 · 到期 '+c.expiryDate;
+      pageQuery('[data-eo-page="name"]').textContent=c.ticker+' · '+(c.type==='call'?'看涨期权 Call':'看跌期权 Put');
+      pageQuery('[data-eo-page="code"]').textContent=c.expiryDate+' · 行权价 '+money(c.strike)+' · 每张 '+c.multiplier+' 股';
+      pageQuery('[data-eo-page="date"]').textContent=date;
+      pageQuery('[data-eo-page="price"]').textContent=money(c.mid);
+      pageQuery('[data-eo-page="type"]').textContent=(c.type==='call'?'CALL':'PUT')+' · '+(c.tradable?'可交易':'不可交易');
+      pageQuery('[data-eo-page="meta"]').textContent='标的 '+c.ticker+' · 现价 '+money(c.spot)+' · 剩余 '+c.daysRemaining+' 天 · 到期 '+c.expiryDate;
       const breakEven=c.type==='call'?c.strike+c.mid:c.strike-c.mid;
       const rows=[['标的现价',money(c.spot)],['行权价',money(c.strike)],['买入 Ask',money(c.ask)],['卖出 Bid',money(c.bid)],['内在价值',money(c.intrinsic)],['时间价值',money(c.timeValue)],['隐含波动率 IV',pct(c.iv)],['基础 IV',pct(c.baseIv)],['事件波动溢价','+'+(Number(c.eventIvPremium||0)*100).toFixed(1)+' pp'],['宏观波动溢价','+'+(Number(c.macroIvPremium||0)*100).toFixed(1)+' pp'],['Delta',Number(c.delta).toFixed(3)],['Gamma',Number(c.gamma).toFixed(4)],['Theta / 日',money(c.thetaPerDay)],['Vega / 1% IV',money(c.vega)],['盈亏平衡价',money(breakEven)],['剩余期限',c.daysRemaining+' 天'],['合约乘数',c.multiplier+' 股'],['当前持仓',pos?pos.contracts+' 张':'0 张']];
-      container.querySelector('[data-eo-page="grid"]').innerHTML=rows.map(x=>'<div class="eo-detail-cell"><span>'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></div>').join('');
-      const svg=container.querySelector('[data-eo-page="payoff"]'),spot=Math.max(.01,Number(c.spot)||.01),low=Math.max(.01,spot*.55),high=spot*1.45,values=[];
+      pageQuery('[data-eo-page="grid"]').innerHTML=rows.map(x=>'<div class="eo-detail-cell"><span>'+esc(x[0])+'</span><b>'+esc(x[1])+'</b></div>').join('');
+      const svg=pageQuery('[data-eo-page="payoff"]'),spot=Math.max(.01,Number(c.spot)||.01),low=Math.max(.01,spot*.55),high=spot*1.45,values=[];
       for(let i=0;i<=60;i++){const underlying=low+(high-low)*i/60;const intrinsic=c.type==='call'?Math.max(0,underlying-c.strike):Math.max(0,c.strike-underlying);values.push({underlying,pnl:intrinsic-c.mid});}
       let min=Math.min(...values.map(x=>x.pnl)),max=Math.max(...values.map(x=>x.pnl));if(max-min<.01){max+=.5;min-=.5;}
       const w=720,h=240,left=42,right=14,top=16,bottom=28,x=v=>left+(v-low)/(high-low)*(w-left-right),y=v=>h-bottom-(v-min)/(max-min)*(h-top-bottom),path=values.map((v,i)=>(i?'L':'M')+x(v.underlying).toFixed(1)+','+y(v.pnl).toFixed(1)).join(' '),zeroY=y(0),spotX=x(spot);
       svg.innerHTML='<line x1="'+left+'" y1="'+zeroY.toFixed(1)+'" x2="'+(w-right)+'" y2="'+zeroY.toFixed(1)+'" stroke="#707a86" stroke-dasharray="5 5"/><line x1="'+spotX.toFixed(1)+'" y1="'+top+'" x2="'+spotX.toFixed(1)+'" y2="'+(h-bottom)+'" stroke="#4b93e5" stroke-dasharray="4 5"/><path d="'+path+'" fill="none" stroke="#4b93e5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><text x="'+left+'" y="12" fill="#929ca8" font-size="10">'+money(max)+'</text><text x="'+left+'" y="'+(h-5)+'" fill="#929ca8" font-size="10">标的价格 '+money(low)+' — '+money(high)+'</text><text x="'+Math.min(w-85,spotX+6)+'" y="25" fill="#78aef0" font-size="10">现价</text>';
-      const quantityInput=container.querySelector('[data-eo-page="quantity"]');quantityInput.max='1000';
+      const quantityInput=pageQuery('[data-eo-page="quantity"]');quantityInput.max='1000';
       const closeBtn=container.querySelector('[data-eo-page-action="close"]');closeBtn.disabled=!(pos&&pos.contracts>0)||!c.tradable;
       container.querySelector('[data-eo-page-action="buy"]').disabled=!c.tradable;
-      container.querySelector('[data-eo-page="note"]').textContent=(c.eventSignals&&c.eventSignals.length?'事件风险：'+c.eventSignals.join('、')+'。':'当前未加载到额外事件波动率溢价。')+' '+(c.nextExDate?'下一除息日 '+c.nextExDate+'，每股股息 '+money(c.nextDividendPerShare)+'。':'')+' 到期盈亏曲线按当前中间权利金估算，不代表到期前的期权价格路径。';
-      if(!stock)container.querySelector('[data-eo-page="note"]').textContent+=' 当前标的详情不可用。';
+      pageQuery('[data-eo-page="note"]').textContent=(c.eventSignals&&c.eventSignals.length?'事件风险：'+c.eventSignals.join('、')+'。':'当前未加载到额外事件波动率溢价。')+' '+(c.nextExDate?'下一除息日 '+c.nextExDate+'，每股股息 '+money(c.nextDividendPerShare)+'。':'')+' 到期盈亏曲线按当前中间权利金估算，不代表到期前的期权价格路径。';
+      if(!stock)pageQuery('[data-eo-page="note"]').textContent+=' 当前标的详情不可用。';
     }
     function render(){
       syncSelectors();
@@ -176,18 +179,6 @@
       selectedExpiry=expiry.value;selectedContractId='';detailOpen=false;render();setStatus('',false);
     });
     container.addEventListener('click',event=>{
-      const pageClose=event.target.closest('[data-eo-page-close]');if(pageClose){detailOpen=false;renderOptionDetail();return;}
-      const pageAction=event.target.closest('[data-eo-page-action]');
-      if(pageAction){
-        const c=selectedContract();if(!c)return;
-        const n=Math.max(1,Math.floor(Number(container.querySelector('[data-eo-page="quantity"]').value)||1));
-        let result;
-        if(pageAction.getAttribute('data-eo-page-action')==='buy')result=bridge.buy(c.id,n);
-        else{const pos=heldPosition(c);if(!pos){setStatus('没有可平仓的合约。',true);renderOptionDetail();return;}result=bridge.close(c.id,Math.min(n,pos.contracts));}
-        if(!result.ok){setStatus(result.error||'期权交易失败。',true);container.querySelector('[data-eo-page="status"]').textContent=result.error||'期权交易失败。';return;}
-        setStatus(pageAction.getAttribute('data-eo-page-action')==='buy'?'已买入开仓 '+n+' 张，支付 '+money(result.total):'已卖出平仓 '+result.contracts+' 张，已实现盈亏 '+signed(result.realizedPnl),false);
-        onChange();render();return;
-      }
       const selectBtn=event.target.closest('[data-eo-select]');
       if(selectBtn){selectedClick(selectBtn.getAttribute('data-eo-select'));return;}
       const closeBtn=event.target.closest('[data-eo-close]');
@@ -214,8 +205,20 @@
       onChange();render();
     });
     quantity.addEventListener('input',()=>renderContract());
+    if(detailOverlay)detailOverlay.addEventListener('click',event=>{
+      const pageClose=event.target.closest('[data-eo-page-close]');if(pageClose){detailOpen=false;renderOptionDetail();return;}
+      const pageAction=event.target.closest('[data-eo-page-action]');if(!pageAction)return;
+      const c=selectedContract();if(!c)return;
+      const n=Math.max(1,Math.floor(Number(pageQuery('[data-eo-page="quantity"]').value)||1));
+      let result;
+      if(pageAction.getAttribute('data-eo-page-action')==='buy')result=bridge.buy(c.id,n);
+      else{const pos=heldPosition(c);if(!pos){setStatus('没有可平仓的合约。',true);renderOptionDetail();return;}result=bridge.close(c.id,Math.min(n,pos.contracts));}
+      if(!result.ok){setStatus(result.error||'期权交易失败。',true);pageQuery('[data-eo-page="status"]').textContent=result.error||'期权交易失败。';return;}
+      setStatus(pageAction.getAttribute('data-eo-page-action')==='buy'?'已买入开仓 '+n+' 张，支付 '+money(result.total):'已卖出平仓 '+result.contracts+' 张，已实现盈亏 '+signed(result.realizedPnl),false);
+      onChange();render();
+    });
     render();
-    return {render,dispose(){container.innerHTML='';}};
+    return {render,dispose(){if(detailOverlay&&detailOverlay.parentNode)detailOverlay.parentNode.removeChild(detailOverlay);container.innerHTML='';}};
   }
   return {mount};
 });
