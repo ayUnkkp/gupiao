@@ -144,7 +144,7 @@
    const svg=one('chart');if(!svg||!a)return;
    const history=chartHistory(a),points=history.points;
    if(!points.length){svg.innerHTML='';return;}
-   const values=points.map(point=>point.value),sampled=fluctuationSeries(values,480),scale=chartScale(values);
+   const values=points.map(point=>point.value),sampled=fluctuationSeries(values,values.length),scale=chartScale(values);
    const w=720,h=232,left=30,right=14,top=22,bottom=42,span=scale.max-scale.min||1;
    const dateSpan=Math.max(1,history.endOrdinal-history.startOrdinal);
    const plotted=sampled.map(sample=>{
@@ -175,7 +175,7 @@
    const svg=one('detail-chart');if(!svg||!a)return;
    const history=chartHistory(a),points=history.points;
    if(!points.length){svg.innerHTML='';return;}
-   const values=points.map(point=>point.value),sampled=fluctuationSeries(values,560),scale=chartScale(values);
+   const values=points.map(point=>point.value),sampled=fluctuationSeries(values,values.length),scale=chartScale(values);
    const w=860,h=322,left=42,right=14,top=20,bottom=44,span=scale.max-scale.min||1;
    const dateSpan=Math.max(1,history.endOrdinal-history.startOrdinal);
    const plotted=sampled.map(sample=>{
