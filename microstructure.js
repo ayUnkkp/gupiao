@@ -272,7 +272,7 @@
   }
 
   function auctionOrders(stock, phase, ctx, playerOrders) {
-    const ref = Math.max(0.01, phase === 'opening' ? (Number(stock.previousRegularClose) || Number(stock.lastRegularClose) || Number(stock.price) || 1) : (Number(stock.price) || 1));
+    const ref = Math.max(0.01, phase === 'opening' ? (Number(stock.price) || Number(stock.previousRegularClose) || Number(stock.lastRegularClose) || 1) : (Number(stock.price) || 1));
     const adv = Math.max(1000, Number(stock.avgDailyVolume) || 1000);
     const flow = clamp(Number(stock.marketFlowPressure) || 0, -1, 1);
     const templates = [
