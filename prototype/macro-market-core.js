@@ -369,8 +369,8 @@
       const eventRisk=eventShockTotals();
       const target=clamp(10+realized*.62+marketStress()+eventRisk.vixPoints,8,90);
       const vix=clamp(num(m.lastVix,19)*.92+target*.08,8,90);
-      const item=m.instruments.MM_VIX;
-      item.prev=item.price;item.price=vix;item.change=(item.price/Math.max(.01,num(item.prevClose,item.price))-1)*100;item.lastReturn=item.price/Math.max(.01,item.prev)-1;
+      const item=m.instruments.MM_VIX,participant=participantEngine(),vixFlow=participant?participant.apply(state,item,indexReturn||0,'macro'):null;
+      item.prev=item.price;item.price=clamp(vix+(vixFlow?vixFlow.returnImpulse*1000:0),8,90);item.participantFlow=vixFlow?vixFlow.flow:0;item.participantOpenInterest=vixFlow?vixFlow.openInterest:0;item.change=(item.price/Math.max(.01,num(item.prevClose,item.price))-1)*100;item.lastReturn=item.price/Math.max(.01,item.prev)-1;
       m.lastVix=vix;
       return vix;
     }
