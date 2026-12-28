@@ -94,3 +94,21 @@ test('market circuit breaker stores the exact index and previous-close reference
   assert.match(app, /referenceIndex:circuitReference,triggerIndex:Math\.max\(1,Number\(s\.index\)\|\|1\),declinePct:indexDeclinePct/);
   assert.match(app, /s\.lastRegularIndexCloseDay=closedDay/);
 });
+
+test('market-wide circuit breakers honor the NYSE level thresholds and once-per-level rule', () => {
+  assert.equal(Calibration.marketCircuitDecision(0.0699, 0, 100, 273, false), 0);
+  assert.equal(Calibration.marketCircuitDecision(0.07, 0, 100, 273, false), 1);
+  assert.equal(Calibration.marketCircuitDecision(0.08, 1, 120, 273, false), 1);
+  assert.equal(Calibration.marketCircuitDecision(0.13, 1, 120, 273, false), 2);
+  assert.equal(Calibration.marketCircuitDecision(0.15, 2, 120, 273, false), 2);
+  assert.equal(Calibration.marketCircuitDecision(0.20, 2, 270, 273, false), 3);
+});
+
+test('Level 1 and 2 stop triggering after 3:25 p.m. ET, including early-close sessions', () => {
+  // 273 ticks: cutoff is tick 249; 147 ticks: cutoff is tick 123.
+  assert.equal(Calibration.marketCircuitDecision(0.07, 0, 248, 273, false), 1);
+  assert.equal(Calibration.marketCircuitDecision(0.07, 0, 249, 273, false), 0);
+  assert.equal(Calibration.marketCircuitDecision(0.13, 1, 122, 147, true), 2);
+  assert.equal(Calibration.marketCircuitDecision(0.13, 1, 123, 147, true), 1);
+  assert.equal(Calibration.marketCircuitDecision(0.20, 0, 146, 147, true), 3);
+});

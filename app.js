@@ -5883,19 +5883,29 @@ function luldBandPercent(x,dayTick,referencePrice){
  if(dayTick<11||dayTick>=255)band=Math.min(1.50,band*2);
  return band;
 }
-function enforceDailyMarketControls(){
+function enforceMarketWideCircuitBreaker(){
  const day=Math.max(1,Number(s.day)||1),dayTick=Math.max(0,Number(s.dayTicks)||0);
  if(!(Number(s.indexDayOpen)>0))s.indexDayOpen=Math.max(1,Number(s.index)||1);
  const indexOpen=Number(s.indexDayOpen)||1;
- // US market-wide circuit levels are measured against the prior regular-session close.
+ // Keep the prior official close fixed throughout this session, including after a halt/reopening auction.
  const circuitReference=Math.max(1,Number(s.marketCircuitReferenceIndex)||Number(s.lastRegularIndexClose)||indexOpen);
  const indexDeclinePct=window.MarketReturnCalibration
   ?window.MarketReturnCalibration.marketCircuitDeclinePct(s.index,circuitReference)
-  :Math.max(0,(1-s.index/circuitReference)*100);
+  :Math.max(0,(1-(Number(s.index)||1)/circuitReference)*100);
  const indexDecline=indexDeclinePct/100;
- let level=Math.max(0,Number(s.marketCircuitLevel)||0);
- if(indexDecline+1e-9>=.20&&level<3){
-  s.marketCircuitLevel=3;s.marketHaltTicks=Math.max(Number(s.marketHaltTicks)||0,Math.max(1,regularSessionTickCount()-dayTick));
+ const currentLevel=Math.max(0,Number(s.marketCircuitLevel)||0);
+ const sessionTicks=regularSessionTickCount();
+ const earlyClose=usEquityEarlyClose(simulationClock().date);
+ const nextLevel=window.MarketReturnCalibration&&typeof window.MarketReturnCalibration.marketCircuitDecision==='function'
+  ?window.MarketReturnCalibration.marketCircuitDecision(indexDecline,currentLevel,dayTick,sessionTicks,earlyClose)
+  :((indexDecline+1e-9>=.20&&currentLevel<3)?3:
+    (dayTick<Math.ceil(sessionTicks*(earlyClose?175/210:355/390))&&indexDecline+1e-9>=.13&&currentLevel<2)?2:
+    (dayTick<Math.ceil(sessionTicks*(earlyClose?175/210:355/390))&&indexDecline+1e-9>=.07&&currentLevel<1)?1:currentLevel);
+ if(nextLevel<=currentLevel)return currentLevel;
+
+ s.marketCircuitLevel=nextLevel;
+ if(nextLevel===3){
+  s.marketHaltTicks=Math.max(Number(s.marketHaltTicks)||0,Math.max(1,sessionTicks-dayTick));
   if(!Array.isArray(s.marketCircuitHistory))s.marketCircuitHistory=[];
   const prior=[...s.marketCircuitHistory].reverse().find(item=>Number(item.day)<day);
   const consecutive=!!(prior&&Number(prior.level)===3&&Number(prior.day)===day-1);
@@ -5904,13 +5914,19 @@ function enforceDailyMarketControls(){
   s.lastMarketCircuit=trigger;
   pushEvent('市场熔断','black','美国市场触发三级熔断',
    '宽基指数前一正常交易日收盘基准 '+circuitReference.toFixed(2)+'，触发时指数 '+trigger.triggerIndex.toFixed(2)+'，较前收下跌 '+indexDeclinePct.toFixed(2)+'%。'+(consecutive?'这是连续第二个交易日触发三级熔断。':'')+'按照美国市场级熔断框架，交易暂停至本模拟交易日结束。');
- }else if(dayTick<249&&indexDecline+1e-9>=.13&&level<2){
-  s.marketCircuitLevel=2;s.marketHaltTicks=Math.max(Number(s.marketHaltTicks)||0,11);
-  pushEvent('市场熔断','black','美国市场触发二级熔断','宽基指数较上一正常交易日收盘下跌 '+indexDeclinePct.toFixed(2)+'%，达到 13%。本模拟交易所暂停交易约 11 个 tick。');
- }else if(dayTick<249&&indexDecline+1e-9>=.07&&level<1){
-  s.marketCircuitLevel=1;s.marketHaltTicks=Math.max(Number(s.marketHaltTicks)||0,11);
-  pushEvent('市场熔断','black','美国市场触发一级熔断','宽基指数较上一正常交易日收盘下跌 '+indexDeclinePct.toFixed(2)+'%，达到 7%。本模拟交易所暂停交易约 11 个 tick。');
+ }else if(nextLevel===2){
+  s.marketHaltTicks=Math.max(Number(s.marketHaltTicks)||0,11);
+  pushEvent('市场熔断','black','美国市场触发二级熔断','宽基指数较上一正常交易日收盘下跌 '+indexDeclinePct.toFixed(2)+'%，达到 13%。本模拟交易所暂停交易约 15 分钟；本交易日一级熔断已触发或阈值已越过。');
+ }else{
+  s.marketHaltTicks=Math.max(Number(s.marketHaltTicks)||0,11);
+  pushEvent('市场熔断','black','美国市场触发一级熔断','宽基指数较上一正常交易日收盘下跌 '+indexDeclinePct.toFixed(2)+'%，达到 7%。本模拟交易所暂停交易约 15 分钟。');
  }
+ return nextLevel;
+}
+function enforceDailyMarketControls(){
+ const dayTick=Math.max(0,Number(s.dayTicks)||0);
+ if(!(Number(s.indexDayOpen)>0))s.indexDayOpen=Math.max(1,Number(s.index)||1);
+ enforceMarketWideCircuitBreaker();
  s.stocks.forEach(x=>{
   if(isCompanyPriceFrozen(x)||ensureCompanyCorporate(x).status==='otc'||(s.marketHaltTicks||0)>0||(x.haltTicks||0)>0||x.luldResumePending)return;
   const reference=luldReferencePrice(x),band=luldBandPercent(x,dayTick,reference),upper=reference*(1+band),lower=Math.max(.01,reference*(1-band));
@@ -6615,7 +6631,7 @@ function triggerAnalystRevision(){
  pushStockNews(x,'分析师观点','analyst',x.name+'：'+headline,detail,sentiment);
 }
 
-function rollMarketEvent(eventScale,allowCircuit){
+function rollMarketEvent(eventScale){
  const scale=financeClamp(eventScale===undefined?1:Number(eventScale)||0,0,1);
  if((s.marketHaltTicks||0)>0)return;
  advanceRumorEpisodes();
@@ -6627,12 +6643,11 @@ function rollMarketEvent(eventScale,allowCircuit){
  // Annual expected event counts. Low-value routine chatter is deliberately reduced;
  // company catalysts, sector news and macro releases receive more room.
  const inHistoricalEra=historicalTimelineActive();
- const rates=[['innovation',4],['ipo',inHistoricalEra?0:10],['viral',12],['rumor',18],['macro',60],['sector',240],['limit',6],['circuit',.12],['historical',inHistoricalEra?.10:.12],['black',inHistoricalEra?.045:.10],['tail',.24],['sporadic',96],['major',72],['earnings',240],['routine',360],['ordinary',240]];
+ const rates=[['innovation',4],['ipo',inHistoricalEra?0:10],['viral',12],['rumor',18],['macro',60],['sector',240],['limit',6],['historical',inHistoricalEra?.10:.12],['black',inHistoricalEra?.045:.10],['tail',.24],['sporadic',96],['major',72],['earnings',240],['routine',360],['ordinary',240]];
  let draw=Math.random();
  const systemicRisk=s.globalCrisis?Math.max(10,...Object.values(s.globalCrisis.risk||{}).map(v=>Number(v)||0)):18;
  const systemicCrisisAnnualRate=financeClamp(.025+systemicRisk*.0014,.03,.18);
  for(const [kind,annualCount] of rates){
-  if(kind==='circuit'&&allowCircuit===false)continue;
   const eventCount=kind==='black'&&!inHistoricalEra?systemicCrisisAnnualRate:annualCount;
   const p=eventChancePerSimYear(eventCount)*scale;
   if(draw>=p){draw-=p;continue}
@@ -6645,13 +6660,6 @@ function rollMarketEvent(eventScale,allowCircuit){
   if(kind==='tail'){triggerHistoricalSingleStockEvent();return}
   if(kind==='sporadic'){triggerSporadicCompanyEvent();return}
   if(kind==='rumor'){triggerRumorEvent();return}
-  if(kind==='circuit'){
-   const drop=.07+Math.random()*.02;
-   s.stocks.forEach(x=>{if(isCompanyPriceFrozen(x))return;x.prev=x.price;x.price=Math.max(.01,x.price*(1-drop*(.72+Math.random()*.45)))});
-   updateWeightedMarketIndex();
-   s.marketHaltTicks=8;
-   pushEvent('交易临时暂停','extreme','交易所启动临时停市安排','市场出现异常波动，交易所依据模拟规则暂停全市场交易。暂停期间将继续进行风险监测，恢复交易时间以系统公告为准。');return;
-  }
   if(kind==='limit'){
    const x=randomStock(),drop=.07+Math.random()*.06,actual=applyEventPriceMove(x,-drop,5,12);
    pushStockNews(x,'异常波动观察','halt',x.name+'：短时价格波动扩大','盘中出现集中买卖单，报价相对近期参考价格快速偏离。交易系统正在监测动态价格带；只有在价格持续触及边界且无法恢复撮合时，才会按规则触发个股临时暂停。本次价格变化约 '+(actual*100).toFixed(1)+'%，不代表公司经营事实发生变化。','负面消息');
@@ -7193,7 +7201,7 @@ function finishRegularSession(){
 function rollDeferredOffHoursEvents(scale){
  const priorIndex=Math.max(1,Number(s.index)||1);
  const before=new Map(s.stocks.map(x=>[String(x.id),{price:Math.max(.01,Number(x.price)||.01),prev:Number(x.prev)||Number(x.price)||.01}]));
- rollMarketEvent(scale,false);
+ rollMarketEvent(scale);
  const afterIndex=Math.max(1,Number(s.index)||1);
  s.pendingOvernightIndexLogReturn=(Number(s.pendingOvernightIndexLogReturn)||0)+Math.log(afterIndex/priorIndex);
  s.index=priorIndex;
@@ -7262,7 +7270,7 @@ function tickTradableExtendedSession(phase){
    }
    refreshSyntheticOrderBook(x,true);recordExtendedSessionQuote(x,phase,intervalVolume);
   });
-  updateWeightedMarketIndex();rollMarketEvent(.12,false);s.marketResumePending=false;
+  updateWeightedMarketIndex();rollMarketEvent(.12);s.marketResumePending=false;
  }
  processPendingOrders();
  if(macroMarketBridge)macroMarketBridge.onMarketTick();
@@ -7485,7 +7493,10 @@ function tickRegularSession(){
   s.dayTicks=(Number(s.dayTicks)||0)+1;
   return;
  }
- if(exchangeSession.phase==='continuous'&&Number(s.openingAuctionClearedDay)!==Number(s.day))processMarketAuction('opening',true);
+ if(exchangeSession.phase==='continuous'&&Number(s.openingAuctionClearedDay)!==Number(s.day)){
+  processMarketAuction('opening',true);
+  enforceMarketWideCircuitBreaker();
+ }
  rollCommunityPost();
  s.stocks.forEach(x=>{if(!Number.isFinite(Number(x.luldBandTicks)))x.luldBandTicks=0;if(!Number.isFinite(Number(x.luldReferenceTicks)))x.luldReferenceTicks=0;if(!Number.isFinite(Number(x.haltTicks)))x.haltTicks=0;});
  if(!(Number(s.indexDayOpen)>0))s.indexDayOpen=Math.max(1,Number(s.index)||1);
