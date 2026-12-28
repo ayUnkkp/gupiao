@@ -178,7 +178,7 @@
     const putOI=state.retailPutContracts+state.institutionalPutContracts;
     const putCallRatio=callOI>0?putOI/callOI:putOI>0?4:1;
     const grossOI=callOI+putOI+state.institutionalCoveredCallContracts;
-    const putPressure=clamp((putCallRatio-1)*.025+retailPanic*.012+riskOff*.012,0,.12);
+    const putPressure=clamp(Math.log1p(Math.max(0,putCallRatio-1))*.009+retailPanic*.010+riskOff*.008,0,.09);
     const broadDemand=clamp(Math.log1p(contractsTraded/Math.max(1,oiBefore+1))*.012+Math.max(0,retailFomo)*.006,0,.045);
     state.putSkewPremium=clamp(state.putSkewPremium*.92+putPressure*.08,0,.12);
     state.ivDemandPremium=clamp(state.ivDemandPremium*.94+(broadDemand+Math.max(0,retailPanic-.3)*.008)*.06,0,.08);
