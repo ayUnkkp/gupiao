@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = '1.0.0';
+  const VERSION = '1.1.0';
 
   function clamp(value, min, max) {
     const n = Number(value);
@@ -16,7 +16,7 @@
   function ensureState(stock) {
     const price = Math.max(0.01, finite(stock.price, 1));
     let state = stock.investorBehavior;
-    if (!state || typeof state !== 'object' || state.version !== VERSION) {
+    if (!state || typeof state !== 'object') {
       state = {
         version: VERSION,
         lastDay: Math.max(1, finite(stock.day, 1)),
@@ -37,12 +37,17 @@
           careerRisk: 0,
           fundamentalBelief: 0,
           redemptionPressure: 0
-        }
+        },
+        pricing: { sentimentPremium: 0 }
       };
       stock.investorBehavior = state;
     }
+    // Upgrade old saved simulations in place so existing sentiment, leverage
+    // and margin-stress history is preserved across this model revision.
+    state.version = VERSION;
     const retail = state.retail || (state.retail = {});
     const institutions = state.institutions || (state.institutions = {});
+    const pricing = state.pricing || (state.pricing = {});
     [
       ['sentiment', 0], ['fomo', 0], ['panic', 0], ['herding', 0],
       ['referencePeak', price], ['leverageExposure', 0.24], ['marginStress', 0],
@@ -52,6 +57,7 @@
       ['trendChasing', 0], ['herding', 0], ['careerRisk', 0],
       ['fundamentalBelief', 0], ['redemptionPressure', 0]
     ].forEach(([key, fallback]) => { institutions[key] = finite(institutions[key], fallback); });
+    pricing.sentimentPremium = clamp(pricing.sentimentPremium, -0.20, 0.20);
     state.lastDay = Math.max(1, finite(state.lastDay, 1));
     return state;
   }
@@ -61,6 +67,7 @@
     const state = ensureState(stock);
     const retail = state.retail;
     const institutions = state.institutions;
+    const pricing = state.pricing;
     const day = Math.max(1, Math.floor(finite(o.day, state.lastDay)));
     const price = Math.max(0.01, finite(o.price, stock.price));
     const dayMove = clamp(o.dayMove, -0.8, 1.5);
@@ -221,13 +228,42 @@
       -1, 1
     );
 
+    // A separate market-pricing premium captures willingness to pay (or the
+    // discount demanded) as sentiment, crowded positioning and risk appetite
+    // evolve. It never rewrites the company's fundamental target price.
+    const volatilityRisk = Math.max(0, annualVolatility - 0.24);
+    const sentimentPremiumTarget = clamp(
+      retail.fomo * 0.105 -
+      retail.panic * 0.125 +
+      retail.herding * 0.045 +
+      institutions.trendChasing * 0.075 +
+      institutions.herding * 0.035 -
+      institutions.careerRisk * 0.045 -
+      institutions.redemptionPressure * 0.040 +
+      macroRiskSignal * 0.045 -
+      liquidityStress * 0.022 -
+      volatilityRisk * 0.055,
+      -0.20, 0.20
+    );
+    // Slow adjustment prevents a single quote or headline from repricing the
+    // whole company. The hard band limits runaway sentiment-driven multiples.
+    pricing.sentimentPremium = clamp(
+      pricing.sentimentPremium * 0.982 + sentimentPremiumTarget * 0.018,
+      -0.20, 0.20
+    );
+    const valuationDiscipline = clamp(
+      valuationSignal - pricing.sentimentPremium * 1.10,
+      -1.2, 1.2
+    );
+
     const institutionalSignalDelta = clamp(
       institutions.trendChasing * 0.18 +
       institutions.herding * 0.13 -
       institutions.careerRisk * 0.19 -
       institutions.redemptionPressure * 0.12 +
-      (institutions.fundamentalBelief - slowFundamentalTarget) * 0.08,
-      -0.48, 0.42
+      (institutions.fundamentalBelief - slowFundamentalTarget) * 0.08 +
+      valuationDiscipline * 0.075,
+      -0.52, 0.46
     );
 
     const distressed = retail.marginStress > 0.72 && forcedRetailSellShares > tickVolume * 0.005;
@@ -243,6 +279,8 @@
       retailSellMultiplier: clamp((1 + retail.panic * 0.22 + Math.max(0, -retail.herding) * 0.13) * retailParticipationMultiplier, 0.55, 1.65),
       forcedRetailSellShares,
       retailParticipationMultiplier,
+      marketSentimentPremium: pricing.sentimentPremium,
+      valuationDiscipline,
       retailFomo: retail.fomo,
       retailPanic: retail.panic,
       retailHerding: retail.herding,
@@ -253,8 +291,16 @@
       institutionalCareerRisk: institutions.careerRisk,
       institutionalHerding: institutions.herding,
       sessionProgress,
-      institutionalBuyMultiplier: clamp(1 + Math.max(0, institutions.trendChasing) * 0.08, 0.95, 1.10),
-      institutionalSellMultiplier: clamp(1 + institutions.careerRisk * 0.17 + Math.max(0, -institutions.herding) * 0.10, 0.95, 1.35)
+      institutionalBuyMultiplier: clamp(
+        (1 + Math.max(0, institutions.trendChasing) * 0.08) *
+        (1 - Math.max(0, pricing.sentimentPremium) * 0.24 + Math.max(0, -pricing.sentimentPremium) * 0.12),
+        0.82, 1.18
+      ),
+      institutionalSellMultiplier: clamp(
+        (1 + institutions.careerRisk * 0.17 + Math.max(0, -institutions.herding) * 0.10) *
+        (1 + Math.max(0, pricing.sentimentPremium) * 0.30 - Math.max(0, -pricing.sentimentPremium) * 0.08),
+        0.90, 1.58
+      )
     };
   }
 
