@@ -3740,7 +3740,8 @@ function trade(executionPrice,silent){
   x.extendedHoursVolume=(Number(x.extendedHoursVolume)||0)+q;
  }
  // Executed VWAP is the last player print; consumed depth already incorporates market impact.
- x.price=Math.max(.01,fillPrice);
+ // Keep account cost at VWAP, but mark the tape at the last executed print.
+ x.price=Math.max(.01,Number(committedMatch&&committedMatch.lastPrice)||fillPrice);
  refreshSyntheticOrderBook(x,true);
  if(side==='buy')investorOpenPosition(x,'long',q,preTradeResearch,leverage,fillPrice);
  else if(side==='short')investorOpenPosition(x,'short',q,preTradeResearch,2,fillPrice);
