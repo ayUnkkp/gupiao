@@ -255,7 +255,7 @@
     const prior = Math.max(0.01, Number(stock.prev) || Number(stock.price) || fairPrice);
     const fairMove = Math.log(Math.max(0.01, fairPrice) / prior);
     const total = Math.max(1, Number(volume) || 1);
-    const net = flow ? ((Number(flow.retailNet) || 0) + (Number(flow.institutionalNet) || 0)) / Math.max(1, Number(flow.volume) || total) : 0;
+    const net = flow ? ((Number(flow.retailNet) || 0) + (Number(flow.institutionalNet) || 0) + (Number(flow.optionHedgeShares) || 0)) / Math.max(1, Number(flow.volume) || total) : 0;
     const pressure = clamp(net * 0.85 + fairMove * 16, -0.9, 0.9);
     const side = pressure > 0.015 ? 'buy' : pressure < -0.015 ? 'sell' : ((Number(ctx.tick) || 0) % 2 ? 'buy' : 'sell');
     const aggressiveQty = total; // one matched side is one unit of tape volume
