@@ -2358,7 +2358,7 @@ function sparkline(x){
  const compact=n=>n>=1e6?(n/1e6).toFixed(2)+'M':n>=1e3?(n/1e3).toFixed(1)+'K':Math.round(n).toLocaleString('en-US');
  return '<div class="detail-volume-caption">成交量 VOL：<b>'+compact(total)+' 股</b><span>蓝色上段：你的订单；红色 / 绿色下段：其他市场成交</span></div><svg class="chart-svg detail-volume-svg" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="盘中总成交量柱状图；每根柱代表总成交量；上方蓝色为玩家订单，下方红色 / 绿色为其他市场成交">'+grid+bars+'</svg>';
 }
-function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapacity,isIPO,axisLabelsOverride,axisPositionsOverride,axisSegmentsOverride,maSegmentsOverride){
+function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapacity,isIPO,axisLabelsOverride,axisPositionsOverride,axisSegmentsOverride,maSegmentsOverride,previousCloseReference){
  let low,high,labels,ipoOffset=0;
  const points=[];
  const multi=['3d','5d','week'].includes(range)&&Array.isArray(sessionSeries)&&sessionSeries.length>0;
@@ -2418,7 +2418,7 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
   }
  }
  const span=high-low||1,x=t=>padL+t*(w-padL-padR),y=value=>h-padB-Math.max(0,Math.min(1,(value-low)/span))*(h-padT-padB),xAt=index=>x(points[index].x);
- const pctReference=Math.max(.0001,Number(dayOpen)||a[0]);
+ // Every right-axis percentage uses the previous regular-session close, matching the quote header.\n const pctReference=Math.max(.0001,Number(previousCloseReference)||Number(dayOpen)||a[0]);
  const grid=[0,1,2,3,4].map(index=>{
   const gy=padT+index*(h-padT-padB)/4,value=high-index*span/4,pct=(value/pctReference-1)*100;
   const pctColor=pct>0.0001?'#d84d59':pct<-.0001?'#269b75':'#7b858f';
@@ -2452,7 +2452,7 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
   const connected=index>0&&(multi?points[index-1].session===point.session:(!dateRange||points[index-1].group===point.group)&&points[index-1].maGroup===point.maGroup);
   maPath+=(connected?'L':'M')+xAt(index).toFixed(1)+' '+y(value).toFixed(1)+' ';
  });
- const last=points.length-1,reference=Number(dayOpen)||a[0],refY=y(reference);
+ const last=points.length-1,reference=Math.max(.01,Number(previousCloseReference)||Number(dayOpen)||a[0]),refY=y(reference);
  const referenceLine=range==='day'?'<line x1="'+padL+'" y1="'+refY.toFixed(1)+'" x2="'+(w-padR)+'" y2="'+refY.toFixed(1)+'" stroke="#9aa3ad" stroke-width="1.7" stroke-dasharray="8 7"/>':'';
  const separators=multi?Array.from({length:sessionSeries.length-1},(_,index)=>{
   const at=x((index+1)/sessionSeries.length).toFixed(1);
@@ -2976,9 +2976,9 @@ function updateDetail(){
  }
  document.querySelectorAll('.chart-range-tabs [data-range]').forEach(el=>el.classList.toggle('active',el.dataset.range===chartRange));
  updateDetailTrade();
- const ipoCapacity=chartRange==='month'?30:chartRange==='year'?252:chartValues.length;$('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange,undefined,sessionSeries,isIndependentIPO(x)?ipoCapacity:chartValues.length,isIndependentIPO(x),chartDateLabels,selectedAxisPositions||chartDatePositions,chartDateSegments,chartMaSegments);
+ const ipoCapacity=chartRange==='month'?30:chartRange==='year'?252:chartValues.length;$('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange,undefined,sessionSeries,isIndependentIPO(x)?ipoCapacity:chartValues.length,isIndependentIPO(x),chartDateLabels,selectedAxisPositions||chartDatePositions,chartDateSegments,chartMaSegments,reference);
  const volume=$('intradayVolumeChart');
- if(volume){if(chartRange==='day'){const vols=Array.isArray(x.dayVolumeHistory)?x.dayVolumeHistory.slice(-chartValues.length):[],playerVols=Array.isArray(x.dayPlayerVolumeHistory)?x.dayPlayerVolumeHistory.slice(-chartValues.length):[],vwap=Array.isArray(x.dayVwapHistory)?x.dayVwapHistory.slice(-chartValues.length):[];$('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange,vwap,null,chartValues.length,isIndependentIPO(x));volume.style.display='block';volume.innerHTML=intradayVolumeSvg(vols,chartValues,playerVols)}else{volume.style.display='none';volume.innerHTML=''}}
+ if(volume){if(chartRange==='day'){const vols=Array.isArray(x.dayVolumeHistory)?x.dayVolumeHistory.slice(-chartValues.length):[],playerVols=Array.isArray(x.dayPlayerVolumeHistory)?x.dayPlayerVolumeHistory.slice(-chartValues.length):[],vwap=Array.isArray(x.dayVwapHistory)?x.dayVwapHistory.slice(-chartValues.length):[];$('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange,vwap,null,chartValues.length,isIndependentIPO(x),undefined,undefined,undefined,undefined,reference);volume.style.display='block';volume.innerHTML=intradayVolumeSvg(vols,chartValues,playerVols)}else{volume.style.display='none';volume.innerHTML=''}}
  renderKlineChart(x);renderStockNews(x);renderCommunity(x);
 }
 function detailTradeSide(v){changeTab(v);updateDetailTrade();}
