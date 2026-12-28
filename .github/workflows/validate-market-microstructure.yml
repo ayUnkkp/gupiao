@@ -7,6 +7,7 @@ on:
       - index.html
       - microstructure.js
       - investor-behavior.js
+      - prototype/market-return-calibration.js
       - prototype/equity-options-core.js
       - prototype/options-market-participants.js
       - prototype/cross-asset-market-participants.js
@@ -20,6 +21,7 @@ on:
       - index.html
       - microstructure.js
       - investor-behavior.js
+      - prototype/market-return-calibration.js
       - prototype/equity-options-core.js
       - prototype/options-market-participants.js
       - prototype/cross-asset-market-participants.js
@@ -37,6 +39,6 @@ jobs:
         with:
           node-version: 22
       - name: Check JavaScript syntax
-        run: node --check app.js && node --check microstructure.js && node --check investor-behavior.js && node --check prototype/equity-options-core.js && node --check prototype/options-market-participants.js && node --check prototype/cross-asset-market-participants.js && node --check prototype/equity-options-host-ui.js
+        run: node --check app.js && node --check microstructure.js && node --check investor-behavior.js && node --check prototype/market-return-calibration.js && node --check prototype/equity-options-core.js && node --check prototype/options-market-participants.js && node --check prototype/cross-asset-market-participants.js && node --check prototype/equity-options-host-ui.js
       - name: Run market microstructure tests
-        run: node --test tests/microstructure.test.js tests/investor-behavior.test.js tests/options-market-participants.test.js tests/cross-asset-market-participants.test.js tests/options-detail-ui.test.js
+        run: node --test tests/microstructure.test.js tests/investor-behavior.test.js tests/market-return-calibration.test.js tests/options-market-participants.test.js tests/cross-asset-market-participants.test.js tests/options-detail-ui.test.js
