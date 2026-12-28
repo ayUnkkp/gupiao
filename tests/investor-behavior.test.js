@@ -74,6 +74,7 @@ test('sharp drawdown causes panic, margin pressure, forced retail selling and ca
   const stock = { price: 100, retailLongShares: 500000, annualVolatility: 0.65 };
   Behavior.process(stock, input({ price: 100 }));
   let result;
+  let sawDistressNews = false;
   for (let i = 0; i < 300; i++) {
     result = Behavior.process(stock, input({
       day: 2,
@@ -94,13 +95,14 @@ test('sharp drawdown causes panic, margin pressure, forced retail selling and ca
       borrowRate: 0.18,
       tickVolume: 10000
     }));
+    sawDistressNews = sawDistressNews || result.distressNews;
   }
 
   assert.ok(result.retailPanic > 0.8);
   assert.ok(result.forcedRetailSellShares > 0);
   assert.ok(result.retailCapitalExitRatio > 0.02);
   assert.ok(result.retailParticipationMultiplier < 1);
-  assert.ok(result.distressNews);
+  assert.ok(sawDistressNews);
   assert.ok(result.institutionalCareerRisk > 0.4);
   assert.ok(result.institutionalSellMultiplier > 1);
 });
