@@ -952,6 +952,21 @@ function financeAdd(a,b){
  ['days','revenue','cogs','grossProfit','payroll','research','sga','depreciation','operatingProfit','ebitda','interest','tax','netIncome','collections','supplierPayments','operatingCashFlow','capex','freeCashFlow','investingCashFlow','assetSaleProceeds','financingCashFlow','orders','oneOffExpenses'].forEach(k=>a[k]=(a[k]||0)+(b[k]||0));
 }
 
+function companyLiquidityScaleFactor(marketCap){
+ const cap=Math.max(1,Number(marketCap)||1);
+ // Large, deeply held mega-caps generally turn over a smaller fraction of float
+ // than smaller, more speculative issuers. This is a structural ADV prior.
+ if(cap>=500e9)return .20;
+ if(cap>=200e9)return .26;
+ if(cap>=100e9)return .34;
+ if(cap>=50e9)return .46;
+ if(cap>=10e9)return .64;
+ if(cap>=2e9)return .82;
+ if(cap>=500e6)return 1.00;
+ if(cap>=100e6)return 1.18;
+ return 1.38;
+}
+
 function ensureCompanyMarketProfile(x){
  if(!x)return;
  ensureIndustryClassification(x);
@@ -972,7 +987,8 @@ function ensureCompanyMarketProfile(x){
  x.freeFloatPct=financeClamp(Number(x.freeFloatPct),.08,.95);
  x.freeFloatShares=shares*x.freeFloatPct;
  const otcFactor=x.corporate&&x.corporate.status==='otc'?.25:1;
- const targetADV=Math.max(1000,x.freeFloatShares*p.turnover*subTurnover*otcFactor);
+ const liquidityScale=companyLiquidityScaleFactor(cap);
+ const targetADV=Math.max(1000,x.freeFloatShares*p.turnover*subTurnover*otcFactor*liquidityScale);
  const profileChanged=Number(x.marketProfileShares)!==shares||Math.abs((Number(x.marketProfileFloatPct)||0)-x.freeFloatPct)>.0001||(!!x.marketProfileOtc)!==!!(x.corporate&&x.corporate.status==='otc')||x.marketProfileSubsector!==x.industrySubsector;
  if(!Number.isFinite(Number(x.avgDailyVolume))||Number(x.avgDailyVolume)<=0)x.avgDailyVolume=targetADV;
  else if(profileChanged){
@@ -980,7 +996,8 @@ function ensureCompanyMarketProfile(x){
   const previousFloat=Number(x.marketProfileFloatPct)||x.freeFloatPct;
   const previousOtc=x.marketProfileOtc===true;
   const previousSubsector=x.marketProfileSubsector,previousSubFactor=previousSubsector&&INDUSTRY_SUBSECTOR_FACTORS[previousSubsector]?financeClamp(Number(INDUSTRY_SUBSECTOR_FACTORS[previousSubsector].turnover)||1,.55,1.60):1;
-  const oldTarget=Math.max(1000,previousShares*previousFloat*p.turnover*previousSubFactor*(previousOtc?0.25:1));
+  const previousCap=Math.max(1,(Number(x.price)||1)*previousShares);
+  const oldTarget=Math.max(1000,previousShares*previousFloat*p.turnover*previousSubFactor*(previousOtc?0.25:1)*companyLiquidityScaleFactor(previousCap));
   x.avgDailyVolume=Math.max(1000,Number(x.avgDailyVolume)*targetADV/oldTarget);
  }
  x.marketProfileShares=shares;x.marketProfileFloatPct=x.freeFloatPct;x.marketProfileOtc=!!(x.corporate&&x.corporate.status==='otc');x.marketProfileSubsector=x.industrySubsector;
@@ -1034,6 +1051,9 @@ const HISTORICAL_TICKER_VOLUME_HEAT={
  DIS:[.96,.98,1.04,1.08,1.12,1.36,1.42,1.15,1.10,1.08,1.06,1.04,1.03],
  COST:[.98,.98,1.00,1.02,1.04,1.14,1.18,1.12,1.10,1.08,1.07,1.06,1.05]
 };
+const HISTORICAL_MARKET_VOLUME_HEAT=[1.00,.99,.99,1.05,1.02,1.12,1.16,1.13,1.08,1.11,1.13,1.14,1.15];
+const HISTORICAL_PREMARKET_ACTIVITY=[.045,.048,.052,.058,.065,.090,.130,.140,.150,.170,.190,.205,.220];
+const HISTORICAL_AFTERHOURS_ACTIVITY=[.060,.062,.065,.070,.075,.090,.115,.125,.135,.150,.160,.170,.180];
 function historicalVolumeHeatFactor(x,dateValue){
  const date=String(dateValue||simulationClock().date||'2015-01-01');
  const year=Number(date.slice(0,4))||2015,month=Number(date.slice(5,7))||1;
@@ -1044,46 +1064,71 @@ function historicalVolumeHeatFactor(x,dateValue){
   HISTORICAL_SUBSECTOR_VOLUME_HEAT[x&&x.industrySubsector]||
   HISTORICAL_SECTOR_VOLUME_HEAT[x&&x.sector]||HISTORICAL_SECTOR_VOLUME_HEAT['工业'];
  const a=Number(series[index])||1,b=Number(series[Math.min(12,index+1)])||a;
- return financeClamp(a+(b-a)*fraction,.65,2.25);
+ const stockHeat=a+(b-a)*fraction;
+ const marketA=Number(HISTORICAL_MARKET_VOLUME_HEAT[index])||1;
+ const marketB=Number(HISTORICAL_MARKET_VOLUME_HEAT[Math.min(12,index+1)])||marketA;
+ const marketHeat=marketA+(marketB-marketA)*fraction;
+ return financeClamp(stockHeat*marketHeat,.60,2.35);
+}
+function historicalExtendedActivity(phase,dateValue){
+ const date=String(dateValue||simulationClock().date||'2015-01-01');
+ const year=Number(date.slice(0,4))||2015,month=Number(date.slice(5,7))||1;
+ const position=financeClamp(year-2015+(month-1)/12,0,12);
+ const index=Math.floor(position),fraction=position-index;
+ const series=phase==='premarket'?HISTORICAL_PREMARKET_ACTIVITY:HISTORICAL_AFTERHOURS_ACTIVITY;
+ const a=Number(series[index])||0,b=Number(series[Math.min(12,index+1)])||a;
+ return a+(b-a)*fraction;
+}
+function companyStructuralADV(x){
+ if(!x)return 1000;
+ ensureIndustryClassification(x);
+ const profile=companyRiskProfiles[x.sector]||companyRiskProfiles['工业'];
+ const sub=industrySubsectorFactor(x);
+ const shares=Math.max(1,Number(x.sharesOutstanding)||1);
+ const floatPct=financeClamp(Number(x.freeFloatPct)||.6,.08,.95);
+ const price=Math.max(.01,Number(x.price)||.01);
+ const cap=price*shares,floatShares=shares*floatPct;
+ const otcFactor=x.corporate&&x.corporate.status==='otc'?.25:1;
+ return Math.max(1000,floatShares*(Number(profile.turnover)||.01)*
+  financeClamp(Number(sub.turnover)||1,.55,1.60)*companyLiquidityScaleFactor(cap)*otcFactor);
+}
+function companyTargetADV(x,dateValue){
+ const base=companyStructuralADV(x);
+ const historical=historicalVolumeHeatFactor(x,dateValue);
+ const behavior=typeof ensureStockMarketBehavior==='function'?ensureStockMarketBehavior(x):null;
+ const phaseHeat=behavior&&typeof stockMarketPhaseVolumeMultiplier==='function'
+  ?stockMarketPhaseVolumeMultiplier(behavior.phase):1;
+ const momentumHistory=(Array.isArray(x.dailyHistory)?x.dailyHistory:[]).slice(-21).filter(v=>Number(v)>0);
+ const momentum=momentumHistory.length>1?Math.abs(Math.log(momentumHistory[momentumHistory.length-1]/momentumHistory[0])):0;
+ const momentumHeat=financeClamp(1+Math.min(.12,momentum*.16),.92,1.12);
+ const baseVol=Math.max(.08,Number(x.annualVolatility)||.25);
+ const realizedVol=Math.max(.08,Number(x.dynamicAnnualVolatility)||baseVol);
+ const volatilityHeat=financeClamp(1+(realizedVol/baseVol-1)*.06,.92,1.12);
+ const rotationHeat=1+financeClamp(getSectorCapitalRotationSignal(x.sector),-1,1)*.045;
+ const rumorHeat=1+financeClamp(Number(x.rumorPressure)||0,0,1)*.04;
+ const heat=financeClamp(historical*phaseHeat*momentumHeat*volatilityHeat*rotationHeat*rumorHeat,.55,2.60);
+ return Math.max(1000,base*heat);
 }
 function updateCompanyTradingHeat(x,closedDate,participantVolume,playerVolume,dayNumber){
  if(!x||isCompanyPriceFrozen(x))return;
  ensureCompanyMarketProfile(x);
  const date=String(closedDate||simulationClock().date||'2015-01-01');
  const year=Number(date.slice(0,4))||2015;
- const profile=companyRiskProfiles[x.sector]||companyRiskProfiles['工业'];
- const subFactor=industrySubsectorFactor(x);
- const baseTurnover=financeClamp(Number(profile.turnover)||.01,.004,.05);
- const subsectorTurnover=financeClamp(Number(subFactor.turnover)||1,.55,1.60);
- const historicalHeat=historicalVolumeHeatFactor(x,date);
- const behavior=ensureStockMarketBehavior(x);
- const phaseHeat=stockMarketPhaseVolumeMultiplier(behavior&&behavior.phase||'range');
- const history=(Array.isArray(x.dailyHistory)?x.dailyHistory:[]).slice(-21).filter(v=>Number(v)>0);
- const momentum=history.length>1?Math.abs(Math.log(history[history.length-1]/history[0])):0;
- const momentumHeat=financeClamp(1+Math.min(.18,momentum*.22),.92,1.18);
- const baseVol=Math.max(.08,Number(x.annualVolatility)||.25);
- const realizedVol=Math.max(.08,Number(x.dynamicAnnualVolatility)||baseVol);
- const volatilityHeat=financeClamp(1+(realizedVol/baseVol-1)*.08,.90,1.16);
- const rotationHeat=1+financeClamp(getSectorCapitalRotationSignal(x.sector),-1,1)*.07;
- const rumorHeat=1+financeClamp(Number(x.rumorPressure)||0,0,1)*.05;
- const oldAdv=Math.max(1000,Number(x.avgDailyVolume)||1000);
- const observed=Math.max(0,Number(participantVolume)||0)+Math.min(Math.max(0,Number(playerVolume)||0),Math.max(0,Number(participantVolume)||0)*.25);
- const observedRatio=financeClamp(observed/oldAdv,.50,2.50);
- const priorAttention=financeClamp(Number(x.marketVolumeAttention)||1,.85,1.25);
- const volumeAttention=financeClamp(priorAttention*.88+financeClamp(1+(observedRatio-1)*.10,.90,1.15)*.12,.85,1.25);
- x.marketVolumeAttention=volumeAttention;
- const heat=financeClamp(historicalHeat*phaseHeat*momentumHeat*volatilityHeat*rotationHeat*rumorHeat*volumeAttention,.55,3.10);
- const floatShares=Math.max(1,Number(x.freeFloatShares)||Number(x.sharesOutstanding)||1);
- const otcFactor=x.corporate&&x.corporate.status==='otc'?.25:1;
- const targetADV=Math.max(1000,floatShares*baseTurnover*subsectorTurnover*otcFactor*heat);
- const observedADV=Math.max(1000,observed);
+ const targetADV=companyTargetADV(x,date);
+ const participant=Math.max(0,Number(participantVolume)||0);
+ const oldObserved=Math.max(1000,Number(x.marketObservedADV)||targetADV);
+ // A 20-session-like EWMA: daily outliers move normal ADV gradually, not instantly.
+ const boundedObservation=financeClamp(participant,targetADV*.35,targetADV*2.40);
+ x.marketObservedADV=Math.max(1000,oldObserved*.94+boundedObservation*.06);
+ const observedAnchor=financeClamp(Number(x.marketObservedADV)||targetADV,targetADV*.65,targetADV*1.65);
  const currentADV=Math.max(1000,Number(x.avgDailyVolume)||targetADV);
- // Slow adaptation prevents a year boundary, news spike, or single large fill from
- // instantly rewriting the stock's normal liquidity profile.
- x.avgDailyVolume=Math.max(1000,currentADV*.90+targetADV*.07+observedADV*.03);
+ // Baseline year/company heat remains the anchor; observed activity only refines it.
+ x.avgDailyVolume=Math.max(1000,currentADV*.88+targetADV*.08+observedAnchor*.04);
+ const behavior=ensureStockMarketBehavior(x);
  x.marketTradingHeat={
-  version:1,year,historical:historicalHeat,phase:behavior&&behavior.phase||'range',
-  factor:heat,targetADV:Math.round(targetADV),updatedDay:Number(dayNumber)||Number(s.day)||1
+  version:2,year,historical:historicalVolumeHeatFactor(x,date),
+  phase:behavior&&behavior.phase||'range',factor:targetADV/Math.max(1,companyStructuralADV(x)),
+  targetADV:Math.round(targetADV),updatedDay:Number(dayNumber)||Number(s.day)||1
  };
 }
 
@@ -6933,8 +6978,21 @@ function tickTradableExtendedSession(phase){
    if(phase==='afterhours'&&isEquity23x5Active(clockState.date)&&clockState.time>='19:20'&&clockState.time<'19:30'){
     x.overnightReferenceDate=clockState.date;x.overnightReferencePrice=x.price;
    }
-   const adv=Math.max(1000,Number(x.avgDailyVolume)||1000),activity=phase==='premarket'?.045:overnight?.012:.060;
-   x.extendedHoursVolume=(Number(x.extendedHoursVolume)||0)+Math.max(1,Math.round(adv/273*activity*(.45+Math.random()*.9)));
+   const adv=Math.max(1000,Number(x.avgDailyVolume)||companyTargetADV(x,clockState.date));
+   const phaseProgress=financeClamp((Number(s.sessionTicks)||0)/Math.max(1,extendedSessionTickCount(phase,clockState.date)-1),0,1);
+   const historicalActivity=phase==='overnight'?.012:historicalExtendedActivity(phase,clockState.date);
+   // Premarket interest rises toward 09:30; after-hours flow is strongest just after 16:00.
+   const shape=phase==='premarket'
+    ?(.35+1.45*Math.pow(phaseProgress,2.1))/.817
+    :phase==='afterhours'
+     ?(.38+1.35*Math.exp(-phaseProgress/.16)+.20*Math.exp(-Math.pow((phaseProgress-.84)/.13,2)))/.66
+     :1;
+   const cap=Math.max(1,(Number(x.price)||.01)*(Number(x.sharesOutstanding)||1));
+   const extendedSizeFactor=cap>=200e9?.88:cap>=50e9?.94:cap>=10e9?1:cap>=1e9?1.06:1.12;
+   const eventHeat=consumeCompanyVolumePulse(x);
+   const rumorHeat=1+financeClamp(Number(x.rumorPressure)||0,0,1)*.30;
+   const intervalVolume=adv/273*historicalActivity*shape*extendedSizeFactor*eventHeat*rumorHeat*(.55+Math.random()*.9);
+   x.extendedHoursVolume=(Number(x.extendedHoursVolume)||0)+Math.max(1,Math.round(intervalVolume));
    refreshSyntheticOrderBook(x,true);recordExtendedSessionQuote(x,phase);
   });
   updateWeightedMarketIndex();rollMarketEvent(.12,false);s.marketResumePending=false;
@@ -9155,7 +9213,7 @@ $('leverage').onchange=()=>{estimate();investorRenderResearch(s.stocks[chosen])}
 /* ============================================================
    MARKET REALISM PATCH v8
    ============================================================ */
-const MARKET_REALISM_PATCH_VERSION = 8;
+const MARKET_REALISM_PATCH_VERSION = 9;
 if (!Number.isFinite(Number(s.marketRealismPatchVersion))) s.marketRealismPatchVersion = 0;
 if (!Array.isArray(s.dividendSettlements)) s.dividendSettlements = [];
 if (!Number.isFinite(Number(s.nextDividendSettlementId))) s.nextDividendSettlementId = 1;
@@ -9566,9 +9624,26 @@ investorCompanyQuality=function(x){
    are retained; only company scale, equivalent shares and finance values are
    calibrated. IPOs and later historical listings have no 2014 baseline. */
 if(Number(s.marketRealismPatchVersion||0)<MARKET_REALISM_PATCH_VERSION){
- let calibrated=0;
- (s.stocks||[]).forEach(x=>{if(applyHistoricalCompanyBaseline2014(x))calibrated++;});
- s.marketRealismMigration={version:MARKET_REALISM_PATCH_VERSION,calibratedCompanies:calibrated,appliedAt:simulationClock().label};
+ let calibrated=0,recalibrated=0;
+ (s.stocks||[]).forEach(x=>{
+  if(applyHistoricalCompanyBaseline2014(x))calibrated++;
+  ensureCompanyMarketProfile(x);
+  const target=companyTargetADV(x,simulationClock().date);
+  // One-time correction removes inherited oversized ADV values without touching positions,
+  // fills, trades, historical candles or the player's saved cash.
+  x.avgDailyVolume=target;
+  x.marketObservedADV=target;
+  x.marketVolumeAttention=1;
+  x.marketVolumeCluster=1;
+  x.marketRealizedShockCluster=1;
+  x.marketTradingHeat={version:2,year:Number(simulationClock().date.slice(0,4))||2015,
+   historical:historicalVolumeHeatFactor(x,simulationClock().date),
+   phase:x.marketBehavior&&x.marketBehavior.phase||'range',factor:target/Math.max(1,companyStructuralADV(x)),
+   targetADV:Math.round(target),updatedDay:Number(s.day)||1};
+  recalibrated++;
+ });
+ s.marketRealismMigration={version:MARKET_REALISM_PATCH_VERSION,calibratedCompanies:calibrated,
+  recalibratedVolumes:recalibrated,appliedAt:simulationClock().label};
 }
 (s.stocks||[]).forEach(updateShortBorrowMarket);
 s.marketRealismPatchVersion=MARKET_REALISM_PATCH_VERSION;
