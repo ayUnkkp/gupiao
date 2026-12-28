@@ -6670,7 +6670,7 @@ function ensureMarketParticipants(x){
  x.shortInterestShares=financeClamp(Number(x.shortInterestShares)||0,0,floatShares*.45);
  if(!Number.isFinite(Number(x.marketFlowPressure)))x.marketFlowPressure=0;
  if(!Number.isFinite(Number(x.shortBorrowRate)))x.shortBorrowRate=financeClamp(.35+Number(x.annualVolatility||.25)*2.2+(1-Number(x.freeFloatPct||.6))*1.2,.15,18);
- ['marketParticipantVolume','playerVolumeToday','retailNetFlowToday','institutionalNetFlowToday','shortOpenedToday','shortCoveredToday','volumeEventImpulse','volumeEventTicks','volumeEventTotalTicks'].forEach(k=>{if(!Number.isFinite(Number(x[k])))x[k]=0});
+ ['marketParticipantVolume','playerVolumeToday','retailNetFlowToday','institutionalNetFlowToday','optionsDealerHedgeSharesToday','shortOpenedToday','shortCoveredToday','volumeEventImpulse','volumeEventTicks','volumeEventTotalTicks'].forEach(k=>{if(!Number.isFinite(Number(x[k])))x[k]=0});
  if(!Number.isFinite(Number(x.marketVolumeCluster)))x.marketVolumeCluster=1;
  if(!Number.isFinite(Number(x.marketRealizedShockCluster)))x.marketRealizedShockCluster=1;
  if(!Number.isFinite(Number(x.marketMakerInventoryPressure)))x.marketMakerInventoryPressure=0;
@@ -7051,7 +7051,7 @@ function beginRegularSession(){
   x.volumeToday=0;x.playerVolumeToday=0;x.marketParticipantVolume=0;
   x.lastChartVolumeTotal=0;x.lastChartPlayerVolumeTotal=0;
   x.marketVolumeCluster=1;x.marketRealizedShockCluster=1;x.marketMakerInventoryPressure=0;
-  x.retailNetFlowToday=0;x.institutionalNetFlowToday=0;x.shortOpenedToday=0;x.shortCoveredToday=0;
+  x.retailNetFlowToday=0;x.institutionalNetFlowToday=0;x.optionsDealerHedgeSharesToday=0;x.shortOpenedToday=0;x.shortCoveredToday=0;
   x.currentDailyKline=null;ensureDayFlowHistory(x);
   if(Array.isArray(x.intradaySessions)){
    const current=x.intradaySessions[x.intradaySessions.length-1];
