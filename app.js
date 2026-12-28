@@ -6710,22 +6710,44 @@ function simulateMarketParticipants(x){
  const qualitySignal=financeClamp((investorCompanyQuality(x)-50)/50,-1,1);
  const shortPct=x.shortInterestShares/floatShares;
 
- // Retail traders: buy/sell participation is a split of this interval's traded volume.
+ // Retail and institutional orders start from their base signals, then pass through
+ // a stateful behavioral layer: FOMO, panic, loss aversion, herding and career risk.
  const retailSignal=financeClamp(dayMove*2.1+(Number(x.marketFlowPressure)||0)*.27+valuationSignal*.14+vwapGap*.72+Math.max(-.12,Math.min(.12,(relativeVolume-1)*.045))-rumorPressure*.56+macroRiskSignal*.12,-1,1);
- const retailBuyRate=financeClamp(.22+Math.max(0,retailSignal)*.16+Math.random()*.12,.06,.52);
- const retailSellRate=financeClamp(.22+Math.max(0,-retailSignal)*.16+Math.random()*.12,.06,.52);
- const retailBuy=tickVolume*retailBuyRate;
- const retailSell=tickVolume*retailSellRate;
- const retailNet=retailBuy-retailSell;
-
- // Institutions: slower flows driven mainly by valuation, company quality and risk appetite.
  const recurringShare=Number(x.fin&&x.fin.recurringRevenueShare)||Number(businessModel.recurring)||.4;
  const institutionalSignal=financeClamp(valuationSignal*.40+qualitySignal*.22+cashFlowSignal*.22+vwapGap*.14+(Number(x.marketFlowPressure)||0)*.09+getSectorCapitalRotationSignal(x.sector)*.18+recurringShare*.035-Math.max(0,(Number(businessModel.customerConcentration)||businessModel.concentration||.3)-.45)*.12-rumorPressure*.28+macroRiskSignal*.20+(Math.random()-.5)*.20,-1,1);
- const institutionalBuyRate=financeClamp(.20+Math.max(0,institutionalSignal)*.18+Math.random()*.08,.05,.50);
- const institutionalSellRate=financeClamp(.20+Math.max(0,-institutionalSignal)*.18+Math.random()*.08,.05,.50);
- const institutionalBuy=tickVolume*institutionalBuyRate;
- const institutionalSell=tickVolume*institutionalSellRate;
+ const retailHistory=Array.isArray(x.dailyHistory)?x.dailyHistory:[];
+ const recentAnchorRaw=retailHistory.length>=2?retailHistory[Math.max(0,retailHistory.length-6)]:(Number(x.dayOpen)||Number(x.price)||1);
+ const recentAnchor=Number(recentAnchorRaw&&typeof recentAnchorRaw==='object'?(recentAnchorRaw.close||recentAnchorRaw.c||recentAnchorRaw.price):recentAnchorRaw);
+ const weekMove=recentAnchor>0?(Number(x.price)||1)/recentAnchor-1:dayMove;
+ const investorBehavior=window.MarketParticipantBehavior
+  ?window.MarketParticipantBehavior.process(x,{
+   day:s.day,price:x.price,dayMove,weekMove,relativeVolume,rumorPressure,
+   liquidityStress,macroRiskSignal,marketFlowPressure:x.marketFlowPressure,
+   valuationSignal,qualitySignal,cashFlowSignal,retailSignal,institutionalSignal,
+   annualVolatility:x.dynamicAnnualVolatility||x.annualVolatility,
+   borrowRate:(Number(x.shortBorrowRate)||0)/100,
+   tickVolume,sessionProgress,spreadBps
+  })
+  :null;
+ const behaviorRetailSignal=financeClamp(retailSignal+(investorBehavior?investorBehavior.retailSignalDelta:0),-1,1);
+ const behaviorInstitutionalSignal=financeClamp(institutionalSignal+(investorBehavior?investorBehavior.institutionalSignalDelta:0),-1,1);
+ const retailBuyRate=financeClamp(.22+Math.max(0,behaviorRetailSignal)*.16+Math.random()*.12,.06,.52);
+ const retailSellRate=financeClamp(.22+Math.max(0,-behaviorRetailSignal)*.16+Math.random()*.12,.06,.52);
+ const retailBuy=tickVolume*retailBuyRate*(investorBehavior?investorBehavior.retailBuyMultiplier:1);
+ const retailSell=tickVolume*retailSellRate*(investorBehavior?investorBehavior.retailSellMultiplier:1)+
+  (investorBehavior?investorBehavior.forcedRetailSellShares:0);
+ const retailNet=retailBuy-retailSell;
+
+ const institutionalBuyRate=financeClamp(.20+Math.max(0,behaviorInstitutionalSignal)*.18+Math.random()*.08,.05,.50);
+ const institutionalSellRate=financeClamp(.20+Math.max(0,-behaviorInstitutionalSignal)*.18+Math.random()*.08,.05,.50);
+ const institutionalBuy=tickVolume*institutionalBuyRate*(investorBehavior?investorBehavior.institutionalBuyMultiplier:1);
+ const institutionalSell=tickVolume*institutionalSellRate*(investorBehavior?investorBehavior.institutionalSellMultiplier:1);
  const institutionalNet=institutionalBuy-institutionalSell;
+ if(investorBehavior&&investorBehavior.distressNews){
+  pushStockNews(x,'市场交易','market','部分高杠杆散户遭遇集中平仓',
+   '股价回撤、融资成本和流动性压力令部分高杠杆零售资金触及保证金约束。相关仓位被迫减持，部分风险资本退出；这不代表所有散户同步卖出，未使用杠杆的长期持仓者仍可能继续持有。',
+   '负面消息',true);
+ }
 
  // Short openings and covers are also activity within the same tape, not extra volume.
  const squeezeRisk=shortPct>.07&&dayMove>.012?financeClamp((shortPct-.07)*5+dayMove*2,.03,.75):0;
