@@ -107,6 +107,47 @@ test('sharp drawdown causes panic, margin pressure, forced retail selling and ca
   assert.ok(result.institutionalSellMultiplier > 1);
 });
 
+test('panic, margin and institutional risk unwind after a sustained rebound without erasing prior exits', () => {
+  const stock = { price: 100, retailLongShares: 500000, annualVolatility: 0.65 };
+  Behavior.process(stock, input({ price: 100 }));
+  let stressed;
+  for (let i = 0; i < 400; i++) {
+    stressed = Behavior.process(stock, input({
+      day: 2, price: 68, dayMove: -0.08, weekMove: -0.32,
+      relativeVolume: 2.8, marketFlowPressure: -0.85,
+      retailSignal: -0.9, institutionalSignal: -0.6,
+      valuationSignal: -0.8, qualitySignal: 0.1, cashFlowSignal: -0.1,
+      macroRiskSignal: -0.8, rumorPressure: 0.85,
+      liquidityStress: 1.8, annualVolatility: 0.85,
+      borrowRate: 0.18, tickVolume: 10000
+    }));
+  }
+  const panicAtStress = stressed.retailPanic;
+  const careerRiskAtStress = stressed.institutionalCareerRisk;
+  const exitsAtStress = stressed.retailCapitalExitRatio;
+
+  let recovery;
+  for (let i = 0; i < 45; i++) {
+    recovery = Behavior.process(stock, input({
+      day: 3, price: 72, dayMove: 0.02, weekMove: 0.04,
+      relativeVolume: 1.5, marketFlowPressure: 0.45,
+      retailSignal: 0.55, institutionalSignal: 0.35,
+      valuationSignal: -0.25, qualitySignal: 0.1, cashFlowSignal: 0,
+      macroRiskSignal: -0.15, rumorPressure: 0,
+      liquidityStress: 0.2, annualVolatility: 0.55,
+      borrowRate: 0.09, tickVolume: 10000
+    }));
+  }
+
+  assert.ok(panicAtStress > 0.8);
+  assert.ok(recovery.recoverySignal >= 0.30);
+  assert.ok(recovery.retailPanic < panicAtStress * 0.55);
+  assert.ok(recovery.institutionalCareerRisk < careerRiskAtStress * 0.70);
+  assert.ok(recovery.institutionalSellMultiplier < stressed.institutionalSellMultiplier);
+  assert.ok(recovery.retailCapitalExitRatio > 0);
+  assert.ok(recovery.retailCapitalExitRatio >= exitsAtStress * 0.90);
+});
+
 test('self-test covers calm conditions and a leveraged retail stress event', () => {
   const result = Behavior.selfTest();
   assert.equal(result.ok, true);
