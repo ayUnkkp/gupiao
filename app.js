@@ -9617,13 +9617,19 @@ if(window.FuturesMarketUI&&futuresMarketBridge){
  const futuresPanel=$('futuresMarketPanel');
  if(futuresPanel)futuresMarketUI=window.FuturesMarketUI.mount(futuresPanel,futuresMarketBridge,{clock:simulationClock,onChange:()=>{save(true);render();}});
 }
-if(window.EquityOptionsCore){
- optionsMarketBridge=window.EquityOptionsCore.createAdapter({state:s,fee,clock:simulationClock,marketSession:marketSessionInfo,isPriceFrozen:isCompanyPriceFrozen,isMarketClosedDate:usEquityMarketHoliday,getUpcomingEvents:getUpcomingOptionEvents,getDividendInfo:getOptionDividendInfo});
- optionsMarketBridge.ensure();
-}
-if(window.EquityOptionsUI&&optionsMarketBridge){
- const panel=$('optionsMarketPanel');
- if(panel)optionsMarketUI=window.EquityOptionsUI.mount(panel,optionsMarketBridge,{state:s,onChange:()=>{save(true);render();}});
+{
+ const optionsPanel=$('optionsMarketPanel');
+ try{
+  if(!window.EquityOptionsCore)throw new Error('期权核心模块未加载');
+  if(!window.EquityOptionsUI)throw new Error('期权界面模块未加载');
+  optionsMarketBridge=window.EquityOptionsCore.createAdapter({state:s,fee,clock:simulationClock,marketSession:marketSessionInfo,isPriceFrozen:isCompanyPriceFrozen,isMarketClosedDate:usEquityMarketHoliday,getUpcomingEvents:getUpcomingOptionEvents,getDividendInfo:getOptionDividendInfo});
+  optionsMarketBridge.ensure();
+  if(!optionsPanel)throw new Error('找不到期权页面容器');
+  optionsMarketUI=window.EquityOptionsUI.mount(optionsPanel,optionsMarketBridge,{state:s,onChange:()=>{save(true);render();}});
+ }catch(optionsInitError){
+  console.error('期权模块初始化失败：',optionsInitError);
+  if(optionsPanel)optionsPanel.innerHTML='<div style="padding:18px;border:1px solid #e6c6c6;border-radius:10px;background:#fff8f8;color:#8f3030"><b>期权模块暂时无法加载</b><div style="margin-top:6px;font-size:12px">初始化失败。请刷新页面；如果问题持续，请反馈此错误。</div><div style="margin-top:6px;font-size:11px;opacity:.8">'+String(optionsInitError&&optionsInitError.message||optionsInitError).replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]))+'</div></div>';
+ }
 }
 if(window.MacroMarketUI&&macroMarketBridge){
  const macroPanels={etf:'macroEtfPanel',volatility:'macroVolatilityPanel',bonds:'macroBondPanel',crypto:'macroCryptoPanel'};
