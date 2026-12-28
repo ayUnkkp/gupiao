@@ -3,7 +3,7 @@
  */
 (function (root) {
   'use strict';
-  const VERSION = 1;
+  const VERSION = 2;
   const books = new WeakMap();
   const pendingMatches = new WeakMap();
   
@@ -158,7 +158,7 @@
     return stock.orderBook;
   }
 
-  function preview(stock, side, quantity, ctx, limitPrice) {
+  function preview(stock, side, quantity, ctx, limitPrice, impactBpsCap) {
     const st = quoteOrders(stock, ctx, stock.orderBook && stock.orderBook.mid || stock.price);
     let remaining = Math.max(0, Math.floor(Number(quantity) || 0));
     const isBuy = side === 'buy' || side === 'cover';
@@ -192,7 +192,8 @@
       const adv = Math.max(1000, Number(stock.avgDailyVolume) || 1000);
       const vol = clamp(stock.dynamicAnnualVolatility ?? stock.annualVolatility ?? 0.25, 0.08, 1.1);
       const phase = sessionProfile(ctx);
-      const impactBps = clamp(vol / Math.sqrt(252) * 10000 * 0.18 * Math.sqrt(remaining / adv) * phase.spread, 0.5, 260);
+      const impactCap = Number.isFinite(Number(impactBpsCap)) ? clamp(impactBpsCap, 0.5, 260) : 260;
+      const impactBps = clamp(vol / Math.sqrt(252) * 10000 * 0.18 * Math.sqrt(remaining / adv) * phase.spread, 0.5, impactCap);
       const tailPrice = Math.max(0.01, last * (isBuy ? 1 + impactBps / 10000 : 1 - impactBps / 10000));
       fills.push({ reserve: true, quantity: remaining, price: tailPrice, side: visibleSide, participant: '隐藏流动性估算', participantType: 'reserve' });
       notional += remaining * tailPrice; filled += remaining; remaining = 0;
@@ -243,7 +244,7 @@
         side: match.side, price: Number(fill.price) || 0, quantity: Math.max(0, Number(fill.quantity) || 0),
         participant: fill.participant || '模拟市场参与者',
         participantType: fill.participantType || (fill.dark ? 'ats' : fill.reserve ? 'reserve' : 'lit'),
-        source: fill.dark ? 'ats' : fill.reserve ? 'hidden-liquidity-model' : 'displayed-order-book'
+        source: fill.balanced ? 'balanced-background-flow' : fill.dark ? 'ats' : fill.reserve ? 'hidden-liquidity-model' : 'displayed-order-book'
       });
     }
     if (stock.exchangeTape.length > 360) stock.exchangeTape = stock.exchangeTape.slice(-360);
@@ -255,11 +256,31 @@
     const prior = Math.max(0.01, Number(stock.prev) || Number(stock.price) || fairPrice);
     const fairMove = Math.log(Math.max(0.01, fairPrice) / prior);
     const total = Math.max(1, Number(volume) || 1);
-    const net = flow ? ((Number(flow.retailNet) || 0) + (Number(flow.institutionalNet) || 0) + (Number(flow.optionHedgeShares) || 0)) / Math.max(1, Number(flow.volume) || total) : 0;
-    const pressure = clamp(net * 0.85 + fairMove * 16, -0.9, 0.9);
-    const side = pressure > 0.015 ? 'buy' : pressure < -0.015 ? 'sell' : ((Number(ctx.tick) || 0) % 2 ? 'buy' : 'sell');
-    const aggressiveQty = total; // one matched side is one unit of tape volume
-    const match = preview(stock, side, aggressiveQty, ctx, 0);
+    const netDemand = flow
+      ? (Number(flow.retailNet) || 0) +
+        (Number(flow.institutionalNet) || 0) +
+        (Number(flow.optionHedgeShares) || 0) +
+        (Number(flow.shortNet) || 0)
+      : 0;
+    const net = clamp(netDemand / Math.max(1, Number(flow && flow.volume) || total), -1, 1);
+    // Gross background turnover is two-sided. Only measured signed imbalance
+    // consumes one side of the book; fair-value movement is already priced
+    // into fairPrice and must not become a second full-volume market order.
+    const pressure = clamp(net * 0.85 + fairMove * 2, -0.9, 0.9);
+    const side = net > 0.015 ? 'buy' : net < -0.015 ? 'sell' :
+      pressure > 0.015 ? 'buy' : pressure < -0.015 ? 'sell' :
+      ((Number(ctx.tick) || 0) % 2 ? 'buy' : 'sell');
+    const directionalFraction = clamp(Math.abs(net) * 0.55, 0, 0.35);
+    const aggressiveQty = Math.min(total, Math.max(0, Math.round(total * directionalFraction)));
+    let match = {
+      stock, side, requested: aggressiveQty, filled: 0, remaining: aggressiveQty,
+      vwap: fairPrice, lastPrice: fairPrice, fills: [], committed: true, key: st.key
+    };
+    if (aggressiveQty > 0) {
+      // Synthetic background flow gets a tight reserve-liquidity cap.
+      // Player-initiated market orders still use the full execution impact model.
+      match = preview(stock, side, aggressiveQty, ctx, 0, 10);
+    }
     for (const fill of match.fills) {
       if (fill.dark) {
         if (fill.side === 'ask') st.dark.ask = Math.max(0, st.dark.ask - fill.quantity);
@@ -270,12 +291,35 @@
       }
     }
     st.orders = st.orders.filter(o => o.remaining > 0);
-    const lastPrice = match.lastPrice || match.vwap || fairPrice;
-    recordPrints(stock, match, ctx);
-    aggregate(stock, ctx, fairPrice);
-    return { price: Math.max(0.01, Number(lastPrice) || fairPrice), vwap: match.vwap, volume: match.filled, side, pressure, fills: match.fills };
+    if (match.fills.length) {
+      recordPrints(stock, match, ctx);
+      stock.lastTradePrice = Math.max(0.01, Number(match.lastPrice) || Number(match.vwap) || fairPrice);
+      stock.lastTradeSide = side;
+      stock.lastTradeVolume = Math.max(0, Number(match.filled) || 0);
+      stock.lastTradeDay = Number(ctx.day) || 1;
+      stock.lastTradeTick = Number(ctx.tick) || 0;
+    }
+    const neutralQty = Math.max(0, total - Math.max(0, Number(match.filled) || 0));
+    if (neutralQty > 0) {
+      recordPrints(stock, {
+        side: 'balanced',
+        fills: [{ balanced: true, quantity: neutralQty, price: fairPrice, participant: '双向背景成交', participantType: 'balanced' }]
+      }, ctx);
+    }
+    // Executed prints carry bid/ask slippage; the reference price uses consensus
+    // mid plus only a small permanent-impact component. This stops one full spread
+    // from being capitalized into the stock price again on every sell-initiated tick.
+    const executionVwap = Number(match.vwap) > 0 ? Number(match.vwap) : fairPrice;
+    const executionSlippageLog = Math.log(Math.max(0.01, executionVwap) / Math.max(0.01, fairPrice));
+    const permanentImpactLog = clamp(executionSlippageLog * 0.08, -0.00012, 0.00012);
+    const referencePrice = Math.max(0.01, fairPrice * Math.exp(permanentImpactLog));
+    aggregate(stock, ctx, referencePrice);
+    return {
+      price: referencePrice, vwap: executionVwap, lastPrice: Number(match.lastPrice) || fairPrice,
+      volume: total, aggressiveVolume: Math.max(0, Number(match.filled) || 0),
+      neutralVolume: neutralQty, side, pressure, fills: match.fills
+    };
   }
-
   function auctionOrders(stock, phase, ctx, playerOrders) {
     const ref = Math.max(0.01, phase === 'opening' ? (Number(stock.price) || Number(stock.previousRegularClose) || Number(stock.lastRegularClose) || 1) : (Number(stock.price) || 1));
     const adv = Math.max(1000, Number(stock.avgDailyVolume) || 1000);
@@ -397,7 +441,29 @@
     const buy = previewMarketFill(testStock, 'buy', 100, ctx);
     cancelPending(testStock);
     const auction = indicativeAuction(testStock, 'opening', ctx, []);
-    return { ok: validBook && buy.filled === 100 && buy.vwap > 0 && auction.price > 0, validBook, marketFill: buy.filled, auctionPrice: auction.price };
+    const balancedStock = { id: 'BALANCED', price: 100, prev: 100, avgDailyVolume: 1000000, sharesOutstanding: 10000000, freeFloatPct: 0.8, dynamicAnnualVolatility: 0.25, marketFlowPressure: 0 };
+    let balancedPrice = 100;
+    for (let i = 0; i < 82; i++) {
+      balancedStock.prev = balancedPrice;
+      const result = processMarketTick(balancedStock, balancedPrice, { retailNet: 0, institutionalNet: 0, optionHedgeShares: 0, shortNet: 0, volume: 4000 }, 4000, { day: 1, tick: i, phase: 'continuous', pendingOrders: [] });
+      balancedPrice = result.price; balancedStock.price = balancedPrice;
+    }
+    const balancedDriftPct = (balancedPrice / 100 - 1) * 100;
+    const sellStock = { id: 'SELL-IMBALANCE', price: 100, prev: 100, avgDailyVolume: 1000000, sharesOutstanding: 10000000, freeFloatPct: 0.8, dynamicAnnualVolatility: 0.65, annualVolatility: 0.25, marketFlowPressure: -0.6 };
+    let sellPrice = 100, lastAggressiveVolume = 0;
+    for (let i = 0; i < 82; i++) {
+      sellStock.prev = sellPrice;
+      const result = processMarketTick(sellStock, sellPrice, { retailNet: -1200, institutionalNet: -600, optionHedgeShares: 0, shortNet: 0, volume: 4000 }, 4000, { day: 1, tick: i, phase: 'continuous', pendingOrders: [] });
+      sellPrice = result.price; sellStock.price = sellPrice; lastAggressiveVolume = result.aggressiveVolume;
+    }
+    const sellDriftPct = (sellPrice / 100 - 1) * 100;
+    const directionalVolumeBelowGross = lastAggressiveVolume < 4000;
+    return {
+      ok: validBook && buy.filled === 100 && buy.vwap > 0 && auction.price > 0 &&
+        Math.abs(balancedDriftPct) < 1e-8 && sellDriftPct > -2 && directionalVolumeBelowGross,
+      validBook, marketFill: buy.filled, auctionPrice: auction.price,
+      balancedDriftPct, sellDriftPct, directionalVolumeBelowGross
+    };
   }
 
   root.MarketMicrostructure = {

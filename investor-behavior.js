@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = '1.1.0';
+  const VERSION = '1.2.0';
 
   function clamp(value, min, max) {
     const n = Number(value);
@@ -127,11 +127,11 @@
       clamp((relativeVolume - 1) * 0.10, -0.18, 0.28),
       -1, 1
     );
-    retail.fomo = clamp(retail.fomo * 0.82 + fomoTarget * 0.18, 0, 1.5);
-    const panicDecay = recoverySignal >= 0.30 ? 0.72 : 0.84;
+    retail.fomo = clamp(retail.fomo * 0.96 + fomoTarget * 0.04, 0, 1.5);
+    const panicDecay = recoverySignal >= 0.30 ? 0.94 : 0.975;
     retail.panic = clamp(retail.panic * panicDecay + panicTarget * (1 - panicDecay), 0, 1.8);
-    retail.herding = clamp(retail.herding * 0.86 + herdTarget * 0.14, -1, 1);
-    retail.sentiment = clamp(retail.sentiment * 0.88 + (retailSignal + retail.herding * 0.35) * 0.12, -1, 1);
+    retail.herding = clamp(retail.herding * 0.96 + herdTarget * 0.04, -1, 1);
+    retail.sentiment = clamp(retail.sentiment * 0.97 + (retailSignal + retail.herding * 0.35) * 0.03, -1, 1);
 
     // Disposition effect: some retail traders take profits early but hold modest
     // losers too long; a deep drawdown eventually overwhelms that reluctance.
@@ -139,11 +139,11 @@
       ? -0.075
       : (drawdown < -0.035 && drawdown > -0.20 && retail.panic < 0.45 ? 0.065 : 0);
     const retailSignalDelta = clamp(
-      retail.fomo * 0.20 -
-      retail.panic * 0.40 +
-      retail.herding * 0.20 +
-      dispositionBias,
-      -0.78, 0.52
+      retail.fomo * 0.15 -
+      retail.panic * 0.22 +
+      retail.herding * 0.10 +
+      dispositionBias * 0.55,
+      -0.34, 0.28
     );
 
     // A simplified leveraged-retail cohort: leverage expands in calm, rising
@@ -165,7 +165,7 @@
       volatilityStress + retail.panic * 0.20 + liquidityStress * 0.10,
       0, 1.5
     );
-    const marginStressDecay = recoverySignal >= 0.35 ? 0.94 : 0.965;
+    const marginStressDecay = recoverySignal >= 0.35 ? 0.975 : 0.985;
     retail.marginStress = clamp(
       retail.marginStress * marginStressDecay + marginStressTarget * (1 - marginStressDecay),
       0, 1.5
@@ -215,25 +215,25 @@
       -1, 1
     );
     institutions.trendChasing = clamp(
-      institutions.trendChasing * 0.90 + trendTarget * 0.10,
+      institutions.trendChasing * 0.975 + trendTarget * 0.025,
       -1, 1
     );
     institutions.herding = clamp(
-      institutions.herding * 0.91 + marketFlowPressure * 0.09,
+      institutions.herding * 0.975 + marketFlowPressure * 0.025,
       -1, 1
     );
-    const careerRiskDecay = recoverySignal >= 0.30 ? 0.85 : 0.90;
+    const careerRiskDecay = recoverySignal >= 0.30 ? 0.97 : 0.985;
     institutions.careerRisk = clamp(
       institutions.careerRisk * careerRiskDecay + careerRiskTarget * (1 - careerRiskDecay),
       0, 1.3
     );
-    const redemptionDecay = recoverySignal >= 0.30 ? 0.88 : 0.92;
+    const redemptionDecay = recoverySignal >= 0.30 ? 0.975 : 0.99;
     institutions.redemptionPressure = clamp(
       institutions.redemptionPressure * redemptionDecay + redemptionTarget * (1 - redemptionDecay),
       0, 1
     );
     institutions.fundamentalBelief = clamp(
-      institutions.fundamentalBelief * 0.965 + slowFundamentalTarget * 0.035,
+      institutions.fundamentalBelief * 0.99 + slowFundamentalTarget * 0.01,
       -1, 1
     );
 
@@ -257,7 +257,7 @@
     // Slow adjustment prevents a single quote or headline from repricing the
     // whole company. The hard band limits runaway sentiment-driven multiples.
     pricing.sentimentPremium = clamp(
-      pricing.sentimentPremium * 0.982 + sentimentPremiumTarget * 0.018,
+      pricing.sentimentPremium * 0.995 + sentimentPremiumTarget * 0.005,
       -0.20, 0.20
     );
     const valuationDiscipline = clamp(
@@ -266,13 +266,13 @@
     );
 
     const institutionalSignalDelta = clamp(
-      institutions.trendChasing * 0.18 +
-      institutions.herding * 0.13 -
-      institutions.careerRisk * 0.19 -
-      institutions.redemptionPressure * 0.12 +
-      (institutions.fundamentalBelief - slowFundamentalTarget) * 0.08 +
-      valuationDiscipline * 0.075,
-      -0.52, 0.46
+      institutions.trendChasing * 0.10 +
+      institutions.herding * 0.08 -
+      institutions.careerRisk * 0.10 -
+      institutions.redemptionPressure * 0.07 +
+      (institutions.fundamentalBelief - slowFundamentalTarget) * 0.05 +
+      valuationDiscipline * 0.05,
+      -0.28, 0.25
     );
 
     const distressed = retail.marginStress > 0.72 && forcedRetailSellShares > tickVolume * 0.005;
@@ -285,8 +285,8 @@
       retailSignalDelta,
       institutionalSignalDelta,
       recoverySignal,
-      retailBuyMultiplier: clamp((1 + retail.fomo * 0.15 + Math.max(0, retail.herding) * 0.09) * retailParticipationMultiplier, 0.55, 1.42),
-      retailSellMultiplier: clamp((1 + retail.panic * 0.18 + Math.max(0, -retail.herding) * 0.11) * retailParticipationMultiplier, 0.55, 1.55),
+      retailBuyMultiplier: clamp((1 + retail.fomo * 0.12 + Math.max(0, retail.herding) * 0.06) * retailParticipationMultiplier, 0.65, 1.28),
+      retailSellMultiplier: clamp((1 + retail.panic * 0.14 + Math.max(0, -retail.herding) * 0.08) * retailParticipationMultiplier, 0.65, 1.35),
       forcedRetailSellShares,
       retailParticipationMultiplier,
       marketSentimentPremium: pricing.sentimentPremium,
@@ -304,12 +304,12 @@
       institutionalBuyMultiplier: clamp(
         (1 + Math.max(0, institutions.trendChasing) * 0.10) *
         (1 - Math.max(0, pricing.sentimentPremium) * 0.24 + Math.max(0, -pricing.sentimentPremium) * 0.12),
-        0.82, 1.22
+        0.90, 1.15
       ),
       institutionalSellMultiplier: clamp(
         (1 + institutions.careerRisk * 0.15 + Math.max(0, -institutions.herding) * 0.09) *
         (1 + Math.max(0, pricing.sentimentPremium) * 0.28 - Math.max(0, -pricing.sentimentPremium) * 0.08),
-        0.90, 1.50
+        0.90, 1.30
       )
     };
   }
@@ -323,6 +323,18 @@
       macroRiskSignal: 0, rumorPressure: 0, liquidityStress: 0,
       annualVolatility: 0.25, borrowRate: 0.07, tickVolume: 10000
     });
+    const burstStock = { price: 100, retailLongShares: 500000, annualVolatility: 0.65 };
+    let burst;
+    for (let i = 0; i < 20; i++) {
+      burst = process(burstStock, {
+        day: 2, price: 92, dayMove: -0.08, weekMove: -0.08,
+        relativeVolume: 2.2, marketFlowPressure: -0.55, retailSignal: -0.65,
+        institutionalSignal: -0.45, valuationSignal: -0.3, qualitySignal: 0.1,
+        cashFlowSignal: 0, macroRiskSignal: -0.35, rumorPressure: 0.3,
+        liquidityStress: 0.8, annualVolatility: 0.65, borrowRate: 0.12,
+        tickVolume: 10000
+      });
+    }
     let stress;
     for (let i = 0; i < 80; i++) {
       stress = process(stock, {
@@ -340,7 +352,11 @@
         Number.isFinite(stress.institutionalSignalDelta) &&
         stress.retailPanic > calm.retailPanic &&
         stress.forcedRetailSellShares > 0 &&
-        stress.retailCapitalExitRatio > 0,
+        stress.retailCapitalExitRatio > 0 &&
+        burst.retailPanic < 1 &&
+        Math.abs(stress.retailSignalDelta) <= 0.34 &&
+        Math.abs(stress.institutionalSignalDelta) <= 0.28,
+      burstPanicAfter20Quotes: burst.retailPanic,
       calmPanic: calm.retailPanic,
       stressPanic: stress.retailPanic,
       forcedRetailSellShares: stress.forcedRetailSellShares,

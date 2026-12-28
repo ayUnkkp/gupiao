@@ -6160,7 +6160,37 @@ function applySystemicMarketNewsShock(targetIndexMove,event,source){
  s.lastMarketShockEvent=record;
  return record;
 }
+function ensureMarketCircuitHistory(){
+ if(!Array.isArray(s.marketCircuitHistory))s.marketCircuitHistory=[];
+ const history=s.marketCircuitHistory.slice();
+ const seen=new Set(history.map(item=>String(item.date||'')+'|'+String(item.time||'')+'|'+Number(item.level||0)));
+ const dates=Array.isArray(s.simulatedDayDates)?s.simulatedDayDates:[];
+ const sources=[...(Array.isArray(s.news)?s.news:[]),...(Array.isArray(s.marketNews)?s.marketNews:[])];
+ sources.forEach(item=>{
+  if(!item||String(item.level||'')!=='市场熔断'||!String(item.title||'').includes('三级熔断'))return;
+  const date=String(item.simDate||item.date||''),time=String(item.simTime||item.time||'');
+  const key=date+'|'+time+'|3';
+  if(!date||seen.has(key))return;
+  const index=dates.indexOf(date);
+  const day=index>=0?index+2:(date===simulationClock().date?Number(s.day)||1:0);
+  if(!(day>0))return;
+  const detail=String(item.detail||'');
+  const exact=detail.match(/较前收下跌\s*(\d+(?:\.\d+)?)%/);
+  const threshold=detail.match(/下跌达到\s*(\d+(?:\.\d+)?)%/);
+  history.push({day,date,time,level:3,referenceIndex:null,triggerIndex:null,declinePct:exact?Number(exact[1]):threshold?Number(threshold[1]):20,thresholdOnly:!exact,legacyNewsBackfill:true,consecutiveAfterLevel3:false});
+  seen.add(key);
+ });
+ history.sort((x,y)=>(Number(x.day)||0)-(Number(y.day)||0)||String(x.time||'').localeCompare(String(y.time||'')));
+ for(let i=0;i<history.length;i++){
+  const prior=history.slice(0,i).reverse().find(item=>Number(item.day)===Number(history[i].day)-1&&Number(item.level)===3);
+  history[i].consecutiveAfterLevel3=!!prior;
+ }
+ s.marketCircuitHistory=history.slice(-60);
+ if(s.marketCircuitHistory.length)s.lastMarketCircuit=s.marketCircuitHistory[s.marketCircuitHistory.length-1];
+ return s.marketCircuitHistory;
+}
 function enforceMarketWideCircuitBreaker(){
+ ensureMarketCircuitHistory();
  const day=Math.max(1,Number(s.day)||1),dayTick=Math.max(0,Number(s.dayTicks)||0);
  if(!(Number(s.indexDayOpen)>0))s.indexDayOpen=Math.max(1,Number(s.index)||1);
  const indexOpen=Number(s.indexDayOpen)||1;
@@ -6191,7 +6221,18 @@ function enforceMarketWideCircuitBreaker(){
   if(!Array.isArray(s.marketCircuitHistory))s.marketCircuitHistory=[];
   const prior=[...s.marketCircuitHistory].reverse().find(item=>Number(item.day)<day);
   const consecutive=!!(prior&&Number(prior.level)===3&&Number(prior.day)===day-1);
-  const trigger={day,date:simulationClock().date,time:simulationClock().time,level:3,referenceIndex:circuitReference,triggerIndex:Math.max(1,Number(s.index)||1),declinePct:indexDeclinePct,consecutiveAfterLevel3:consecutive};
+  const marketWeight=(s.indexConstituentBase||[]).reduce((sum,row)=>sum+Math.max(0,Number(row.baseMarketCap)||Number(row.basePrice)*Number(row.shares)||0),0);
+  const diagnostics=(s.indexConstituentBase||[]).reduce((acc,row)=>{
+   const stock=s.stocks.find(x=>String(x.id)===String(row.id));if(!stock)return acc;
+   const weight=marketWeight>0?Math.max(0,Number(row.baseMarketCap)||Number(row.basePrice)*Number(row.shares)||0)/marketWeight:1/Math.max(1,s.stocks.length);
+   const behavior=stock.investorBehavior||{},retail=behavior.retail||{},institutions=behavior.institutions||{};
+   acc.flow+=financeClamp(Number(stock.marketFlowPressure)||0,-1,1)*weight;
+   acc.panic+=financeClamp(Number(retail.panic)||0,0,1.8)/1.8*weight;
+   acc.margin+=financeClamp(Number(retail.marginStress)||0,0,1.5)/1.5*weight;
+   acc.redemption+=financeClamp(Number(institutions.redemptionPressure)||0,0,1)*weight;
+   return acc;
+  },{flow:0,panic:0,margin:0,redemption:0});
+  const trigger={day,date:simulationClock().date,time:simulationClock().time,level:3,referenceIndex:circuitReference,triggerIndex:Math.max(1,Number(s.index)||1),declinePct:indexDeclinePct,consecutiveAfterLevel3:consecutive,indexOpen:Number(s.indexDayOpen)||null,indexReturnFromOpenPct:(Math.max(1,Number(s.index)||1)/(Number(s.indexDayOpen)||Math.max(1,Number(s.index)||1))-1)*100,marketDayTargetLog:Number.isFinite(Number(s.marketDayTargetLog))?Number(s.marketDayTargetLog):null,flowPressure:diagnostics.flow,retailPanic:diagnostics.panic,retailMarginStress:diagnostics.margin,institutionalRedemptionPressure:diagnostics.redemption,lastMarketShockEvent:s.lastMarketShockEvent?{title:s.lastMarketShockEvent.title,source:s.lastMarketShockEvent.source,actualIndexReturn:s.lastMarketShockEvent.actualIndexReturn}:null};
   s.marketCircuitHistory.push(trigger);s.marketCircuitHistory=s.marketCircuitHistory.slice(-60);
   s.lastMarketCircuit=trigger;
   pushEvent('市场熔断','black','美国市场触发三级熔断',
@@ -7116,6 +7157,8 @@ function simulateMarketParticipants(x){
  }
  const netDemand=institutionalNet+retailNet+voluntaryCover+forcedCover-shortOpen+optionHedgeShares;
  const normalized=netDemand/Math.max(adv/sessionCount,1);
+ const nonOptionNetDemand=institutionalNet+retailNet+voluntaryCover+forcedCover-shortOpen;
+ const nonOptionNormalized=nonOptionNetDemand/Math.max(adv/sessionCount,1);
  x.marketFlowPressure=financeClamp((Number(x.marketFlowPressure)||0)*.94+normalized*.06,-1,1);
  x.retailNetFlowToday+=retailNet;
  x.institutionalNetFlowToday+=institutionalNet;
@@ -7123,7 +7166,8 @@ function simulateMarketParticipants(x){
  x.shortOpenedToday+=shortOpen;
  x.shortCoveredToday+=voluntaryCover+forcedCover;
  const dailyVolatility=financeClamp(Number(x.dynamicAnnualVolatility)||Number(x.annualVolatility)||.25,.08,.98)/Math.sqrt(252);
- const flowDrift=financeClamp(normalized*dailyVolatility*.0008*(1+liquidityStress*.24),-.00012,.00012);
+ // Dealer hedges are applied below; do not count them again in core flowDrift.
+ const flowDrift=financeClamp(nonOptionNormalized*dailyVolatility*.0008*(1+liquidityStress*.24),-.00012,.00012);
  const vwapDrift=financeClamp(vwapGap*.000035,-.000012,.000012);
  const liquidityImpact=financeClamp(Math.sign(normalized)*liquidityStress*.0000025,-.000006,.000006);
  if(forcedCover>tickVolume*.08&&squeezeRisk>.12&&Number(x.lastSqueezeDay)!==Number(s.day)){
@@ -7134,7 +7178,7 @@ function simulateMarketParticipants(x){
  const optionVolume=optionParticipantFlow?Math.max(0,Number(optionParticipantFlow.optionVolume)||0):0;
  return {
   flowDrift:financeClamp(flowDrift+optionHedgeDrift,-.00014,.00014),vwapDrift,liquidityImpact,
-  volume:tickVolume+Math.abs(optionHedgeShares),retailNet,institutionalNet,optionHedgeShares,
+  volume:tickVolume+Math.abs(optionHedgeShares),retailNet,institutionalNet,optionHedgeShares,shortNet:voluntaryCover+forcedCover-shortOpen,
   optionOpenInterest:optionParticipantFlow?optionParticipantFlow.openInterest:0,
   optionVolume,optionPutCallRatio:optionParticipantFlow?optionParticipantFlow.putCallRatio:1,
   dealerGammaExposure:optionParticipantFlow?optionParticipantFlow.dealerGammaExposure:0,
