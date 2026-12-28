@@ -212,7 +212,6 @@
     if (!match || match.committed) return null;
     const st = getState(stock);
     recordPrints(stock, match, st.lastContext || {});
-    recordPrints(stock, match, ctx);
     for (const fill of match.fills) {
       if (fill.dark) {
         if (fill.side === 'ask') st.dark.ask = Math.max(0, st.dark.ask - fill.quantity);
