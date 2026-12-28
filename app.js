@@ -3723,8 +3723,8 @@ function trade(executionPrice,silent){
   if(gross+f>s.cash)return fail('现金不足，无法完成回补。');
   s.cash-=gross+f;sh.q-=q;if(!sh.q)delete s.shortHold[x.id];
  }
- if(window.MarketMicrostructure)window.MarketMicrostructure.commitPending(x);
- x.price=Math.max(.01,fillPrice);
+ const committedMatch=window.MarketMicrostructure?window.MarketMicrostructure.commitPending(x):null;
+ x.price=Math.max(.01,Number(committedMatch&&committedMatch.lastPrice)||fillPrice);
  const executedBook=refreshSyntheticOrderBook(x,false);
  const aggressiveBuy=side==='buy'||side==='cover';
  const consumedDepth=aggressiveBuy?Number(executedBook&&executedBook.askDepth)||0:Number(executedBook&&executedBook.bidDepth)||0;
