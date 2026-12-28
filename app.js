@@ -5888,18 +5888,28 @@ function enforceDailyMarketControls(){
  if(!(Number(s.indexDayOpen)>0))s.indexDayOpen=Math.max(1,Number(s.index)||1);
  const indexOpen=Number(s.indexDayOpen)||1;
  // US market-wide circuit levels are measured against the prior regular-session close.
- const circuitReference=Math.max(1,Number(s.lastRegularIndexClose)||indexOpen);
- const indexDecline=Math.max(0,1-s.index/circuitReference);
+ const circuitReference=Math.max(1,Number(s.marketCircuitReferenceIndex)||Number(s.lastRegularIndexClose)||indexOpen);
+ const indexDeclinePct=window.MarketReturnCalibration
+  ?window.MarketReturnCalibration.marketCircuitDeclinePct(s.index,circuitReference)
+  :Math.max(0,(1-s.index/circuitReference)*100);
+ const indexDecline=indexDeclinePct/100;
  let level=Math.max(0,Number(s.marketCircuitLevel)||0);
  if(indexDecline+1e-9>=.20&&level<3){
-  s.marketCircuitLevel=3;s.marketHaltTicks=Math.max(Number(s.marketHaltTicks)||0,Math.max(1,273-dayTick));
-  pushEvent('市场熔断','black','美国市场触发三级熔断','宽基指数较上一正常交易日收盘下跌达到 20%。按照美国市场级熔断框架，交易暂停至本模拟交易日结束。');
+  s.marketCircuitLevel=3;s.marketHaltTicks=Math.max(Number(s.marketHaltTicks)||0,Math.max(1,regularSessionTickCount()-dayTick));
+  if(!Array.isArray(s.marketCircuitHistory))s.marketCircuitHistory=[];
+  const prior=[...s.marketCircuitHistory].reverse().find(item=>Number(item.day)<day);
+  const consecutive=!!(prior&&Number(prior.level)===3&&Number(prior.day)===day-1);
+  const trigger={day,date:simulationClock().date,time:simulationClock().time,level:3,referenceIndex:circuitReference,triggerIndex:Math.max(1,Number(s.index)||1),declinePct:indexDeclinePct,consecutiveAfterLevel3:consecutive};
+  s.marketCircuitHistory.push(trigger);s.marketCircuitHistory=s.marketCircuitHistory.slice(-60);
+  s.lastMarketCircuit=trigger;
+  pushEvent('市场熔断','black','美国市场触发三级熔断',
+   '宽基指数前一正常交易日收盘基准 '+circuitReference.toFixed(2)+'，触发时指数 '+trigger.triggerIndex.toFixed(2)+'，较前收下跌 '+indexDeclinePct.toFixed(2)+'%。'+(consecutive?'这是连续第二个交易日触发三级熔断。':'')+'按照美国市场级熔断框架，交易暂停至本模拟交易日结束。');
  }else if(dayTick<249&&indexDecline+1e-9>=.13&&level<2){
   s.marketCircuitLevel=2;s.marketHaltTicks=Math.max(Number(s.marketHaltTicks)||0,11);
-  pushEvent('市场熔断','black','美国市场触发二级熔断','宽基指数较上一正常交易日收盘下跌达到 13%。本模拟交易所暂停交易约 11 个 tick。');
+  pushEvent('市场熔断','black','美国市场触发二级熔断','宽基指数较上一正常交易日收盘下跌 '+indexDeclinePct.toFixed(2)+'%，达到 13%。本模拟交易所暂停交易约 11 个 tick。');
  }else if(dayTick<249&&indexDecline+1e-9>=.07&&level<1){
   s.marketCircuitLevel=1;s.marketHaltTicks=Math.max(Number(s.marketHaltTicks)||0,11);
-  pushEvent('市场熔断','black','美国市场触发一级熔断','宽基指数较上一正常交易日收盘下跌达到 7%。本模拟交易所暂停交易约 11 个 tick。');
+  pushEvent('市场熔断','black','美国市场触发一级熔断','宽基指数较上一正常交易日收盘下跌 '+indexDeclinePct.toFixed(2)+'%，达到 7%。本模拟交易所暂停交易约 11 个 tick。');
  }
  s.stocks.forEach(x=>{
   if(isCompanyPriceFrozen(x)||ensureCompanyCorporate(x).status==='otc'||(s.marketHaltTicks||0)>0||(x.haltTicks||0)>0||x.luldResumePending)return;
@@ -6141,21 +6151,26 @@ function triggerHistoricalMarketEvent(){
  const e=historicalMarketScenarios[Math.floor(Math.random()*historicalMarketScenarios.length)],isBoom=e.mode==='boom';
  registerEraNeedFromContext(e.title+' '+e.detail,isBoom?.78:.62,240);
  const marketMove=e.market[0]+Math.random()*(e.market[1]-e.market[0]);
- queueEventPricePath(s,'marketPriceShocks',marketMove,'historical');
+ // Sector returns below already include the common historical market move.
+ // Applying marketMove again through marketPriceShocks would count the same
+ // broad crash twice, including when a deferred event is carried overnight.
  s.stocks.forEach(x=>{
   if(isCompanyPriceFrozen(x))return;
   const winner=e.winners.includes(x.sector),loser=e.losers.includes(x.sector);
-  let move;
+  let totalMove;
   if(isBoom){
-   if(winner)move=.12+Math.random()*.18;
-   else if(loser)move=-(.025+Math.random()*.085);
-   else move=marketMove*(.15+Math.random()*.45);
+   if(winner)totalMove=.12+Math.random()*.18;
+   else if(loser)totalMove=-(.025+Math.random()*.085);
+   else totalMove=marketMove*(.15+Math.random()*.45);
   }else{
-   if(winner)move=.02+Math.random()*.075;
-   else if(loser)move=marketMove*(1.0+Math.random()*.38);
-   else move=marketMove*(.32+Math.random()*.58);
+   if(winner)totalMove=.02+Math.random()*.075;
+   else if(loser)totalMove=marketMove*(1.0+Math.random()*.38);
+   else totalMove=marketMove*(.32+Math.random()*.58);
   }
-  const actual=applyStagedEventPriceMove(x,move,10,28,'historical');
+  const residualMove=window.MarketReturnCalibration
+   ?window.MarketReturnCalibration.residualMarketEventMove(totalMove,marketMove)
+   :((1+totalMove)/(1+marketMove)-1);
+  applyStagedEventPriceMove(x,residualMove,10,28,'historical');
  });
  const reference=e.reference?' 历史机制参照：'+e.reference+'。':'';
  pushEvent('历史级冲击',isBoom?'macro':'black',e.title,e.detail+reference+' 受益行业、受损行业和其他行业采用不同冲击幅度；后续价格还会受到订单、成本、融资和竞争格局变化影响。');
@@ -7094,7 +7109,11 @@ function beginRegularSession(){
  if(isEquityMarketClosedDate(sessionDate)){skipToNextEquitySession(sessionDate);return;}
  s.todayStartEquity=Number(portfolioSnapshot().equity)||0;s.todayPnlDate=sessionDate;
  setMarketSession('regular');s.dayTicks=0;s.openingAuctionClearedDay=0;s.closingAuctionClearedDay=0;s.indexDayOpen=Math.max(1,Number(s.index)||1);
- s.marketCircuitLevel=0;s.marketResumePending=false;s.marketDayPath=null;prepareMarketDayPath();captureWeightedMarketIndexBase(s.index);
+ s.marketCircuitLevel=0;s.marketHaltTicks=0;s.marketResumePending=false;s.marketDayPath=null;
+ // Lock the circuit-breaker reference to the prior official close for the entire session.
+ s.marketCircuitReferenceIndex=Math.max(1,Number(s.lastRegularIndexClose)||s.indexDayOpen);
+ s.marketCircuitReferenceDay=Number(s.lastRegularIndexCloseDay)||Math.max(0,(Number(s.day)||1)-1);
+ prepareMarketDayPath();captureWeightedMarketIndexBase(s.index);
  s.stocks.forEach(x=>{
   const daily=Array.isArray(x.dailyHistory)?x.dailyHistory.map(Number).filter(v=>Number.isFinite(v)&&v>0):[];
   x.previousRegularClose=Math.max(.01,daily[daily.length-1]||Number(x.lastRegularClose)||Number(x.previousRegularClose)||Number(x.dayOpen)||Number(x.price)||.01);
@@ -7121,6 +7140,7 @@ function finishRegularSession(){
  const closedDay=Number(s.day)||1;
  const closedDate=simulationClock().date;
  s.lastRegularIndexClose=Math.max(1,Number(s.index)||1);
+ s.lastRegularIndexCloseDay=closedDay;
  if(!Array.isArray(s.simulatedDayDates))s.simulatedDayDates=[];
  if(s.simulatedDayDates[s.simulatedDayDates.length-1]!==closedDate)s.simulatedDayDates.push(closedDate);
  if(s.simulatedDayDates.length>4000)s.simulatedDayDates.shift();
