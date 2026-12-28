@@ -3347,24 +3347,96 @@ function renderDailyLeaderboard(){
  '<section><div class="head"><span class="red">跌幅榜 · TOP 10</span></div>'+table(losers,'当日没有下跌的股票')+'</section>'+
  '</div>';
 }
-function render(){
+function ensureAccountPerformanceHistory(){
+ if(!Array.isArray(s.accountPerformanceHistory))s.accountPerformanceHistory=[];
+ if(s.accountPerformanceHistory.length>2400)s.accountPerformanceHistory=s.accountPerformanceHistory.slice(-2400);
+ if(s.todayStartEquity===undefined)s.todayStartEquity=null;
+}
+function accountPerformanceSvg(history,key){
+ const rows=(Array.isArray(history)?history:[]).slice(-100);
+ if(!rows.length)return '<div class="small muted" style="padding-top:48px;text-align:center">暂无资金记录</div>';
+ const vals=rows.map(row=>Number(row[key])||0);
+ let min=Math.min(...vals),max=Math.max(...vals);
+ if(Math.abs(max-min)<.01){const pad=Math.max(1,Math.abs(max)*.0005);min-=pad;max+=pad;}
+ const width=640,height=150,left=5,right=5,top=10,bottom=10,plotW=width-left-right,plotH=height-top-bottom;
+ const points=vals.map((value,i)=>{
+  const x=left+(rows.length<=1?plotW/2:i/(rows.length-1)*plotW);
+  const y=top+(max-value)/(max-min)*plotH;
+  return x.toFixed(1)+','+y.toFixed(1);
+ });
+ const change=vals[vals.length-1]-vals[0],color=change>=0?'#d84d59':'#159568';
+ const path='M '+points.join(' L ');
+ const area=path+' L '+(left+plotW)+','+(top+plotH)+' L '+left+','+(top+plotH)+' Z';
+ return '<svg viewBox="0 0 '+width+' '+height+'" preserveAspectRatio="none" role="img" aria-label="账户变化折线图">'+
+  '<line x1="0" y1="'+(top+plotH*.25)+'" x2="'+width+'" y2="'+(top+plotH*.25)+'" stroke="#edf0f3" stroke-width="1"/>'+
+  '<line x1="0" y1="'+(top+plotH*.5)+'" x2="'+width+'" y2="'+(top+plotH*.5)+'" stroke="#edf0f3" stroke-width="1"/>'+
+  '<line x1="0" y1="'+(top+plotH*.75)+'" x2="'+width+'" y2="'+(top+plotH*.75)+'" stroke="#edf0f3" stroke-width="1"/>'+
+  '<path d="'+area+'" fill="'+color+'" opacity=".07"/>'+
+  '<path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>'+
+  '<circle cx="'+points[points.length-1].split(',')[0]+'" cy="'+points[points.length-1].split(',')[1]+'" r="3.5" fill="'+color+'"/>'+
+  '</svg>';
+}
+function recordAccountPerformance(snap){
+ ensureAccountPerformanceHistory();
+ const session=marketSessionInfo(),phase=String(session.phase||s.sessionPhase||'closed');
+ const tick=Math.max(0,Number(session.extended?s.sessionTicks:s.dayTicks)||0);
+ const equity=Number(snap.equity)||0,positions=Math.max(0,(Number(snap.longValue)||0)+(Number(snap.shortLiability)||0));
+ const history=s.accountPerformanceHistory,last=history[history.length-1];
+ const boundary=!last||Number(last.day)!==Number(s.day)||String(last.phase)!==phase;
+ const changed=!last||Math.abs(equity-(Number(last.equity)||0))>.01||Math.abs(positions-(Number(last.positions)||0))>.01;
+ const interval=!last||tick-(Number(last.tick)||0)>=2;
+ if(boundary||changed||interval){
+  history.push({day:Number(s.day)||1,date:simulationClock().date,label:simulationClock().label,phase,tick,equity,positions});
+  if(history.length>2400)history.splice(0,history.length-2400);
+ }
+ $('accountEquityChartValue').textContent=fmt(equity);
+ $('accountPositionsChartValue').textContent=fmt(positions);
+ $('accountEquityChart').innerHTML=accountPerformanceSvg(history,'equity');
+ $('accountPositionsChart').innerHTML=accountPerformanceSvg(history,'positions');
+ const lastPoint=history[history.length-1]||{};
+ const firstPoint=history[0]||lastPoint;
+ const period=history.length>1?(firstPoint.date+' — '+lastPoint.date):'开始记录';
+ $('accountEquityChartMeta').textContent=period+' · '+history.length+' 个采样点';
+ $('accountPositionsChartMeta').textContent=period+' · '+history.length+' 个采样点';
+}
+function render(){ 
  $('simulationDate').textContent=simulationClock().date;
  const snap=portfolioSnapshot();
- let total=0;
+ ensureAccountPerformanceHistory();
+ if(s.todayStartEquity===null||!Number.isFinite(Number(s.todayStartEquity))){s.todayStartEquity=Number(snap.equity)||0;s.todayPnlDate=simulationClock().date;}
+ let total=0,holdingBasis=0;
  s.stocks.forEach(x=>{
   const h=s.hold[x.id],sh=s.shortHold[x.id];
-  if(h)total+=(x.price-h.avg)*h.q;
-  if(sh&&sh.q)total+=(sh.avg-x.price)*sh.q;
+  if(h&&h.q>0){total+=(x.price-h.avg)*h.q;holdingBasis+=Math.max(0,Number(h.avg)||0)*h.q;}
+  if(sh&&sh.q>0){total+=(sh.avg-x.price)*sh.q;holdingBasis+=Math.max(0,Number(sh.avg)||0)*sh.q;}
  });
- if(macroMarketBridge)macroMarketBridge.positionRows().forEach(p=>{total+=p.unrealizedPnl;});
- if(optionsMarketBridge)total+=optionsMarketBridge.portfolioContributions().unrealizedPnl;
+ if(macroMarketBridge)macroMarketBridge.positionRows().forEach(p=>{
+  total+=Number(p.unrealizedPnl)||0;
+  holdingBasis+=Math.max(0,Number(p.longAvg)||0)*Math.max(0,Number(p.longQty)||0)+Math.max(0,Number(p.shortAvg)||0)*Math.max(0,Number(p.shortQty)||0);
+ });
+ if(optionsMarketBridge){
+  total+=optionsMarketBridge.portfolioContributions().unrealizedPnl;
+  optionsMarketBridge.positionRows().forEach(p=>{holdingBasis+=Math.max(0,Number(p.avgPremium)||0)*Math.max(0,Number(p.contracts)||0)*Math.max(1,Number(p.multiplier)||100);});
+ }
  total+=Number(snap.futuresSessionPnl)||0;
+ if(Number(snap.futuresSessionPnl)||0)holdingBasis+=Math.max(0,Number(snap.futuresCollateral)||0);
+ const todayPnl=Number(snap.equity)-Number(s.todayStartEquity||0);
+ const todayPnlPct=todayPnl/Math.max(1,Math.abs(Number(s.todayStartEquity)||0))*100;
+ const holdingPnlPct=total/Math.max(1,holdingBasis)*100;
+ const todayTone=todayPnl>=0?'pnl-positive':'pnl-negative',holdingTone=total>=0?'pnl-positive':'pnl-negative';
  $('cash').textContent=fmt(snap.availableCash);
  $('value').textContent=fmt(snap.longValue+snap.shortLiability);
  $('marginDebt').textContent=fmt(snap.marginDebt);
  $('equity').textContent=fmt(snap.equity);
+ $('todayPnl').textContent=fmt(todayPnl);
+ $('todayPnl').className='big '+todayTone;
+ $('todayPnlPct').textContent=(todayPnl>=0?'+':'')+todayPnlPct.toFixed(2)+'%';
+ $('todayPnlPct').className='pnl-percent '+todayTone;
  $('pnl').textContent=fmt(total);
- $('pnl').className='big '+(total>=0?'green':'red');
+ $('pnl').className='big '+holdingTone;
+ $('pnlPct').textContent=(total>=0?'+':'')+holdingPnlPct.toFixed(2)+'%';
+ $('pnlPct').className='pnl-percent '+holdingTone;
+ recordAccountPerformance(snap);
  $('index').textContent=s.index.toFixed(2);renderMarketOverview();
  const status=$('accountStatus');
  if(s.bankrupt){status.style.display='block';status.className='account-status';status.textContent='账户已破产 · '+(s.marginNotice||'净资产不大于 $0，交易权限已冻结。')+' 本地账户不会自动重置。'}
@@ -6736,6 +6808,7 @@ function skipToNextEquitySession(holidayDate){
 function beginRegularSession(){
  const sessionDate=simulationClock().date;
  if(isEquityMarketClosedDate(sessionDate)){skipToNextEquitySession(sessionDate);return;}
+ s.todayStartEquity=Number(portfolioSnapshot().equity)||0;s.todayPnlDate=sessionDate;
  setMarketSession('regular');s.dayTicks=0;s.indexDayOpen=Math.max(1,Number(s.index)||1);
  s.marketCircuitLevel=0;s.marketResumePending=false;s.marketDayPath=null;prepareMarketDayPath();captureWeightedMarketIndexBase(s.index);
  s.stocks.forEach(x=>{
