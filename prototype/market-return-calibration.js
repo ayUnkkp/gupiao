@@ -13,6 +13,11 @@
       driftPerTick: bullish ? 0.0000015 + drift * 0.0000015 : -(0.0000020 + drift * 0.0000018)
     };
   }
+  function marketCycleLogReturn(initialMove, beta) {
+    const move = clamp(initialMove, -0.95, 4, 0);
+    const sensitivity = clamp(beta, 0.3, 2.5, 1);
+    return clamp(Math.log1p(move) * sensitivity, -0.20, 0.20);
+  }
   function phaseVolatilityMultiplier(phase) {
     const values = { range: 0.84, accumulation: 0.92, uptrend: 1.04, distribution: 1.15, downtrend: 1.20 };
     return values[String(phase || '')] || values.range;
@@ -45,6 +50,7 @@
       bearShockRemainsAsymmetric: bear.initialMove < 0 && bear.initialMove >= -0.014,
       regimeDriftIsBounded: Math.abs(bear.driftPerTick) < 0.000004,
       downsideVolatilityIsHigherButNotExtreme: phaseVolatilityMultiplier('downtrend') > phaseVolatilityMultiplier('uptrend') && phaseVolatilityMultiplier('downtrend') / phaseVolatilityMultiplier('uptrend') < 1.2,
+      betaScalesSystemicShock: marketCycleLogReturn(0.008, 2) > marketCycleLogReturn(0.008, 0.5) && marketCycleLogReturn(-0.014, 2) < marketCycleLogReturn(-0.014, 0.5),
       routineGapUsesVolatilityBudget: routineGap < 0.04 && routineGap > 0,
       eventGapIsPreserved: Math.abs(eventGap - 0.37) < 1e-9,
       eventGapHasHardCeiling: Math.abs(eventCeiling - 0.55) < 1e-9,
@@ -52,5 +58,5 @@
     };
     return { ok: Object.values(checks).every(Boolean), checks, bull, bear, routineGap, eventGap };
   }
-  root.MarketReturnCalibration = { VERSION, marketCycleParameters, phaseVolatilityMultiplier, overnightVarianceContribution, boundedOvernightMove, selfTest };
+  root.MarketReturnCalibration = { VERSION, marketCycleParameters, marketCycleLogReturn, phaseVolatilityMultiplier, overnightVarianceContribution, boundedOvernightMove, selfTest };
 })(typeof window !== 'undefined' ? window : globalThis);
