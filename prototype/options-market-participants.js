@@ -36,11 +36,11 @@
       };
       stock.optionMarketParticipants=state;
     }
-    [
-      'retailCallContracts','retailPutContracts','institutionalPutContracts',
-      'institutionalCoveredCallContracts','dealerHedgeShares','dealerGammaExposure',
-      'customerDeltaShares','optionVolumeToday','lastOptionFlow','ivDemandPremium','putSkewPremium'
-    ].forEach(k=>state[k]=Math.max(0,k==='dealerHedgeShares'||k==='dealerGammaExposure'||k==='customerDeltaShares'||k==='lastOptionFlow'?num(state[k]):num(state[k])));
+    ['retailCallContracts','retailPutContracts','institutionalPutContracts',
+      'institutionalCoveredCallContracts','optionVolumeToday','ivDemandPremium','putSkewPremium'
+    ].forEach(k=>state[k]=Math.max(0,num(state[k])));
+    ['dealerHedgeShares','dealerGammaExposure','customerDeltaShares','lastOptionFlow']
+      .forEach(k=>state[k]=num(state[k]));
     return state;
   }
   function process(stock,input,adapter){
