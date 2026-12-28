@@ -256,8 +256,15 @@
     );
     // Slow adjustment prevents a single quote or headline from repricing the
     // whole company. The hard band limits runaway sentiment-driven multiples.
+    // In calm conditions stale sentiment should mean-revert; during active
+    // repricing the premium adapts more slowly to avoid overreacting to one quote.
+    const premiumGap = Math.abs(pricing.sentimentPremium - sentimentPremiumTarget);
+    const premiumStep = premiumGap > 0.015 &&
+      Math.abs(sentimentPremiumTarget) < Math.max(0.015, Math.abs(pricing.sentimentPremium) * 0.35)
+      ? 0.035
+      : 0.005;
     pricing.sentimentPremium = clamp(
-      pricing.sentimentPremium * 0.995 + sentimentPremiumTarget * 0.005,
+      pricing.sentimentPremium * (1 - premiumStep) + sentimentPremiumTarget * premiumStep,
       -0.20, 0.20
     );
     const valuationDiscipline = clamp(
