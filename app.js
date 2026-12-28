@@ -3498,6 +3498,13 @@ function recordAccountPerformance(snap){
  $('accountPositionsChartMeta').textContent=period+' · '+days+' 个交易日 / 每日开盘、盘后';
  document.querySelectorAll('[data-account-range]').forEach(button=>button.classList.toggle('active',String(button.dataset.accountRange)===String(s.accountPerformanceRange||'30')));
 }
+document.addEventListener('click',event=>{
+ const button=event.target&&event.target.closest?event.target.closest('[data-account-range]'):null;
+ if(!button)return;
+ s.accountPerformanceRange=String(button.dataset.accountRange||'30');
+ document.querySelectorAll('[data-account-range]').forEach(item=>item.classList.toggle('active',item===button));
+ recordAccountPerformance(portfolioSnapshot());
+});
 function render(){ 
  $('simulationDate').textContent=simulationClock().date;
  const snap=portfolioSnapshot();
