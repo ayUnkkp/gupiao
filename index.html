@@ -616,8 +616,24 @@ window.marketSaveDbPromise.then(db=>new Promise((resolve,reject)=>{
  window.marketSaveDbError=error;
  console.warn('IndexedDB 暂不可用，将尝试旧版本地存档。',error);
 }).finally(()=>{
- const app=document.createElement('script');
- app.src='./app.js?v=20261228-global-release-20261228-2';
- document.body.appendChild(app);
+ const startApp=()=>{
+  if(window.__marketAppStarted)return;
+  window.__marketAppStarted=true;
+  const app=document.createElement('script');
+  app.src='./app.js?v=20261228-options-loader-recovery-1';
+  app.onerror=()=>{window.__marketAppLoadError='app.js 加载失败';console.error(window.__marketAppLoadError);};
+  document.body.appendChild(app);
+ };
+ const loadOptionsUi=(attempt)=>{
+  if(window.EquityOptionsUI&&typeof window.EquityOptionsUI.mount==='function'){startApp();return;}
+  if(attempt>2){window.__optionsUiLoadError='期权界面脚本连续加载失败';console.error(window.__optionsUiLoadError);startApp();return;}
+  const script=document.createElement('script');
+  script.src='./prototype/equity-options-host-ui.js?v=20261228-options-loader-recovery-1&retry='+attempt;
+  script.async=false;
+  script.onload=()=>{if(window.EquityOptionsUI&&typeof window.EquityOptionsUI.mount==='function')startApp();else loadOptionsUi(attempt+1);};
+  script.onerror=()=>{console.error('期权界面脚本加载请求失败，重试次数：',attempt);loadOptionsUi(attempt+1);};
+  document.head.appendChild(script);
+ };
+ loadOptionsUi(1);
 });
 </script></body></html>
