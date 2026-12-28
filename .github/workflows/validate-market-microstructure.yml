@@ -1,4 +1,4 @@
-name: Validate market microstructure
+name: Validate market microstructure (cross asset)
 on:
   push:
     branches: [main, market-microstructure-engine, retail-investor-bankruptcy, options-participant-hedging, cross-asset-participant-engine]
