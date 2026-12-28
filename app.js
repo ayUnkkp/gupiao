@@ -5969,8 +5969,8 @@ function enforceMarketWideCircuitBreaker(){
  const nextLevel=window.MarketReturnCalibration&&typeof window.MarketReturnCalibration.marketCircuitDecision==='function'
   ?window.MarketReturnCalibration.marketCircuitDecision(indexDecline,currentLevel,dayTick,sessionTicks,earlyClose)
   :((indexDecline+1e-9>=.20&&currentLevel<3)?3:
-    (dayTick<Math.ceil(sessionTicks*(earlyClose?175/210:355/390))&&indexDecline+1e-9>=.13&&currentLevel<2)?2:
-    (dayTick<Math.ceil(sessionTicks*(earlyClose?175/210:355/390))&&indexDecline+1e-9>=.07&&currentLevel<1)?1:currentLevel);
+    (dayTick<(earlyClose?sessionTicks:Math.ceil(sessionTicks*355/390))&&indexDecline+1e-9>=.13&&currentLevel<2)?2:
+    (dayTick<(earlyClose?sessionTicks:Math.ceil(sessionTicks*355/390))&&indexDecline+1e-9>=.07&&currentLevel<1)?1:currentLevel);
  if(nextLevel<=currentLevel)return currentLevel;
 
  s.marketCircuitLevel=nextLevel;
