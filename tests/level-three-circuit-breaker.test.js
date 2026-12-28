@@ -11,3 +11,18 @@ test('level three market-wide halt skips the closing auction cross',()=>{
  assert.match(block,/if\(Number\(s\.marketCircuitLevel\)<3&&\(Number\(s\.marketHaltTicks\)\|\|0\)<=0\)\s*\{\s*processMarketAuction\('closing',true\);/);
  assert.match(block,/else\s*\{\s*s\.closingAuctionClearedDay=Number\(s\.day\)\|\|1;/);
 });
+
+test('random event generator cannot manufacture a market-wide circuit breaker', () => {
+  const start = app.indexOf('function rollMarketEvent(eventScale)');
+  assert.ok(start >= 0, 'event generator exists');
+  const end = app.indexOf('\nfunction ', start + 10);
+  const block = app.slice(start, end > start ? end : app.length);
+  assert.doesNotMatch(block, /\['circuit'\s*,/);
+  assert.doesNotMatch(block, /const drop\s*=\s*\.07\s*\+/);
+  assert.doesNotMatch(block, /marketHaltTicks\s*=\s*8/);
+});
+
+test('opening-auction gaps are checked before the first continuous market tick', () => {
+  assert.match(app, /processMarketAuction\('opening',true\);\s*enforceMarketWideCircuitBreaker\(\);/);
+  assert.match(app, /Number\(s\.lastRegularIndexClose\)\|\|Number\(s\.indexDayOpen\)/);
+});

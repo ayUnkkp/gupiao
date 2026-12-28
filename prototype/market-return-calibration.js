@@ -1,6 +1,6 @@
 (function (root) {
   'use strict';
-  const VERSION = '1.0.0';
+  const VERSION = '1.1.0';
   const clamp = (value, min, max, fallback = min) => {
     const n = Number(value);
     return Math.max(min, Math.min(max, Number.isFinite(n) ? n : fallback));
@@ -17,6 +17,24 @@
     const move = clamp(initialMove, -0.95, 4, 0);
     const sensitivity = clamp(beta, 0.3, 2.5, 1);
     return clamp(Math.log1p(move) * sensitivity, -0.20, 0.20);
+  }
+  // NYSE MWCB: 7% / 13% levels are eligible until 3:25 p.m. ET;
+  // the 20% Level 3 threshold applies throughout the regular session.
+  // Early-close sessions retain the 35-minute pre-close cutoff.
+  function marketCircuitDecision(indexDecline, currentLevel, dayTick, sessionTicks, earlyClose) {
+    const decline = Math.max(0, Number(indexDecline) || 0);
+    const level = Math.max(0, Math.min(3, Math.floor(Number(currentLevel) || 0)));
+    const tick = Math.max(0, Math.floor(Number(dayTick) || 0));
+    const ticks = Math.max(1, Math.floor(Number(sessionTicks) || 1));
+    const sessionMinutes = earlyClose ? 210 : 390;
+    const minutesBeforeClose = 35;
+    const level12CutoffTick = Math.ceil(ticks * (sessionMinutes - minutesBeforeClose) / sessionMinutes);
+    const level12Eligible = tick < level12CutoffTick;
+
+    if (decline + 1e-9 >= 0.20 && level < 3) return 3;
+    if (level12Eligible && decline + 1e-9 >= 0.13 && level < 2) return 2;
+    if (level12Eligible && decline + 1e-9 >= 0.07 && level < 1) return 1;
+    return level;
   }
   function phaseVolatilityMultiplier(phase) {
     const values = { range: 0.84, accumulation: 0.92, uptrend: 1.04, distribution: 1.15, downtrend: 1.20 };
