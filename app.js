@@ -3690,7 +3690,7 @@ function pick(i){
 function trade(executionPrice,silent){
  const fail=message=>{if(window.MarketMicrostructure)window.MarketMicrostructure.cancelPending(s.stocks[chosen]);if(!silent)alert(message);return false};
  const x=s.stocks[chosen],q=Math.floor(Number(activeOrderFillQty)||+$('qty').value),h=s.hold[x.id]||{q:0,avg:0},sh=s.shortHold[x.id]||{q:0,avg:0};
- const fillPrice=Number(executionPrice)>0?Number(executionPrice):Number(x.price),quoteBefore=Number(x.price)||fillPrice,corporate=ensureCompanyCorporate(x);
+ const fillPrice=Number(executionPrice)>0?Number(executionPrice):Number(x.price),corporate=ensureCompanyCorporate(x);
  if(corporate.status==='restructuring')return fail('该公司正在进行破产保护与债务重整，股票暂时停牌。');
  if(corporate.status==='liquidated')return fail('该公司已完成清算，普通股已注销，不能继续交易。');
  if(corporate.status==='acquired')return fail('该公司已被收购并完成现金结算，停止独立交易。');
@@ -3723,11 +3723,11 @@ function trade(executionPrice,silent){
   if(gross+f>s.cash)return fail('现金不足，无法完成回补。');
   s.cash-=gross+f;sh.q-=q;if(!sh.q)delete s.shortHold[x.id];
  }
+ const bookBeforeExecution=refreshSyntheticOrderBook(x,false);
+ const aggressiveBuy=side==='buy'||side==='cover';
+ const consumedDepth=aggressiveBuy?Number(bookBeforeExecution&&bookBeforeExecution.askDepth)||0:Number(bookBeforeExecution&&bookBeforeExecution.bidDepth)||0;
  const committedMatch=window.MarketMicrostructure?window.MarketMicrostructure.commitPending(x):null;
  x.price=Math.max(.01,Number(committedMatch&&committedMatch.lastPrice)||fillPrice);
- const executedBook=refreshSyntheticOrderBook(x,false);
- const aggressiveBuy=side==='buy'||side==='cover';
- const consumedDepth=aggressiveBuy?Number(executedBook&&executedBook.askDepth)||0:Number(executedBook&&executedBook.bidDepth)||0;
  const makerShock=Math.log1p(q/Math.max(1,consumedDepth))*.42;
  x.marketMakerInventoryPressure=financeClamp((Number(x.marketMakerInventoryPressure)||0)+(aggressiveBuy?makerShock:-makerShock),-1.5,1.5);
  // Attribute fills to the tape of the session in which they actually execute.
