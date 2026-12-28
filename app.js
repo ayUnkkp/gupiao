@@ -6743,6 +6743,22 @@ function simulateMarketParticipants(x){
  const institutionalBuy=tickVolume*institutionalBuyRate*(investorBehavior?investorBehavior.institutionalBuyMultiplier:1);
  const institutionalSell=tickVolume*institutionalSellRate*(investorBehavior?investorBehavior.institutionalSellMultiplier:1);
  const institutionalNet=institutionalBuy-institutionalSell;
+ // Synthetic option customer flow and dealer delta hedging feed into the same
+ // underlying-stock tape; option cohorts are aggregated, not individual accounts.
+ const optionParticipantFlow=window.OptionsMarketParticipants&&optionsMarketBridge
+  ?window.OptionsMarketParticipants.process(x,{
+   day:s.day,price:x.price,adv,tickVolume,
+   retailShares:Number(x.retailLongShares)||0,
+   institutionalShares:Number(x.institutionalLongShares)||0,
+   retailFomo:investorBehavior?investorBehavior.retailFomo:0,
+   retailPanic:investorBehavior?investorBehavior.retailPanic:0,
+   institutionalTrendChasing:investorBehavior?investorBehavior.institutionalTrendChasing:0,
+   institutionalCareerRisk:investorBehavior?investorBehavior.institutionalCareerRisk:0,
+   macroRiskSignal,liquidityStress,annualVolatility:x.dynamicAnnualVolatility||x.annualVolatility,
+   valuationSignal,phase:marketSessionInfo().phase
+  },optionsMarketBridge)
+  :null;
+ const optionHedgeShares=optionParticipantFlow?Number(optionParticipantFlow.deltaHedgeShares)||0:0;
  if(investorBehavior&&investorBehavior.distressNews){
   pushStockNews(x,'市场交易','market','部分高杠杆散户遭遇集中平仓',
    '股价回撤、融资成本和流动性压力令部分高杠杆零售资金触及保证金约束。相关仓位被迫减持，部分风险资本退出；这不代表所有散户同步卖出，未使用杠杆的长期持仓者仍可能继续持有。',
@@ -6766,11 +6782,12 @@ function simulateMarketParticipants(x){
   const factor=maxLong/longTotal;
   x.institutionalLongShares*=factor;x.retailLongShares*=factor;
  }
- const netDemand=institutionalNet+retailNet+voluntaryCover+forcedCover-shortOpen;
+ const netDemand=institutionalNet+retailNet+voluntaryCover+forcedCover-shortOpen+optionHedgeShares;
  const normalized=netDemand/Math.max(adv/sessionCount,1);
  x.marketFlowPressure=financeClamp((Number(x.marketFlowPressure)||0)*.94+normalized*.06,-1,1);
  x.retailNetFlowToday+=retailNet;
  x.institutionalNetFlowToday+=institutionalNet;
+ x.optionsDealerHedgeSharesToday=(Number(x.optionsDealerHedgeSharesToday)||0)+optionHedgeShares;
  x.shortOpenedToday+=shortOpen;
  x.shortCoveredToday+=voluntaryCover+forcedCover;
  const dailyVolatility=financeClamp(Number(x.dynamicAnnualVolatility)||Number(x.annualVolatility)||.25,.08,.98)/Math.sqrt(252);
@@ -6781,7 +6798,19 @@ function simulateMarketParticipants(x){
   x.lastSqueezeDay=Number(s.day)||1;
   if(Math.random()<.035)pushStockNews(x,'市场交易','market','空头回补压力上升','模拟市场中部分空头仓位开始回补，买入需求短时增加。该信号不保证股价上涨，后续仍取决于市场供需与公司基本面。','偏多消息',true);
  }
- return {flowDrift,vwapDrift,liquidityImpact,volume:tickVolume,retailNet,institutionalNet,shortPct:x.shortInterestShares/floatShares,squeezeRisk,normalizedFlow:Math.abs(normalized),relativeVolume,vwapGap,spreadBps,depthRatio,liquidityStress,cashFlowSignal};
+ const optionHedgeDrift=financeClamp(optionHedgeShares/Math.max(adv/sessionCount,1)*dailyVolatility*.0005,-.000025,.000025);
+ const optionVolume=optionParticipantFlow?Math.max(0,Number(optionParticipantFlow.optionVolume)||0):0;
+ return {
+  flowDrift:financeClamp(flowDrift+optionHedgeDrift,-.00014,.00014),vwapDrift,liquidityImpact,
+  volume:tickVolume+Math.abs(optionHedgeShares),retailNet,institutionalNet,optionHedgeShares,
+  optionOpenInterest:optionParticipantFlow?optionParticipantFlow.openInterest:0,
+  optionVolume,optionPutCallRatio:optionParticipantFlow?optionParticipantFlow.putCallRatio:1,
+  dealerGammaExposure:optionParticipantFlow?optionParticipantFlow.dealerGammaExposure:0,
+  dealerHedgeShares:optionParticipantFlow?optionParticipantFlow.dealerHedgeShares:0,
+  optionIvDemandPremium:optionParticipantFlow?optionParticipantFlow.ivDemandPremium:0,
+  optionPutSkewPremium:optionParticipantFlow?optionParticipantFlow.putSkewPremium:0,
+  shortPct:x.shortInterestShares/floatShares,squeezeRisk,normalizedFlow:Math.abs(normalized),relativeVolume,vwapGap,spreadBps,depthRatio,liquidityStress,cashFlowSignal
+ };
 }
 const EXTENDED_SESSION_TICKS={premarket:82,afterhours:82,maintenance:21,midnight:60,overnight:82,overnightPause:2,weekend:90,holiday:90};
 const EQUITY_23X5_EFFECTIVE_DATE='2026-12-06';
