@@ -7443,7 +7443,14 @@ function tickRegularSession(){
   });
   updateWeightedMarketIndex();
   if(exchangeSession.phase==='closing-auction'&&Number(s.dayTicks)>=regularSessionTickCount()-1&&Number(s.closingAuctionClearedDay)!==Number(s.day)){
-   processMarketAuction('closing',true);
+   // A Level 3 market-wide circuit breaker closes the session for the day.
+   // Do not run a closing cross: queued orders cannot execute after the halt.
+   if(Number(s.marketCircuitLevel)<3&&(Number(s.marketHaltTicks)||0)<=0){
+    processMarketAuction('closing',true);
+   }else{
+    s.closingAuctionClearedDay=Number(s.day)||1;
+    s.stocks.forEach(x=>{x.auctionIndicativeVolume=0;x.auctionImbalance=0;});
+   }
    s.dayTicks=(Number(s.dayTicks)||0)+1;
    finishRegularSession();
    return;
