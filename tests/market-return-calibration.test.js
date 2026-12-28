@@ -16,6 +16,17 @@ test('bull and bear regime starts are moderate with a limited downside asymmetry
   assert.ok(bull.driftPerTick > 0 && bull.driftPerTick <= 0.000003);
   assert.ok(bear.driftPerTick < 0 && bear.driftPerTick >= -0.0000038);
 });
+test('systemic market-cycle shocks scale by stock beta', () => {
+  const baseMove = 0.008;
+  const lowBeta = Calibration.marketCycleLogReturn(baseMove, 0.5);
+  const marketBeta = Calibration.marketCycleLogReturn(baseMove, 1);
+  const highBeta = Calibration.marketCycleLogReturn(baseMove, 2);
+  assert.ok(lowBeta > 0 && lowBeta < marketBeta && marketBeta < highBeta);
+  const downsideLowBeta = Calibration.marketCycleLogReturn(-0.014, 0.5);
+  const downsideHighBeta = Calibration.marketCycleLogReturn(-0.014, 2);
+  assert.ok(downsideLowBeta < 0 && downsideHighBeta < downsideLowBeta);
+  assert.equal(Calibration.marketCycleLogReturn(baseMove, 1), Math.log1p(baseMove));
+});
 test('down markets retain a volatility premium without overwhelming up markets', () => {
   const up = Calibration.phaseVolatilityMultiplier('uptrend');
   const down = Calibration.phaseVolatilityMultiplier('downtrend');
@@ -43,5 +54,7 @@ test('weekend risk budget is wider than a normal overnight session', () => {
   assert.ok(weekend > session);
 });
 test('module self-test passes all calibration invariants', () => {
-  assert.equal(Calibration.selfTest().ok, true);
+  const result = Calibration.selfTest();
+  assert.equal(result.ok, true);
+  assert.equal(result.checks.betaScalesSystemicShock, true);
 });
