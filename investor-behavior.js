@@ -96,6 +96,13 @@
     }
     retail.referencePeak = Math.max(price, retail.referencePeak);
     const drawdown = clamp(price / Math.max(0.01, retail.referencePeak) - 1, -0.85, 0);
+    const recoverySignal = clamp(
+      Math.max(0, dayMove - 0.002) * 8 +
+      Math.max(0, weekMove + 0.03) * 1.25 +
+      Math.max(0, marketFlowPressure) * 0.30 +
+      Math.max(0, retailSignal) * 0.18,
+      0, 1
+    );
 
     // Retail: FOMO, panic, social proof and loss aversion are deliberately asymmetric.
     const fomoTarget = clamp(
@@ -108,7 +115,7 @@
     const panicTarget = clamp(
       Math.max(0, -dayMove - 0.008) * 15 +
       Math.max(0, -weekMove - 0.025) * 1.85 +
-      Math.max(0, -drawdown - 0.10) * 1.15 +
+      Math.max(0, -drawdown - 0.10) * 1.15 * (1 - recoverySignal * 0.55) +
       rumorPressure * 0.32 +
       liquidityStress * 0.13 +
       Math.max(0, -macroRiskSignal) * 0.22,
@@ -121,7 +128,8 @@
       -1, 1
     );
     retail.fomo = clamp(retail.fomo * 0.82 + fomoTarget * 0.18, 0, 1.5);
-    retail.panic = clamp(retail.panic * 0.84 + panicTarget * 0.16, 0, 1.8);
+    const panicDecay = recoverySignal >= 0.30 ? 0.72 : 0.84;
+    retail.panic = clamp(retail.panic * panicDecay + panicTarget * (1 - panicDecay), 0, 1.8);
     retail.herding = clamp(retail.herding * 0.86 + herdTarget * 0.14, -1, 1);
     retail.sentiment = clamp(retail.sentiment * 0.88 + (retailSignal + retail.herding * 0.35) * 0.12, -1, 1);
 
@@ -131,8 +139,8 @@
       ? -0.075
       : (drawdown < -0.035 && drawdown > -0.20 && retail.panic < 0.45 ? 0.065 : 0);
     const retailSignalDelta = clamp(
-      retail.fomo * 0.17 -
-      retail.panic * 0.47 +
+      retail.fomo * 0.20 -
+      retail.panic * 0.40 +
       retail.herding * 0.20 +
       dispositionBias,
       -0.78, 0.52
@@ -157,8 +165,9 @@
       volatilityStress + retail.panic * 0.20 + liquidityStress * 0.10,
       0, 1.5
     );
+    const marginStressDecay = recoverySignal >= 0.35 ? 0.94 : 0.965;
     retail.marginStress = clamp(
-      retail.marginStress * 0.965 + marginStressTarget * 0.035,
+      retail.marginStress * marginStressDecay + marginStressTarget * (1 - marginStressDecay),
       0, 1.5
     );
 
@@ -190,19 +199,17 @@
       Math.max(0, relativeVolume - 1) * 0.035,
       -1, 1
     );
-    const careerRiskTarget = clamp(
+    const careerRiskTarget = clamp((
       Math.max(0, -dayMove - 0.012) * 7 +
       Math.max(0, -weekMove - 0.04) * 0.75 +
       Math.max(0, -macroRiskSignal) * 0.50 +
-      liquidityStress * 0.10,
-      0, 1.3
-    );
-    const redemptionTarget = clamp(
+      liquidityStress * 0.10
+    ) * (1 - recoverySignal * 0.45), 0, 1.3);
+    const redemptionTarget = clamp((
       Math.max(0, -weekMove - 0.06) * 1.5 +
       Math.max(0, -macroRiskSignal) * 0.30 +
-      Math.max(0, -marketFlowPressure) * 0.18,
-      0, 1
-    );
+      Math.max(0, -marketFlowPressure) * 0.18
+    ) * (1 - recoverySignal * 0.55), 0, 1);
     const slowFundamentalTarget = clamp(
       valuationSignal * 0.44 + qualitySignal * 0.30 + cashFlowSignal * 0.26,
       -1, 1
@@ -215,12 +222,14 @@
       institutions.herding * 0.91 + marketFlowPressure * 0.09,
       -1, 1
     );
+    const careerRiskDecay = recoverySignal >= 0.30 ? 0.85 : 0.90;
     institutions.careerRisk = clamp(
-      institutions.careerRisk * 0.90 + careerRiskTarget * 0.10,
+      institutions.careerRisk * careerRiskDecay + careerRiskTarget * (1 - careerRiskDecay),
       0, 1.3
     );
+    const redemptionDecay = recoverySignal >= 0.30 ? 0.88 : 0.92;
     institutions.redemptionPressure = clamp(
-      institutions.redemptionPressure * 0.92 + redemptionTarget * 0.08,
+      institutions.redemptionPressure * redemptionDecay + redemptionTarget * (1 - redemptionDecay),
       0, 1
     );
     institutions.fundamentalBelief = clamp(
@@ -275,8 +284,9 @@
     return {
       retailSignalDelta,
       institutionalSignalDelta,
-      retailBuyMultiplier: clamp((1 + retail.fomo * 0.13 + Math.max(0, retail.herding) * 0.07) * retailParticipationMultiplier, 0.55, 1.35),
-      retailSellMultiplier: clamp((1 + retail.panic * 0.22 + Math.max(0, -retail.herding) * 0.13) * retailParticipationMultiplier, 0.55, 1.65),
+      recoverySignal,
+      retailBuyMultiplier: clamp((1 + retail.fomo * 0.15 + Math.max(0, retail.herding) * 0.09) * retailParticipationMultiplier, 0.55, 1.42),
+      retailSellMultiplier: clamp((1 + retail.panic * 0.18 + Math.max(0, -retail.herding) * 0.11) * retailParticipationMultiplier, 0.55, 1.55),
       forcedRetailSellShares,
       retailParticipationMultiplier,
       marketSentimentPremium: pricing.sentimentPremium,
@@ -292,14 +302,14 @@
       institutionalHerding: institutions.herding,
       sessionProgress,
       institutionalBuyMultiplier: clamp(
-        (1 + Math.max(0, institutions.trendChasing) * 0.08) *
+        (1 + Math.max(0, institutions.trendChasing) * 0.10) *
         (1 - Math.max(0, pricing.sentimentPremium) * 0.24 + Math.max(0, -pricing.sentimentPremium) * 0.12),
-        0.82, 1.18
+        0.82, 1.22
       ),
       institutionalSellMultiplier: clamp(
-        (1 + institutions.careerRisk * 0.17 + Math.max(0, -institutions.herding) * 0.10) *
-        (1 + Math.max(0, pricing.sentimentPremium) * 0.30 - Math.max(0, -pricing.sentimentPremium) * 0.08),
-        0.90, 1.58
+        (1 + institutions.careerRisk * 0.15 + Math.max(0, -institutions.herding) * 0.09) *
+        (1 + Math.max(0, pricing.sentimentPremium) * 0.28 - Math.max(0, -pricing.sentimentPremium) * 0.08),
+        0.90, 1.50
       )
     };
   }
