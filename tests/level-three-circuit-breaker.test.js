@@ -24,5 +24,5 @@ test('random event generator cannot manufacture a market-wide circuit breaker', 
 
 test('opening-auction gaps are checked before the first continuous market tick', () => {
   assert.match(app, /processMarketAuction\('opening',true\);\s*enforceMarketWideCircuitBreaker\(\);/);
-  assert.match(app, /Number\(s\.lastRegularIndexClose\)\|\|Number\(s\.indexDayOpen\)/);
+  assert.match(app, /Number\(s\.marketCircuitReferenceIndex\)\|\|Number\(s\.lastRegularIndexClose\)/);
 });
