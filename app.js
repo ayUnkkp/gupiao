@@ -2388,7 +2388,7 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
   });
  }
  if(!points.length)points.push({value:Number(dayOpen)||1,x:0,group:0,maGroup:0});
- const a=points.map(point=>point.value),w=780,h=620,padL=62,padR=12,padT=28,padB=68;
+ const a=points.map(point=>point.value),w=840,h=620,padL=62,padR=88,padT=28,padB=68;
  if(range==='day'){
   const mn=Math.min(...a),mx=Math.max(...a),raw=mx-mn,open=Number(dayOpen)||a[0],pad=Math.max(raw*.16,open*.0015);
   low=Math.min(mn-pad,open-open*.0008);high=Math.max(mx+pad,open+open*.0008);
@@ -2418,9 +2418,12 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
   }
  }
  const span=high-low||1,x=t=>padL+t*(w-padL-padR),y=value=>h-padB-Math.max(0,Math.min(1,(value-low)/span))*(h-padT-padB),xAt=index=>x(points[index].x);
+ const pctReference=Math.max(.0001,Number(dayOpen)||a[0]);
  const grid=[0,1,2,3,4].map(index=>{
-  const gy=padT+index*(h-padT-padB)/4,value=high-index*span/4;
-  return '<line x1="'+padL+'" y1="'+gy+'" x2="'+(w-padR)+'" y2="'+gy+'" stroke="#e8edf1" stroke-width="1.1"/><text x="2" y="'+(gy+4)+'" class="chart-axis detail-chart-axis">'+fmtPrice(value)+'</text>';
+  const gy=padT+index*(h-padT-padB)/4,value=high-index*span/4,pct=(value/pctReference-1)*100;
+  const pctColor=pct>0.0001?'#d84d59':pct<-.0001?'#269b75':'#7b858f';
+  const pctLabel=(pct>0?'+':'')+pct.toFixed(2)+'%';
+  return '<line x1="'+padL+'" y1="'+gy+'" x2="'+(w-padR)+'" y2="'+gy+'" stroke="#e8edf1" stroke-width="1.1"/><text x="2" y="'+(gy+4)+'" class="chart-axis detail-chart-axis">'+fmtPrice(value)+'</text><text x="'+(w-3)+'" y="'+(gy+4)+'" text-anchor="end" fill="'+pctColor+'" font-size="13" font-weight="600">'+pctLabel+'</text>';
  }).join('');
  const ticks=labels.map(([label,position])=>'<text x="'+x(position)+'" y="'+(h-20)+'" text-anchor="middle" class="chart-axis detail-chart-axis">'+label+'</text>').join('');
  const axisTitle=dateRange&&Array.isArray(axisLabelsOverride)?'真实历史月份 / 模拟交易日期':'模拟交易日';
