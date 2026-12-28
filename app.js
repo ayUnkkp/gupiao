@@ -5884,12 +5884,15 @@ function luldBandPercent(x,dayTick,referencePrice){
  return band;
 }
 function enforceMarketWideCircuitBreaker(){
- const dayTick=Math.max(0,Number(s.dayTicks)||0);
+ const day=Math.max(1,Number(s.day)||1),dayTick=Math.max(0,Number(s.dayTicks)||0);
  if(!(Number(s.indexDayOpen)>0))s.indexDayOpen=Math.max(1,Number(s.index)||1);
- // MWCB levels are measured from the prior regular-session close, not today's open
- // and not the post-halt reopening price.
- const circuitReference=Math.max(1,Number(s.lastRegularIndexClose)||Number(s.indexDayOpen)||1);
- const indexDecline=Math.max(0,1-(Number(s.index)||1)/circuitReference);
+ const indexOpen=Number(s.indexDayOpen)||1;
+ // Keep the prior official close fixed throughout this session, including after a halt/reopening auction.
+ const circuitReference=Math.max(1,Number(s.marketCircuitReferenceIndex)||Number(s.lastRegularIndexClose)||indexOpen);
+ const indexDeclinePct=window.MarketReturnCalibration
+  ?window.MarketReturnCalibration.marketCircuitDeclinePct(s.index,circuitReference)
+  :Math.max(0,(1-(Number(s.index)||1)/circuitReference)*100);
+ const indexDecline=indexDeclinePct/100;
  const currentLevel=Math.max(0,Number(s.marketCircuitLevel)||0);
  const sessionTicks=regularSessionTickCount();
  const earlyClose=usEquityEarlyClose(simulationClock().date);
@@ -5903,17 +5906,25 @@ function enforceMarketWideCircuitBreaker(){
  s.marketCircuitLevel=nextLevel;
  if(nextLevel===3){
   s.marketHaltTicks=Math.max(Number(s.marketHaltTicks)||0,Math.max(1,sessionTicks-dayTick));
-  pushEvent('市场熔断','black','美国市场触发三级熔断','宽基指数较上一正常交易日收盘下跌达到 20%。按照美国市场级熔断框架，交易暂停至本模拟交易日结束。');
+  if(!Array.isArray(s.marketCircuitHistory))s.marketCircuitHistory=[];
+  const prior=[...s.marketCircuitHistory].reverse().find(item=>Number(item.day)<day);
+  const consecutive=!!(prior&&Number(prior.level)===3&&Number(prior.day)===day-1);
+  const trigger={day,date:simulationClock().date,time:simulationClock().time,level:3,referenceIndex:circuitReference,triggerIndex:Math.max(1,Number(s.index)||1),declinePct:indexDeclinePct,consecutiveAfterLevel3:consecutive};
+  s.marketCircuitHistory.push(trigger);s.marketCircuitHistory=s.marketCircuitHistory.slice(-60);
+  s.lastMarketCircuit=trigger;
+  pushEvent('市场熔断','black','美国市场触发三级熔断',
+   '宽基指数前一正常交易日收盘基准 '+circuitReference.toFixed(2)+'，触发时指数 '+trigger.triggerIndex.toFixed(2)+'，较前收下跌 '+indexDeclinePct.toFixed(2)+'%。'+(consecutive?'这是连续第二个交易日触发三级熔断。':'')+'按照美国市场级熔断框架，交易暂停至本模拟交易日结束。');
  }else if(nextLevel===2){
   s.marketHaltTicks=Math.max(Number(s.marketHaltTicks)||0,11);
-  pushEvent('市场熔断','black','美国市场触发二级熔断','宽基指数较上一正常交易日收盘下跌达到 13%。本模拟交易所暂停交易约 15 分钟；本交易日一级熔断已触发或阈值已越过。');
+  pushEvent('市场熔断','black','美国市场触发二级熔断','宽基指数较上一正常交易日收盘下跌 '+indexDeclinePct.toFixed(2)+'%，达到 13%。本模拟交易所暂停交易约 15 分钟；本交易日一级熔断已触发或阈值已越过。');
  }else{
   s.marketHaltTicks=Math.max(Number(s.marketHaltTicks)||0,11);
-  pushEvent('市场熔断','black','美国市场触发一级熔断','宽基指数较上一正常交易日收盘下跌达到 7%。本模拟交易所暂停交易约 15 分钟。');
+  pushEvent('市场熔断','black','美国市场触发一级熔断','宽基指数较上一正常交易日收盘下跌 '+indexDeclinePct.toFixed(2)+'%，达到 7%。本模拟交易所暂停交易约 15 分钟。');
  }
  return nextLevel;
 }
 function enforceDailyMarketControls(){
+ const dayTick=Math.max(0,Number(s.dayTicks)||0);
  if(!(Number(s.indexDayOpen)>0))s.indexDayOpen=Math.max(1,Number(s.index)||1);
  enforceMarketWideCircuitBreaker();
  s.stocks.forEach(x=>{
