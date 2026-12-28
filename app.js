@@ -3170,7 +3170,7 @@ function renderOrderBook(x){
  const book=refreshSyntheticOrderBook(x,false);
  if(!book)return;
  const max=Math.max(1,...book.bids.map(v=>v.size),...book.asks.map(v=>v.size));
- const row=(level,side)=>'<div class="orderbook-row '+side+'"><span>'+fmtPrice(level.price)+'</span><span>'+Math.round(level.size).toLocaleString('en-US')+'</span><i style="width:'+Math.max(4,level.size/max*100).toFixed(1)+'%"></i></div>';
+ const row=(level,side)=>'<div class="orderbook-row '+side+'" title="'+((level.participants||[]).join('、'))+'"><span>'+fmtPrice(level.price)+'</span><span>'+Math.round(level.size).toLocaleString('en-US')+'</span><i style="width:'+Math.max(4,level.size/max*100).toFixed(1)+'%"></i></div>';
  bids.innerHTML=book.bids.map(v=>row(v,'bid')).join('');
  asks.innerHTML=book.asks.slice().reverse().map(v=>row(v,'ask')).join('');
  const spreadPct=book.spread/Math.max(.01,book.mid)*100;
@@ -3178,7 +3178,7 @@ function renderOrderBook(x){
  $('orderBookImbalance').textContent=book.imbalance>.08?'买盘较强':book.imbalance<-.08?'卖盘较强':'买卖盘相对均衡';
  $('orderBookDepth').textContent='买 '+book.bidDepth.toLocaleString('en-US')+' 股 / 卖 '+book.askDepth.toLocaleString('en-US')+' 股';
  const session=marketSessionInfo();
- $('orderBookSession').textContent=session.label+(session.trading?(session.continuous?' · 市价单可用':' · 仅限价单撮合'):' · 休市中，不撮合');
+ $('orderBookSession').textContent=session.label+(session.auction?' · 指示价 '+fmtPrice(x.auctionIndicativePrice||x.price)+' · 失衡 '+(Number(x.auctionImbalance)>=0?'+':'')+Math.round(Number(x.auctionImbalance)||0)+' 股':session.trading?(session.continuous?' · 市价单可用':' · 限价 / 竞价订单'):' · 休市中，不撮合');
 }
 function marketExecutionPrice(x,side,q,referencePrice){
  if(!x)return Number(referencePrice)||0;
