@@ -8,6 +8,7 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
  'use strict';
  const VERSION=3;
+ const participantEngine=()=>typeof root!=='undefined'&&root.CrossAssetMarketParticipants?root.CrossAssetMarketParticipants:null;
  const FUTURES=[
   {id:'ES',ticker:'ES',name:'E-mini 标普500期货',group:'股指',unit:'指数点',multiplier:50,tickSize:.25,seed:2050,annualVol:.205,initialMargin:.10,maintenance:.075,spreadBps:1.6,fee:2.25,quarterly:true,expiryRule:'quarterly',rollYield:.001},
   {id:'NQ',ticker:'NQ',name:'E-mini 纳斯达克100期货',group:'股指',unit:'指数点',multiplier:20,tickSize:.25,seed:4200,annualVol:.275,initialMargin:.12,maintenance:.09,spreadBps:2.1,fee:2.25,quarterly:true,expiryRule:'quarterly',rollYield:.0015},
@@ -556,7 +557,7 @@
     m.pendingEventMoves[spec.id]=0;
     const stressVol=marginRates(spec).stress,annualVol=spec.annualVol*clamp(1+stressVol*(spec.group==='能源'?1.35:.95),1,2.35);
     const stochastic=annualVol*Math.sqrt(Math.max(0,dtYears))*noise();
-    const old=Math.max(.0001,num(a.price,spec.seed)),rawMove=clamp(driver+driftImpulse+carryImpulse+stochastic,-.12,.12);
+    const old=Math.max(.0001,num(a.price,spec.seed)),participant=participantEngine(),participantFlow=participant?participant.apply(state,a,driver+driftImpulse+stochastic,'future',spec):null,rawMove=clamp(driver+driftImpulse+carryImpulse+stochastic+(participantFlow?participantFlow.returnImpulse:0),-.12,.12);a.participantFlow=participantFlow?participantFlow.flow:0;a.participantOpenInterest=participantFlow?participantFlow.openInterest:0;a.participantVolumeMultiplier=participantFlow?participantFlow.volumeMultiplier:1;
     const tickSize=Math.max(.0000001,num(spec.tickSize,.01));
     a.prev=old;a.price=Math.max(tickSize,Math.round(old*Math.exp(rawMove)/tickSize)*tickSize);
     if(!Array.isArray(a.history))a.history=[];
