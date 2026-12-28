@@ -626,7 +626,7 @@ if(s.marketRegime&&Number(s.marketRegime.modelVersion)!==2){
  s.marketRegime.modelVersion=2;
 }if(!Array.isArray(s.marketNews))s.marketNews=[];if(!Array.isArray(s.sectorNews))s.sectorNews=[];if(!Array.isArray(s.pendingOrders))s.pendingOrders=[];if(!Array.isArray(s.orderHistory))s.orderHistory=[];s.nextOrderId=Math.max(1,Number(s.nextOrderId)||1);const $=id=>document.getElementById(id),fmt=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),fmtPrice=n=>{const value=Number(n)||0,digits=value>0&&value<1?4:2;return '$'+value.toLocaleString('en-US',{minimumFractionDigits:digits,maximumFractionDigits:digits})},fee=n=>Math.max(1,n*.0008);
 const SAVE_INTERVAL_MS=4000;
-let lastSaveAt=0,storageWriteBlockedUntil=0,storageWarningShown=false;
+let marketSaveImportInProgress=false,lastSaveAt=0,storageWriteBlockedUntil=0,storageWarningShown=false;
 function setSaveStatus(kind,message){
  const el=$('saveStatus');if(!el)return;
  el.className='save-status'+(kind?' '+kind:'');
@@ -687,6 +687,7 @@ function writeMarketSnapshot(){
  return marketSaveWriteQueue;
 }
 async function save(force){
+ if(marketSaveImportInProgress)return false;
  const now=Date.now(),urgent=force!==false;
  if(now<storageWriteBlockedUntil&&!urgent){
   setSaveStatus('warning','自动存档暂不可用 · 正在重试');
@@ -714,56 +715,207 @@ async function save(force){
  }
 }
 
+function marketSaveFileStamp(){
+ return new Date().toISOString().replace(/[:.]/g,'-');
+}
+function marketSaveDownload(filename,content,mime){
+ const blob=new Blob([content],{type:mime||'application/octet-stream'});
+ const url=URL.createObjectURL(blob),link=document.createElement('a');
+ link.href=url;link.download=filename;link.style.display='none';
+ document.body.appendChild(link);link.click();link.remove();
+ window.setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+function marketSaveStatus(message,isError){
+ const el=$('saveManagementStatus');
+ if(el){el.textContent=message;el.className='small '+(isError?'negative':'muted');}
+ else setSaveStatus(isError?'error':'success',message);
+}
 function exportCompleteMarketSave(){
  try{
   const snapshot=JSON.parse(JSON.stringify(s));
-  const envelope={format:'virtual-securities-market-save',formatVersion:1,exportedAt:new Date().toISOString(),simulationDate:simulationClock().date,state:snapshot};
-  const blob=new Blob([JSON.stringify(envelope,null,2)],{type:'application/json;charset=utf-8'});
-  const url=URL.createObjectURL(blob),link=document.createElement('a');
-  const date=simulationClock().date||'save';
-  link.href=url;link.download='virtual-securities-save-'+date+'.json';
-  document.body.appendChild(link);link.click();link.remove();
-  setTimeout(()=>URL.revokeObjectURL(url),1500);
+  const envelope={format:'virtual-securities-market-save',formatVersion:2,exportedAt:new Date().toISOString(),simulationDate:simulationClock().date,state:snapshot};
+  marketSaveDownload('virtual-securities-save-'+(simulationClock().date||'save')+'-'+marketSaveFileStamp()+'.json',JSON.stringify(envelope,null,2),'application/json;charset=utf-8');
+  marketSaveStatus('完整存档已导出：账户、交易、公司历史、新闻、宏观与跨资产状态均包含在 JSON 文件中。');
   setSaveStatus('success','存档已导出 · '+savedTimeLabel());
  }catch(error){
   console.error('存档导出失败',error);
-  setSaveStatus('error','存档导出失败 · 请查看浏览器存储与下载权限');
+  marketSaveStatus('完整存档导出失败：'+(error&&error.message?error.message:'浏览器下载失败'),true);
   alert('存档导出失败，请检查浏览器下载权限后重试。');
+ }
+}
+function marketCsvCell(value){
+ if(value===null||value===undefined)return '""';
+ const cell=typeof value==='object'?JSON.stringify(value):String(value);
+ return '"'+cell.replace(/"/g,'""')+'"';
+}
+function marketDownloadCsv(filename,rows){
+ const safeRows=Array.isArray(rows)?rows:[],columns=[];
+ safeRows.forEach(row=>Object.keys(row||{}).forEach(key=>{if(!columns.includes(key))columns.push(key)}));
+ if(!columns.length)columns.push('说明');
+ const lines=[columns.map(marketCsvCell).join(',')];
+ safeRows.forEach(row=>lines.push(columns.map(key=>marketCsvCell(row?row[key]:null)).join(',')));
+ marketSaveDownload(filename,'\uFEFF'+lines.join('\r\n'),'text/csv;charset=utf-8');
+}
+function exportMarketCsv(kind){
+ try{
+  const rows=[];
+  const append=(list,source)=>{
+   if(!Array.isArray(list))return;
+   list.forEach(item=>{
+    if(item&&typeof item==='object'&&!Array.isArray(item))rows.push({source,...item});
+    else rows.push({source,value:item});
+   });
+  };
+  if(kind==='trades'){
+   rows.push({recordType:'账户摘要',simulatedDate:s.simDate||'',simulatedDay:s.day||'',cash:s.cash,index:s.index,dividendIncomeTotal:s.dividendIncomeTotal,marginInterestAccrued:s.marginInterestAccrued,bankrupt:!!s.bankrupt});
+   append(s.trades,'成交记录');append(s.orderHistory,'订单历史');append(s.pendingOrders,'待成交订单');
+   append(s.investor&&s.investor.closedTrades,'已平仓交易');append(s.dividendSettlements,'分红结算');
+   const stockById=new Map((s.stocks||[]).map(stock=>[String(stock.id),stock]));
+   [['多头持仓',s.hold],['空头持仓',s.shortHold],['杠杆借款持仓',s.marginHold]].forEach(([type,positions])=>{
+    Object.entries(positions||{}).forEach(([id,position])=>{
+     const stock=stockById.get(String(id))||{};
+     rows.push({recordType:type,stockId:id,ticker:stock.ticker||'',name:stock.name||'',quantity:position&&position.q||0,averagePrice:position&&position.avg||0,debt:position&&position.debt||0,raw:position||{}});
+    });
+   });
+   append(s.optionTrades,'期权成交');
+   append(s.futuresTrades,'期货成交');
+  }else if(kind==='prices'){
+   (s.stocks||[]).forEach(stock=>{
+    rows.push({recordType:'当前证券',ticker:stock.ticker,name:stock.name,sector:stock.sector,price:stock.price,previousClose:stock.prev,dayOpen:stock.dayOpen,marketCap:stock.marketCap,sharesOutstanding:stock.sharesOutstanding,ipoDate:stock.ipoDate,foundedDate:stock.foundedDate});
+    const addSeries=(seriesName,values,dates)=>{
+     if(!Array.isArray(values))return;
+     values.forEach((point,index)=>{
+      const obj=point&&typeof point==='object'?point:null;
+      rows.push({recordType:'历史价格',ticker:stock.ticker,name:stock.name,series:seriesName,sequence:index+1,date:Array.isArray(dates)?dates[index]||'':(obj&&(obj.date||obj.timestamp||obj.time))||'',simulatedDay:obj?(obj.day||obj.simulatedDay||''):'',price:obj?(obj.price??obj.close??obj.value??(Array.isArray(point)?point[1]??'':'')):point,raw:obj?point:''});
+     });
+    };
+    addSeries('history',stock.history,null);addSeries('dailyHistory',stock.dailyHistory,stock.dailyHistoryDates);addSeries('longHistory',stock.longHistory,stock.longHistoryDates);
+    addSeries('dailyKlines',stock.dailyKlines,null);addSeries('candles',stock.candles,null);
+    if(Array.isArray(stock.intradaySessions))stock.intradaySessions.forEach((session,index)=>addSeries('intradaySession-'+(index+1),session&&session.prices,null));
+   });
+  }else if(kind==='news'){
+   append(s.news,'全局新闻');append(s.marketNews,'宏观及系统新闻');append(s.sectorNews,'行业新闻');
+   (s.stocks||[]).forEach(stock=>{append(stock.news,'公司新闻 · '+(stock.ticker||stock.name||''));append(stock.posts,'公司动态 · '+(stock.ticker||stock.name||''));});
+   append(s.marketCircuitHistory,'熔断记录');append(s.historicalTimeline,'历史事件时间线');
+  }else if(kind==='macro'){
+   append(s.indexHistory,'市场指数历史');append(s.marketCircuitHistory,'市场熔断记录');append(s.macroHistory,'宏观历史');
+   ['economy','bank','macroMarket','marketRegime','globalCrisis','lastMarketShockEvent'].forEach(key=>{
+    const value=s[key];
+    if(value&&typeof value==='object'&&!Array.isArray(value))Object.keys(value).forEach(field=>rows.push({state:key,field,value:value[field]}));
+    else if(Array.isArray(value))append(value,key);else if(value!==undefined)rows.push({state:key,value});
+   });
+  }else if(kind==='derivatives'){
+   const keys=new Set(['macroMarket','futuresMarket','futuresPositions','futuresCollateral','optionPositions','optionTrades','optionQuoteHistory','nextOptionTradeId']);
+   Object.keys(s||{}).filter(key=>keys.has(key)||/option|future|crypto|bond|volatility|derivative|cross.?asset|commodity|forex/i.test(key)).forEach(key=>{
+    const value=s[key];
+    if(Array.isArray(value))append(value,key);
+    else if(value&&typeof value==='object')Object.keys(value).forEach(field=>rows.push({market:key,field,value:value[field]}));
+    else if(value!==undefined)rows.push({market:key,value});
+   });
+  }else throw new Error('未知导出类别。');
+  if(!rows.length){marketSaveStatus('该分类目前没有记录可导出。');return;}
+  marketDownloadCsv('virtual-securities-'+kind+'-'+marketSaveFileStamp()+'.csv',rows);
+  marketSaveStatus('分类 CSV 已导出：'+rows.length.toLocaleString('zh-CN')+' 条记录。');
+ }catch(error){
+  console.error('分类 CSV 导出失败',error);
+  marketSaveStatus('CSV 导出失败：'+(error&&error.message?error.message:'未知错误'),true);
+ }
+}
+function validateImportedMarketState(candidate){
+ if(!candidate||typeof candidate!=='object'||Array.isArray(candidate))throw new Error('文件中没有有效的模拟状态。');
+ if(!Array.isArray(candidate.stocks)||candidate.stocks.length>5000)throw new Error('证券列表缺失或公司记录数量异常。');
+ if(!Number.isFinite(Number(candidate.cash))||!Number.isFinite(Number(candidate.day))||!Number.isFinite(Number(candidate.index)))throw new Error('账户现金、模拟日期或市场指数数据无效。');
+ if(candidate.stocks.some(stock=>!stock||typeof stock!=='object'||Array.isArray(stock)))throw new Error('证券列表中包含无效记录。');
+ if(candidate.hold!==undefined&&(!candidate.hold||typeof candidate.hold!=='object'||Array.isArray(candidate.hold)))throw new Error('持仓数据无效。');
+ if(candidate.trades!==undefined&&!Array.isArray(candidate.trades))throw new Error('成交记录数据无效。');
+ if(!candidate.hold)candidate.hold={};
+ if(!Array.isArray(candidate.trades))candidate.trades=[];
+ if(!Array.isArray(candidate.pendingOrders))candidate.pendingOrders=[];
+ if(!Array.isArray(candidate.orderHistory))candidate.orderHistory=[];
+ return candidate;
+}
+async function marketWriteImportedSnapshot(importedPayload,backupPayload){
+ if(marketSaveDbAvailable){
+  const db=await marketSaveDbPromise;
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction('snapshots','readwrite'),store=tx.objectStore('snapshots'),now=Date.now();
+   store.put({id:'backup-before-import',payload:backupPayload,savedAt:now,version:1,source:'pre-import-backup'});
+   store.put({id:'primary',payload:importedPayload,savedAt:now,version:1,source:'manual-import'});
+   tx.oncomplete=()=>resolve();
+   tx.onerror=()=>reject(tx.error||new Error('IndexedDB import failed'));
+   tx.onabort=()=>reject(tx.error||new Error('IndexedDB import aborted'));
+  });
+ }else{
+  localStorage.setItem('marketSim_backup_before_import',backupPayload);
+  localStorage.setItem('marketSim',importedPayload);
  }
 }
 async function importCompleteMarketSave(file){
  if(!file)return;
- if(file.size>100*1024*1024){alert('存档文件超过 100 MB，已拒绝导入。');return;}
+ if(file.size>200*1024*1024){alert('存档文件超过 200 MB，已拒绝导入。');return;}
  try{
   const parsed=JSON.parse(await file.text());
-  const imported=parsed&&parsed.format==='virtual-securities-market-save'?parsed.state:parsed;
-  if(!imported||typeof imported!=='object'||!Array.isArray(imported.stocks)||!Number.isFinite(Number(imported.cash))||!Number.isFinite(Number(imported.day))){
-   throw new Error('存档结构不完整或格式不受支持');
+  let imported=parsed;
+  if(parsed&&parsed.format==='virtual-securities-market-save'){
+   const formatVersion=Number(parsed.formatVersion)||1;
+   if(formatVersion>2||formatVersion<1)throw new Error('存档版本不受支持：'+formatVersion);
+   imported=parsed.state;
+  }else if(parsed&&parsed.format==='gupiao-market-save'){
+   if(Number(parsed.schemaVersion)!==1)throw new Error('存档版本不受支持：'+parsed.schemaVersion);
+   imported=parsed.data;
   }
-  if(imported.stocks.length>5000)throw new Error('公司记录数量异常');
-  const ok=confirm('即将导入存档并覆盖当前浏览器中的模拟进度。建议先导出当前存档。导入后页面将自动刷新。继续吗？');
-  if(!ok)return;
-  const payload=JSON.stringify(imported);
+  imported=validateImportedMarketState(imported);
+  if(!confirm('导入将替换当前模拟进度。系统会先保留一份“导入前备份”，可随时恢复。继续吗？'))return;
+  const importedPayload=JSON.stringify(imported),backupPayload=JSON.stringify(s);
+  if(!importedPayload||!backupPayload)throw new Error('无法生成安全存档副本，已取消导入。');
+  marketSaveImportInProgress=true;
+  await marketSaveWriteQueue.catch(()=>{});
+  await marketWriteImportedSnapshot(importedPayload,backupPayload);
+  s=imported;marketSaveStatus('存档导入成功，正在重新载入模拟器…');
+  window.setTimeout(()=>location.reload(),350);
+ }catch(error){
+  marketSaveImportInProgress=false;
+  console.error('存档导入失败',error);
+  marketSaveStatus('导入失败，当前主存档未被替换：'+(error&&error.message?error.message:'文件无法读取'),true);
+  alert('导入失败：'+(error&&error.message?error.message:'文件无法读取')+'。当前存档未被覆盖。');
+ }
+}
+async function restorePreImportBackup(){
+ try{
+  let backupPayload=null;
+  if(marketSaveDbAvailable){
+   const db=await marketSaveDbPromise;
+   backupPayload=await new Promise((resolve,reject)=>{
+    const tx=db.transaction('snapshots','readonly'),request=tx.objectStore('snapshots').get('backup-before-import');
+    request.onsuccess=()=>resolve(request.result&&request.result.payload||null);
+    request.onerror=()=>reject(request.error||new Error('无法读取导入前备份'));
+   });
+  }
+  if(!backupPayload)backupPayload=localStorage.getItem('marketSim_backup_before_import');
+  if(!backupPayload){marketSaveStatus('目前没有可恢复的导入前备份。');return;}
+  const backup=validateImportedMarketState(JSON.parse(backupPayload));
+  if(!confirm('将恢复上一次导入之前的模拟进度，并替换当前状态。继续吗？'))return;
+  marketSaveImportInProgress=true;
+  await marketSaveWriteQueue.catch(()=>{});
   if(marketSaveDbAvailable){
    const db=await marketSaveDbPromise;
    await new Promise((resolve,reject)=>{
     const tx=db.transaction('snapshots','readwrite');
-    tx.objectStore('snapshots').put({id:'primary',payload,savedAt:Date.now(),version:1,source:'manual-import'});
+    tx.objectStore('snapshots').put({id:'primary',payload:backupPayload,savedAt:Date.now(),version:1,source:'restored-pre-import-backup'});
     tx.oncomplete=()=>resolve();
-    tx.onerror=()=>reject(tx.error||new Error('IndexedDB import failed'));
-    tx.onabort=()=>reject(tx.error||new Error('IndexedDB import aborted'));
+    tx.onerror=()=>reject(tx.error||new Error('恢复备份失败'));
+    tx.onabort=()=>reject(tx.error||new Error('恢复备份事务已取消'));
    });
-  }else{
-   localStorage.setItem('marketSim',payload);
-  }
-  alert('存档导入成功，页面即将重新载入。');
-  location.reload();
+  }else localStorage.setItem('marketSim',backupPayload);
+  s=backup;marketSaveStatus('备份恢复成功，正在重新载入模拟器…');
+  window.setTimeout(()=>location.reload(),350);
  }catch(error){
-  console.error('存档导入失败',error);
-  alert('导入失败：'+(error&&error.message?error.message:'文件无法读取')+'。当前存档未被覆盖。');
+  marketSaveImportInProgress=false;
+  console.error('恢复导入前备份失败',error);
+  marketSaveStatus('恢复失败：'+(error&&error.message?error.message:'未知错误'),true);
  }
 }
-const exportSaveButton=$('exportSaveButton'),importSaveButton=$('importSaveButton'),importSaveFile=$('importSaveFile');
+const exportSaveButton=$('exportSaveButton'),importSaveButton=$('importSaveButton'),importSaveFile=$('importSaveFile'),restoreSaveBackupButton=$('restoreSaveBackupButton');
 if(exportSaveButton)exportSaveButton.addEventListener('click',()=>exportCompleteMarketSave());
 if(importSaveButton&&importSaveFile)importSaveButton.addEventListener('click',()=>importSaveFile.click());
 if(importSaveFile)importSaveFile.addEventListener('change',event=>{
@@ -771,6 +923,7 @@ if(importSaveFile)importSaveFile.addEventListener('change',event=>{
  if(file)importCompleteMarketSave(file);
  event.target.value='';
 });
+if(restoreSaveBackupButton)restoreSaveBackupButton.addEventListener('click',()=>restorePreImportBackup());
 
 function ensureInvestorSystem(){
  if(!s.investor||typeof s.investor!=='object')s.investor={};
