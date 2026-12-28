@@ -3292,13 +3292,18 @@ function orderConditionText(order){
  if(isTrailingOrder(order.type))return '跟踪幅度 '+(order.trailUnit==='amount'?fmt(Number(order.trailValue)||0):(Number(order.trailValue)||0)+'%')+(order.triggered?' · 已触发，等待成交':'');
  return '市价';
 }
+function orderExpiryText(order){
+ if(order.type==='marketOnOpen'||order.type==='limitOnOpen')return '仅下一次开盘竞价，未成交自动取消';
+ if(order.type==='marketOnClose'||order.type==='limitOnClose')return '仅本交易日收盘竞价，未成交自动取消';
+ return '撤销前持续有效（GTC）';
+}
 function renderPendingOrders(){
  const el=$('pendingOrders');if(!el)return;
  const count=$('pendingOrderCount');if(count)count.textContent=(s.pendingOrders||[]).length+' 笔';
  const items=s.pendingOrders||[],history=(s.orderHistory||[]).slice(0,5);
  const active=items.length?'<div class="pending-order-list">'+items.slice(0,30).map(o=>{
   const x=s.stocks.find(z=>z.id===o.stockId),sideName={buy:'买入',sell:'卖出',short:'做空',cover:'回补'}[o.side]||o.side;
-  return '<div class="pending-order"><div class="pending-order-head"><b>'+(x?x.name+' · '+x.ticker:'未知证券')+' · '+sideName+'</b><button class="btn pending-order-cancel" onclick="cancelPendingOrder('+o.id+')">撤单</button></div><div class="pending-order-meta">'+orderTypeLabel(o.type)+' · '+o.qty+' 股<br>'+orderConditionText(o)+'<br>有效期：撤销前持续有效（GTC） · 第 '+o.createdDay+' 模拟日提交</div></div>';
+  return '<div class="pending-order"><div class="pending-order-head"><b>'+(x?x.name+' · '+x.ticker:'未知证券')+' · '+sideName+'</b><button class="btn pending-order-cancel" onclick="cancelPendingOrder('+o.id+')">撤单</button></div><div class="pending-order-meta">'+orderTypeLabel(o.type)+' · '+o.qty+' 股<br>'+orderConditionText(o)+'<br>有效期：'+orderExpiryText(o)+' · 第 '+o.createdDay+' 模拟日提交</div></div>';
  }).join('')+'</div>':'<div class="muted small">暂无待成交订单。限价单与条件单会在达到设定条件后自动执行。</div>';
  const recent=history.length?'<div class="small muted" style="margin-top:12px">最近订单记录</div>'+history.map(o=>'<div class="pending-order-meta">'+(o.name||s.stocks.find(x=>x.id===o.stockId)?.name||'证券')+' · '+orderTypeLabel(o.type)+' · '+(o.status||'已结束')+(o.reason?' · '+o.reason:'')+'</div>').join(''):'';
  el.innerHTML=active+recent;
