@@ -3176,7 +3176,7 @@ function renderOrderBook(x){
  const spreadPct=book.spread/Math.max(.01,book.mid)*100;
  $('orderBookSpread').textContent=fmtPrice(book.spread)+' · '+spreadPct.toFixed(3)+'%';
  $('orderBookImbalance').textContent=book.imbalance>.08?'买盘较强':book.imbalance<-.08?'卖盘较强':'买卖盘相对均衡';
- $('orderBookDepth').textContent='买 '+book.bidDepth.toLocaleString('en-US')+' 股 / 卖 '+book.askDepth.toLocaleString('en-US')+' 股';
+ $('orderBookDepth').textContent='买 '+book.bidDepth.toLocaleString('en-US')+' 股 / 卖 '+book.askDepth.toLocaleString('en-US')+' 股 · 暗池意向 '+Math.round(Number(book.hiddenBidDepth)||0)+' / '+Math.round(Number(book.hiddenAskDepth)||0)+' 股';
  const session=marketSessionInfo();
  $('orderBookSession').textContent=session.label+(session.auction?' · 指示价 '+fmtPrice(x.auctionIndicativePrice||x.price)+' · 失衡 '+(Number(x.auctionImbalance)>=0?'+':'')+Math.round(Number(x.auctionImbalance)||0)+' 股':session.trading?(session.continuous?' · 市价单可用':' · 限价 / 竞价订单'):' · 休市中，不撮合');
 }
