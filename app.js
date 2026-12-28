@@ -619,7 +619,12 @@ function simulationClock(){
  return {date:dateText,tradeDate,time,weekday:weekdays[date.getUTCDay()],label:dateText+' '+weekdays[date.getUTCDay()]+' '+time,timestamp:base+offset*86400000+total*60000};
 }
 let optionsMarketBridge=null,optionsMarketUI=null;
-let chosen=0,side='buy',detailOpen=false,chartRange='day',chartSession='auto',chartSessionView='regular',klinePeriod='week',klineLimit=60;let orderDraft=Object.assign({type:'market',limitPrice:'',stopPrice:'',trailValue:2,trailUnit:'percent'},s.orderDraft||{}),activeOrderExecutionType=null;s.shortHold=s.shortHold||{};s.marginHold=s.marginHold||{};s.hold=s.hold||{};s.trades=s.trades||[];s.marginInterestAccrued=Number(s.marginInterestAccrued)||0;s.bankrupt=!!s.bankrupt;s.marketRegime=s.marketRegime||null;if(!Array.isArray(s.marketNews))s.marketNews=[];if(!Array.isArray(s.sectorNews))s.sectorNews=[];if(!Array.isArray(s.pendingOrders))s.pendingOrders=[];if(!Array.isArray(s.orderHistory))s.orderHistory=[];s.nextOrderId=Math.max(1,Number(s.nextOrderId)||1);const $=id=>document.getElementById(id),fmt=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),fmtPrice=n=>{const value=Number(n)||0,digits=value>0&&value<1?4:2;return '$'+value.toLocaleString('en-US',{minimumFractionDigits:digits,maximumFractionDigits:digits})},fee=n=>Math.max(1,n*.0008);
+let chosen=0,side='buy',detailOpen=false,chartRange='day',chartSession='auto',chartSessionView='regular',klinePeriod='week',klineLimit=60;let orderDraft=Object.assign({type:'market',limitPrice:'',stopPrice:'',trailValue:2,trailUnit:'percent'},s.orderDraft||{}),activeOrderExecutionType=null;s.shortHold=s.shortHold||{};s.marginHold=s.marginHold||{};s.hold=s.hold||{};s.trades=s.trades||[];s.marginInterestAccrued=Number(s.marginInterestAccrued)||0;s.bankrupt=!!s.bankrupt;s.marketRegime=s.marketRegime||null;
+if(s.marketRegime&&Number(s.marketRegime.modelVersion)!==2){
+ const legacyDrift=Number(s.marketRegime.driftPerTick)||0;
+ s.marketRegime.driftPerTick=Math.max(-.000006,Math.min(.000006,legacyDrift*.16));
+ s.marketRegime.modelVersion=2;
+}if(!Array.isArray(s.marketNews))s.marketNews=[];if(!Array.isArray(s.sectorNews))s.sectorNews=[];if(!Array.isArray(s.pendingOrders))s.pendingOrders=[];if(!Array.isArray(s.orderHistory))s.orderHistory=[];s.nextOrderId=Math.max(1,Number(s.nextOrderId)||1);const $=id=>document.getElementById(id),fmt=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}),fmtPrice=n=>{const value=Number(n)||0,digits=value>0&&value<1?4:2;return '$'+value.toLocaleString('en-US',{minimumFractionDigits:digits,maximumFractionDigits:digits})},fee=n=>Math.max(1,n*.0008);
 const SAVE_INTERVAL_MS=4000;
 let lastSaveAt=0,storageWriteBlockedUntil=0,storageWarningShown=false;
 function setSaveStatus(kind,message){
@@ -1191,7 +1196,9 @@ function ensureStockMarketBehavior(x){
  return b;
 }
 function stockMarketPhaseVolatilityMultiplier(phase){
- return phase==='range'?.78:phase==='accumulation'?.88:phase==='uptrend'?1.02:phase==='distribution'?1.20:1.24;
+ return window.MarketReturnCalibration
+  ?window.MarketReturnCalibration.phaseVolatilityMultiplier(phase)
+  :(phase==='range'?.84:phase==='accumulation'?.92:phase==='uptrend'?1.04:phase==='distribution'?1.15:1.20);
 }
 function stockMarketPhaseVolumeMultiplier(phase){
  return phase==='range'?.84:phase==='accumulation'?.94:phase==='uptrend'?1.10:phase==='distribution'?1.22:1.16;
@@ -5997,9 +6004,11 @@ function marketCycleTickProbability(annualChance){
 }
 function triggerMarketCycle(bullish){
  const durationDays=20+Math.floor(Math.random()*41);
- const initialMove=bullish?(0.008+Math.random()*0.012):-(0.015+Math.random()*0.025);
- const driftPerTick=bullish?(0.00001+Math.random()*0.00001):-(0.000012+Math.random()*0.000012);
- s.marketRegime={type:bullish?'bull':'bear',remainingTicks:durationDays*273,durationDays,driftPerTick,startedDay:s.day};
+ const calibrated=window.MarketReturnCalibration
+  ?window.MarketReturnCalibration.marketCycleParameters(bullish,Math.random(),Math.random())
+  :{initialMove:bullish?.002+Math.random()*.006:-(.004+Math.random()*.010),driftPerTick:bullish?.0000015+Math.random()*.0000015:-(.000002+Math.random()*.0000018)};
+ const initialMove=calibrated.initialMove,driftPerTick=calibrated.driftPerTick;
+ s.marketRegime={modelVersion:2,type:bullish?'bull':'bear',remainingTicks:durationDays*273,durationDays,driftPerTick,startedDay:s.day};
  s.stocks.forEach(x=>{
   if(isCompanyPriceFrozen(x))return;
   x.prev=x.price;x.price=Math.max(.01,x.price*(1+initialMove));
@@ -6842,10 +6851,19 @@ function extendedSessionTickCount(phase,dateText){
  return Number(EXTENDED_SESSION_TICKS[phase])||1;
 }
 function setMarketSession(phase){s.sessionPhase=phase;s.sessionTicks=0;}
+function boundedPendingOvernightReturn(x){
+ const total=Number(x&&x.pendingOvernightLogReturn)||0;
+ const event=Number(x&&x.pendingOvernightEventLogReturn)||0;
+ const variance=Number(x&&x.pendingOvernightVariance);
+ if(window.MarketReturnCalibration&&Number.isFinite(variance)&&variance>0){
+  return window.MarketReturnCalibration.boundedOvernightMove(total,event,variance);
+ }
+ return financeClamp(total,-.20,.20);
+}
 function applyPendingOvernightMoves(){
  s.pendingOvernightIndexLogReturn=0;
  s.stocks.forEach(x=>{
-  const pending=financeClamp(Number(x.pendingOvernightLogReturn)||0,-4.6,4.0);
+  const pending=boundedPendingOvernightReturn(x);
   if(pending){
    const old=Math.max(.01,Number(x.price)||.01);
    x.prev=old;x.price=Math.max(.01,old*Math.exp(pending));
@@ -6853,6 +6871,8 @@ function applyPendingOvernightMoves(){
    x.momentumTicks=Math.max(Number(x.momentumTicks)||0,Math.abs(pending)>.12?72:36);
   }
   x.pendingOvernightLogReturn=0;
+  x.pendingOvernightEventLogReturn=0;
+  x.pendingOvernightVariance=0;
  });
 }
 function beginNextPremarket(afterWeekend){
@@ -7124,7 +7144,10 @@ function rollDeferredOffHoursEvents(scale){
  s.stocks.forEach(x=>{
   const old=before.get(String(x.id));if(!old)return;
   const after=Math.max(.01,Number(x.price)||.01),move=Math.log(after/old.price);
-  if(Math.abs(move)>1e-10)x.pendingOvernightLogReturn=(Number(x.pendingOvernightLogReturn)||0)+move;
+  if(Math.abs(move)>1e-10){
+   x.pendingOvernightLogReturn=(Number(x.pendingOvernightLogReturn)||0)+move;
+   x.pendingOvernightEventLogReturn=(Number(x.pendingOvernightEventLogReturn)||0)+move;
+  }
   x.price=old.price;x.prev=old.prev;
  });
 }
@@ -7214,14 +7237,18 @@ function tickClosedMarketSession(phase){
  s.stocks.forEach(x=>{
   if(isCompanyPriceFrozen(x))return;
   const volatility=financeClamp(Number(x.dynamicAnnualVolatility)||Number(x.annualVolatility)||.25,.08,.98);
-  const idio=standardNormalShock()*(volatility/Math.sqrt(240*273))*timeFactor;
   const beta=Math.max(.3,Math.min(2.5,Number(x.marketBeta)||1));
+  const idio=standardNormalShock()*(volatility/Math.sqrt(240*273))*timeFactor;
   const macro=bankMacroSectorDriftPerTick(x.sector)*timeFactor,crisis=crisisSectorDriftPerTick(x.sector)*timeFactor;
   x.pendingOvernightLogReturn=(Number(x.pendingOvernightLogReturn)||0)+beta*marketShock+idio+macro+crisis;
+  const varianceIncrement=window.MarketReturnCalibration
+   ?window.MarketReturnCalibration.overnightVarianceContribution(beta,volatility,timeFactor)
+   :(((beta*.195)**2+volatility**2)/(240*273))*timeFactor*timeFactor;
+  x.pendingOvernightVariance=Math.max(0,Number(x.pendingOvernightVariance)||0)+varianceIncrement;
  });
  rollDeferredOffHoursEvents(closedCalendarDay?.18:.14);
  if(!closedCalendarDay)s.stocks.forEach(x=>{
-  const implied=Math.max(.01,(Number(x.price)||.01)*Math.exp(financeClamp(Number(x.pendingOvernightLogReturn)||0,-4.6,4.0)));
+  const implied=Math.max(.01,(Number(x.price)||.01)*Math.exp(boundedPendingOvernightReturn(x)));
   x.overnightTape.push({day:Number(s.day)||1,tick:Number(s.sessionTicks)||0,phase,segment:Number(s.overnightSegment)||0,weekendDay:Number(s.weekendDay)||0,price:implied});
   if(x.overnightTape.length>420)x.overnightTape=x.overnightTape.slice(-420);
  });
