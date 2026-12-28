@@ -2986,7 +2986,22 @@ function updateDetail(){
  updateDetailTrade();
  const ipoCapacity=chartRange==='month'?30:chartRange==='year'?252:chartValues.length;$('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange,undefined,sessionSeries,isIndependentIPO(x)?ipoCapacity:chartValues.length,isIndependentIPO(x),chartDateLabels,selectedAxisPositions||chartDatePositions,chartDateSegments,chartMaSegments,reference);
  const volume=$('intradayVolumeChart');
- if(volume){if(chartRange==='day'){const vols=Array.isArray(x.dayVolumeHistory)?x.dayVolumeHistory.slice(-chartValues.length):[],playerVols=Array.isArray(x.dayPlayerVolumeHistory)?x.dayPlayerVolumeHistory.slice(-chartValues.length):[],vwap=Array.isArray(x.dayVwapHistory)?x.dayVwapHistory.slice(-chartValues.length):[];$('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange,vwap,null,chartValues.length,isIndependentIPO(x),undefined,undefined,undefined,undefined,reference);volume.style.display='block';volume.innerHTML=intradayVolumeSvg(vols,chartValues,playerVols)}else{volume.style.display='none';volume.innerHTML=''}}
+ if(volume){if(chartRange==='day'){
+  let vols=[],playerVols=[],vwap=[];
+  if(chartSessionView==='afterhours'||chartSessionView==='premarket'||chartSessionView==='overnight'){
+   const key=chartSessionView==='afterhours'?'afterhoursTape':chartSessionView==='premarket'?'premarketTape':'overnightTape';
+   const tape=(Array.isArray(x[key])?x[key]:[]).filter(v=>Number(v.day)===Number(s.day));
+   vols=[0,...tape.map(v=>Math.max(0,Number(v.volume)||0))];
+   playerVols=[0,...tape.map(v=>Math.max(0,Number(v.playerVolume)||0))];
+   vwap=chartValues.slice();
+  }else{
+   vols=Array.isArray(x.dayVolumeHistory)?x.dayVolumeHistory.slice(-chartValues.length):[];
+   playerVols=Array.isArray(x.dayPlayerVolumeHistory)?x.dayPlayerVolumeHistory.slice(-chartValues.length):[];
+   vwap=Array.isArray(x.dayVwapHistory)?x.dayVwapHistory.slice(-chartValues.length):[];
+  }
+  $('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange,vwap,null,chartValues.length,isIndependentIPO(x),undefined,undefined,undefined,undefined,reference);
+  volume.style.display='block';volume.innerHTML=intradayVolumeSvg(vols,chartValues,playerVols);
+ }else{volume.style.display='none';volume.innerHTML=''}}
  renderKlineChart(x);renderStockNews(x);renderCommunity(x);
 }
 function detailTradeSide(v){changeTab(v);updateDetailTrade();}
@@ -3750,6 +3765,13 @@ function trade(executionPrice,silent){
  }else{
   x.extendedHoursPlayerVolume=(Number(x.extendedHoursPlayerVolume)||0)+q;
   x.extendedHoursVolume=(Number(x.extendedHoursVolume)||0)+q;
+  const tapeKey=(s.sessionPhase||'')==='premarket'?'premarketTape':(s.sessionPhase||'')==='overnight'?'overnightTape':'afterhoursTape';
+  const tape=Array.isArray(x[tapeKey])?x[tapeKey]:[];
+  const last=tape[tape.length-1];
+  if(last&&Number(last.day)===Number(s.day)&&Number(last.tick)===Number(s.sessionTicks)){
+   last.volume=Math.max(0,Number(last.volume)||0)+q;
+   last.playerVolume=Math.max(0,Number(last.playerVolume)||0)+q;
+  }
  }
  // Executed VWAP is the last player print; consumed depth already incorporates market impact.
  // Keep account cost at VWAP, but mark the tape at the last executed print.
@@ -7158,11 +7180,11 @@ function rollDeferredOffHoursEvents(scale){
   x.price=old.price;x.prev=old.prev;
  });
 }
-function recordExtendedSessionQuote(x,phase){
+function recordExtendedSessionQuote(x,phase,intervalVolume){
  const key=phase==='premarket'?'premarketTape':phase==='overnight'?'overnightTape':'afterhoursTape';
  if(!Array.isArray(x[key]))x[key]=[];
- x[key].push({day:Number(s.day)||1,tick:Number(s.sessionTicks)||0,price:Number(x.price)||.01});
- // Preserve the full extended session so its sparkline can start at the left edge.
+ x[key].push({day:Number(s.day)||1,tick:Number(s.sessionTicks)||0,price:Number(x.price)||.01,volume:Math.max(0,Number(intervalVolume)||0),playerVolume:0});
+ // Preserve price and volume at the same timestamp so extended-session charts stay aligned.
  if(x[key].length>180)x[key]=x[key].slice(-180);
 }
 function tickTradableExtendedSession(phase){
@@ -7211,7 +7233,7 @@ function tickTradableExtendedSession(phase){
     const execution=window.MarketMicrostructure.processExtendedTick(x,nextPrice,phase,intervalVolume,marketMicrostructureContext(x,phase));
     if(execution&&Number(execution.price)>0)x.price=Number(execution.price);
    }
-   refreshSyntheticOrderBook(x,true);recordExtendedSessionQuote(x,phase);
+   refreshSyntheticOrderBook(x,true);recordExtendedSessionQuote(x,phase,intervalVolume);
   });
   updateWeightedMarketIndex();rollMarketEvent(.12,false);s.marketResumePending=false;
  }
