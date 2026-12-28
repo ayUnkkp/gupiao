@@ -687,6 +687,7 @@ function writeMarketSnapshot(){
  return marketSaveWriteQueue;
 }
 async function save(force){
+ if(marketSaveImportInProgress)return false;
  const now=Date.now(),urgent=force!==false;
  if(now<storageWriteBlockedUntil&&!urgent){
   setSaveStatus('warning','自动存档暂不可用 · 正在重试');
@@ -714,6 +715,7 @@ async function save(force){
  }
 }
 
+let marketSaveImportInProgress=false;
 const MARKET_SAVE_EXPORT_FORMAT='gupiao-market-save';
 const MARKET_SAVE_EXPORT_SCHEMA=1;
 function marketSaveFileStamp(){return new Date().toISOString().replace(/[:.]/g,'-');}
@@ -854,10 +856,12 @@ async function importMarketSaveFile(input){
   if(!confirm('导入将替换当前模拟进度。系统会先保留一份“导入前备份”，确认继续吗？'))return;
   const backupPayload=JSON.stringify(s);
   if(!backupPayload)throw new Error('无法生成当前存档备份，已取消导入。');
+  marketSaveImportInProgress=true;
   await marketWriteImportedSnapshot(importedPayload,backupPayload);
   s=imported;marketSaveStatus('存档导入成功，正在重新载入模拟器…');
   window.setTimeout(()=>window.location.reload(),350);
  }catch(error){
+  marketSaveImportInProgress=false;
   console.error('存档导入失败',error);
   marketSaveStatus('导入失败，当前存档未被主动替换：'+(error&&error.message?error.message:'未知错误'),true);
  }
@@ -876,6 +880,7 @@ async function restorePreImportBackup(){
   if(!backupPayload){marketSaveStatus('目前没有可恢复的导入前备份。');return;}
   const backup=validateImportedMarketState(JSON.parse(backupPayload));
   if(!confirm('将恢复上一次导入之前的模拟进度，并替换当前状态。继续吗？'))return;
+  marketSaveImportInProgress=true;
   if(window.marketSaveDbAvailable&&window.marketSaveDbPromise){
    const db=await window.marketSaveDbPromise;
    await new Promise((resolve,reject)=>{
@@ -889,6 +894,7 @@ async function restorePreImportBackup(){
   s=backup;marketSaveStatus('备份恢复成功，正在重新载入模拟器…');
   window.setTimeout(()=>window.location.reload(),350);
  }catch(error){
+  marketSaveImportInProgress=false;
   console.error('恢复导入前备份失败',error);
   marketSaveStatus('恢复失败：'+(error&&error.message?error.message:'未知错误'),true);
  }
