@@ -2266,6 +2266,9 @@ function initStockChart(x){
   if(!Array.isArray(x.candles)||!x.candles.length)x.candles=[{open:start,high:start,low:start,close:start}];
 }
 function previousRegularCloseReference(x,regularSession){
+ if(window.EquityPriceReferences){
+  return Math.max(.01,window.EquityPriceReferences.previousRegularCloseReference(x,regularSession));
+ }
  if(!x)return .01;
  const daily=Array.isArray(x.dailyHistory)?x.dailyHistory.map(Number).filter(v=>Number.isFinite(v)&&v>0):[];
  const stored=Number(x.previousRegularClose);
@@ -2984,7 +2987,10 @@ function updateDetail(){
  }
  document.querySelectorAll('.chart-range-tabs [data-range]').forEach(el=>el.classList.toggle('active',el.dataset.range===chartRange));
  updateDetailTrade();
- const ipoCapacity=chartRange==='month'?30:chartRange==='year'?252:chartValues.length;$('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange,undefined,sessionSeries,isIndependentIPO(x)?ipoCapacity:chartValues.length,isIndependentIPO(x),chartDateLabels,selectedAxisPositions||chartDatePositions,chartDateSegments,chartMaSegments,reference);
+ const ipoCapacity=chartRange==='month'?30:chartRange==='year'?252:chartValues.length;const chartPercentReference=window.EquityPriceReferences
+  ?window.EquityPriceReferences.chartPercentReference({stock:x,range:chartRange,session:chartSessionView,values:chartValues,previousCloseReference:reference})
+  :reference;
+ $('lineChart').innerHTML=lineChartSvg(chartValues,chartBase,chartRange,undefined,sessionSeries,isIndependentIPO(x)?ipoCapacity:chartValues.length,isIndependentIPO(x),chartDateLabels,selectedAxisPositions||chartDatePositions,chartDateSegments,chartMaSegments,chartPercentReference);
  const volume=$('intradayVolumeChart');
  if(volume){if(chartRange==='day'){
   let vols=[],playerVols=[],vwap=[];
@@ -3983,6 +3989,7 @@ function applyCorporateSplit(x,ratio,direction,dayNumber){
  const oldPrice=Number(x.price)||0,newPrice=Math.max(.01,oldPrice*priceMultiplier);
  const scaleSeries=arr=>{if(Array.isArray(arr))for(let i=0;i<arr.length;i++)if(Number.isFinite(Number(arr[i])))arr[i]=Number(arr[i])*priceMultiplier;};
  ['history','longHistory','dailyHistory','dayHistory'].forEach(k=>scaleSeries(x[k]));
+ if(window.EquityPriceReferences)window.EquityPriceReferences.scaleSplitReferences(x,priceMultiplier,shareMultiplier);
  if(Array.isArray(x.candles))x.candles.forEach(c=>['open','high','low','close'].forEach(k=>{if(Number.isFinite(Number(c[k])))c[k]=Number(c[k])*priceMultiplier;}));
  x.price=newPrice;x.prev=(Number(x.prev)||oldPrice)*priceMultiplier;if(Number.isFinite(Number(x.dayOpen)))x.dayOpen=Number(x.dayOpen)*priceMultiplier;
  const oldShares=Number(x.sharesOutstanding)||Number(x.fin.sharesOutstanding)||1;
