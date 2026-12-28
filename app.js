@@ -2418,7 +2418,8 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
   }
  }
  const span=high-low||1,x=t=>padL+t*(w-padL-padR),y=value=>h-padB-Math.max(0,Math.min(1,(value-low)/span))*(h-padT-padB),xAt=index=>x(points[index].x);
- // Every right-axis percentage uses the previous regular-session close, matching the quote header.\n const pctReference=Math.max(.0001,Number(previousCloseReference)||Number(dayOpen)||a[0]);
+ // Every right-axis percentage uses the previous regular-session close, matching the quote header.
+ const pctReference=Math.max(.0001,Number(previousCloseReference)||Number(dayOpen)||a[0]);
  const grid=[0,1,2,3,4].map(index=>{
   const gy=padT+index*(h-padT-padB)/4,value=high-index*span/4,pct=(value/pctReference-1)*100;
   const pctColor=pct>0.0001?'#d84d59':pct<-.0001?'#269b75':'#7b858f';
