@@ -1092,6 +1092,26 @@ function companyStructuralADV(x){
  return Math.max(1000,floatShares*(Number(profile.turnover)||.01)*
   financeClamp(Number(sub.turnover)||1,.55,1.60)*companyLiquidityScaleFactor(cap)*otcFactor);
 }
+function companyBusinessImportanceFactor(x){
+ if(!x)return 1;
+ const f=x.fin||{};
+ const revenue=Math.max(1,Number(f.annualRevenue)||1);
+ const cap=Math.max(1,(Number(x.price)||.01)*(Number(x.sharesOutstanding)||1));
+ const revenueScale=financeClamp(Math.log10(revenue/1e9+1)/2,.35,1.35);
+ const valuationScale=financeClamp(Math.log10(cap/1e9+1)/2,.35,1.45);
+ const growth=financeClamp(Number(f.growthRate)||0,-.20,.65);
+ const growthFactor=financeClamp(1+growth*.48,.82,1.32);
+ const share=financeClamp(Number(f.marketShare)||.08,.005,.95);
+ const shareFactor=financeClamp(.82+Math.sqrt(share/.08)*.18,.72,1.55);
+ const demand=financeClamp(Number(f.demandIndex)||1,.55,1.8);
+ const demandFactor=financeClamp(.88+demand*.12,.88,1.10);
+ const tech=financeClamp(Number(f.technologyValueFactor)||1,1,8);
+ const technologyFactor=financeClamp(1+Math.log(tech)*.045,1,1.10);
+ const distress=financeClamp(Number(f.distressDays)||0,0,180);
+ const distressFactor=financeClamp(1-distress*.0012,.78,1);
+ return financeClamp(revenueScale*.52+valuationScale*.48,.48,1.42)*
+  growthFactor*shareFactor*demandFactor*technologyFactor*distressFactor;
+}
 function companyTargetADV(x,dateValue){
  const base=companyStructuralADV(x);
  const historical=historicalVolumeHeatFactor(x,dateValue);
@@ -1106,7 +1126,8 @@ function companyTargetADV(x,dateValue){
  const volatilityHeat=financeClamp(1+(realizedVol/baseVol-1)*.06,.92,1.12);
  const rotationHeat=1+financeClamp(getSectorCapitalRotationSignal(x.sector),-1,1)*.045;
  const rumorHeat=1+financeClamp(Number(x.rumorPressure)||0,0,1)*.04;
- const heat=financeClamp(historical*phaseHeat*momentumHeat*volatilityHeat*rotationHeat*rumorHeat,.55,2.60);
+ const businessImportance=companyBusinessImportanceFactor(x);
+ const heat=financeClamp(historical*phaseHeat*momentumHeat*volatilityHeat*rotationHeat*rumorHeat*businessImportance,.45,3.10);
  return Math.max(1000,base*heat);
 }
 function updateCompanyTradingHeat(x,closedDate,participantVolume,playerVolume,dayNumber){
@@ -1128,6 +1149,7 @@ function updateCompanyTradingHeat(x,closedDate,participantVolume,playerVolume,da
  x.marketTradingHeat={
   version:2,year,historical:historicalVolumeHeatFactor(x,date),
   phase:behavior&&behavior.phase||'range',factor:targetADV/Math.max(1,companyStructuralADV(x)),
+  businessImportance:companyBusinessImportanceFactor(x),
   targetADV:Math.round(targetADV),updatedDay:Number(dayNumber)||Number(s.day)||1
  };
 }
