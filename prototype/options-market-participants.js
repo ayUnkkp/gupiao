@@ -1,0 +1,198 @@
+(function(root){
+  'use strict';
+
+  const VERSION=1;
+  const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(Number(v))?Number(v):0));
+  const num=(v,d=0)=>Number.isFinite(Number(v))?Number(v):d;
+  const contractShares=100;
+
+  function strikeStep(spot){
+    return spot<25?.5:spot<100?1:spot<200?2.5:spot<500?5:10;
+  }
+  function roundStrike(value,spot,direction){
+    const step=strikeStep(spot),n=value/step;
+    const units=direction==='up'?Math.ceil(n):direction==='down'?Math.floor(n):Math.round(n);
+    return Math.max(step,Math.round(units*step*100)/100);
+  }
+  function ensureState(stock){
+    let state=stock.optionMarketParticipants;
+    if(!state||typeof state!=='object'||Number(state.version)!==VERSION){
+      state={
+        version:VERSION,
+        expiryDate:null,
+        retailCallContracts:0,
+        retailPutContracts:0,
+        institutionalPutContracts:0,
+        institutionalCoveredCallContracts:0,
+        dealerHedgeShares:0,
+        dealerGammaExposure:0,
+        customerDeltaShares:0,
+        lastUnderlyingPrice:Math.max(.01,num(stock.price,1)),
+        lastHedgeDay:0,
+        optionVolumeToday:0,
+        lastOptionFlow:0,
+        ivDemandPremium:0,
+        putSkewPremium:0
+      };
+      stock.optionMarketParticipants=state;
+    }
+    [
+      'retailCallContracts','retailPutContracts','institutionalPutContracts',
+      'institutionalCoveredCallContracts','dealerHedgeShares','dealerGammaExposure',
+      'customerDeltaShares','optionVolumeToday','lastOptionFlow','ivDemandPremium','putSkewPremium'
+    ].forEach(k=>state[k]=Math.max(0,k==='dealerHedgeShares'||k==='dealerGammaExposure'||k==='customerDeltaShares'||k==='lastOptionFlow'?num(state[k]):num(state[k])));
+    return state;
+  }
+  function process(stock,input,adapter){
+    const o=input||{};
+    const state=ensureState(stock);
+    const spot=Math.max(.01,num(o.price,stock.price));
+    const adv=Math.max(1000,num(o.adv,stock.avgDailyVolume||1000));
+    const tickVolume=Math.max(1,num(o.tickVolume,adv/60));
+    const floatShares=Math.max(1,num(stock.freeFloatShares,stock.sharesOutstanding||1));
+    const retailShares=Math.max(0,num(o.retailShares,stock.retailLongShares||0));
+    const institutionalShares=Math.max(0,num(o.institutionalShares,stock.institutionalLongShares||0));
+    const retailFomo=clamp(o.retailFomo,0,1.5);
+    const retailPanic=clamp(o.retailPanic,0,1.8);
+    const macroRisk=clamp(o.macroRiskSignal,-1,1);
+    const liquidityStress=clamp(o.liquidityStress,0,2.2);
+    const annualVolatility=clamp(o.annualVolatility,.08,1.5);
+    const valuationSignal=clamp(o.valuationSignal,-1.2,1.2);
+    const institutionalTrend=clamp(o.institutionalTrendChasing,-1,1);
+    const institutionalCareerRisk=clamp(o.institutionalCareerRisk,0,1.3);
+    const phase=String(o.phase||'continuous');
+
+    const expirations=adapter&&typeof adapter.expirations==='function'?adapter.expirations():[];
+    const expiry=expirations&&expirations.length?expirations[0]:null;
+    if(!expiry||!expiry.date||!adapter||typeof adapter.quote!=='function'){
+      return {deltaHedgeShares:0,openInterest:0,optionVolume:0,dealerGammaExposure:state.dealerGammaExposure,putCallRatio:1,ivDemandPremium:state.ivDemandPremium,putSkewPremium:state.putSkewPremium};
+    }
+    if(state.expiryDate&&state.expiryDate!==expiry.date){
+      // The near-term cohort expires and only a small portion rolls into the new weekly line.
+      state.retailCallContracts*=.08;
+      state.retailPutContracts*=.08;
+      state.institutionalPutContracts*=.08;
+      state.institutionalCoveredCallContracts*=.08;
+    }
+    state.expiryDate=expiry.date;
+
+    const putStrike=roundStrike(spot*.95,spot,'down');
+    const callStrike=roundStrike(spot*1.04,spot,'up');
+    const put=adapter.quote(stock.id,'put',putStrike,expiry.date);
+    const call=adapter.quote(stock.id,'call',callStrike,expiry.date);
+    if(!put||!call||!Number.isFinite(Number(put.delta))||!Number.isFinite(Number(call.delta))){
+      return {deltaHedgeShares:0,openInterest:0,optionVolume:0,dealerGammaExposure:state.dealerGammaExposure,putCallRatio:1,ivDemandPremium:state.ivDemandPremium,putSkewPremium:state.putSkewPremium};
+    }
+    const putDelta=Math.max(.12,Math.abs(num(put.delta,.25)));
+    const callDelta=Math.max(.12,Math.abs(num(call.delta,.25)));
+    const putGamma=Math.max(0,num(put.gamma));
+    const callGamma=Math.max(0,num(call.gamma));
+
+    // Institutional insurance demand rises with volatility, liquidity stress and career risk.
+    const riskOff=Math.max(0,-macroRisk);
+    const putCoverage=clamp(
+      .018+riskOff*.048+liquidityStress*.012+
+      institutionalCareerRisk*.018+Math.max(0,annualVolatility-.28)*.035,
+      .012,.135
+    );
+    // Some institutions overwrite calls to finance protection or monetize rich volatility.
+    const coveredCallCoverage=clamp(
+      .008+Math.max(0,-valuationSignal)*.018+
+      Math.max(0,annualVolatility-.24)*.025+
+      Math.max(0,put.iv-.35)*.018,
+      .006,.075
+    );
+    // Retail option demand is more speculative and more sensitive to FOMO / panic.
+    const retailCallCoverage=clamp(.0015+retailFomo*.0105+Math.max(0,institutionalTrend)*.0015,.001,.025);
+    const retailPutCoverage=clamp(.0008+retailPanic*.009+liquidityStress*.0015,.0005,.022);
+
+    const maxCohortShares=floatShares*.18;
+    const targetInstitutionalPutShares=Math.min(institutionalShares*putCoverage,maxCohortShares);
+    const targetCoveredCallShares=Math.min(institutionalShares*coveredCallCoverage,maxCohortShares);
+    const targetRetailCallShares=Math.min(retailShares*retailCallCoverage,maxCohortShares);
+    const targetRetailPutShares=Math.min(retailShares*retailPutCoverage,maxCohortShares);
+    const targets={
+      institutionalPutContracts:targetInstitutionalPutShares/(putDelta*contractShares),
+      institutionalCoveredCallContracts:targetCoveredCallShares/(callDelta*contractShares),
+      retailCallContracts:targetRetailCallShares/(callDelta*contractShares),
+      retailPutContracts:targetRetailPutShares/(putDelta*contractShares)
+    };
+    const speed=phase==='continuous'||phase==='regular'?.075:.035;
+    const oiBefore=state.retailCallContracts+state.retailPutContracts+state.institutionalPutContracts+state.institutionalCoveredCallContracts;
+    let contractsTraded=0;
+    Object.keys(targets).forEach(key=>{
+      const before=num(state[key]);
+      const change=(targets[key]-before)*speed;
+      state[key]=Math.max(0,before+change);
+      contractsTraded+=Math.abs(change);
+    });
+
+    // Net customer option delta. The dealer is on the other side and hedges the opposite book delta.
+    const customerDelta=
+      state.retailCallContracts*callDelta*contractShares-
+      state.retailPutContracts*putDelta*contractShares-
+      state.institutionalPutContracts*putDelta*contractShares-
+      state.institutionalCoveredCallContracts*callDelta*contractShares;
+    const customerGamma=(
+      state.retailCallContracts+state.retailPutContracts+state.institutionalPutContracts-
+      state.institutionalCoveredCallContracts
+    )*Math.max(0,(callGamma+putGamma)/2)*contractShares;
+    state.customerDeltaShares=customerDelta;
+    state.dealerGammaExposure=-customerGamma;
+
+    // Delta hedge is incremental: spot changes alter option deltas (gamma), so the
+    // market maker continually buys or sells stock rather than resetting to a fixed target.
+    const hedgeTarget=customerDelta;
+    const hedgeAdjustment=hedgeTarget-state.dealerHedgeShares;
+    const hedgeSpeed=phase==='continuous'||phase==='regular'?.22:phase==='afterhours'?.10:.075;
+    const hedgeCap=Math.min(floatShares*.000035,Math.max(tickVolume*.16,adv*.000025));
+    const deltaHedgeShares=clamp(hedgeAdjustment*hedgeSpeed,-hedgeCap,hedgeCap);
+    state.dealerHedgeShares+=deltaHedgeShares;
+    state.lastUnderlyingPrice=spot;
+    state.lastOptionFlow=contractsTraded;
+    state.optionVolumeToday=Math.max(0,num(state.optionVolumeToday)+contractsTraded);
+
+    const callOI=state.retailCallContracts;
+    const putOI=state.retailPutContracts+state.institutionalPutContracts;
+    const putCallRatio=callOI>0?putOI/callOI:putOI>0?4:1;
+    const grossOI=callOI+putOI+state.institutionalCoveredCallContracts;
+    const putPressure=clamp((putCallRatio-1)*.025+retailPanic*.012+riskOff*.012,0,.12);
+    const broadDemand=clamp(Math.log1p(contractsTraded/Math.max(1,oiBefore+1))*.012+Math.max(0,retailFomo)*.006,0,.045);
+    state.putSkewPremium=clamp(state.putSkewPremium*.92+putPressure*.08,0,.12);
+    state.ivDemandPremium=clamp(state.ivDemandPremium*.94+(broadDemand+Math.max(0,retailPanic-.3)*.008)*.06,0,.08);
+
+    return {
+      deltaHedgeShares,
+      openInterest:grossOI,
+      callOpenInterest:callOI,
+      putOpenInterest:putOI,
+      optionVolume:contractsTraded,
+      dealerGammaExposure:state.dealerGammaExposure,
+      dealerHedgeShares:state.dealerHedgeShares,
+      customerDeltaShares:customerDelta,
+      putCallRatio,
+      ivDemandPremium:state.ivDemandPremium,
+      putSkewPremium:state.putSkewPremium,
+      institutionalPutDemand:targets.institutionalPutContracts,
+      retailCallDemand:targets.retailCallContracts,
+      retailPutDemand:targets.retailPutContracts
+    };
+  }
+  function selfTest(){
+    const stock={id:'OPT-TEST',price:100,avgDailyVolume:1000000,freeFloatShares:10000000,sharesOutstanding:12000000,retailLongShares:400000,institutionalLongShares:800000};
+    const adapter={
+      expirations:()=>[{date:'2027-01-08',days:11}],
+      quote:(id,type,strike)=>({delta:type==='call'?.42:-.28,gamma:.018,iv:.38,mid:2,bid:1.9,ask:2.1,openInterest:0})
+    };
+    const calm=process(stock,{price:100,adv:1000000,tickVolume:3000,retailShares:400000,institutionalShares:800000,retailFomo:0,retailPanic:0,macroRiskSignal:0,liquidityStress:0,annualVolatility:.22,valuationSignal:0,institutionalTrendChasing:0,institutionalCareerRisk:0,phase:'continuous'},adapter);
+    const afterCalm={...stock.optionMarketParticipants};
+    const stress=process(stock,{price:88,adv:1000000,tickVolume:3000,retailShares:400000,institutionalShares:800000,retailFomo:0,retailPanic:1.4,macroRiskSignal:-.8,liquidityStress:1.5,annualVolatility:.82,valuationSignal:.1,institutionalTrendChasing:-.2,institutionalCareerRisk:1,phase:'continuous'},adapter);
+    return {
+      ok:afterCalm.institutionalPutContracts>0&&stress.putCallRatio>calm.putCallRatio&&
+        stress.deltaHedgeShares<0&&stress.putSkewPremium>afterCalm.putSkewPremium&&
+        stress.openInterest>0&&Number.isFinite(stress.dealerGammaExposure),
+      calm,stress
+    };
+  }
+  root.OptionsMarketParticipants={version:VERSION,process,ensureState,selfTest};
+})(typeof globalThis!=='undefined'?globalThis:this);
