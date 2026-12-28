@@ -877,7 +877,8 @@ async function restorePreImportBackup(){
     request.onsuccess=()=>resolve(request.result&&request.result.payload||null);
     request.onerror=()=>reject(request.error||new Error('无法读取导入前备份'));
    });
-  }else backupPayload=localStorage.getItem('marketSim_backup_before_import');
+  }
+  if(!backupPayload)backupPayload=localStorage.getItem('marketSim_backup_before_import');
   if(!backupPayload){marketSaveStatus('目前没有可恢复的导入前备份。');return;}
   const backup=validateImportedMarketState(JSON.parse(backupPayload));
   if(!confirm('将恢复上一次导入之前的模拟进度，并替换当前状态。继续吗？'))return;
