@@ -77,15 +77,16 @@ test('two consecutive Level 3 halts require a fresh 20 percent fall from each pr
   assert.equal(cumulativeDrop, -36);
 });
 
-test('historical market event applies one broad shock and only sector residuals', () => {
+test('historical crisis headlines create an immediate weighted index shock', () => {
   const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
   const start = app.indexOf('function triggerHistoricalMarketEvent()');
   assert.ok(start >= 0);
   const end = app.indexOf('\nfunction eventChancePerSimYear', start);
   const block = app.slice(start, end);
-  assert.match(block, /queueEventPricePath\(s,'marketPriceShocks',marketMove,'historical'\)/);
-  assert.match(block, /residualMarketEventMove\(totalMove,marketMove\)/);
-  assert.doesNotMatch(block, /applyStagedEventPriceMove\(x,totalMove,/);
+  assert.match(block, /applySystemicMarketNewsShock\(marketMove,e,'historical_market_news'\)/);
+  assert.match(block, /宽基指数实际变化/);
+  assert.doesNotMatch(block, /queueEventPricePath\(s,'marketPriceShocks'/);
+  assert.match(app, /跨市场保证金追缴引发系统性流动性冻结/);
 });
 
 test('market circuit breaker stores the exact index and previous-close reference for audit', () => {
