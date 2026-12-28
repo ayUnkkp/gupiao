@@ -6011,8 +6011,15 @@ function triggerMarketCycle(bullish){
  s.marketRegime={modelVersion:2,type:bullish?'bull':'bear',remainingTicks:durationDays*273,durationDays,driftPerTick,startedDay:s.day};
  s.stocks.forEach(x=>{
   if(isCompanyPriceFrozen(x))return;
-  x.prev=x.price;x.price=Math.max(.01,x.price*(1+initialMove));
+  // A systemic shock is shared by the market, but each stock absorbs it
+  // according to its own beta rather than receiving an identical percentage move.
+  const beta=financeClamp(Number(x.marketBeta)||1,.30,2.50);
+  const cycleLogMove=window.MarketReturnCalibration
+   ?window.MarketReturnCalibration.marketCycleLogReturn(initialMove,beta)
+   :Math.log1p(initialMove)*beta;
+  x.prev=x.price;x.price=Math.max(.01,x.price*Math.exp(cycleLogMove));
  });
+ updateWeightedMarketIndex();
  const title=bullish?'全球风险偏好持续升温，市场进入牛市阶段':'经济衰退预期升温，市场进入熊市阶段';
  registerEraNeedFromContext(bullish?'能源投资与基础设施需求扩张':'融资收紧、就业与家庭可负担性承压',bullish?.18:.34,120);
  const detail=bullish
