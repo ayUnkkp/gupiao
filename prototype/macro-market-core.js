@@ -10,6 +10,7 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
   'use strict';
   const VERSION=2;
+  const participantEngine=()=>typeof root!=='undefined'&&root.CrossAssetMarketParticipants?root.CrossAssetMarketParticipants:null;
   const DEFAULT_ECONOMY={policyRate:4.25,targetInflation:2,inflation:2.4,gdpGrowth:2.1,unemployment:5.2,creditSpread:.9,bankStress:7,marketConfidence:65,supplyChainPressure:12,energyPriceIndex:100,publicDebtRatio:98,cycle:'moderate'};
   const KNOWN_SECTOR_TICKERS={'科技':'TECH','半导体':'CHIP','金融':'FIN','能源':'ENRG','工业':'IND','汽车':'AUTO','医疗':'HLTH','消费':'CONS','零售':'RTL','电商':'ECOM','建筑':'BUILD','交通':'TRANS','农业':'AGRI','水务':'WATER','传媒':'MEDIA','房地产':'REIT','材料':'MAT','公用事业':'UTIL'};
   function sectorTicker(sector){
@@ -368,8 +369,8 @@
       const eventRisk=eventShockTotals();
       const target=clamp(10+realized*.62+marketStress()+eventRisk.vixPoints,8,90);
       const vix=clamp(num(m.lastVix,19)*.92+target*.08,8,90);
-      const item=m.instruments.MM_VIX;
-      item.prev=item.price;item.price=vix;item.change=(item.price/Math.max(.01,num(item.prevClose,item.price))-1)*100;item.lastReturn=item.price/Math.max(.01,item.prev)-1;
+      const item=m.instruments.MM_VIX,participant=participantEngine(),vixFlow=participant?participant.apply(state,item,indexReturn||0,'macro'):null;
+      item.prev=item.price;item.price=clamp(vix+(vixFlow?vixFlow.returnImpulse*1000:0),8,90);item.participantFlow=vixFlow?vixFlow.flow:0;item.participantOpenInterest=vixFlow?vixFlow.openInterest:0;item.change=(item.price/Math.max(.01,num(item.prevClose,item.price))-1)*100;item.lastReturn=item.price/Math.max(.01,item.prev)-1;
       m.lastVix=vix;
       return vix;
     }
@@ -384,7 +385,7 @@
         const convexity=.5*spec.convexity*deltaYield*deltaYield;
         const annualCarry=Math.max(0,spec.yield)/100/(252*273);
         const logReturn=clamp(-spec.duration*deltaYield+convexity+annualCarry,-.20,.20);
-        a.prev=a.price;a.price=Math.max(.01,a.price*Math.exp(logReturn));a.lastReturn=a.price/Math.max(.01,a.prev)-1;a.change=(a.price/Math.max(.01,num(a.prevClose,a.price))-1)*100;
+        const participant=participantEngine(),bondFlow=participant?participant.apply(state,a,logReturn,'macro'):null;a.prev=a.price;a.price=Math.max(.01,a.price*Math.exp(clamp(logReturn+(bondFlow?bondFlow.returnImpulse:0),-.20,.20)));a.lastReturn=a.price/Math.max(.01,a.prev)-1;a.participantFlow=bondFlow?bondFlow.flow:0;a.participantOpenInterest=bondFlow?bondFlow.openInterest:0;a.change=(a.price/Math.max(.01,num(a.prevClose,a.price))-1)*100;
       });
     }
     function ensureIntradaySessionStorage(a){
@@ -460,7 +461,7 @@
       const indexReturn=indexNow/indexPrev-1;
       const currentDay=num(state.day,1),isNewDay=m.lastMarketDay!==null&&num(m.lastMarketDay,currentDay)!==currentDay;
       const broad=m.instruments.MM_INDEX;
-      broad.prev=broad.price;broad.price=Math.max(.01,broad.price*(1+indexReturn));broad.lastReturn=indexReturn;broad.change=(broad.price/Math.max(.01,broad.prevClose)-1)*100;
+      const participant=participantEngine(),broadFlow=participant?participant.apply(state,broad,indexReturn,'macro'):null;const broadReturn=clamp(indexReturn+(broadFlow?broadFlow.returnImpulse:0),-.20,.20);broad.prev=broad.price;broad.price=Math.max(.01,broad.price*(1+broadReturn));broad.lastReturn=broadReturn;broad.participantFlow=broadFlow?broadFlow.flow:0;broad.participantOpenInterest=broadFlow?broadFlow.openInterest:0;broad.change=(broad.price/Math.max(.01,broad.prevClose)-1)*100;
       const stocks=Array.isArray(state.stocks)?state.stocks:[];
       const grouped=Object.create(null);
       Object.values(m.instruments).forEach(a=>{if(a&&a.class==='sector-etf')a.tradable=false;});
@@ -474,13 +475,13 @@
         const rows=grouped[sector].map(r=>({prev:r.prev,price:r.price,weight:Math.max(1,r.prev*Math.max(1,num(r.x.freeFloatShares,num(r.x.sharesOutstanding,1))))}));
         const total=rows.reduce((sum,r)=>sum+r.weight,0);
         const ret=rows.reduce((sum,r)=>sum+(r.weight/Math.max(1,total))*(r.price/r.prev-1),0);
-        a.prev=a.price;a.price=Math.max(.01,a.price*(1+ret));a.lastReturn=ret;a.change=(a.price/Math.max(.01,a.prevClose)-1)*100;
+        const participant=participantEngine(),flow=participant?participant.apply(state,a,ret,'macro'):null;const adjusted=clamp(ret+(flow?flow.returnImpulse:0),-.20,.20);a.prev=a.price;a.price=Math.max(.01,a.price*(1+adjusted));a.lastReturn=adjusted;a.participantFlow=flow?flow.flow:0;a.participantOpenInterest=flow?flow.openInterest:0;a.change=(a.price/Math.max(.01,a.prevClose)-1)*100;
       });
       stocks.forEach(x=>{if(x&&x.id!==undefined&&num(x.price)>0)m.stockMarks[String(x.id)]=Math.max(.01,num(x.price));});
       const vix=updateVix(indexReturn,isNewDay);
       const vol=m.instruments.MM_VOL_ETP,prevVix=Math.max(1,num(m.lastVixBeforeTick,vix));
       const vixLog=log(vix/prevVix),annualCarry=.15+Math.max(0,25-vix)*.008;
-      vol.prev=vol.price;vol.price=Math.max(.01,vol.price*Math.exp(clamp(vixLog*.70-annualCarry/(252*273),-.16,.16)));
+      const volParticipant=participantEngine(),volFlow=volParticipant?volParticipant.apply(state,vol,vixLog*.70,'macro'):null;vol.prev=vol.price;vol.price=Math.max(.01,vol.price*Math.exp(clamp(vixLog*.70-annualCarry/(252*273)+(volFlow?volFlow.returnImpulse:0),-.16,.16)));vol.participantFlow=volFlow?volFlow.flow:0;vol.participantOpenInterest=volFlow?volFlow.openInterest:0;
       vol.lastReturn=vol.price/Math.max(.01,vol.prev)-1;vol.change=(vol.price/Math.max(.01,num(vol.prevClose,vol.price))-1)*100;
       const curve=yieldCurve();
       updateBondAssets(curve);
@@ -550,7 +551,7 @@
         });
         const returnLog=(riskAnnual-.5*effectiveVol*effectiveVol)*dtYears+
           effectiveVol*Math.sqrt(Math.max(0,dtYears))*correlatedShock+equityDriver+realRateDriver+intradayRiskDriver+energyDriver+eventDriver;
-        a.prev=old;a.price=Math.max(1e-10,old*Math.exp(clamp(returnLog,-.14,.14)));
+        const participant=participantEngine(),cryptoFlow=participant?participant.apply(state,a,returnLog,'macro'):null;a.prev=old;a.price=Math.max(1e-10,old*Math.exp(clamp(returnLog+(cryptoFlow?cryptoFlow.returnImpulse:0),-.14,.14)));a.participantFlow=cryptoFlow?cryptoFlow.flow:0;a.participantOpenInterest=cryptoFlow?cryptoFlow.openInterest:0;
         if(!Number.isFinite(Number(a.prevClose))||Number(a.prevClose)<=0)a.prevClose=old;
         if(!Array.isArray(a.history))a.history=[];
         if(!Array.isArray(a.historyDates))a.historyDates=[];
