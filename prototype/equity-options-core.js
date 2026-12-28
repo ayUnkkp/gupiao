@@ -280,6 +280,8 @@
           :stock.optionMarketParticipants.retailPutContracts+stock.optionMarketParticipants.institutionalPutContracts))),
         marketVolume:Math.max(0,num(stock.optionMarketParticipants&&stock.optionMarketParticipants.optionVolumeToday)),
         dealerGammaExposure:num(stock.optionMarketParticipants&&stock.optionMarketParticipants.dealerGammaExposure),
+        dealerHedgeShares:num(stock.optionMarketParticipants&&stock.optionMarketParticipants.dealerHedgeShares),
+        putCallRatio:num(stock.optionMarketParticipants&&stock.optionMarketParticipants.putCallRatio,1),
         demandIvPremium:ivResult.demandIvPremium,putSkewDemand:ivResult.putSkewDemand,
         tradable:!frozenFn(stock)
       };
