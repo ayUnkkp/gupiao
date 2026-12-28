@@ -87,9 +87,8 @@
     const routine = clamp(total - rawEvent, -routineLimit, routineLimit);
     return clamp(routine + event, -0.65, 0.65);
   }
-  // The event's broad-market return is already applied through marketPriceShocks.
-  // This helper returns only the residual needed for a stock to reach its intended
-  // total event return after the common market move has also been applied.
+  // For sector-specific events layered on a common market path, return only the
+  // residual required to reach each company's intended total event return.
   function residualMarketEventMove(targetTotalMove, commonMarketMove) {
     const target = clamp(targetTotalMove, -0.95, 10, 0);
     const common = clamp(commonMarketMove, -0.95, 10, 0);
