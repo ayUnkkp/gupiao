@@ -105,10 +105,25 @@ test('market-wide circuit breakers honor the NYSE level thresholds and once-per-
 });
 
 test('Level 1 and 2 stop triggering after 3:25 p.m. ET, including early-close sessions', () => {
-  // 273 ticks: cutoff is tick 249; 147 ticks: cutoff is tick 123.
+  // 273 ticks: the fixed 3:25 p.m. ET cutoff maps to tick 249.
+  // Early-close sessions end at 1:00 p.m. ET, so every regular-session tick is eligible.
   assert.equal(Calibration.marketCircuitDecision(0.07, 0, 248, 273, false), 1);
   assert.equal(Calibration.marketCircuitDecision(0.07, 0, 249, 273, false), 0);
-  assert.equal(Calibration.marketCircuitDecision(0.13, 1, 122, 147, true), 2);
-  assert.equal(Calibration.marketCircuitDecision(0.13, 1, 123, 147, true), 1);
+  assert.equal(Calibration.marketCircuitDecision(0.13, 1, 145, 147, true), 2);
+  assert.equal(Calibration.marketCircuitDecision(0.13, 1, 146, 147, true), 2);
+  assert.equal(Calibration.marketCircuitDecision(0.13, 1, 147, 147, true), 1);
   assert.equal(Calibration.marketCircuitDecision(0.20, 0, 146, 147, true), 3);
+});
+
+
+test('random systemic news shocks match the weighted index target without making every stock identical', () => {
+  const holdings = [
+    { id: 'defensive', price: 100, shares: 60, beta: 0.65, sectorTilt: 0.025, noise: 0.002 },
+    { id: 'cyclical', price: 50, shares: 80, beta: 1.8, sectorTilt: -0.018, noise: -0.001 }
+  ];
+  const allocation = Calibration.allocateSystemicMarketShock(holdings, -0.14);
+  const weight = holdings.reduce((sum, row) => sum + row.price * row.shares, 0);
+  const gross = allocation.reduce((sum, row, i) => sum + holdings[i].price * holdings[i].shares * Math.exp(row.logReturn), 0) / weight;
+  assert.ok(Math.abs(gross - 0.86) < 1e-10);
+  assert.notEqual(allocation[0].logReturn, allocation[1].logReturn);
 });
