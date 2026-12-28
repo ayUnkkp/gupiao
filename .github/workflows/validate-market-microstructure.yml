@@ -15,6 +15,7 @@ on:
       - app.js
       - index.html
       - microstructure.js
+      - investor-behavior.js
       - tests/**
       - .github/workflows/validate-market-microstructure.yml
 jobs:
