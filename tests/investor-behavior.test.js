@@ -114,3 +114,95 @@ test('self-test covers calm conditions and a leveraged retail stress event', () 
   assert.ok(result.forcedRetailSellShares > 0);
   assert.ok(result.retailCapitalExitRatio > 0);
 });
+
+
+test('market sentiment reprices the traded market without rewriting fundamental value', () => {
+  const stock = {
+    price: 100,
+    fin: { valuation: { targetPrice: 125 } }
+  };
+  let result;
+  for (let i = 0; i < 120; i++) {
+    result = Behavior.process(stock, input({
+      day: 2,
+      price: 112,
+      dayMove: 0.035,
+      weekMove: 0.12,
+      relativeVolume: 1.9,
+      marketFlowPressure: 0.75,
+      retailSignal: 0.85,
+      institutionalSignal: 0.70,
+      valuationSignal: -0.08,
+      macroRiskSignal: 0.20
+    }));
+  }
+
+  assert.ok(result.marketSentimentPremium > 0.05);
+  assert.ok(result.marketSentimentPremium <= 0.20);
+  assert.ok(result.institutionalSellMultiplier > 1);
+  assert.equal(stock.price, 100);
+  assert.equal(stock.fin.valuation.targetPrice, 125);
+});
+
+test('sentiment premium fades during calm trading instead of remaining permanently stretched', () => {
+  const stock = { price: 100 };
+  let result;
+  for (let i = 0; i < 120; i++) {
+    result = Behavior.process(stock, input({
+      price: 112,
+      dayMove: 0.035,
+      weekMove: 0.12,
+      relativeVolume: 1.9,
+      marketFlowPressure: 0.75,
+      retailSignal: 0.85,
+      institutionalSignal: 0.70,
+      macroRiskSignal: 0.20
+    }));
+  }
+  const elevatedPremium = result.marketSentimentPremium;
+
+  for (let i = 0; i < 180; i++) {
+    result = Behavior.process(stock, input({
+      day: 2,
+      price: 112,
+      dayMove: 0,
+      weekMove: 0,
+      relativeVolume: 1,
+      marketFlowPressure: 0,
+      retailSignal: 0,
+      institutionalSignal: 0,
+      macroRiskSignal: 0,
+      liquidityStress: 0,
+      annualVolatility: 0.20
+    }));
+  }
+
+  assert.ok(elevatedPremium > 0.05);
+  assert.ok(result.marketSentimentPremium < elevatedPremium * 0.35);
+});
+
+test('legacy saved behavior state migrates without discarding existing investor history', () => {
+  const stock = {
+    price: 100,
+    investorBehavior: {
+      version: '1.0.0',
+      lastDay: 4,
+      retail: {
+        sentiment: 0.2, fomo: 0.3, panic: 0.31, herding: -0.1,
+        referencePeak: 120, leverageExposure: 0.22, marginStress: 0.4,
+        capitalExitRatio: 0.03, lastDistressNewsDay: 3
+      },
+      institutions: {
+        trendChasing: 0.1, herding: -0.2, careerRisk: 0.3,
+        fundamentalBelief: 0.25, redemptionPressure: 0.15
+      }
+    }
+  };
+
+  Behavior.ensureState(stock);
+
+  assert.equal(stock.investorBehavior.version, '1.1.0');
+  assert.equal(stock.investorBehavior.retail.panic, 0.31);
+  assert.equal(stock.investorBehavior.institutions.redemptionPressure, 0.15);
+  assert.equal(stock.investorBehavior.pricing.sentimentPremium, 0);
+});
