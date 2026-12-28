@@ -9466,7 +9466,8 @@ finishRegularSession=function(){
 };
 
 render();bankRender();
- setSaveStatus('','自动存档已开启 · 每 4 秒保存一次');
+ setSaveStatus('warning','正在初始化本地自动存档…');
+ save(true);
  window.addEventListener('pagehide',()=>save(true));
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')save(true)});
  document.addEventListener('freeze',()=>save(true));
