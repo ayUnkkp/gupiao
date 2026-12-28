@@ -212,7 +212,10 @@
       const termAdjustment=days<=7?.035:days>=90?-.015:0;
       const macroRisk=macroVolatilityRisk();
       const eventRisk=eventRiskFor(stock,days,expiryDate);
-      return {base,iv:clamp(base+skew+termAdjustment+macroRisk.premium+eventRisk.premium,.10,1.80),eventRisk,macroRisk,macroRiskPremium:macroRisk.premium,skew,termAdjustment,marketStress:macroRisk.premium};
+      const optionMarket=stock.optionMarketParticipants||{};
+      const demandIvPremium=clamp(num(optionMarket.ivDemandPremium),0,.08);
+      const putSkewDemand=type==='put'?clamp(num(optionMarket.putSkewPremium),0,.12):0;
+      return {base,iv:clamp(base+skew+termAdjustment+macroRisk.premium+eventRisk.premium+demandIvPremium+putSkewDemand,.10,1.80),eventRisk,macroRisk,macroRiskPremium:macroRisk.premium,demandIvPremium,putSkewDemand,skew,termAdjustment,marketStress:macroRisk.premium};
     }
     function contractId(stockId,type,strike,expiryDate,multiplier){
       const base=String(stockId)+'|'+type+'|'+Number(strike).toFixed(2)+'|'+expiryDate;
@@ -271,7 +274,16 @@
         type,strike:k,expiryDate,daysRemaining:days,spot,iv,baseIv:ivResult.base,eventIvPremium:ivResult.eventRisk.premium,macroIvPremium:ivResult.macroRiskPremium,macroRiskSignals:ivResult.macroRisk.signals,eventSignals:ivResult.eventRisk.signals,daysToEarnings:ivResult.eventRisk.daysToEarnings,dividendYield,nextExDate:dividendInfo.nextExDate||null,nextDividendPerShare:Math.max(0,num(dividendInfo.nextDividendPerShare)),dividendSource:String(dividendInfo.dividendSource||'暂无可用分红记录'),expectedDividendTotal,expectedDividendPv,dividendAdjustedSpot,iv,mid,bid,ask,
         intrinsic:roundCent(intrinsic),timeValue:roundCent(Math.max(0,mid-intrinsic)),
         delta:greeks.delta,gamma:greeks.gamma,thetaPerDay:greeks.thetaPerDay,vega:greeks.vega,
-        multiplier:deliverable,spreadRate,tradable:!frozenFn(stock)
+        multiplier:deliverable,spreadRate,
+        openInterest:Math.max(0,num(stock.optionMarketParticipants&&(type==='call'
+          ?stock.optionMarketParticipants.retailCallContracts+stock.optionMarketParticipants.institutionalCoveredCallContracts
+          :stock.optionMarketParticipants.retailPutContracts+stock.optionMarketParticipants.institutionalPutContracts))),
+        marketVolume:Math.max(0,num(stock.optionMarketParticipants&&stock.optionMarketParticipants.optionVolumeToday)),
+        dealerGammaExposure:num(stock.optionMarketParticipants&&stock.optionMarketParticipants.dealerGammaExposure),
+        dealerHedgeShares:num(stock.optionMarketParticipants&&stock.optionMarketParticipants.dealerHedgeShares),
+        putCallRatio:num(stock.optionMarketParticipants&&stock.optionMarketParticipants.putCallRatio,1),
+        demandIvPremium:ivResult.demandIvPremium,putSkewDemand:ivResult.putSkewDemand,
+        tradable:!frozenFn(stock)
       };
     }
     function chain(stockId,expiryDate){
