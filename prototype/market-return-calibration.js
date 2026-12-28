@@ -26,15 +26,47 @@
     const level = Math.max(0, Math.min(3, Math.floor(Number(currentLevel) || 0)));
     const tick = Math.max(0, Math.floor(Number(dayTick) || 0));
     const ticks = Math.max(1, Math.floor(Number(sessionTicks) || 1));
-    const sessionMinutes = earlyClose ? 210 : 390;
-    const minutesBeforeClose = 35;
-    const level12CutoffTick = Math.ceil(ticks * (sessionMinutes - minutesBeforeClose) / sessionMinutes);
+    // The cutoff is fixed at 3:25 p.m. ET. On an early-close
+    // session (normally 1:00 p.m. ET), the entire regular session is before it.
+    const level12CutoffTick = earlyClose ? ticks : Math.ceil(ticks * 355 / 390);
     const level12Eligible = tick < level12CutoffTick;
 
     if (decline + 1e-9 >= 0.20 && level < 3) return 3;
     if (level12Eligible && decline + 1e-9 >= 0.13 && level < 2) return 2;
     if (level12Eligible && decline + 1e-9 >= 0.07 && level < 1) return 1;
     return level;
+  }
+  // Allocate a news-driven market-wide return across index constituents.
+  // The weighted aggregate is calibrated to the event's target index return,
+  // while beta, sector tilt and idiosyncratic noise preserve cross-sectional dispersion.
+  function allocateSystemicMarketShock(holdings, targetIndexReturn) {
+    const target = clamp(targetIndexReturn, -0.45, 0.30, 0);
+    const rows = (Array.isArray(holdings) ? holdings : []).map((item, index) => {
+      const price = Math.max(0, Number(item && item.price) || 0);
+      const shares = Math.max(0, Number(item && item.shares) || 0);
+      return {
+        id: item && item.id !== undefined ? item.id : index,
+        weight: price * shares,
+        rawLog: Math.log1p(target) * clamp(item && item.beta, 0.3, 2.5, 1)
+          + clamp(item && item.sectorTilt, -0.25, 0.25, 0)
+          + clamp(item && item.noise, -0.08, 0.08, 0)
+      };
+    }).filter(row => row.weight > 0);
+    if (!rows.length) return [];
+    const totalWeight = rows.reduce((sum, row) => sum + row.weight, 0);
+    const targetGross = 1 + target;
+    const weightedGross = offset => rows.reduce((sum, row) => sum + row.weight * Math.exp(row.rawLog + offset), 0) / totalWeight;
+    let low = -2, high = 2;
+    for (let i = 0; i < 80; i++) {
+      const mid = (low + high) / 2;
+      if (weightedGross(mid) < targetGross) low = mid;
+      else high = mid;
+    }
+    const offset = (low + high) / 2;
+    return rows.map(row => {
+      const logReturn = row.rawLog + offset;
+      return { id: row.id, logReturn, returnPct: Math.expm1(logReturn) };
+    });
   }
   function phaseVolatilityMultiplier(phase) {
     const values = { range: 0.84, accumulation: 0.92, uptrend: 1.04, distribution: 1.15, downtrend: 1.20 };
@@ -89,9 +121,19 @@
       routineGapUsesVolatilityBudget: routineGap < 0.04 && routineGap > 0,
       eventGapIsPreserved: Math.abs(eventGap - 0.37) < 1e-9,
       eventGapHasHardCeiling: Math.abs(eventCeiling - 0.55) < 1e-9,
-      weekendRiskExceedsOvernightRisk: weekendVariance > overnightVariance
+      weekendRiskExceedsOvernightRisk: weekendVariance > overnightVariance,
+      systemicNewsShockMatchesWeightedIndex: (() => {
+        const holdings = [
+          { id: 'low-beta', price: 100, shares: 60, beta: 0.65, sectorTilt: 0.025, noise: 0.002 },
+          { id: 'high-beta', price: 50, shares: 80, beta: 1.8, sectorTilt: -0.018, noise: -0.001 }
+        ];
+        const allocated = allocateSystemicMarketShock(holdings, -0.14);
+        const weight = holdings.reduce((sum, row) => sum + row.price * row.shares, 0);
+        const gross = allocated.reduce((sum, row, i) => sum + holdings[i].price * holdings[i].shares * Math.exp(row.logReturn), 0) / weight;
+        return Math.abs(gross - 0.86) < 1e-10;
+      })()
     };
     return { ok: Object.values(checks).every(Boolean), checks, bull, bear, routineGap, eventGap };
   }
-  root.MarketReturnCalibration = { VERSION, marketCycleParameters, marketCycleLogReturn, marketCircuitDecision, phaseVolatilityMultiplier, overnightVarianceContribution, boundedOvernightMove, residualMarketEventMove, marketCircuitDeclinePct, selfTest };
+  root.MarketReturnCalibration = { VERSION, marketCycleParameters, marketCycleLogReturn, marketCircuitDecision, allocateSystemicMarketShock, phaseVolatilityMultiplier, overnightVarianceContribution, boundedOvernightMove, residualMarketEventMove, marketCircuitDeclinePct, selfTest };
 })(typeof window !== 'undefined' ? window : globalThis);
