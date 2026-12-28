@@ -1052,7 +1052,7 @@ const HISTORICAL_TICKER_VOLUME_HEAT={
  COST:[.98,.98,1.00,1.02,1.04,1.14,1.18,1.12,1.10,1.08,1.07,1.06,1.05]
 };
 const HISTORICAL_MARKET_VOLUME_HEAT=[1.00,.99,.99,1.05,1.02,1.12,1.16,1.13,1.08,1.11,1.13,1.14,1.15];
-const HISTORICAL_PREMARKET_ACTIVITY=[.045,.048,.052,.058,.065,.090,.130,.140,.150,.170,.190,.205,.220];
+const HISTORICAL_PREMARKET_ACTIVITY=[.045,.048,.052,.058,.065,.090,.130,.140,.150,.170,.197,.203,.210];
 const HISTORICAL_AFTERHOURS_ACTIVITY=[.060,.062,.065,.070,.075,.090,.115,.125,.135,.150,.160,.170,.180];
 function historicalVolumeHeatFactor(x,dateValue){
  const date=String(dateValue||simulationClock().date||'2015-01-01');
@@ -6992,7 +6992,7 @@ function tickTradableExtendedSession(phase){
    const eventHeat=consumeCompanyVolumePulse(x);
    const rumorHeat=1+financeClamp(Number(x.rumorPressure)||0,0,1)*.30;
    const intervalVolume=adv/273*historicalActivity*shape*extendedSizeFactor*eventHeat*rumorHeat*(.55+Math.random()*.9);
-   x.extendedHoursVolume=(Number(x.extendedHoursVolume)||0)+Math.max(1,Math.round(intervalVolume));
+   x.extendedHoursVolume=(Number(x.extendedHoursVolume)||0)+Math.max(0,Math.round(intervalVolume));
    refreshSyntheticOrderBook(x,true);recordExtendedSessionQuote(x,phase);
   });
   updateWeightedMarketIndex();rollMarketEvent(.12,false);s.marketResumePending=false;
