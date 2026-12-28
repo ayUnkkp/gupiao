@@ -6,6 +6,7 @@ on:
       - app.js
       - index.html
       - microstructure.js
+      - investor-behavior.js
       - tests/**
       - .github/workflows/validate-market-microstructure.yml
   pull_request:
@@ -27,6 +28,6 @@ jobs:
         with:
           node-version: 22
       - name: Check JavaScript syntax
-        run: node --check app.js && node --check microstructure.js
+        run: node --check app.js && node --check microstructure.js && node --check investor-behavior.js
       - name: Run market microstructure tests
-        run: node --test tests/microstructure.test.js
+        run: node --test tests/microstructure.test.js tests/investor-behavior.test.js
