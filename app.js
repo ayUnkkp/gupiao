@@ -7280,6 +7280,32 @@ function processMarketAuction(phase,finalize){
    s.pendingOrders.splice(n,1);
    s.orderHistory.unshift({...order,status:'竞价未成交，已取消',closedAt:simulationClock().label,reason:'集合竞价结束后未成交的数量不会转入连续交易。'});
   }
+  const auctionVolume=Math.max(0,Number(result.volume)||0);
+  const auctionPlayerPrints=(result.playerFills||[]).reduce((sum,fill)=>sum+Math.max(0,Number(fill.qty)||0),0);
+  ensureDayFlowHistory(x);
+  if(phase==='opening'){
+   if(x.dayHistory.length)x.dayHistory[0]=clearingPrice;
+   if(x.dayVolumeHistory.length)x.dayVolumeHistory[0]=auctionVolume;
+   if(x.dayPlayerVolumeHistory.length)x.dayPlayerVolumeHistory[0]=auctionPlayerPrints;
+   if(x.dayVwapHistory.length)x.dayVwapHistory[0]=clearingPrice;
+  }else{
+   const priorVolume=x.dayVolumeHistory.reduce((sum,value)=>sum+Math.max(0,Number(value)||0),0);
+   const priorVwap=Number(x.dayVwapHistory[x.dayVwapHistory.length-1])||Number(x.dayOpen)||clearingPrice;
+   const nextVwap=auctionVolume>0?(priorVwap*priorVolume+clearingPrice*auctionVolume)/Math.max(1,priorVolume+auctionVolume):priorVwap;
+   x.dayHistory.push(clearingPrice);x.dayVolumeHistory.push(auctionVolume);
+   x.dayPlayerVolumeHistory.push(auctionPlayerPrints);x.dayVwapHistory.push(nextVwap);
+   if(x.dayHistory.length>274)x.dayHistory.shift();
+   if(x.dayVolumeHistory.length>274)x.dayVolumeHistory.shift();
+   if(x.dayPlayerVolumeHistory.length>274)x.dayPlayerVolumeHistory.shift();
+   if(x.dayVwapHistory.length>274)x.dayVwapHistory.shift();
+  }
+  recordDailyKlineTick(x,clearingPrice,auctionVolume);
+  recordIntradaySessionQuote(x,clearingPrice);
+  if(!Array.isArray(x.exchangeTape))x.exchangeTape=[];
+  if(auctionVolume>0){
+   x.exchangeTape.push({day:Number(s.day)||1,tick:Number(s.dayTicks)||0,phase:auctionPhase,side:'cross',price:clearingPrice,quantity:auctionVolume,participant:phase==='opening'?'Opening Cross':'Closing Cross',participantType:'auction',source:'simulated-auction-cross'});
+   if(x.exchangeTape.length>1200)x.exchangeTape=x.exchangeTape.slice(-1200);
+  }
  });
  if(phase==='opening')s.openingAuctionClearedDay=Number(s.day)||1;
  else s.closingAuctionClearedDay=Number(s.day)||1;
