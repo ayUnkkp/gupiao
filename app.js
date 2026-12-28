@@ -988,6 +988,106 @@ function ensureCompanyMarketProfile(x){
  if(!x.luldTier)x.luldTier=cap>=50000000000?'tier1':'tier2';
 }
 
+// Historical attention multipliers are stylized relative-turnover priors, not copied
+// historical ADV observations. They keep each simulation year in its own market context.
+const HISTORICAL_SECTOR_VOLUME_HEAT={
+ '科技':[.96,.98,1.03,1.02,1.08,1.32,1.45,1.12,1.28,1.38,1.37,1.35,1.33],
+ '半导体':[.88,.92,1.08,.98,1.05,1.28,1.48,1.20,1.48,1.68,1.72,1.66,1.62],
+ '汽车':[.86,.90,.98,1.02,1.08,1.42,1.65,1.25,1.20,1.18,1.16,1.14,1.12],
+ '能源':[1.08,.96,.98,1.12,1.05,.88,.92,1.28,1.52,1.18,1.08,1.06,1.05],
+ '金融':[1.00,.99,1.04,1.16,1.08,1.25,1.28,1.22,1.40,1.20,1.15,1.17,1.16],
+ '医疗':[.96,.98,1.02,1.04,1.04,1.45,1.62,1.22,1.12,1.10,1.12,1.13,1.12],
+ '传媒':[.90,.96,1.08,1.12,1.18,1.42,1.55,1.25,1.14,1.08,1.06,1.04,1.03],
+ '电商':[.95,1.00,1.08,1.06,1.15,1.48,1.60,1.30,1.20,1.16,1.14,1.12,1.10],
+ '消费':[.98,.98,1.00,1.02,1.03,1.16,1.18,1.08,1.06,1.05,1.04,1.03,1.02],
+ '零售':[.98,.98,1.02,1.02,1.04,1.22,1.30,1.12,1.08,1.06,1.05,1.04,1.03],
+ '工业':[.98,.98,1.00,1.02,1.02,1.12,1.15,1.08,1.10,1.10,1.09,1.08,1.07],
+ '交通':[.98,.98,1.00,1.03,1.04,.82,.95,1.12,1.16,1.10,1.08,1.07,1.06],
+ '房地产':[.98,.98,1.00,1.04,1.02,1.12,1.18,1.16,1.08,1.05,1.04,1.03,1.02],
+ '公用事业':[.98,.98,1.00,1.02,1.02,1.08,1.10,1.12,1.08,1.06,1.05,1.04,1.03],
+ '材料':[.98,.98,1.02,1.04,1.03,1.16,1.20,1.10,1.14,1.10,1.08,1.07,1.06]
+};
+const HISTORICAL_SUBSECTOR_VOLUME_HEAT={
+ 'GPU与AI加速器':[.78,.82,1.04,1.02,1.10,1.32,1.55,1.38,1.72,2.00,2.18,2.12,2.05],
+ 'AI模型与应用':[.72,.74,.78,.80,.84,.92,1.00,.96,1.12,1.42,1.62,1.70,1.76],
+ '电动汽车整车':[.78,.86,.94,1.02,1.12,1.50,1.88,1.62,1.50,1.43,1.36,1.31,1.28],
+ '影视与流媒体':[.80,.87,.98,1.05,1.22,1.52,1.60,1.30,1.18,1.10,1.06,1.03,1.00],
+ '数字资产与交易平台':[.72,.75,.88,1.55,1.18,1.12,1.35,1.20,1.18,1.20,1.18,1.16,1.14],
+ '可再生能源开发':[.82,.90,1.04,1.08,1.12,1.42,1.52,1.18,1.08,1.04,1.02,1.01,1.00],
+ '大型制药':[.98,.98,1.00,1.02,1.02,1.45,1.62,1.22,1.12,1.10,1.12,1.13,1.12]
+};
+const HISTORICAL_TICKER_VOLUME_HEAT={
+ AAPL:[.98,.99,1.02,1.00,1.02,1.15,1.20,1.12,1.16,1.18,1.15,1.14,1.13],
+ MSFT:[.90,.92,.95,.98,1.02,1.16,1.28,1.16,1.36,1.50,1.48,1.46,1.44],
+ NVDA:[.72,.78,.91,1.08,1.10,1.28,1.50,1.38,1.68,2.00,2.18,2.12,2.05],
+ AMD:[.84,.87,.94,.98,1.10,1.22,1.42,1.35,1.58,1.70,1.68,1.63,1.60],
+ TSLA:[.78,.86,.92,1.00,1.12,1.48,1.86,1.62,1.50,1.43,1.36,1.31,1.28],
+ AMZN:[.96,.98,1.02,1.02,1.08,1.32,1.42,1.20,1.22,1.24,1.23,1.22,1.20],
+ GOOGL:[.98,.99,1.00,1.03,1.06,1.16,1.20,1.10,1.12,1.18,1.17,1.16,1.15],
+ FB:[.84,.96,1.08,1.15,1.30,1.45,1.31,1.08,1.07,1.06,1.04,1.02,1.00],
+ META:[.84,.96,1.08,1.15,1.30,1.45,1.31,1.08,1.07,1.06,1.04,1.02,1.00],
+ NFLX:[.80,.87,.98,1.05,1.22,1.52,1.60,1.30,1.18,1.10,1.06,1.03,1.00],
+ PFE:[1.00,.99,1.00,.98,1.00,1.52,1.65,1.25,1.05,1.02,1.01,1.00,.99],
+ LLY:[.92,.94,.96,.98,1.00,1.04,1.08,1.06,1.12,1.28,1.48,1.56,1.60],
+ JPM:[.98,.98,1.02,1.08,1.04,1.22,1.24,1.20,1.30,1.18,1.14,1.16,1.15],
+ XOM:[1.08,.96,.98,1.12,1.05,.88,.92,1.28,1.52,1.18,1.08,1.06,1.05],
+ DIS:[.96,.98,1.04,1.08,1.12,1.36,1.42,1.15,1.10,1.08,1.06,1.04,1.03],
+ COST:[.98,.98,1.00,1.02,1.04,1.14,1.18,1.12,1.10,1.08,1.07,1.06,1.05]
+};
+function historicalVolumeHeatFactor(x,dateValue){
+ const date=String(dateValue||simulationClock().date||'2015-01-01');
+ const year=Number(date.slice(0,4))||2015,month=Number(date.slice(5,7))||1;
+ const position=financeClamp(year-2015+(month-1)/12,0,12);
+ const index=Math.floor(position),fraction=position-index;
+ const ticker=String(x&&x.ticker||'').toUpperCase();
+ const series=HISTORICAL_TICKER_VOLUME_HEAT[ticker]||
+  HISTORICAL_SUBSECTOR_VOLUME_HEAT[x&&x.industrySubsector]||
+  HISTORICAL_SECTOR_VOLUME_HEAT[x&&x.sector]||HISTORICAL_SECTOR_VOLUME_HEAT['工业'];
+ const a=Number(series[index])||1,b=Number(series[Math.min(12,index+1)])||a;
+ return financeClamp(a+(b-a)*fraction,.65,2.25);
+}
+function updateCompanyTradingHeat(x,closedDate,participantVolume,playerVolume,dayNumber){
+ if(!x||isCompanyPriceFrozen(x))return;
+ ensureCompanyMarketProfile(x);
+ const date=String(closedDate||simulationClock().date||'2015-01-01');
+ const year=Number(date.slice(0,4))||2015;
+ const profile=companyRiskProfiles[x.sector]||companyRiskProfiles['工业'];
+ const subFactor=industrySubsectorFactor(x);
+ const baseTurnover=financeClamp(Number(profile.turnover)||.01,.004,.05);
+ const subsectorTurnover=financeClamp(Number(subFactor.turnover)||1,.55,1.60);
+ const historicalHeat=historicalVolumeHeatFactor(x,date);
+ const behavior=ensureStockMarketBehavior(x);
+ const phaseHeat=stockMarketPhaseVolumeMultiplier(behavior&&behavior.phase||'range');
+ const history=(Array.isArray(x.dailyHistory)?x.dailyHistory:[]).slice(-21).filter(v=>Number(v)>0);
+ const momentum=history.length>1?Math.abs(Math.log(history[history.length-1]/history[0])):0;
+ const momentumHeat=financeClamp(1+Math.min(.18,momentum*.22),.92,1.18);
+ const baseVol=Math.max(.08,Number(x.annualVolatility)||.25);
+ const realizedVol=Math.max(.08,Number(x.dynamicAnnualVolatility)||baseVol);
+ const volatilityHeat=financeClamp(1+(realizedVol/baseVol-1)*.08,.90,1.16);
+ const rotationHeat=1+financeClamp(getSectorCapitalRotationSignal(x.sector),-1,1)*.07;
+ const rumorHeat=1+financeClamp(Number(x.rumorPressure)||0,0,1)*.05;
+ const oldAdv=Math.max(1000,Number(x.avgDailyVolume)||1000);
+ const observed=Math.max(0,Number(participantVolume)||0)+Math.min(Math.max(0,Number(playerVolume)||0),Math.max(0,Number(participantVolume)||0)*.25);
+ const observedRatio=financeClamp(observed/oldAdv,.50,2.50);
+ const priorAttention=financeClamp(Number(x.marketVolumeAttention)||1,.85,1.25);
+ const volumeAttention=financeClamp(priorAttention*.88+financeClamp(1+(observedRatio-1)*.10,.90,1.15)*.12,.85,1.25);
+ x.marketVolumeAttention=volumeAttention;
+ const heat=financeClamp(historicalHeat*phaseHeat*momentumHeat*volatilityHeat*rotationHeat*rumorHeat*volumeAttention,.55,3.10);
+ const floatShares=Math.max(1,Number(x.freeFloatShares)||Number(x.sharesOutstanding)||1);
+ const otcFactor=x.corporate&&x.corporate.status==='otc'?.25:1;
+ const targetADV=Math.max(1000,floatShares*baseTurnover*subsectorTurnover*otcFactor*heat);
+ const observedADV=Math.max(1000,observed);
+ const currentADV=Math.max(1000,Number(x.avgDailyVolume)||targetADV);
+ // Slow adaptation prevents a year boundary, news spike, or single large fill from
+ // instantly rewriting the stock's normal liquidity profile.
+ x.avgDailyVolume=Math.max(1000,currentADV*.90+targetADV*.07+observedADV*.03);
+ x.marketTradingHeat={
+  version:1,year,historical:historicalHeat,phase:behavior&&behavior.phase||'range',
+  factor:heat,targetADV:Math.round(targetADV),updatedDay:Number(dayNumber)||Number(s.day)||1
+ };
+}
+
+
 
 const stockMarketPhaseLabels={
  range:'横盘整理',accumulation:'吸筹阶段',uptrend:'上涨趋势',
@@ -6688,20 +6788,14 @@ function finishRegularSession(){
   const totalDailyVolume=Math.max(0,Number(x.volumeToday)||0);
   const playerVolume=Math.max(0,Number(x.playerVolumeToday)||0);
   const participantVolume=Math.max(0,Number(x.marketParticipantVolume)||0);
-  const riskProfile=companyRiskProfiles[x.sector]||companyRiskProfiles['工业'];
-  const shares=Math.max(1,Number(x.sharesOutstanding)||1);
-  const floatShares=Math.max(1,Number(x.freeFloatShares)||shares*(Number(x.freeFloatPct)||.6));
-  const otcFactor=x.corporate&&x.corporate.status==='otc'?.25:1;
-  const structuralADV=Math.max(1000,floatShares*(Number(riskProfile.turnover)||.01)*otcFactor);
   x.lastPlayerVolume=Math.round(playerVolume);
   x.lastMarketParticipantVolume=Math.round(participantVolume);
   x.lastRetailNetFlow=Number(x.retailNetFlowToday)||0;
   x.lastInstitutionalNetFlow=Number(x.institutionalNetFlowToday)||0;
   x.lastShortOpened=Number(x.shortOpenedToday)||0;x.lastShortCovered=Number(x.shortCoveredToday)||0;
   x.lastDailyVolume=Math.round(totalDailyVolume);
-  // A single unusually large player order is real tape volume, but should not redefine organic ADV.
-  const advReference=participantVolume+Math.min(playerVolume,participantVolume*.25);
-  x.avgDailyVolume=Math.max(1000,(Number(x.avgDailyVolume)||structuralADV)*.92+Math.max(1000,advReference)*.08);
+  // Keep the organic ADV responsive to historical stock heat, current trend and actual tape activity.
+  updateCompanyTradingHeat(x,closedDate,participantVolume,playerVolume,closedDay);
   x.lastRegularClose=Math.max(.01,Number(x.price)||.01);
   if(Array.isArray(x.intradaySessions)){
    const currentSession=[...x.intradaySessions].reverse().find(v=>Number(v.day)===closedDay);
