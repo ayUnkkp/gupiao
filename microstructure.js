@@ -65,7 +65,7 @@
     const levelWeights = [0.00062, 0.00082, 0.00108, 0.00142, 0.00186];
     const maxStale = Math.max(baseHalfBps * 7, 35) / 10000;
     if (Math.abs(Math.log(price / Math.max(0.01, st.reference))) > maxStale) st.orders = [];
-    st.orders = st.orders.filter(o => o.expires >= tickNo && Math.abs(Math.log(o.price / price)) < 0.04);
+    st.orders = st.orders.filter(o => o.expires >= tickNo && Math.abs(Math.log(o.price / price)) < 0.04 && (o.side === 'bid' ? o.price < price : o.price > price));
     st.tickNo = tickNo;
     st.key = key;
     st.reference = price;
@@ -259,17 +259,26 @@
       { type: '散户', weight: 0.20, size: 0.006, reach: 48 },
       { type: '算法交易', weight: 0.16, size: 0.008, reach: 16 }
     ];
+    const st = getState(stock);
+    if (!st.auctionPools) st.auctionPools = {};
+    const dayKey = Number(ctx.day) || 1;
     let seq = 1;
-    for (const agent of templates) {
+    let participantOrders = st.auctionPools[phase] && st.auctionPools[phase].day === dayKey
+      ? st.auctionPools[phase].orders.map(o => ({ ...o }))
+      : null;
+    if (!participantOrders) participantOrders = [];
+    if (!participantOrders.length) for (const agent of templates) {
       for (let n = 0; n < 8; n++) {
         const side = Math.random() < clamp(0.5 + flow * 0.07 + (Math.random() - 0.5) * 0.10, 0.25, 0.75) ? 'buy' : 'sell';
         const tier = (Math.random() - 0.5) * 2;
         const bps = tier * agent.reach * (phase === 'opening' ? 1.05 : 0.9);
         const limit = ref * (1 + bps / 10000);
         const quantity = Math.max(1, Math.round(adv * agent.size * agent.weight * (0.4 + Math.random() * 1.2) / 8));
-        orders.push({ id: 'A' + seq++, side, price: limit, qty: quantity, participant: agent.type, priority: seq });
+        participantOrders.push({ id: 'A' + seq++, side, price: limit, qty: quantity, participant: agent.type, priority: seq });
       }
     }
+    if (!st.auctionPools[phase] || st.auctionPools[phase].day !== dayKey) st.auctionPools[phase] = { day: dayKey, orders: participantOrders.map(o => ({ ...o })) };
+    const orders = participantOrders.map(o => ({ ...o }));
     for (const order of playerOrders || []) {
       if (order.type !== 'limit' || !(Number(order.qty) > 0)) continue;
       const side = order.side === 'buy' || order.side === 'cover' ? 'buy' : 'sell';
