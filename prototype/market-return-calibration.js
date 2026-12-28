@@ -37,6 +37,19 @@
     const routine = clamp(total - rawEvent, -routineLimit, routineLimit);
     return clamp(routine + event, -0.65, 0.65);
   }
+  // The event's broad-market return is already applied through marketPriceShocks.
+  // This helper returns only the residual needed for a stock to reach its intended
+  // total event return after the common market move has also been applied.
+  function residualMarketEventMove(targetTotalMove, commonMarketMove) {
+    const target = clamp(targetTotalMove, -0.95, 10, 0);
+    const common = clamp(commonMarketMove, -0.95, 10, 0);
+    return clamp((1 + target) / (1 + common) - 1, -0.95, 10, 0);
+  }
+  function marketCircuitDeclinePct(currentIndex, previousRegularClose) {
+    const current = Number(currentIndex), reference = Number(previousRegularClose);
+    if (!Number.isFinite(current) || !Number.isFinite(reference) || current <= 0 || reference <= 0) return 0;
+    return Math.max(0, (1 - current / reference) * 100);
+  }
   function selfTest() {
     const bull = marketCycleParameters(true, 1, 1);
     const bear = marketCycleParameters(false, 1, 1);
@@ -45,7 +58,11 @@
     const eventCeiling = boundedOvernightMove(0.90, 0.90, 0.0001);
     const overnightVariance = overnightVarianceContribution(1, 0.25, 0.82);
     const weekendVariance = overnightVarianceContribution(1, 0.25, 1.35) * 3;
+    const residual = residualMarketEventMove(-0.15, -0.12);
     const checks = {
+      residualEventDoesNotDoubleCountCommonShock: Math.abs((1 - 0.12) * (1 + residual) - (1 - 0.15)) < 1e-9,
+      levelThreeUsesPriorClose: marketCircuitDeclinePct(80, 100) >= 19.999999 && marketCircuitDeclinePct(64, 80) >= 19.999999,
+      twoTwentyPercentSessionsCompoundToThirtySixPercent: Math.abs((64 / 100 - 1) * 100 + 36) < 1e-9,
       bullShockIsModerate: bull.initialMove > 0 && bull.initialMove <= 0.008,
       bearShockRemainsAsymmetric: bear.initialMove < 0 && bear.initialMove >= -0.014,
       regimeDriftIsBounded: Math.abs(bear.driftPerTick) < 0.000004,
@@ -58,5 +75,5 @@
     };
     return { ok: Object.values(checks).every(Boolean), checks, bull, bear, routineGap, eventGap };
   }
-  root.MarketReturnCalibration = { VERSION, marketCycleParameters, marketCycleLogReturn, phaseVolatilityMultiplier, overnightVarianceContribution, boundedOvernightMove, selfTest };
+  root.MarketReturnCalibration = { VERSION, marketCycleParameters, marketCycleLogReturn, phaseVolatilityMultiplier, overnightVarianceContribution, boundedOvernightMove, residualMarketEventMove, marketCircuitDeclinePct, selfTest };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -58,3 +58,39 @@ test('module self-test passes all calibration invariants', () => {
   assert.equal(result.ok, true);
   assert.equal(result.checks.betaScalesSystemicShock, true);
 });
+
+
+test('historical sector shocks are residuals, not a second copy of the common market shock', () => {
+  for (const [marketMove, sectorTotal] of [[-0.16, -0.22], [-0.12, -0.08], [0.06, 0.18], [0.04, -0.05]]) {
+    const residual = Calibration.residualMarketEventMove(sectorTotal, marketMove);
+    const combined = (1 + marketMove) * (1 + residual) - 1;
+    assert.ok(Math.abs(combined - sectorTotal) < 1e-10);
+  }
+});
+
+test('two consecutive Level 3 halts require a fresh 20 percent fall from each prior close', () => {
+  const firstDayDrop = Calibration.marketCircuitDeclinePct(80, 100);
+  const secondDayDrop = Calibration.marketCircuitDeclinePct(64, 80);
+  const cumulativeDrop = (64 / 100 - 1) * 100;
+  assert.ok(Math.abs(firstDayDrop - 20) < 1e-9);
+  assert.ok(Math.abs(secondDayDrop - 20) < 1e-9);
+  assert.equal(cumulativeDrop, -36);
+});
+
+test('historical market event applies one broad shock and only sector residuals', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  const start = app.indexOf('function triggerHistoricalMarketEvent()');
+  assert.ok(start >= 0);
+  const end = app.indexOf('\nfunction eventChancePerSimYear', start);
+  const block = app.slice(start, end);
+  assert.match(block, /queueEventPricePath\(s,'marketPriceShocks',marketMove,'historical'\)/);
+  assert.match(block, /residualMarketEventMove\(totalMove,marketMove\)/);
+  assert.doesNotMatch(block, /applyStagedEventPriceMove\(x,totalMove,/);
+});
+
+test('market circuit breaker stores the exact index and previous-close reference for audit', () => {
+  const app = fs.readFileSync(path.join(__dirname, '..', 'app.js'), 'utf8');
+  assert.match(app, /s\.marketCircuitReferenceIndex=Math\.max\(1,Number\(s\.lastRegularIndexClose\)\|\|s\.indexDayOpen\)/);
+  assert.match(app, /referenceIndex:circuitReference,triggerIndex:Math\.max\(1,Number\(s\.index\)\|\|1\),declinePct:indexDeclinePct/);
+  assert.match(app, /s\.lastRegularIndexCloseDay=closedDay/);
+});
