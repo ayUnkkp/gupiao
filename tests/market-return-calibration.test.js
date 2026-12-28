@@ -72,8 +72,8 @@ test('two consecutive Level 3 halts require a fresh 20 percent fall from each pr
   const firstDayDrop = Calibration.marketCircuitDeclinePct(80, 100);
   const secondDayDrop = Calibration.marketCircuitDeclinePct(64, 80);
   const cumulativeDrop = (64 / 100 - 1) * 100;
-  assert.equal(firstDayDrop, 20);
-  assert.equal(secondDayDrop, 20);
+  assert.ok(Math.abs(firstDayDrop - 20) < 1e-9);
+  assert.ok(Math.abs(secondDayDrop - 20) < 1e-9);
   assert.equal(cumulativeDrop, -36);
 });
 
