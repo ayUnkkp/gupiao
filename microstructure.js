@@ -232,7 +232,7 @@
     const net = flow ? ((Number(flow.retailNet) || 0) + (Number(flow.institutionalNet) || 0)) / Math.max(1, Number(flow.volume) || total) : 0;
     const pressure = clamp(net * 0.85 + fairMove * 16, -0.9, 0.9);
     const side = pressure > 0.015 ? 'buy' : pressure < -0.015 ? 'sell' : ((Number(ctx.tick) || 0) % 2 ? 'buy' : 'sell');
-    const aggressiveQty = Math.max(1, Math.round(total * clamp(0.20 + Math.abs(pressure) * 0.35, 0.18, 0.52)));
+    const aggressiveQty = total; // one matched side is one unit of tape volume
     const match = preview(stock, side, aggressiveQty, ctx, 0);
     for (const fill of match.fills) {
       if (fill.dark) {
