@@ -3066,6 +3066,10 @@ function estimate(){
 const orderTypeInfo={
  market:{name:'市价单',description:'按当前可成交市场价格尽快执行。实际成交价可能因行情更新而略有差异。'},
  limit:{name:'限价单',description:'买入在市场价达到或低于限价时成交；卖出在市场价达到或高于限价时成交。未达到条件会继续挂单，30个模拟交易日后自动过期。'},
+ marketOnOpen:{name:'开盘市价单 MOO',description:'参与下一次开盘集合竞价，按最终开盘交叉价格成交；未成交余额在开盘后自动取消。'},
+ limitOnOpen:{name:'开盘限价单 LOO',description:'仅参与开盘集合竞价，必须满足限价条件；未成交余额在开盘后自动取消。'},
+ marketOnClose:{name:'收盘市价单 MOC',description:'参与本交易日收盘集合竞价，按最终收盘交叉价格成交；收盘未成交余额自动取消。'},
+ limitOnClose:{name:'收盘限价单 LOC',description:'仅参与本交易日收盘集合竞价，必须满足限价条件；收盘未成交余额自动取消。'},
  stopLimit:{name:'止损限价单',description:'触发价被触及时，激活限价单；若市场跳空越过限价，订单可能继续等待而不成交，30个模拟交易日后自动过期。'},
  stopMarket:{name:'止损市价单',description:'触发价被触及时，按当时市场价执行；快速行情下成交价可能偏离触发价，未触发订单30个模拟交易日后自动过期。'},
  trailingStopLimit:{name:'跟踪止损限价单',description:'仅用于卖出多头或回补空头。触发线跟随有利价格移动，触发后生成带小幅价格缓冲的限价单；未触发订单30个模拟交易日后自动过期。'},
@@ -3231,7 +3235,7 @@ function updateOrderTypeUi(){
  ['main','detail'].forEach(prefix=>{
   const name=$(prefix+'OrderTypeName');if(name)name.textContent=info.name;
   const lg=$(prefix+'LimitGroup'),sg=$(prefix+'StopGroup'),tg=$(prefix+'TrailGroup');
-  if(lg)lg.style.display=type==='limit'||type==='stopLimit'?'block':'none';
+  if(lg)lg.style.display=['limit','stopLimit','limitOnOpen','limitOnClose'].includes(type)?'block':'none';
   if(sg)sg.style.display=type==='stopLimit'||type==='stopMarket'?'block':'none';
   if(tg)tg.style.display=isTrailingOrder(type)?'block':'none';
   const desc=$(prefix+'OrderDescription');if(desc)desc.textContent=info.description+' 条件单不会预先冻结资金；触发成交时会重新检查可用资金和持仓。';
@@ -3249,7 +3253,7 @@ function chooseOrderType(type){
  if(!orderTypeInfo[type])return;
  if(isTrailingOrder(type)&&side!=='sell'&&side!=='cover'){alert('跟踪止损只适用于卖出已有多头仓位或回补已有空头仓位。');return}
  const price=Number(s.stocks[chosen]&&s.stocks[chosen].price)||1,buy=isBuyOrder(side);
- if(type==='limit'&&!Number(orderDraft.limitPrice))orderDraft.limitPrice=(price*(buy?.995:1.005)).toFixed(2);
+ if(['limit','limitOnOpen','limitOnClose'].includes(type)&&!Number(orderDraft.limitPrice))orderDraft.limitPrice=(price*(buy?.995:1.005)).toFixed(2);
  if(type==='stopLimit'||type==='stopMarket'){
   if(!Number(orderDraft.stopPrice))orderDraft.stopPrice=(price*(buy?1.01:.99)).toFixed(2);
   if(type==='stopLimit'&&!Number(orderDraft.limitPrice)){
@@ -3278,6 +3282,10 @@ function bindOrderTypeControls(){
 }
 function orderConditionText(order){
  const x=s.stocks.find(z=>z.id===order.stockId),current=x?fmtPrice(x.price):'—';
+ if(order.type==='marketOnOpen')return '仅参与下一次开盘集合竞价 · 当前 '+current;
+ if(order.type==='limitOnOpen')return '开盘限价 '+fmtPrice(Number(order.limitPrice)||0)+' · 未成交余额开盘后取消';
+ if(order.type==='marketOnClose')return '仅参与本交易日收盘集合竞价 · 当前 '+current;
+ if(order.type==='limitOnClose')return '收盘限价 '+fmtPrice(Number(order.limitPrice)||0)+' · 未成交余额收盘后取消';
  if(order.type==='limit')return '限价 '+fmtPrice(Number(order.limitPrice)||0)+' · 当前 '+current;
  if(order.type==='stopLimit')return '触发 '+fmtPrice(Number(order.stopPrice)||0)+' · 限价 '+fmtPrice(Number(order.limitPrice)||0)+(order.triggered?' · 已触发，等待限价成交':'');
  if(order.type==='stopMarket')return '触发价 '+fmtPrice(Number(order.stopPrice)||0)+(order.triggered?' · 已触发':'');
@@ -3303,7 +3311,7 @@ function cancelPendingOrder(id){
 }
 function validateOrderDraft(){
  const type=orderDraft.type||'market';
- if((type==='limit'||type==='stopLimit')&&!(Number(orderDraft.limitPrice)>0))return '请输入有效的限价。';
+ if(['limit','stopLimit','limitOnOpen','limitOnClose'].includes(type)&&!(Number(orderDraft.limitPrice)>0))return '请输入有效的限价。';
  if((type==='stopLimit'||type==='stopMarket')&&!(Number(orderDraft.stopPrice)>0))return '请输入有效的触发价。';
  if(isTrailingOrder(type)&&!(Number(orderDraft.trailValue)>0))return '请输入大于 0 的跟踪幅度。';
  if(isTrailingOrder(type)&&side!=='sell'&&side!=='cover')return '跟踪止损只适用于卖出已有多头仓位或回补已有空头仓位。';
@@ -3317,7 +3325,11 @@ function submitOrder(){
  syncOrderDraftFromControls(detailOpen?'detail':'main');
  const type=orderDraft.type||'market',validation=validateOrderDraft(),x=s.stocks[chosen],session=marketSessionInfo();
  if(validation)return alert(validation);
- if(!session.continuous&&type!=='limit')return alert('当前时段仅接受限价单；市价、止损和跟踪止损订单需要在连续交易时段提交。');
+ const clock=simulationClock(),openAuctionOrder=['marketOnOpen','limitOnOpen'].includes(type),closeAuctionOrder=['marketOnClose','limitOnClose'].includes(type);
+ const closeCutoff=usEquityEarlyClose(clock.date)?'12:50':'15:50';
+ if(openAuctionOrder&&!['premarket','opening-auction'].includes(session.phase))return alert('开盘竞价订单只能在盘前或开盘集合竞价阶段提交。');
+ if(closeAuctionOrder&&(!session.continuous||clock.time>=closeCutoff))return alert('收盘竞价订单只能在连续交易时段的收盘截止时间前提交（当前截止 '+closeCutoff+' ET）。');
+ if(!openAuctionOrder&&!closeAuctionOrder&&!session.continuous&&type!=='limit')return alert('当前时段仅接受限价单或适用的集合竞价订单。');
  if(type==='market'){
   if(!session.continuous)return alert('当前处于'+session.label+'，市价单请在连续交易时段提交。');
   activeOrderExecutionType='market';
@@ -7217,7 +7229,11 @@ function processMarketAuction(phase,finalize){
  const auctionPhase=phase==='opening'?'opening-auction':'closing-auction';
  s.stocks.forEach(x=>{
   if(isCompanyPriceFrozen(x))return;
-  const eligible=(s.pendingOrders||[]).filter(o=>String(o.stockId)===String(x.id)&&o.type==='limit'&&Number(o.qty)>0);
+  const eligible=(s.pendingOrders||[]).filter(o=>{
+   if(String(o.stockId)!==String(x.id)||!(Number(o.qty)>0))return false;
+   if(o.type==='limit')return true;
+   return phase==='opening'?['marketOnOpen','limitOnOpen'].includes(o.type):['marketOnClose','limitOnClose'].includes(o.type);
+  });
   const context=marketMicrostructureContext(x,auctionPhase);
   const result=finalize
    ?window.MarketMicrostructure.clearAuction(x,phase,context,eligible)
@@ -7247,7 +7263,7 @@ function processMarketAuction(phase,finalize){
    s.pendingOrders.splice(index,1);
    const oldChosen=chosen,oldSide=side,oldQty=$('qty').value,oldLeverage=$('leverage').value;
    chosen=s.stocks.indexOf(x);side=order.side;$('qty').value=q;$('leverage').value=order.leverage||1;
-   activeOrderExecutionType='limit';activeOrderFillQty=q;
+   activeOrderExecutionType=order.type;activeOrderFillQty=q;
    const ok=trade(clearingPrice,true);
    activeOrderExecutionType=null;activeOrderFillQty=null;
    chosen=oldChosen;side=oldSide;$('qty').value=oldQty;$('leverage').value=oldLeverage;
@@ -7257,6 +7273,13 @@ function processMarketAuction(phase,finalize){
     else s.orderHistory.unshift({...order,status:'集合竞价成交',closedAt:simulationClock().label,filledQty:q,averageFillPrice:clearingPrice,auction:phase});
    }else s.pendingOrders.splice(Math.min(index,s.pendingOrders.length),0,order);
   });
+  const oneShotTypes=phase==='opening'?['marketOnOpen','limitOnOpen']:['marketOnClose','limitOnClose'];
+  for(let n=s.pendingOrders.length-1;n>=0;n--){
+   const order=s.pendingOrders[n];
+   if(String(order.stockId)!==String(x.id)||!oneShotTypes.includes(order.type))continue;
+   s.pendingOrders.splice(n,1);
+   s.orderHistory.unshift({...order,status:'竞价未成交，已取消',closedAt:simulationClock().label,reason:'集合竞价结束后未成交的数量不会转入连续交易。'});
+  }
  });
  if(phase==='opening')s.openingAuctionClearedDay=Number(s.day)||1;
  else s.closingAuctionClearedDay=Number(s.day)||1;
@@ -7269,7 +7292,11 @@ function tickRegularSession(){
  if(exchangeSession.phase==='opening-auction'||exchangeSession.phase==='closing-auction'){
   s.stocks.forEach(x=>{
    if(isCompanyPriceFrozen(x))return;
-   const eligible=(s.pendingOrders||[]).filter(o=>String(o.stockId)===String(x.id)&&o.type==='limit'&&Number(o.qty)>0);
+   const eligible=(s.pendingOrders||[]).filter(o=>{
+    if(String(o.stockId)!==String(x.id)||!(Number(o.qty)>0))return false;
+    if(o.type==='limit')return true;
+    return exchangeSession.phase==='opening-auction'?['marketOnOpen','limitOnOpen'].includes(o.type):['marketOnClose','limitOnClose'].includes(o.type);
+   });
    const indicative=window.MarketMicrostructure
     ?window.MarketMicrostructure.indicativeAuction(x,exchangeSession.phase==='opening-auction'?'opening':'closing',marketMicrostructureContext(x,exchangeSession.phase),eligible)
     :null;
