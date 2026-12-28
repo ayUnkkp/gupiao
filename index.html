@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="app-build" content="20261227-global-cache-reset-1"><title>虚拟证券交易所</title><style>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="app-build" content="20261228-indexeddb-autosave-1"><title>虚拟证券交易所</title><style>
 *{box-sizing:border-box}body{margin:0;background:#fff;color:#17202b;font:14px/1.5 system-ui,"PingFang SC",sans-serif}.wrap{max-width:1180px;margin:auto;padding:24px}.top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e8ecf0;padding:12px 0}.brand{font-size:20px;font-weight:800;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.brand-title{display:inline-flex;align-items:center;gap:8px}.brand-title svg{width:20px;height:20px;flex:none;stroke:currentColor}.simulation-date{font-size:13px;font-weight:600;color:#7b8794;font-variant-numeric:tabular-nums;white-space:nowrap}.muted{color:#7b8794}.hero{padding:24px 0}.hero h1{font-size:30px;margin:0}.metrics{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:16px 0}.card{border:1px solid #e8ecf0;border-radius:12px;padding:16px}.big{font-size:24px;font-weight:750}.green{color:#159568}.red{color:#d84d59}.layout{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}.panel{border:1px solid #e8ecf0;border-radius:12px;overflow:hidden}.head{padding:14px 16px;border-bottom:1px solid #e8ecf0;font-weight:750;display:flex;justify-content:space-between}table{width:100%;border-collapse:collapse}th,td{text-align:right;padding:11px 13px;border-bottom:1px solid #f0f2f4}th:first-child,td:first-child{text-align:left}th{font-size:11px;color:#87919c;background:#fafbfc}tbody tr{cursor:pointer}tbody tr:hover{background:#f8fafc}.btn{border:1px solid #dfe4e9;background:white;border-radius:8px;padding:8px 12px;cursor:pointer}.primary{background:#17202b;color:white;border:0}.tabs{display:flex;gap:8px;padding:12px 16px}.tabs button.active{background:#eaf7f1;color:#159568;border-color:#bde8d5}.trade-tabs{padding:12px 0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.trade-tabs button{padding:8px 4px;font-size:12px}.trade-tabs button[data-side="short"].active{background:#fff0e8;color:#b45424;border-color:#f0c7b3}.trade-tabs button[data-side="cover"].active{background:#eef3ff;color:#315fa8;border-color:#c8d6f5}input,select{width:100%;padding:10px;border:1px solid #dfe4e9;border-radius:8px;margin:6px 0 12px;background:#fff;color:#17202b}select:disabled{background:#f4f6f8;color:#89939e}.account-status{display:none;border:1px solid #f1c7c7;background:#fff5f5;color:#a52d38;padding:12px 14px;border-radius:10px;margin:0 0 14px;font-weight:650}.save-status{display:flex;align-items:center;gap:7px;min-height:22px;margin:-7px 0 12px;color:#66717d;font-size:12px}.save-status:before{content:'';width:7px;height:7px;flex:none;border-radius:50%;background:#159568}.save-status.error{color:#b43e49}.save-status.error:before{background:#d84d59}.save-status.warning{color:#986616}.save-status.warning:before{background:#d79b29}.account-status.warning{border-color:#f0d7a8;background:#fffaf0;color:#986616}label{font-size:12px;color:#66717d}.pad{padding:16px}.news{padding:12px 16px;border-bottom:1px solid #f0f2f4}.small{font-size:12px;color:#7b8794}.right{text-align:right}
 .price-cell{display:flex;align-items:center;justify-content:flex-end;gap:8px;white-space:nowrap}
 .spark{width:88px;height:28px;display:block;flex:none}
@@ -332,7 +332,7 @@ html{scroll-behavior:auto}
 @media(max-width:600px){.orderbook-columns{gap:8px}.orderbook-row{font-size:11px;padding:0 5px}}
 
 #trading-section.layout{grid-template-columns:minmax(0,1fr)!important}#trading-section.layout>section:nth-child(2){display:none!important}.detail-stock-select{width:auto;min-width:120px;max-width:230px;flex:0 1 230px;padding:8px 9px;border:1px solid #dfe4e9;border-radius:8px;background:#fff;color:#17202b;font:inherit;font-size:12px}@media(max-width:600px){.detail-stock-select{max-width:145px;min-width:105px;font-size:11px;padding:7px 6px}.detail-head{gap:7px;padding:10px 9px}.detail-back{padding:7px 8px}}
-</style><script src="./prototype/macro-market-core.js?v=20261227-global-cache-reset-1"></script><script src="./prototype/futures-market-core.js?v=20261227-global-cache-reset-1"></script><script src="./prototype/futures-market-ui.js?v=20261227-global-cache-reset-1"></script><script src="./prototype/macro-statistics-ui.js?v=20261227-global-cache-reset-1"></script><script src="./prototype/macro-market-host-ui.js?v=20261228-autosave-reliability-1"></script><script src="./prototype/equity-options-core.js?v=20261227-global-cache-reset-1"></script><script src="./prototype/equity-options-host-ui.js?v=20261227-global-cache-reset-1"></script><body><div class="wrap"><div class="top"><div class="brand"><span class="brand-title"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 19V5M4 19H21M8 16V11M13 16V7M18 16V9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>虚拟证券交易所</span></span><span class="simulation-date" id="simulationDate">2015-01-01</span></div><div class="muted">模拟市场 · USD 美元</div></div>
+</style><script src="./prototype/macro-market-core.js?v=20261228-indexeddb-autosave-1"></script><script src="./prototype/futures-market-core.js?v=20261228-indexeddb-autosave-1"></script><script src="./prototype/futures-market-ui.js?v=20261228-indexeddb-autosave-1"></script><script src="./prototype/macro-statistics-ui.js?v=20261228-indexeddb-autosave-1"></script><script src="./prototype/macro-market-host-ui.js?v=20261228-indexeddb-autosave-1"></script><script src="./prototype/equity-options-core.js?v=20261228-indexeddb-autosave-1"></script><script src="./prototype/equity-options-host-ui.js?v=20261228-indexeddb-autosave-1"></script><body><div class="wrap"><div class="top"><div class="brand"><span class="brand-title"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 19V5M4 19H21M8 16V11M13 16V7M18 16V9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>虚拟证券交易所</span></span><span class="simulation-date" id="simulationDate">2015-01-01</span></div><div class="muted">模拟市场 · USD 美元</div></div>
 <nav class="section-nav" id="mainNavigation" aria-label="页面切换">
  <button type="button" class="active" data-page="overview" aria-pressed="true">总览</button>
  <button type="button" data-page="market" aria-pressed="false">市场交易</button>
@@ -1084,6 +1084,29 @@ function applyIndustryFinanceProfile(x,base){
 // Local saves are per-browser, so the reset is enforced on each player's next visit.
 // One-time full reset of every player's browser-local simulation save.
 // Each browser backs up its old save when possible, then rebuilds the market from the current 2015 seed.
+// Local-first IndexedDB save engine. No server or account connection is required.
+const MARKET_SAVE_DB_NAME='virtual-securities-local';
+const MARKET_SAVE_DB_VERSION=1;
+let marketSaveDbAvailable=false,marketSaveDbError=null;
+const marketSaveDbPromise=new Promise((resolve,reject)=>{
+ if(!('indexedDB' in window)){reject(new Error('IndexedDB unavailable'));return;}
+ const request=indexedDB.open(MARKET_SAVE_DB_NAME,MARKET_SAVE_DB_VERSION);
+ request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains('snapshots'))db.createObjectStore('snapshots',{keyPath:'id'});};
+ request.onsuccess=()=>{marketSaveDbAvailable=true;resolve(request.result);};
+ request.onerror=()=>reject(request.error||new Error('IndexedDB open failed'));
+ request.onblocked=()=>reject(new Error('IndexedDB open blocked'));
+});
+marketSaveDbPromise.catch(error=>{marketSaveDbError=error;console.warn('IndexedDB 不可用，将尝试浏览器兼容存档。',error);});
+async function readIndexedDbSnapshot(){
+ try{
+  const db=await marketSaveDbPromise;
+  return await new Promise((resolve,reject)=>{
+   const tx=db.transaction('snapshots','readonly'),request=tx.objectStore('snapshots').get('primary');
+   request.onsuccess=()=>resolve(request.result&&typeof request.result.payload==='string'?request.result.payload:null);
+   request.onerror=()=>reject(request.error||new Error('IndexedDB read failed'));
+  });
+ }catch(error){marketSaveDbError=error;return null;}
+}
 const MARKET_SIM_RESET_VERSION=23;
 const marketSimResetVersion=Number(localStorage.getItem('marketSimResetVersion')||0);
 let forceFreshMarketStart=marketSimResetVersion<MARKET_SIM_RESET_VERSION;
@@ -1104,7 +1127,8 @@ if(forceFreshMarketStart){
  if(forceFreshMarketStart)localStorage.setItem('marketSimResetVersion',String(MARKET_SIM_RESET_VERSION));
 }
 const hasExistingMarketSave=!forceFreshMarketStart&&!!localStorage.marketSim;
-let s=JSON.parse(localStorage.marketSim||'null')||{cash:100000,stocks:seed.map((x,i)=>({id:i,name:x[0],ticker:x[1],sector:x[2],price:x[3],prev:x[3],history:[x[3]],dayOpen:x[3],longHistory:[],dailyHistory:[],longHistoryDates:[],dailyHistoryDates:[],longHistoryStartDay:1,dailyHistoryStartDay:1,foundedDate:(COMPANY_HISTORY_META[x[1]]||{}).foundedDate||null,ipoDate:(COMPANY_HISTORY_META[x[1]]||{}).ipoDate||null,historicalDataStart:(HISTORICAL_STOCK_MAP[x[1]]||{}).dataStart||null})),hold:{},trades:[],news:[],index:1000,day:1,simulatedDayDates:[]};
+const indexedDbSnapshot=await readIndexedDbSnapshot();
+let s=JSON.parse(indexedDbSnapshot||localStorage.marketSim||'null')||{cash:100000,stocks:seed.map((x,i)=>({id:i,name:x[0],ticker:x[1],sector:x[2],price:x[3],prev:x[3],history:[x[3]],dayOpen:x[3],longHistory:[],dailyHistory:[],longHistoryDates:[],dailyHistoryDates:[],longHistoryStartDay:1,dailyHistoryStartDay:1,foundedDate:(COMPANY_HISTORY_META[x[1]]||{}).foundedDate||null,ipoDate:(COMPANY_HISTORY_META[x[1]]||{}).ipoDate||null,historicalDataStart:(HISTORICAL_STOCK_MAP[x[1]]||{}).dataStart||null})),hold:{},trades:[],news:[],index:1000,day:1,simulatedDayDates:[]};
 if(!Array.isArray(s.stocks))s.stocks=[];
 function normalizeStockIdentity(value){
  return String(value||'').normalize('NFKC').toLocaleLowerCase().replace(/\s/g,'').replace(/[._-]/g,'').trim();
@@ -1202,6 +1226,11 @@ function setSaveStatus(kind,message){
  el.className='save-status'+(kind?' '+kind:'');
  el.textContent=message;
 }
+if(marketSaveDbError&&!marketSaveDbAvailable){
+ // The app remains usable; save() falls back to localStorage on this browser.
+ console.warn('本次会话将使用兼容存档模式。');
+}
+
 function savedTimeLabel(){
  try{return new Date().toLocaleTimeString('zh-CN',{hour12:false});}
  catch(_){return new Date().toTimeString().slice(0,8);}
@@ -1226,51 +1255,58 @@ function compactMarketStateForStorage(){
  if(Array.isArray(s.pendingOrders)&&s.pendingOrders.length>200)s.pendingOrders=s.pendingOrders.slice(-200);
  ['news','marketNews','sectorNews'].forEach(k=>{const limit=k==='sectorNews'?140:144;if(Array.isArray(s[k])&&s[k].length>limit)s[k]=s[k].slice(0,limit)});
 }
+let marketSaveWriteQueue=Promise.resolve();
 function writeMarketSnapshot(){
  const payload=JSON.stringify(s);
- localStorage.setItem('marketSim',payload);
- lastSaveAt=Date.now();
- storageWriteBlockedUntil=0;
- storageWarningShown=false;
- setSaveStatus('success','自动存档正常 · '+savedTimeLabel());
- return true;
+ marketSaveWriteQueue=marketSaveWriteQueue.catch(()=>{}).then(async()=>{
+  if(marketSaveDbAvailable){
+   const db=await marketSaveDbPromise;
+   await new Promise((resolve,reject)=>{
+    const tx=db.transaction('snapshots','readwrite');
+    tx.objectStore('snapshots').put({id:'primary',payload,savedAt:Date.now(),version:1});
+    tx.oncomplete=()=>resolve();
+    tx.onerror=()=>reject(tx.error||new Error('IndexedDB transaction failed'));
+    tx.onabort=()=>reject(tx.error||new Error('IndexedDB transaction aborted'));
+   });
+   lastSaveAt=Date.now();storageWriteBlockedUntil=0;storageWarningShown=false;
+   setSaveStatus('success','自动存档正常 · '+savedTimeLabel());
+   return true;
+  }
+  // Compatibility fallback for browsers without IndexedDB.
+  localStorage.setItem('marketSim',payload);
+  lastSaveAt=Date.now();storageWriteBlockedUntil=0;storageWarningShown=false;
+  setSaveStatus('warning','自动存档正常 · 浏览器兼容模式');
+  return true;
+ });
+ return marketSaveWriteQueue;
 }
-function save(force){
+async function save(force){
  const now=Date.now(),urgent=force!==false;
  if(now<storageWriteBlockedUntil&&!urgent){
   setSaveStatus('warning','自动存档暂不可用 · 正在重试');
   return false;
  }
- // Ordinary simulation ticks persist at most every four seconds; lifecycle saves bypass this throttle.
  if(!urgent&&now-lastSaveAt<SAVE_INTERVAL_MS)return false;
  try{
-  return writeMarketSnapshot();
+  return await writeMarketSnapshot();
  }catch(error){
   const quota=error&&(error.name==='QuotaExceededError'||error.name==='NS_ERROR_DOM_QUOTA_REACHED'||error.code===22||error.code===1014);
   if(quota){
    compactMarketStateForStorage();
-   try{
-    return writeMarketSnapshot();
-   }catch(retryError){
+   try{return await writeMarketSnapshot();}
+   catch(retryError){
     storageWriteBlockedUntil=Date.now()+15000;
-    setSaveStatus('error','自动存档失败：浏览器存储空间不足，历史数据已压缩但仍无法写入');
-    if(!storageWarningShown){
-     console.warn('模拟器存储空间不足：已压缩历史数据，15 秒后重试。',retryError);
-     storageWarningShown=true;
-    }
+    setSaveStatus('error','自动存档失败：浏览器本地数据库空间不足，15 秒后重试');
+    if(!storageWarningShown){console.warn('模拟器 IndexedDB 存储空间不足，已压缩历史数据并将在 15 秒后重试。',retryError);storageWarningShown=true;}
     return false;
    }
   }
   storageWriteBlockedUntil=Date.now()+10000;
-  setSaveStatus('error','自动存档失败：浏览器本地存储写入异常，请检查浏览器存储设置');
-  if(!storageWarningShown){
-   console.warn('模拟器暂时无法写入本地存储，10 秒后重试。',error);
-   storageWarningShown=true;
-  }
+  setSaveStatus('error','自动存档失败：浏览器本地数据库写入异常，正在重试');
+  if(!storageWarningShown){console.warn('模拟器暂时无法写入本地数据库，10 秒后重试。',error);storageWarningShown=true;}
   return false;
  }
 }
-
 function ensureInvestorSystem(){
  if(!s.investor||typeof s.investor!=='object')s.investor={};
  const p=s.investor;
@@ -10055,4 +10091,4 @@ render();bankRender();
    finally{scheduleMarketTick();}
   },delay);
  }
- scheduleMarketTick();</script></body></html>
+ scheduleMarketTick();})();\n</script></body></html>
