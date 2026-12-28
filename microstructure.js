@@ -296,7 +296,8 @@
         const bps = tier * agent.reach * (phase === 'opening' ? 1.05 : 0.9);
         const limit = ref * (1 + bps / 10000);
         const quantity = Math.max(1, Math.round(adv * agent.size * agent.weight * (0.4 + Math.random() * 1.2) / 8));
-        participantOrders.push({ id: 'A' + seq++, side, price: limit, qty: quantity, participant: agent.type, priority: seq });
+        const marketOrder = n === 0 && Math.random() < 0.28;
+        participantOrders.push({ id: 'A' + seq++, side, price: limit, qty: quantity, market: marketOrder, participant: agent.type, priority: seq });
       }
     }
     if (!st.auctionPools[phase] || st.auctionPools[phase].day !== dayKey) st.auctionPools[phase] = { day: dayKey, orders: participantOrders.map(o => ({ ...o })) };
@@ -311,10 +312,14 @@
     );
     let acceptedPlayerSide = null;
     for (const order of normalizedPlayerOrders) {
+      const openingOrder = phase === 'opening' && (order.type === 'marketOnOpen' || order.type === 'limitOnOpen');
+      const closingOrder = phase === 'closing' && (order.type === 'marketOnClose' || order.type === 'limitOnClose');
+      if (order.type !== 'limit' && !openingOrder && !closingOrder) continue;
       const side = order.side === 'buy' || order.side === 'cover' ? 'buy' : 'sell';
       if (acceptedPlayerSide && acceptedPlayerSide !== side) continue;
       acceptedPlayerSide = side;
-      orders.push({ id: 'P' + order.id, playerOrderId: order.id, side, price: Number(order.limitPrice), qty: Number(order.qty), participant: '玩家', priority: Number(order.createdTick) || 0 });
+      const market = order.type === 'marketOnOpen' || order.type === 'marketOnClose';
+      orders.push({ id: 'P' + order.id, playerOrderId: order.id, side, price: market ? 0 : Number(order.limitPrice), qty: Number(order.qty), market, participant: '玩家', priority: Number(order.createdTick) || 0 });
     }
     return { ref, orders };
   }
@@ -324,8 +329,8 @@
     const candidates = Array.from(new Set([pool.ref, ...pool.orders.map(o => o.price).filter(p => Number.isFinite(p) && p > 0)])).sort((a, b) => a - b);
     let best = null;
     for (const price of candidates) {
-      const buys = pool.orders.filter(o => o.side === 'buy' && o.price >= price);
-      const sells = pool.orders.filter(o => o.side === 'sell' && o.price <= price);
+      const buys = pool.orders.filter(o => o.side === 'buy' && (o.market || o.price >= price));
+      const sells = pool.orders.filter(o => o.side === 'sell' && (o.market || o.price <= price));
       const demand = buys.reduce((n, o) => n + o.qty, 0);
       const supply = sells.reduce((n, o) => n + o.qty, 0);
       const executable = Math.min(demand, supply);
@@ -348,8 +353,12 @@
     const result = calculateAuction(stock, phase, ctx, playerOrders);
     const volume = result.executable;
     const allocate = side => {
-      const eligible = result.pool.orders.filter(o => o.side === side && (side === 'buy' ? o.price >= result.price : o.price <= result.price));
-      eligible.sort((a, b) => side === 'buy' ? (b.price - a.price || a.priority - b.priority) : (a.price - b.price || a.priority - b.priority));
+      const eligible = result.pool.orders.filter(o => o.side === side && (o.market || (side === 'buy' ? o.price >= result.price : o.price <= result.price)));
+      eligible.sort((a, b) =>
+        Number(!!b.market) - Number(!!a.market) ||
+        (side === 'buy' ? b.price - a.price : a.price - b.price) ||
+        a.priority - b.priority
+      );
       let remaining = volume;
       const playerFills = [];
       for (const order of eligible) {
