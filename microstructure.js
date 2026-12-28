@@ -74,7 +74,12 @@
     st.tickNo = tickNo;
     st.key = key;
     st.reference = price;
-    st.lastContext = ctx;
+    // Persist only small execution metadata; never duplicate the global pending-order list inside every stock save.
+    st.lastContext = {
+      day: Number(ctx.day) || 1, tick: Number(ctx.tick) || 0, phase: String(ctx.phase || 'continuous'),
+      macroSpreadMultiplier: Number(ctx.macroSpreadMultiplier) || 1,
+      macroDepthMultiplier: Number(ctx.macroDepthMultiplier) || 1
+    };
 
     const activeSlots = new Set(st.orders.map(o => o.slot));
     for (const agent of agents) {
@@ -241,7 +246,7 @@
         source: fill.dark ? 'ats' : fill.reserve ? 'hidden-liquidity-model' : 'displayed-order-book'
       });
     }
-    if (stock.exchangeTape.length > 1200) stock.exchangeTape = stock.exchangeTape.slice(-1200);
+    if (stock.exchangeTape.length > 360) stock.exchangeTape = stock.exchangeTape.slice(-360);
   }
 
   function processMarketTick(stock, fairPrice, flow, volume, ctx) {
