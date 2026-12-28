@@ -3385,8 +3385,15 @@ function trade(executionPrice,silent){
  const consumedDepth=aggressiveBuy?Number(executedBook&&executedBook.askDepth)||0:Number(executedBook&&executedBook.bidDepth)||0;
  const makerShock=Math.log1p(q/Math.max(1,consumedDepth))*.42;
  x.marketMakerInventoryPressure=financeClamp((Number(x.marketMakerInventoryPressure)||0)+(aggressiveBuy?makerShock:-makerShock),-1.5,1.5);
- x.playerVolumeToday=(Number(x.playerVolumeToday)||0)+q;
- x.volumeToday=(Number(x.volumeToday)||0)+q;
+ // Attribute fills to the tape of the session in which they actually execute.
+ // Extended-hours fills must not leak into regular-session volume or its VWAP/daily candle.
+ if((s.sessionPhase||'regular')==='regular'){
+  x.playerVolumeToday=(Number(x.playerVolumeToday)||0)+q;
+  x.volumeToday=(Number(x.volumeToday)||0)+q;
+ }else{
+  x.extendedHoursPlayerVolume=(Number(x.extendedHoursPlayerVolume)||0)+q;
+  x.extendedHoursVolume=(Number(x.extendedHoursVolume)||0)+q;
+ }
  if(['market','stopMarket','trailingStopMarket'].includes(activeOrderExecutionType)){
   const permanentImpact=financeClamp((fillPrice/Math.max(.01,quoteBefore)-1)*.22,-.01,.01);
   x.price=Math.max(.01,x.price*(1+permanentImpact));
@@ -6636,8 +6643,12 @@ function beginRegularSession(){
   x.previousRegularClose=Math.max(.01,daily[daily.length-1]||Number(x.lastRegularClose)||Number(x.previousRegularClose)||Number(x.dayOpen)||Number(x.price)||.01);
   const open=Math.max(.01,Number(x.price)||.01);
   x.dayOpen=open;x.dayHistory=[open];x.dayVolumeHistory=[0];x.dayPlayerVolumeHistory=[0];x.dayVwapHistory=[open];
+  // Preserve the completed pre/after-hours tape before starting a fresh regular-session ledger.
+  x.lastExtendedHoursVolume=Math.max(0,Number(x.extendedHoursVolume)||0);
+  x.lastExtendedHoursPlayerVolume=Math.max(0,Number(x.extendedHoursPlayerVolume)||0);
+  x.extendedHoursVolume=0;x.extendedHoursPlayerVolume=0;
   x.volumeToday=0;x.playerVolumeToday=0;x.marketParticipantVolume=0;
-  x.lastChartVolumeTotal=0;x.lastChartPlayerVolumeTotal=0;x.extendedHoursVolume=0;
+  x.lastChartVolumeTotal=0;x.lastChartPlayerVolumeTotal=0;
   x.marketVolumeCluster=1;x.marketRealizedShockCluster=1;x.marketMakerInventoryPressure=0;
   x.retailNetFlowToday=0;x.institutionalNetFlowToday=0;x.shortOpenedToday=0;x.shortCoveredToday=0;
   x.currentDailyKline=null;ensureDayFlowHistory(x);
