@@ -165,7 +165,7 @@
     // Defaults are recorded as a share of the leveraged retail capital pool,
     // not as invented named people or separate player-style accounts.
     const defaultIncrement = Math.max(0, retail.marginStress - 0.78) *
-      retail.leverageExposure * 0.00011;
+      retail.leverageExposure * 0.00045;
     retail.capitalExitRatio = clamp(retail.capitalExitRatio + defaultIncrement, 0, 0.72);
     if (retail.marginStress < 0.22 && panicTarget < 0.12) {
       retail.capitalExitRatio = Math.max(0, retail.capitalExitRatio - 0.000006);
@@ -252,7 +252,9 @@
       institutionalTrendChasing: institutions.trendChasing,
       institutionalCareerRisk: institutions.careerRisk,
       institutionalHerding: institutions.herding,
-      sessionProgress
+      sessionProgress,
+      institutionalBuyMultiplier: clamp(1 + Math.max(0, institutions.trendChasing) * 0.08, 0.95, 1.10),
+      institutionalSellMultiplier: clamp(1 + institutions.careerRisk * 0.17 + Math.max(0, -institutions.herding) * 0.10, 0.95, 1.35)
     };
   }
 
