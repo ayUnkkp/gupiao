@@ -348,6 +348,13 @@ html{scroll-behavior:auto}
 @media(max-width:600px){.orderbook-columns{gap:8px}.orderbook-row{font-size:11px;padding:0 5px}}
 
 #trading-section.layout{grid-template-columns:minmax(0,1fr)!important}#trading-section.layout>section:nth-child(2){display:none!important}.detail-stock-select{width:auto;min-width:120px;max-width:230px;flex:0 1 230px;padding:8px 9px;border:1px solid #dfe4e9;border-radius:8px;background:#fff;color:#17202b;font:inherit;font-size:12px}@media(max-width:600px){.detail-stock-select{max-width:145px;min-width:105px;font-size:11px;padding:7px 6px}.detail-head{gap:7px;padding:10px 9px}.detail-back{padding:7px 8px}}
+
+.save-management-actions,.save-management-csv{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.save-management-actions .btn,.save-management-csv .btn{min-height:36px}
+.save-management-actions .btn.primary{background:#176b52;color:#fff;border-color:#176b52}
+.save-management-subtitle{font-size:12px;font-weight:700;margin-top:16px;color:#667085}
+#save-management-panel .btn{cursor:pointer}
+@media(max-width:600px){.save-management-actions,.save-management-csv{display:grid;grid-template-columns:1fr 1fr}.save-management-actions .btn:first-child{grid-column:1/-1}}
 </style><script src="./prototype/cross-asset-market-participants.js?v=20261228-cross-asset-1"></script><script src="./prototype/macro-market-core.js?v=20261228-cross-asset-1"></script><script src="./prototype/futures-market-core.js?v=20261228-cross-asset-1"></script><script src="./prototype/futures-market-ui.js?v=20261228-chart-percent-axis-5"></script><script src="./prototype/macro-statistics-ui.js?v=20261228-chart-percent-axis-5"></script><script src="./prototype/macro-market-host-ui.js?v=20261228-chart-percent-axis-5"></script><script src="./prototype/equity-options-core.js?v=20261228-options-participants-2"></script><script src="./prototype/options-market-participants.js?v=20261228-options-participants-2"></script><script src="./prototype/equity-options-host-ui.js?v=20261228-options-detail-fix-1"></script><body><div class="wrap"><div class="top"><div class="brand"><span class="brand-title"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 19V5M4 19H21M8 16V11M13 16V7M18 16V9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>虚拟证券交易所</span></span><span class="simulation-date" id="simulationDate">2015-01-01</span></div><div class="muted">模拟市场 · USD 美元</div></div>
 <nav class="section-nav" id="mainNavigation" aria-label="页面切换">
  <button type="button" class="active" data-page="overview" aria-pressed="true">总览</button>
@@ -474,7 +481,26 @@ html{scroll-behavior:auto}
  <div class="panel" style="margin:0 0 14px"><div id="futuresMarketPanel"></div></div>
 </section>
 </section>
-<section class="tab-page" id="page-leaderboard" data-page-panel="leaderboard"><div class="panel" id="leaderboard-section" style="margin-top:16px"><div class="head">每日涨跌幅排行榜 <span class="small">按上一交易日收盘表现排序</span></div><div id="dailyLeaderboard"><div class="muted small pad">首个模拟交易日尚未收盘。收盘后将自动生成全市场涨跌幅排行榜。</div></div></div></section><section class="tab-page" id="page-account" data-page-panel="account"><div class="panel" id="positions-section" style="margin-top:16px"><div class="head">我的持仓 <button class="btn" id="reset">重置账户</button></div><table><thead><tr><th>公司</th><th>数量</th><th>买入均价</th><th>现价</th><th>市值</th><th>今日盈亏</th><th>持仓盈亏</th><th>操作</th></tr></thead><tbody id="positions"><tr><td colspan="8" class="muted">暂无持仓</td></tr></tbody></table></div><div class="panel" id="trades-section" style="margin-top:16px"><div class="head">最近成交</div><div id="trades" class="pad muted">暂无成交记录</div></div><div class="panel" id="pending-orders-section" style="margin-top:16px"><div class="head">待成交订单 <span class="small" id="pendingOrderCount">0 笔</span></div><div id="pendingOrders" class="pad muted">暂无待成交订单</div></div></section><p class="small">本网站为纯本地虚拟股票模拟器。公司名称、证券代码、价格与事件均为虚构，不构成投资建议，也不代表真实市场报价。</p></div>
+<section class="tab-page" id="page-leaderboard" data-page-panel="leaderboard"><div class="panel" id="leaderboard-section" style="margin-top:16px"><div class="head">每日涨跌幅排行榜 <span class="small">按上一交易日收盘表现排序</span></div><div id="dailyLeaderboard"><div class="muted small pad">首个模拟交易日尚未收盘。收盘后将自动生成全市场涨跌幅排行榜。</div></div></div></section><section class="tab-page" id="page-account" data-page-panel="account"><div class="panel" id="positions-section" style="margin-top:16px"><div class="head">我的持仓 <button class="btn" id="reset">重置账户</button></div><table><thead><tr><th>公司</th><th>数量</th><th>买入均价</th><th>现价</th><th>市值</th><th>今日盈亏</th><th>持仓盈亏</th><th>操作</th></tr></thead><tbody id="positions"><tr><td colspan="8" class="muted">暂无持仓</td></tr></tbody></table></div><div class="panel" id="trades-section" style="margin-top:16px"><div class="head">最近成交</div><div id="trades" class="pad muted">暂无成交记录</div></div><div class="panel" id="pending-orders-section" style="margin-top:16px"><div class="head">待成交订单 <span class="small" id="pendingOrderCount">0 笔</span></div><div id="pendingOrders" class="pad muted">暂无待成交订单</div></div>
+<div class="panel" id="save-management-panel" style="margin-top:16px">
+ <div class="head">存档管理 <span class="small">完整备份 · 分类导出 · 恢复</span></div>
+ <p class="small muted" style="margin:0 0 12px">完整 JSON 包含账户、全部公司及历史行情、交易订单、新闻事件、宏观状态、熔断记录，以及期权、期货和加密货币等模拟数据。导出读取当前完整运行状态，不使用自动存档的历史压缩副本。</p>
+ <div class="save-management-actions">
+  <button class="btn primary" type="button" onclick="exportCompleteMarketSave()">导出完整存档（JSON）</button>
+  <label class="btn" for="marketSaveImportFile">导入存档（JSON）</label>
+  <input id="marketSaveImportFile" type="file" accept=".json,application/json" style="display:none" onchange="importMarketSaveFile(this)">
+  <button class="btn" type="button" onclick="restorePreImportBackup()">恢复导入前备份</button>
+ </div>
+ <div class="save-management-subtitle">分类导出（CSV，可用 Excel 打开）</div>
+ <div class="save-management-csv">
+  <button class="btn" type="button" onclick="exportMarketCsv('trades')">账户与交易记录</button>
+  <button class="btn" type="button" onclick="exportMarketCsv('prices')">公司与历史行情</button>
+  <button class="btn" type="button" onclick="exportMarketCsv('news')">新闻与事件</button>
+  <button class="btn" type="button" onclick="exportMarketCsv('macro')">宏观、指数与熔断</button>
+  <button class="btn" type="button" onclick="exportMarketCsv('derivatives')">期权、期货与其他市场</button>
+ </div>
+ <div id="saveManagementStatus" class="small muted" role="status" aria-live="polite" style="margin-top:10px">完整存档可随时导出；导入会替换当前模拟进度，并自动保留一份导入前备份。</div>
+</div></section><p class="small">本网站为纯本地虚拟股票模拟器。公司名称、证券代码、价格与事件均为虚构，不构成投资建议，也不代表真实市场报价。</p></div>
 <div class="detail-overlay" id="detailModal" onclick="if(event.target===this)closeDetail()">
   <section class="detail-dialog">
     <div class="detail-head">
@@ -617,7 +643,7 @@ window.marketSaveDbPromise.then(db=>new Promise((resolve,reject)=>{
  console.warn('IndexedDB 暂不可用，将尝试旧版本地存档。',error);
 }).finally(()=>{
  const app=document.createElement('script');
- app.src='./app.js?v=20261228-news-circuit-fix-3';
+ app.src='./app.js?v=20261228-save-export-import-1';
  document.body.appendChild(app);
 });
 </script></body></html>
