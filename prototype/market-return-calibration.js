@@ -20,7 +20,7 @@
   }
   // NYSE MWCB: 7% / 13% levels are eligible until 3:25 p.m. ET;
   // the 20% Level 3 threshold applies throughout the regular session.
-  // Early-close sessions retain the 35-minute pre-close cutoff.
+  // On a 1:00 p.m. early-close day, the full regular session remains before 3:25 p.m. ET.
   function marketCircuitDecision(indexDecline, currentLevel, dayTick, sessionTicks, earlyClose) {
     const decline = Math.max(0, Number(indexDecline) || 0);
     const level = Math.max(0, Math.min(3, Math.floor(Number(currentLevel) || 0)));
