@@ -481,7 +481,7 @@
       const vix=updateVix(indexReturn,isNewDay);
       const vol=m.instruments.MM_VOL_ETP,prevVix=Math.max(1,num(m.lastVixBeforeTick,vix));
       const vixLog=log(vix/prevVix),annualCarry=.15+Math.max(0,25-vix)*.008;
-      const participant=participantEngine(),volFlow=participant?participant.apply(state,vol,vixLog*.70,'macro'):null;vol.prev=vol.price;vol.price=Math.max(.01,vol.price*Math.exp(clamp(vixLog*.70-annualCarry/(252*273)+(volFlow?volFlow.returnImpulse:0),-.16,.16)));vol.participantFlow=volFlow?volFlow.flow:0;vol.participantOpenInterest=volFlow?volFlow.openInterest:0;
+      const volParticipant=participantEngine(),volFlow=volParticipant?volParticipant.apply(state,vol,vixLog*.70,'macro'):null;vol.prev=vol.price;vol.price=Math.max(.01,vol.price*Math.exp(clamp(vixLog*.70-annualCarry/(252*273)+(volFlow?volFlow.returnImpulse:0),-.16,.16)));vol.participantFlow=volFlow?volFlow.flow:0;vol.participantOpenInterest=volFlow?volFlow.openInterest:0;
       vol.lastReturn=vol.price/Math.max(.01,vol.prev)-1;vol.change=(vol.price/Math.max(.01,num(vol.prevClose,vol.price))-1)*100;
       const curve=yieldCurve();
       updateBondAssets(curve);
