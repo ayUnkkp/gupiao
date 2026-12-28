@@ -419,7 +419,7 @@
   function onDetailClick(e){
    const range=e.target.closest('[data-mm-detail-range]');if(range){chartRange=range.getAttribute('data-mm-detail-range');render();return;}
    const back=e.target.closest('[data-mm-detail-close]');if(back){selectedDetailId='';render();return;}
-   const action=e.target.closest('[data-mm-detail-action]');if(action){const quantity=one('detail-overlay').querySelector('[data-mm-detail-quantity]').value;const result=submit({instrumentId:selectedDetailId,side:action.getAttribute('data-mm-detail-action'),quantity});if(result.ok)one('detail-status').textContent='订单已成交：'+result.instrument.ticker+' · '+result.quantity+(category==='crypto'?' 币':' 份');}
+   const action=e.target.closest('[data-mm-detail-action]');if(action){e.preventDefault();const detailStatus=one('detail-status'),quantity=one('detail-overlay').querySelector('[data-mm-detail-quantity]').value;if(!selectedDetailId){detailStatus.textContent='请先选择一种资产。';detailStatus.className='mm-status error';return;}detailStatus.textContent='正在提交订单…';detailStatus.className='mm-status';const result=submit({instrumentId:selectedDetailId,side:action.getAttribute('data-mm-detail-action'),quantity});if(result.ok){detailStatus.textContent='订单已成交：'+result.instrument.ticker+' · '+result.quantity+(category==='crypto'?' 币':' 份');detailStatus.className='mm-status success';}else{detailStatus.textContent=result.error||'订单未执行，请检查数量和可用现金。';detailStatus.className='mm-status error';}}
   }
   if(detailOverlay){
    detailOverlay.addEventListener('click',onDetailClick);
