@@ -1,7 +1,7 @@
 name: Validate market microstructure
 on:
   push:
-    branches: [main, market-microstructure-engine]
+    branches: [main, market-microstructure-engine, retail-investor-bankruptcy]
     paths:
       - app.js
       - index.html
