@@ -75,7 +75,7 @@ test('sharp drawdown causes panic, margin pressure, forced retail selling and ca
   Behavior.process(stock, input({ price: 100 }));
   let result;
   let sawDistressNews = false;
-  for (let i = 0; i < 300; i++) {
+  for (let i = 0; i < 400; i++) {
     result = Behavior.process(stock, input({
       day: 2,
       price: 68,
