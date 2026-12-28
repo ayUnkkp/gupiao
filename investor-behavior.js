@@ -36,7 +36,8 @@
           herding: 0,
           careerRisk: 0,
           fundamentalBelief: 0,
-          redemptionPressure: 0
+          redemptionPressure: 0,
+          marketValuationPremium: 0
         }
       };
       stock.investorBehavior = state;
@@ -50,7 +51,7 @@
     ].forEach(([key, fallback]) => { retail[key] = finite(retail[key], fallback); });
     [
       ['trendChasing', 0], ['herding', 0], ['careerRisk', 0],
-      ['fundamentalBelief', 0], ['redemptionPressure', 0]
+      ['fundamentalBelief', 0], ['redemptionPressure', 0], ['marketValuationPremium', 0]
     ].forEach(([key, fallback]) => { institutions[key] = finite(institutions[key], fallback); });
     state.lastDay = Math.max(1, finite(state.lastDay, 1));
     return state;
@@ -73,7 +74,17 @@
     const retailLongShares = Math.max(0, finite(stock.retailLongShares, 0));
     const tickVolume = Math.max(1, finite(o.tickVolume, 1));
     const annualVolatility = clamp(o.annualVolatility, 0.08, 1.2);
-    const borrowRate = clamp(o.borrowRate, 0.05, 0.30);
+    // Long-side margin funding must use the broker/bank margin rate, not the stock-lending fee charged to short sellers.
+    let marginRate = finite(o.marginRate, NaN);
+    if (!Number.isFinite(marginRate)) {
+      try {
+        const rates = typeof root.bankRates === 'function' ? root.bankRates() : null;
+        marginRate = rates && Number.isFinite(Number(rates.margin)) ? Number(rates.margin) / 100 : 0.075;
+      } catch (_) {
+        marginRate = 0.075;
+      }
+    }
+    marginRate = clamp(marginRate, 0.03, 0.25);
     const valuationSignal = clamp(o.valuationSignal, -1.2, 1.2);
     const qualitySignal = clamp(o.qualitySignal, -1, 1);
     const cashFlowSignal = clamp(o.cashFlowSignal, -0.8, 0.8);
@@ -143,7 +154,7 @@
     );
     const drawdownStress = Math.max(0, -drawdown - 0.12) * 2.35;
     const intradayShockStress = Math.max(0, -dayMove - 0.025) * 4.2;
-    const fundingStress = Math.max(0, borrowRate - 0.08) * 1.7;
+    const fundingStress = Math.max(0, marginRate - 0.08) * 1.7;
     const volatilityStress = Math.max(0, annualVolatility - 0.34) * 0.75;
     const marginStressTarget = clamp(
       drawdownStress + intradayShockStress + fundingStress +
@@ -221,13 +232,32 @@
       -1, 1
     );
 
+    // A bounded crowding premium captures the part of market valuation that can drift away
+    // from operating fundamentals. It is not written into the company's intrinsic target price.
+    const marketValuationPremiumTarget = clamp(
+      retail.fomo * 0.045 +
+      Math.max(0, institutions.trendChasing) * 0.04 +
+      institutions.herding * 0.03 -
+      retail.panic * 0.065 -
+      institutions.careerRisk * 0.025 -
+      institutions.redemptionPressure * 0.035,
+      -0.16, 0.16
+    );
+    institutions.marketValuationPremium = clamp(
+      institutions.marketValuationPremium * 0.965 + marketValuationPremiumTarget * 0.035,
+      -0.16, 0.16
+    );
+    // Value-sensitive institutional capital leans against crowded premiums and buys some discounts,
+    // while career-risk and redemption flows can still overwhelm that discipline in a crisis.
+    const valuationDiscipline = -institutions.marketValuationPremium * 0.55;
     const institutionalSignalDelta = clamp(
       institutions.trendChasing * 0.18 +
       institutions.herding * 0.13 -
       institutions.careerRisk * 0.19 -
       institutions.redemptionPressure * 0.12 +
-      (institutions.fundamentalBelief - slowFundamentalTarget) * 0.08,
-      -0.48, 0.42
+      (institutions.fundamentalBelief - slowFundamentalTarget) * 0.08 +
+      valuationDiscipline,
+      -0.52, 0.46
     );
 
     const distressed = retail.marginStress > 0.72 && forcedRetailSellShares > tickVolume * 0.005;
@@ -248,6 +278,9 @@
       retailHerding: retail.herding,
       retailMarginStress: retail.marginStress,
       retailCapitalExitRatio: retail.capitalExitRatio,
+      retailMarginFinancingRate: marginRate,
+      marketValuationPremium: institutions.marketValuationPremium,
+      marketValuationPremiumPct: (Math.exp(institutions.marketValuationPremium) - 1) * 100,
       distressNews,
       institutionalTrendChasing: institutions.trendChasing,
       institutionalCareerRisk: institutions.careerRisk,
