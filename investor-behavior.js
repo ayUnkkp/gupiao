@@ -230,7 +230,7 @@
       -0.48, 0.42
     );
 
-    const distressed = retail.marginStress > 0.72 && forcedRetailSellShares > tickVolume * 0.025;
+    const distressed = retail.marginStress > 0.72 && forcedRetailSellShares > tickVolume * 0.005;
     const distressNews = distressed &&
       day !== retail.lastDistressNewsDay &&
       retail.capitalExitRatio > 0.025;
