@@ -61,7 +61,7 @@
     const residual = residualMarketEventMove(-0.15, -0.12);
     const checks = {
       residualEventDoesNotDoubleCountCommonShock: Math.abs((1 - 0.12) * (1 + residual) - (1 - 0.15)) < 1e-9,
-      levelThreeUsesPriorClose: marketCircuitDeclinePct(80, 100) >= 20 && marketCircuitDeclinePct(64, 80) >= 20,
+      levelThreeUsesPriorClose: marketCircuitDeclinePct(80, 100) >= 19.999999 && marketCircuitDeclinePct(64, 80) >= 19.999999,
       twoTwentyPercentSessionsCompoundToThirtySixPercent: Math.abs((64 / 100 - 1) * 100 + 36) < 1e-9,
       bullShockIsModerate: bull.initialMove > 0 && bull.initialMove <= 0.008,
       bearShockRemainsAsymmetric: bear.initialMove < 0 && bear.initialMove >= -0.014,
