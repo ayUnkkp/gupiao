@@ -765,8 +765,16 @@ function exportMarketCsv(kind){
    });
   };
   if(kind==='trades'){
+   rows.push({recordType:'账户摘要',simulatedDate:s.simDate||'',simulatedDay:s.day||'',cash:s.cash,index:s.index,dividendIncomeTotal:s.dividendIncomeTotal,marginInterestAccrued:s.marginInterestAccrued,bankrupt:!!s.bankrupt});
    append(s.trades,'成交记录');append(s.orderHistory,'订单历史');append(s.pendingOrders,'待成交订单');
    append(s.investor&&s.investor.closedTrades,'已平仓交易');append(s.dividendSettlements,'分红结算');
+   const stockById=new Map((s.stocks||[]).map(stock=>[String(stock.id),stock]));
+   [['多头持仓',s.hold],['空头持仓',s.shortHold],['杠杆借款持仓',s.marginHold]].forEach(([type,positions])=>{
+    Object.entries(positions||{}).forEach(([id,position])=>{
+     const stock=stockById.get(String(id))||{};
+     rows.push({recordType:type,stockId:id,ticker:stock.ticker||'',name:stock.name||'',quantity:position&&position.q||0,averagePrice:position&&position.avg||0,debt:position&&position.debt||0,raw:position||{}});
+    });
+   });
   }else if(kind==='prices'){
    (s.stocks||[]).forEach(stock=>{
     rows.push({recordType:'当前证券',ticker:stock.ticker,name:stock.name,sector:stock.sector,price:stock.price,previousClose:stock.prev,dayOpen:stock.dayOpen,marketCap:stock.marketCap,sharesOutstanding:stock.sharesOutstanding,ipoDate:stock.ipoDate,foundedDate:stock.foundedDate});
@@ -793,7 +801,8 @@ function exportMarketCsv(kind){
     else if(Array.isArray(value))append(value,key);else if(value!==undefined)rows.push({state:key,value});
    });
   }else if(kind==='derivatives'){
-   Object.keys(s||{}).filter(key=>/option|future|crypto|bond|volatility|derivative|cross.?asset|commodity|forex/i.test(key)).forEach(key=>{
+   const derivativeKeys=new Set(['macroMarket','futuresMarket','futuresPositions','futuresCollateral','optionPositions','optionTrades','optionQuoteHistory','nextOptionTradeId']);
+   Object.keys(s||{}).filter(key=>derivativeKeys.has(key)||/option|future|crypto|bond|volatility|derivative|cross.?asset|commodity|forex/i.test(key)).forEach(key=>{
     const value=s[key];
     if(Array.isArray(value))append(value,key);
     else if(value&&typeof value==='object')Object.keys(value).forEach(field=>rows.push({market:key,field,value:value[field]}));
