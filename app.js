@@ -6151,9 +6151,9 @@ function triggerHistoricalMarketEvent(){
  const e=historicalMarketScenarios[Math.floor(Math.random()*historicalMarketScenarios.length)],isBoom=e.mode==='boom';
  registerEraNeedFromContext(e.title+' '+e.detail,isBoom?.78:.62,240);
  const marketMove=e.market[0]+Math.random()*(e.market[1]-e.market[0]);
- // Sector returns below already include the common historical market move.
- // Applying marketMove again through marketPriceShocks would count the same
- // broad crash twice, including when a deferred event is carried overnight.
+ // Apply the historical broad-market impulse once to the whole market.
+ // Per-stock shocks below are residuals relative to this common move.
+ queueEventPricePath(s,'marketPriceShocks',marketMove,'historical');
  s.stocks.forEach(x=>{
   if(isCompanyPriceFrozen(x))return;
   const winner=e.winners.includes(x.sector),loser=e.losers.includes(x.sector);
