@@ -7574,6 +7574,21 @@ function processMarketAuction(phase,finalize){
 }
 function tickRegularSession(){
  const exchangeSession=marketSessionInfo();
+ // A Level 3 market-wide breaker is a hard lock for the remainder of this
+ // regular session. Do not rely only on a countdown, which can drift from
+ // the exchange-session clock and accidentally allow a late-session price tick.
+ if(Number(s.marketCircuitLevel)>=3){
+  s.marketHaltTicks=Math.max(0,Number(s.marketHaltTicks)||0);
+  s.marketResumePending=false;
+  s.stocks.forEach(x=>{x.prev=x.price;x.auctionIndicativeVolume=0;x.auctionImbalance=0;});
+  if(exchangeSession.phase==='closing-auction'||Number(s.dayTicks)>=regularSessionTickCount()-1){
+   s.dayTicks=regularSessionTickCount();
+   finishRegularSession();
+  }else{
+   s.dayTicks=(Number(s.dayTicks)||0)+1;
+  }
+  return;
+ }
  if(exchangeSession.phase==='opening-auction'||exchangeSession.phase==='closing-auction'){
   s.stocks.forEach(x=>{
    if(isCompanyPriceFrozen(x))return;
