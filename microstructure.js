@@ -116,7 +116,7 @@
     // Player limit orders are visible in the book, but are never treated as the player's own counterparty.
     const stockId = String(stock.id);
     for (const o of (ctx.pendingOrders || [])) {
-      if (String(o.stockId) !== stockId || o.type !== 'limit' || !(Number(o.qty) > 0)) continue;
+      if (String(o.stockId) !== stockId || !(o.type === 'limit' || ((o.type === 'stopLimit' || o.type === 'trailingStopLimit') && o.triggered)) || !(Number(o.qty) > 0)) continue;
       const side = (o.side === 'buy' || o.side === 'cover') ? 'bid' : 'ask';
       add(side, Number(o.limitPrice), Number(o.qty), { id: 'P' + o.id, participant: '玩家挂单', participantType: 'player', remaining: Number(o.qty), playerOrderId: o.id });
     }
@@ -125,9 +125,10 @@
     const asks = Array.from(levels.ask.values()).sort(sort).slice(0, 5);
     const bidDepth = bids.reduce((n, r) => n + r.size, 0);
     const askDepth = asks.reduce((n, r) => n + r.size, 0);
-    const mid = Math.max(0.01, Number(referencePrice) || Number(stock.price) || 0.01);
-    const bestBid = bids[0] ? bids[0].price : mid;
-    const bestAsk = asks[0] ? asks[0].price : mid;
+    const reference = Math.max(0.01, Number(referencePrice) || Number(stock.price) || 0.01);
+    const bestBid = bids[0] ? bids[0].price : reference;
+    const bestAsk = asks[0] ? asks[0].price : reference;
+    const mid = bids[0] && asks[0] ? (bestBid + bestAsk) / 2 : reference;
     const spread = Math.max(0, bestAsk - bestBid);
     const total = bidDepth + askDepth;
     const participantCounts = {};
