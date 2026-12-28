@@ -304,7 +304,10 @@
     const orders = participantOrders.map(o => ({ ...o }));
     // Self-trade prevention: preserve the oldest player-side queue and exclude newer opposite-side orders.
     const normalizedPlayerOrders = (playerOrders || []).filter(o =>
-      o.type === 'limit' && Number(o.qty) > 0 && Number(o.limitPrice) > 0
+      Number(o.qty) > 0 &&
+      ((o.type === 'marketOnOpen' && phase === 'opening') ||
+       (o.type === 'marketOnClose' && phase === 'closing') ||
+       ((o.type === 'limit' || o.type === 'limitOnOpen' || o.type === 'limitOnClose') && Number(o.limitPrice) > 0))
     ).slice().sort((a, b) =>
       (Number(a.createdDay) || 0) - (Number(b.createdDay) || 0) ||
       (Number(a.createdTick) || 0) - (Number(b.createdTick) || 0) ||
