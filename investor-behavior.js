@@ -106,9 +106,9 @@
       0, 1.5
     );
     const panicTarget = clamp(
-      Math.max(0, -dayMove - 0.008) * 15 +
-      Math.max(0, -weekMove - 0.025) * 1.85 +
-      Math.max(0, -drawdown - 0.10) * 1.15 +
+      Math.max(0, -dayMove - 0.008) * 12.5 +
+      Math.max(0, -weekMove - 0.025) * 1.55 +
+      Math.max(0, -drawdown - 0.10) * 1.0 +
       rumorPressure * 0.32 +
       liquidityStress * 0.13 +
       Math.max(0, -macroRiskSignal) * 0.22,
@@ -127,6 +127,7 @@
 
     // Disposition effect: some retail traders take profits early but hold modest
     // losers too long; a deep drawdown eventually overwhelms that reluctance.
+    const valueBid = clamp(Math.max(0, valuationSignal - 0.12) * 0.18 + Math.max(0, -drawdown - 0.16) * 0.16 + Math.max(0, -weekMove - 0.12) * 0.06, 0, 0.24);
     const dispositionBias = dayMove > 0.035
       ? -0.075
       : (drawdown < -0.035 && drawdown > -0.20 && retail.panic < 0.45 ? 0.065 : 0);
@@ -134,7 +135,8 @@
       retail.fomo * 0.17 -
       retail.panic * 0.47 +
       retail.herding * 0.20 +
-      dispositionBias,
+      dispositionBias +
+      valueBid,
       -0.78, 0.52
     );
 
@@ -262,7 +264,8 @@
       institutions.careerRisk * 0.19 -
       institutions.redemptionPressure * 0.12 +
       (institutions.fundamentalBelief - slowFundamentalTarget) * 0.08 +
-      valuationDiscipline * 0.075,
+      valuationDiscipline * 0.075 +
+      valueBid * 0.16,
       -0.52, 0.46
     );
 
@@ -282,6 +285,7 @@
       marketSentimentPremium: pricing.sentimentPremium,
       valuationDiscipline,
       retailFomo: retail.fomo,
+      valueBid,
       retailPanic: retail.panic,
       retailHerding: retail.herding,
       retailMarginStress: retail.marginStress,
