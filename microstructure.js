@@ -6,7 +6,7 @@
   const VERSION = 1;
   const books = new WeakMap();
   const pendingMatches = new WeakMap();
-  let globalSequence = 1;
+  
 
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number(v) || 0));
   const tickFor = p => p >= 1 ? 0.01 : p >= 0.1 ? 0.001 : 0.0001;
@@ -29,7 +29,12 @@
   function getState(stock) {
     let st = books.get(stock);
     if (!st) {
-      st = { version: VERSION, key: '', reference: Number(stock.price) || 1, orders: [], dark: { bid: 0, ask: 0 }, sequence: 1, tickNo: 0, lastContext: null };
+      const saved = stock && stock.microstructureState;
+      st = saved && saved.version === VERSION && Array.isArray(saved.orders) && saved.dark
+        ? saved
+        : { version: VERSION, key: '', reference: Number(stock.price) || 1, orders: [], dark: { bid: 0, ask: 0 }, sequence: 1, tickNo: 0, lastContext: null, auctionPools: {} };
+      if (!st.auctionPools) st.auctionPools = {};
+      stock.microstructureState = st;
       books.set(stock, st);
     }
     return st;
@@ -85,7 +90,7 @@
           const noise = 0.82 + Math.random() * 0.36;
           const size = Math.max(1, Math.round(adv * levelWeights[level] * agent.weight * depth * sideBias * noise));
           st.orders.push({
-            id: 'Q' + (globalSequence++), slot, participant: agent.name, participantType: agent.key,
+            id: 'Q' + (st.sequence++), slot, participant: agent.name, participantType: agent.key,
             side, price: quotePrice, size, remaining: size, level, created: tickNo,
             priority: st.sequence++, expires: tickNo + agent.ttl
           });
@@ -162,7 +167,7 @@
     const darkPrice = mid;
     if (remaining > 0 && darkAvail > 0 && (!limitPrice || (isBuy ? darkPrice <= limitPrice : darkPrice >= limitPrice))) {
       const take = Math.min(remaining, darkAvail);
-      fills.push({ dark: true, side: visibleSide, quantity: take, price: darkPrice });
+      fills.push({ dark: true, side: visibleSide, quantity: take, price: darkPrice, participant: 'ATS / 暗池', participantType: 'ats' });
       remaining -= take; filled += take; notional += take * darkPrice;
     }
 
@@ -173,7 +178,7 @@
       if (remaining <= 0) break;
       const take = Math.min(remaining, o.remaining);
       if (take <= 0) continue;
-      fills.push({ id: o.id, quantity: take, price: o.price, side: visibleSide });
+      fills.push({ id: o.id, quantity: take, price: o.price, side: visibleSide, participant: o.participant, participantType: o.participantType });
       remaining -= take; filled += take; notional += take * o.price;
     }
 
@@ -184,7 +189,7 @@
       const phase = sessionProfile(ctx);
       const impactBps = clamp(vol / Math.sqrt(252) * 10000 * 0.18 * Math.sqrt(remaining / adv) * phase.spread, 0.5, 260);
       const tailPrice = Math.max(0.01, last * (isBuy ? 1 + impactBps / 10000 : 1 - impactBps / 10000));
-      fills.push({ reserve: true, quantity: remaining, price: tailPrice, side: visibleSide });
+      fills.push({ reserve: true, quantity: remaining, price: tailPrice, side: visibleSide, participant: '隐藏流动性估算', participantType: 'reserve' });
       notional += remaining * tailPrice; filled += remaining; remaining = 0;
     }
     return { stock, side, requested: Math.floor(Number(quantity) || 0), filled, remaining, vwap: filled ? notional / filled : 0, lastPrice: fills.length ? fills[fills.length - 1].price : 0, fills, committed: false, key: st.key };
@@ -206,6 +211,8 @@
     const match = pendingMatches.get(stock);
     if (!match || match.committed) return null;
     const st = getState(stock);
+    recordPrints(stock, match, st.lastContext || {});
+    recordPrints(stock, match, ctx);
     for (const fill of match.fills) {
       if (fill.dark) {
         if (fill.side === 'ask') st.dark.ask = Math.max(0, st.dark.ask - fill.quantity);
@@ -222,6 +229,21 @@
     return match;
   }
   function cancelPending(stock) { if (stock) pendingMatches.delete(stock); }
+
+  function recordPrints(stock, match, ctx) {
+    if (!stock || !match || !Array.isArray(match.fills) || !match.fills.length) return;
+    if (!Array.isArray(stock.exchangeTape)) stock.exchangeTape = [];
+    for (const fill of match.fills) {
+      stock.exchangeTape.push({
+        day: Number(ctx.day) || 1, tick: Number(ctx.tick) || 0, phase: String(ctx.phase || 'continuous'),
+        side: match.side, price: Number(fill.price) || 0, quantity: Math.max(0, Number(fill.quantity) || 0),
+        participant: fill.participant || '模拟市场参与者',
+        participantType: fill.participantType || (fill.dark ? 'ats' : fill.reserve ? 'reserve' : 'lit'),
+        source: fill.dark ? 'ats' : fill.reserve ? 'hidden-liquidity-model' : 'displayed-order-book'
+      });
+    }
+    if (stock.exchangeTape.length > 1200) stock.exchangeTape = stock.exchangeTape.slice(-1200);
+  }
 
   function processMarketTick(stock, fairPrice, flow, volume, ctx) {
     const st = quoteOrders(stock, ctx, fairPrice);
@@ -245,12 +267,13 @@
     }
     st.orders = st.orders.filter(o => o.remaining > 0);
     const lastPrice = match.lastPrice || match.vwap || fairPrice;
+    recordPrints(stock, match, ctx);
     aggregate(stock, ctx, fairPrice);
     return { price: Math.max(0.01, Number(lastPrice) || fairPrice), vwap: match.vwap, volume: match.filled, side, pressure, fills: match.fills };
   }
 
   function auctionOrders(stock, phase, ctx, playerOrders) {
-    const ref = Math.max(0.01, phase === 'opening' ? (Number(stock.price) || Number(stock.previousRegularClose) || 1) : (Number(stock.price) || 1));
+    const ref = Math.max(0.01, phase === 'opening' ? (Number(stock.previousRegularClose) || Number(stock.lastRegularClose) || Number(stock.price) || 1) : (Number(stock.price) || 1));
     const adv = Math.max(1000, Number(stock.avgDailyVolume) || 1000);
     const flow = clamp(Number(stock.marketFlowPressure) || 0, -1, 1);
     const templates = [
@@ -279,9 +302,19 @@
     }
     if (!st.auctionPools[phase] || st.auctionPools[phase].day !== dayKey) st.auctionPools[phase] = { day: dayKey, orders: participantOrders.map(o => ({ ...o })) };
     const orders = participantOrders.map(o => ({ ...o }));
-    for (const order of playerOrders || []) {
-      if (order.type !== 'limit' || !(Number(order.qty) > 0)) continue;
+    // Self-trade prevention: preserve the oldest player-side queue and exclude newer opposite-side orders.
+    const normalizedPlayerOrders = (playerOrders || []).filter(o =>
+      o.type === 'limit' && Number(o.qty) > 0 && Number(o.limitPrice) > 0
+    ).slice().sort((a, b) =>
+      (Number(a.createdDay) || 0) - (Number(b.createdDay) || 0) ||
+      (Number(a.createdTick) || 0) - (Number(b.createdTick) || 0) ||
+      (Number(a.id) || 0) - (Number(b.id) || 0)
+    );
+    let acceptedPlayerSide = null;
+    for (const order of normalizedPlayerOrders) {
       const side = order.side === 'buy' || order.side === 'cover' ? 'buy' : 'sell';
+      if (acceptedPlayerSide && acceptedPlayerSide !== side) continue;
+      acceptedPlayerSide = side;
       orders.push({ id: 'P' + order.id, playerOrderId: order.id, side, price: Number(order.limitPrice), qty: Number(order.qty), participant: '玩家', priority: Number(order.createdTick) || 0 });
     }
     return { ref, orders };
@@ -353,7 +386,7 @@
 
   root.MarketMicrostructure = {
     version: VERSION, refresh: aggregate, previewMarketFill, previewLimitFill,
-    commitPending, cancelPending, processMarketTick, processExtendedTick,
+    commitPending, cancelPending, processMarketTick, processExtendedTick, recordPrints,
     indicativeAuction, clearAuction, selfTest
   };
 })(window);
