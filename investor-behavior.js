@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = '1.2.0';
+  const VERSION = '1.1.0';
 
   function clamp(value, min, max) {
     const n = Number(value);
@@ -259,8 +259,17 @@
     // In calm conditions stale sentiment should mean-revert; during active
     // repricing the premium adapts more slowly to avoid overreacting to one quote.
     const premiumGap = Math.abs(pricing.sentimentPremium - sentimentPremiumTarget);
+    const calmMarket =
+      Math.abs(dayMove) < 0.003 &&
+      Math.abs(weekMove) < 0.01 &&
+      relativeVolume < 1.5 &&
+      Math.abs(marketFlowPressure) < 0.12 &&
+      Math.abs(retailSignal) < 0.15 &&
+      Math.abs(institutionalSignal) < 0.15 &&
+      Math.abs(macroRiskSignal) < 0.15 &&
+      liquidityStress < 0.25;
     const premiumStep = premiumGap > 0.015 &&
-      Math.abs(sentimentPremiumTarget) < Math.max(0.015, Math.abs(pricing.sentimentPremium) * 0.35)
+      (calmMarket || Math.abs(sentimentPremiumTarget) < Math.max(0.015, Math.abs(pricing.sentimentPremium) * 0.35))
       ? 0.035
       : 0.005;
     pricing.sentimentPremium = clamp(
