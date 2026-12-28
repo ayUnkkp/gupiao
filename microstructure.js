@@ -252,7 +252,6 @@
     const ref = Math.max(0.01, phase === 'opening' ? (Number(stock.price) || Number(stock.previousRegularClose) || 1) : (Number(stock.price) || 1));
     const adv = Math.max(1000, Number(stock.avgDailyVolume) || 1000);
     const flow = clamp(Number(stock.marketFlowPressure) || 0, -1, 1);
-    const orders = [];
     const templates = [
       { type: '机构', weight: 0.34, size: 0.010, reach: 34 },
       { type: '做市商', weight: 0.30, size: 0.009, reach: 22 },
