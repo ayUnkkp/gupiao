@@ -308,7 +308,6 @@
       if(!result.ok){setStatus(result.error||'期权交易失败。',true);return;}
       onChange();render();
       });
-    }
     container.addEventListener('keydown',event=>{if((event.key==='Enter'||event.key===' ')&&event.target.closest('.eo-chain-cell[data-eo-select]')){event.preventDefault();selectedClick(event.target.closest('.eo-chain-cell[data-eo-select]').getAttribute('data-eo-select'));}});
     quantity.addEventListener('input',()=>renderContract());
     if(detailOverlay){
@@ -336,6 +335,7 @@
       setStatus(pageAction.getAttribute('data-eo-page-action')==='buy'?'已买入开仓 '+n+' 张，支付 '+money(result.total):'已卖出平仓 '+result.contracts+' 张，已实现盈亏 '+signed(result.realizedPnl),false);
       onChange();render();
     });
+    }
     render();
     return {render,dispose(){if(detailOverlay&&detailOverlay.parentNode)detailOverlay.parentNode.removeChild(detailOverlay);container.innerHTML='';}};
   }
