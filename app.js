@@ -7229,6 +7229,10 @@ function processMarketAuction(phase,finalize){
   if(!finalize)return;
   const clearingPrice=Math.max(.01,Number(result.price)||Number(x.price)||.01);
   x.price=clearingPrice;x.lastAuctionPrice=clearingPrice;x.lastAuctionVolume=Math.max(0,Number(result.volume)||0);
+  const auctionPlayerVolume=(result.playerFills||[]).reduce((sum,fill)=>sum+Math.max(0,Number(fill.qty)||0),0);
+  const auctionBackgroundVolume=Math.max(0,Number(result.volume||0)-auctionPlayerVolume);
+  x.marketParticipantVolume=(Number(x.marketParticipantVolume)||0)+auctionBackgroundVolume;
+  x.volumeToday=(Number(x.volumeToday)||0)+auctionBackgroundVolume;
   if(phase==='opening'){
    x.dayOpen=clearingPrice;
    if(Array.isArray(x.dayHistory)&&x.dayHistory.length)x.dayHistory[0]=clearingPrice;
@@ -7254,11 +7258,10 @@ function processMarketAuction(phase,finalize){
    }else s.pendingOrders.splice(Math.min(index,s.pendingOrders.length),0,order);
   });
  });
- if(phase==='opening'){
-  s.openingAuctionClearedDay=Number(s.day)||1;
-  s.indexDayOpen=Math.max(1,Number(s.index)||1);
- }else s.closingAuctionClearedDay=Number(s.day)||1;
+ if(phase==='opening')s.openingAuctionClearedDay=Number(s.day)||1;
+ else s.closingAuctionClearedDay=Number(s.day)||1;
  updateWeightedMarketIndex();
+ if(phase==='opening')s.indexDayOpen=Math.max(1,Number(s.index)||1);
  save(true);
 }
 function tickRegularSession(){
