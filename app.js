@@ -5883,6 +5883,71 @@ function luldBandPercent(x,dayTick,referencePrice){
  if(dayTick<11||dayTick>=255)band=Math.min(1.50,band*2);
  return band;
 }
+function applySystemicMarketNewsShock(targetIndexMove,event,source){
+ const target=financeClamp(Number(targetIndexMove)||0,-.45,.30);
+ if(Math.abs(target)<1e-8)return {indexBefore:Number(s.index)||1,indexAfter:Number(s.index)||1,actualIndexReturn:0,targetIndexReturn:target};
+ const indexBefore=Math.max(1,updateWeightedMarketIndex());
+ if(!Array.isArray(s.indexConstituentBase)||!s.indexConstituentBase.length)captureWeightedMarketIndexBase(indexBefore);
+ const winners=Array.isArray(event&&event.winners)?event.winners:[];
+ const beneficiaries=Array.isArray(event&&event.beneficiaries)?event.beneficiaries:[];
+ const losers=Array.isArray(event&&event.losers)?event.losers:[];
+ const rows=[];
+ (s.indexConstituentBase||[]).forEach(base=>{
+  const x=s.stocks.find(z=>String(z.id)===String(base.id));
+  if(!x||!(Number(x.price)>0))return;
+  const status=ensureCompanyCorporate(x).status;
+  if(status==='acquired'||status==='liquidated')return;
+  ensureCompanyMarketProfile(x);
+  const shares=Math.max(0,Number(base.shares)||Number(x.freeFloatShares)||0);
+  if(!(shares>0))return;
+  const fin=x.fin||{},balance=fin.balance||{},revenue=Math.max(1,Number(fin.annualRevenue)||1);
+  const debt=Math.max(0,Number(balance.debt)||0),cash=Math.max(0,Number(balance.cash)||0);
+  const dailyBurn=Math.max(1,revenue/240*Math.max(.04,(1-(Number(fin.grossMargin)||.3))+(Number(fin.payrollRate)||.08)+(Number(fin.researchRate)||.03)+(Number(fin.sgaRate)||.08))+debt*Math.max(.02,Number(fin.annualInterestRate)||.08)/240);
+  const cashDays=cash/dailyBurn,leverage=financeClamp(debt/revenue,0,2);
+  const fragility=financeClamp(.90+leverage*.12+(cashDays<15?.14:cashDays<30?.08:cashDays<60?.025:0),.72,1.32);
+  const beta=financeClamp((Number(x.marketBeta)||1)*fragility,.35,2.4);
+  const moveSize=Math.abs(Math.log1p(target));
+  const winner=winners.includes(x.sector)||beneficiaries.includes(x.sector);
+  const loser=losers.includes(x.sector);
+  let sectorTilt=0;
+  if(target<0){
+   if(winner)sectorTilt=moveSize*.20;
+   else if(loser)sectorTilt=-moveSize*.12;
+  }else{
+   if(winner)sectorTilt=moveSize*.12;
+   else if(loser)sectorTilt=-moveSize*.09;
+  }
+  const noise=standardNormalShock()*(moveSize>.08?.006:.003);
+  rows.push({id:x.id,price:Math.max(.01,Number(x.price)||.01),shares,beta,sectorTilt,noise});
+ });
+ if(!rows.length)return {indexBefore,indexAfter:indexBefore,actualIndexReturn:0,targetIndexReturn:target};
+ const allocation=window.MarketReturnCalibration&&typeof window.MarketReturnCalibration.allocateSystemicMarketShock==='function'
+  ?window.MarketReturnCalibration.allocateSystemicMarketShock(rows,target)
+  :null;
+ if(!allocation||!allocation.length)return {indexBefore,indexAfter:indexBefore,actualIndexReturn:0,targetIndexReturn:target};
+ const byId=new Map(allocation.map(row=>[String(row.id),Number(row.logReturn)||0]));
+ rows.forEach(row=>{
+  const x=s.stocks.find(z=>String(z.id)===String(row.id));
+  if(!x)return;
+  const logMove=byId.get(String(row.id))||0;
+  x.prev=Math.max(.01,Number(x.price)||row.price);
+  x.price=Math.max(.01,row.price*Math.exp(logMove));
+  x.momentumDirection=Math.sign(logMove);
+  x.momentumTicks=Math.max(Number(x.momentumTicks)||0,target<0?20:14);
+  x.marketRealizedShockCluster=financeClamp((Number(x.marketRealizedShockCluster)||1)+Math.abs(logMove)*2,.55,3.5);
+ });
+ updateWeightedMarketIndex();
+ const indexAfter=Math.max(1,Number(s.index)||indexBefore),actualIndexReturn=indexAfter/indexBefore-1;
+ const record={
+  day:Number(s.day)||1,date:simulationClock().date,time:simulationClock().time,
+  title:String(event&&event.title||'系统性市场新闻'),
+  detail:String(event&&event.detail||''),
+  source:String(source||'systemic_market_news'),
+  targetIndexReturn:target,actualIndexReturn,indexBefore,indexAfter
+ };
+ s.lastMarketShockEvent=record;
+ return record;
+}
 function enforceMarketWideCircuitBreaker(){
  const day=Math.max(1,Number(s.day)||1),dayTick=Math.max(0,Number(s.dayTicks)||0);
  if(!(Number(s.indexDayOpen)>0))s.indexDayOpen=Math.max(1,Number(s.index)||1);
@@ -5894,13 +5959,18 @@ function enforceMarketWideCircuitBreaker(){
   :Math.max(0,(1-(Number(s.index)||1)/circuitReference)*100);
  const indexDecline=indexDeclinePct/100;
  const currentLevel=Math.max(0,Number(s.marketCircuitLevel)||0);
+ const catalyst=s.lastMarketShockEvent;
+ const catalystIsRecent=!!(catalyst&&Number(catalyst.day)>=day-1&&Number(catalyst.actualIndexReturn)<0);
+ const catalystText=catalystIsRecent
+  ?'直接催化新闻：《'+catalyst.title+'》（事件日期 '+String(catalyst.date||'未知')+'），其模拟宽基指数冲击约 '+signedPct(Number(catalyst.actualIndexReturn)||0)+'。'
+  :'本次熔断未关联到最近一个交易日内的单一系统性新闻，指数跌幅由当日市场交易共同形成。';
  const sessionTicks=regularSessionTickCount();
  const earlyClose=usEquityEarlyClose(simulationClock().date);
  const nextLevel=window.MarketReturnCalibration&&typeof window.MarketReturnCalibration.marketCircuitDecision==='function'
   ?window.MarketReturnCalibration.marketCircuitDecision(indexDecline,currentLevel,dayTick,sessionTicks,earlyClose)
   :((indexDecline+1e-9>=.20&&currentLevel<3)?3:
-    (dayTick<Math.ceil(sessionTicks*(earlyClose?175/210:355/390))&&indexDecline+1e-9>=.13&&currentLevel<2)?2:
-    (dayTick<Math.ceil(sessionTicks*(earlyClose?175/210:355/390))&&indexDecline+1e-9>=.07&&currentLevel<1)?1:currentLevel);
+    (dayTick<(earlyClose?sessionTicks:Math.ceil(sessionTicks*355/390))&&indexDecline+1e-9>=.13&&currentLevel<2)?2:
+    (dayTick<(earlyClose?sessionTicks:Math.ceil(sessionTicks*355/390))&&indexDecline+1e-9>=.07&&currentLevel<1)?1:currentLevel);
  if(nextLevel<=currentLevel)return currentLevel;
 
  s.marketCircuitLevel=nextLevel;
@@ -5913,13 +5983,13 @@ function enforceMarketWideCircuitBreaker(){
   s.marketCircuitHistory.push(trigger);s.marketCircuitHistory=s.marketCircuitHistory.slice(-60);
   s.lastMarketCircuit=trigger;
   pushEvent('市场熔断','black','美国市场触发三级熔断',
-   '宽基指数前一正常交易日收盘基准 '+circuitReference.toFixed(2)+'，触发时指数 '+trigger.triggerIndex.toFixed(2)+'，较前收下跌 '+indexDeclinePct.toFixed(2)+'%。'+(consecutive?'这是连续第二个交易日触发三级熔断。':'')+'按照美国市场级熔断框架，交易暂停至本模拟交易日结束。');
+   '宽基指数前一正常交易日收盘基准 '+circuitReference.toFixed(2)+'，触发时指数 '+trigger.triggerIndex.toFixed(2)+'，较前收下跌 '+indexDeclinePct.toFixed(2)+'%。'+(consecutive?'这是连续第二个交易日触发三级熔断。':'')+'按照美国市场级熔断框架，交易暂停至本模拟交易日结束。'+catalystText);
  }else if(nextLevel===2){
   s.marketHaltTicks=Math.max(Number(s.marketHaltTicks)||0,11);
-  pushEvent('市场熔断','black','美国市场触发二级熔断','宽基指数较上一正常交易日收盘下跌 '+indexDeclinePct.toFixed(2)+'%，达到 13%。本模拟交易所暂停交易约 15 分钟；本交易日一级熔断已触发或阈值已越过。');
+  pushEvent('市场熔断','black','美国市场触发二级熔断','宽基指数较上一正常交易日收盘下跌 '+indexDeclinePct.toFixed(2)+'%，达到 13%。本模拟交易所暂停交易约 15 分钟；本交易日一级熔断已触发或阈值已越过。'+catalystText);
  }else{
   s.marketHaltTicks=Math.max(Number(s.marketHaltTicks)||0,11);
-  pushEvent('市场熔断','black','美国市场触发一级熔断','宽基指数较上一正常交易日收盘下跌 '+indexDeclinePct.toFixed(2)+'%，达到 7%。本模拟交易所暂停交易约 15 分钟。');
+  pushEvent('市场熔断','black','美国市场触发一级熔断','宽基指数较上一正常交易日收盘下跌 '+indexDeclinePct.toFixed(2)+'%，达到 7%。本模拟交易所暂停交易约 15 分钟。'+catalystText);
  }
  return nextLevel;
 }
@@ -6155,6 +6225,7 @@ const historicalMarketScenarios=[
  {mode:'crash',title:'重大地缘冲突导致能源运输与保险市场中断',detail:'主要能源运输路线面临长期不确定性，保险费率和原油运输成本急升，企业重新评估供应安全与库存策略。',winners:['能源'],losers:['工业','消费','零售','汽车'],market:[-.15,-.10]},
  {mode:'crash',title:'主权债务危机扩散至多家大型银行',detail:'政府融资和银行资产质量同时受到质疑，市场担忧存款流动、信贷供应及跨境支付体系的稳定性。',winners:[],losers:['金融','工业','科技','消费'],market:[-.19,-.13]},
  {mode:'crash',title:'全球关键支付与云基础设施发生系统性网络攻击',detail:'跨区域支付清算、身份验证和云服务出现长时间故障，企业启动业务连续性预案，监管机构要求全面调查。',winners:['科技'],losers:['金融','电商','传媒','零售'],market:[-.14,-.095]},
+ {mode:'crash',title:'跨市场保证金追缴引发系统性流动性冻结',detail:'多家大型交易商和高杠杆基金同时收到追加保证金要求，融资方收紧回购额度，部分机构被迫抛售流动性最好的资产。股票、信用与衍生品市场出现跨资产去杠杆，做市商报价深度迅速下降，清算机构提高风险参数。',winners:['医疗','水务'],losers:['金融','工业','科技','消费','零售','电商','汽车','建筑'],market:[-.225,-.205]},
  {mode:'boom',title:'通用人工智能技术实现跨行业规模化商业应用',detail:'一项关键技术突破显著降低企业部署成本，多个行业开始启动正式采购计划，市场重新评估软件、芯片和自动化设备需求。',winners:['科技','半导体','工业'],losers:['传媒'],market:[.045,.075]},
  {mode:'boom',title:'新一代储能与电池技术通过大规模商业化验证',detail:'独立测试和首批商业项目表明新技术具备规模化运行条件，电网运营商和整车企业开始评估长期采购。',winners:['能源','汽车','半导体'],losers:[],market:[.035,.065]},
  {mode:'boom',title:'突破性疗法取得重大临床成果并进入申报阶段',detail:'一项新疗法在关键临床研究中达到预设终点，企业开始与监管机构沟通上市申请和生产能力要求。',winners:['医疗'],losers:[],market:[.02,.045]},
@@ -6167,29 +6238,10 @@ function triggerHistoricalMarketEvent(){
  const e=historicalMarketScenarios[Math.floor(Math.random()*historicalMarketScenarios.length)],isBoom=e.mode==='boom';
  registerEraNeedFromContext(e.title+' '+e.detail,isBoom?.78:.62,240);
  const marketMove=e.market[0]+Math.random()*(e.market[1]-e.market[0]);
- // Apply the historical broad-market impulse once to the whole market.
- // Per-stock shocks below are residuals relative to this common move.
- queueEventPricePath(s,'marketPriceShocks',marketMove,'historical');
- s.stocks.forEach(x=>{
-  if(isCompanyPriceFrozen(x))return;
-  const winner=e.winners.includes(x.sector),loser=e.losers.includes(x.sector);
-  let totalMove;
-  if(isBoom){
-   if(winner)totalMove=.12+Math.random()*.18;
-   else if(loser)totalMove=-(.025+Math.random()*.085);
-   else totalMove=marketMove*(.15+Math.random()*.45);
-  }else{
-   if(winner)totalMove=.02+Math.random()*.075;
-   else if(loser)totalMove=marketMove*(1.0+Math.random()*.38);
-   else totalMove=marketMove*(.32+Math.random()*.58);
-  }
-  const residualMove=window.MarketReturnCalibration
-   ?window.MarketReturnCalibration.residualMarketEventMove(totalMove,marketMove)
-   :((1+totalMove)/(1+marketMove)-1);
-  applyStagedEventPriceMove(x,residualMove,10,28,'historical');
- });
+ const shock=applySystemicMarketNewsShock(marketMove,e,'historical_market_news');
  const reference=e.reference?' 历史机制参照：'+e.reference+'。':'';
- pushEvent('历史级冲击',isBoom?'macro':'black',e.title,e.detail+reference+' 受益行业、受损行业和其他行业采用不同冲击幅度；后续价格还会受到订单、成本、融资和竞争格局变化影响。');
+ pushEvent('历史级冲击',isBoom?'macro':'black',e.title,
+  e.detail+reference+' 本次随机新闻通过成分股权重、市场 Beta、公司财务脆弱性及行业差异传导，宽基指数实际变化 '+signedPct(Number(shock.actualIndexReturn)||0)+'；熔断仅在指数随后真实越过阈值时触发。');
 }
 function eventChancePerSimYear(expectedEvents){
  return 1-Math.exp(-Math.max(0,expectedEvents)/(240*273));
@@ -8881,6 +8933,7 @@ function startGlobalCrisis(scenarioId){
  const randRange=a=>Math.floor(a[0]+Math.random()*(a[1]-a[0]+1));
  const duration={acute:randRange(e.acute),recession:randRange(e.recession),stabilization:randRange(e.stabilization),recovery:randRange(e.recovery)};
  const drop=(e.indexShock[0]+Math.random()*(e.indexShock[1]-e.indexShock[0]))*(.78+severity*.38);
+ const marketShockResult=applySystemicMarketNewsShock(drop,e,'global_systemic_crisis');
  const macro=s.economy;
  const startedMetrics={gdpGrowth:macro.gdpGrowth,unemployment:macro.unemployment,creditSpread:macro.creditSpread,bankStress:macro.bankStress,marketConfidence:macro.marketConfidence,supplyChainPressure:macro.supplyChainPressure,healthSystemPressure:macro.healthSystemPressure,industrialProductionIndex:macro.industrialProductionIndex,realIncomeIndex:macro.realIncomeIndex};
  const active={id:e.id,title:e.title,reference:e.reference,channel:e.channel,severity,phase:'acute',phaseDay:0,age:0,startDay:day,duration,policySupport:0,marketShock:drop,startedMetrics,metricHistory:[],resolutionReason:null};
@@ -8900,17 +8953,6 @@ function startGlobalCrisis(scenarioId){
  s.stocks.forEach(x=>{
   if(isCompanyPriceFrozen(x))return;
   const defensive=e.winners.includes(x.sector),beneficiary=(e.beneficiaries||[]).includes(x.sector),cyclicalLoser=e.losers.includes(x.sector);
-  const f=x.fin||{},bal=f.balance||{},revenue=Math.max(1,Number(f.annualRevenue)||1);
-  const debt=Math.max(0,Number(bal.debt)||0),cash=Math.max(0,Number(bal.cash)||0);
-  const dailyBurn=Math.max(1,revenue/240*Math.max(.04,(1-(Number(f.grossMargin)||.3))+(Number(f.payrollRate)||.08)+(Number(f.researchRate)||.03)+(Number(f.sgaRate)||.08))+debt*Math.max(.02,Number(f.annualInterestRate)||.08)/240);
-  const cashDays=cash/dailyBurn;
-  const leverage=financeClamp(debt/revenue,0,2);
-  const fragile=financeClamp(.86+leverage*.20+(cashDays<15?.18:cashDays<30?.10:cashDays<60?.035:0),.72,1.38);
-  let move=beneficiary?(.012+Math.random()*.026)*severity:
-   defensive?drop*(.34+Math.random()*.18)*fragile:
-   cyclicalLoser?drop*(.78+Math.random()*.58)*fragile:
-   drop*(.34+Math.random()*.27)*fragile;
-  applyEventPriceMove(x,move,10,26);
   const demand=beneficiary?.020*severity:defensive?-.002*severity:cyclicalLoser?-.027*severity:-.006*severity;
   const supplyInput=Math.max(0,(macro.supplyChainPressure-12)*.00025);
   const energyInput=Math.max(0,(macro.energyPriceIndex/100-1))*(['工业','交通','农业','消费','零售','电商','汽车','建筑'].includes(x.sector)?.025:.008);
@@ -8920,7 +8962,7 @@ function startGlobalCrisis(scenarioId){
   registerOperatingEvent(x,{label:e.title,category:'systemic_crisis',duration:durationDays,demandPct:demand,cogsRateDelta:financeClamp(supplyInput+energyInput+foodInput,0,.065),collectionDelta:collection,sgaPct:e.id==='cyber'&&cyclicalLoser?.035*severity:0,capexPct:e.id==='cyber'&&cyclicalLoser?.08*severity:0});
  });
  updateWeightedMarketIndex();
- const detail=e.title+'开始影响美国上市市场.首轮指数冲击约 '+(drop*100).toFixed(1)+'%；模拟严重程度 '+Math.round(severity*100)+'/100。传导渠道：'+e.channel+'。历史机制参照：'+e.reference+'。行业差异同时考虑相对防御性、实际需求受益、公司杠杆和现金跑道。后续冲击将传导到信贷、供应链、企业成本、就业与政策响应。';
+ const detail=e.title+'开始影响美国上市市场。目标宽基指数冲击约 '+(drop*100).toFixed(1)+'%，实际加权指数变化 '+signedPct(Number(marketShockResult.actualIndexReturn)||0)+'；模拟严重程度 '+Math.round(severity*100)+'/100。传导渠道：'+e.channel+'。历史机制参照：'+e.reference+'。成分股冲击已按 Beta、行业暴露和企业财务脆弱性分化；后续冲击继续传导到信贷、供应链、企业成本、就业与政策响应。';
  pushEvent('全球系统性危机','black',e.title,detail);
  return true;
 }
