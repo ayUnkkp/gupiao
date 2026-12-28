@@ -2428,7 +2428,7 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
   }
  }
  const span=high-low||1,x=t=>padL+t*(w-padL-padR),y=value=>h-padB-Math.max(0,Math.min(1,(value-low)/span))*(h-padT-padB),xAt=index=>x(points[index].x);
- // Every right-axis percentage uses the previous regular-session close, matching the quote header.
+ // The caller passes a context-appropriate reference: previous close for a single session, first visible price for multi-day ranges.
  const pctReference=Math.max(.0001,Number(previousCloseReference)||Number(dayOpen)||a[0]);
  const grid=[0,1,2,3,4].map(index=>{
   const gy=padT+index*(h-padT-padB)/4,value=high-index*span/4,pct=(value/pctReference-1)*100;
@@ -2970,20 +2970,20 @@ function updateDetail(){
   $('lineChartHint').textContent=sessionSeries?'展示 '+sessionSeries.length+' 个交易日 · 每日含盘中价格路径 · 收盘点与其他周期共用同一价格锚点':ranges[chartRange].hint;
  }
  const ipoHistoryCount=(x.dailyHistory||[]).length+(chartRange==='day'?0:1);
- if(chartRange==='day')$('lineChartLegend').textContent='蓝线为当前所选时段的逐次价格，橙线为从左到右计算的 24 点简单移动平均（前 24 点按已有数据逐步计算），灰色虚线为前收盘价；下方显示逐次区间成交量。';
+ if(chartRange==='day')$('lineChartLegend').textContent='蓝线为当前所选时段的逐次价格，橙线为从左到右计算的 24 点简单移动平均（前 24 点按已有数据逐步计算）。右侧百分比 / 灰色虚线基准：盘前与夜盘为最近一次正常收盘价；正常盘与盘后为本交易日的前一正常收盘价。下方显示逐次区间成交量。';
  else if(sessionSeries){
-  $('lineChartLegend').textContent=(isIndependentIPO(x)?'仅展示上市日之后的交易日，不生成上市前价格；':'')+'蓝线为每日盘中价格路径，橙线为每个交易日内从左到右计算的 24 点简单移动平均；每个交易日的最后一点严格等于该日收盘价。不同周期重叠日期共用相同的日收盘锚点。历史盘中细节为确定性模拟，不代表真实逐笔成交。';
+  $('lineChartLegend').textContent=(isIndependentIPO(x)?'仅展示上市日之后的交易日，不生成上市前价格；':'')+'蓝线为每日盘中价格路径，橙线为每个交易日内从左到右计算的 24 点简单移动平均；每个交易日的最后一点严格等于该日收盘价。不同周期重叠日期共用相同的日收盘锚点；右侧百分比以本图第一个可见价格为 0% 基准。历史盘中细节为确定性模拟，不代表真实逐笔成交。';
  }else if((chartRange==='all'||chartRange==='month'||chartRange==='year')&&chartDateLabels){
   const monthlyCount=(chartMaSegments||[]).filter(value=>value===0).length;
   const dailyCount=(chartMaSegments||[]).filter(value=>value===1).length;
   const windowText=chartRange==='all'?'历史月线 SMA12个月 / 模拟日线 SMA20日':(chartRange==='month'?'SMA5':'SMA20');
   $('lineChartLegend').textContent=monthlyCount
-   ?'蓝线：历史部分为月末复权收盘价（'+monthlyCount+' 个观察点），模拟部分为实际保存的每日收盘价（'+dailyCount+' 个观察点）。橙线按数据频率分别计算 '+windowText+'；缺失月份不插值，不补造日线。'
-   :'蓝线为实际保存的每日收盘价（'+dailyCount+' 个观察点）；橙线为 '+windowText+'。上市前不生成价格，也不补造缺失交易日。';
+   ?'蓝线：历史部分为月末复权收盘价（'+monthlyCount+' 个观察点），模拟部分为实际保存的每日收盘价（'+dailyCount+' 个观察点）。橙线按数据频率分别计算 '+windowText+'；缺失月份不插值，不补造日线。右侧百分比以本图第一个可见价格为 0% 基准。'
+   :'蓝线为实际保存的每日收盘价（'+dailyCount+' 个观察点）；橙线为 '+windowText+'。上市前不生成价格，也不补造缺失交易日；右侧百分比以本图第一个可见价格为 0% 基准。';
  }else{
   const maWindow=chartRange==='month'?5:chartRange==='year'?20:50;
   const base=isIndependentIPO(x)?'仅显示上市后的实际记录；上市前区域留白，不补造价格。':'每个点代表一个模拟交易日的收盘价；所有较长周期共享同一条每日价格历史。';
-  $('lineChartLegend').textContent=base+' 蓝线为所选周期内的每日收盘价，橙线为同一序列的 '+maWindow+' 日简单移动平均（SMA'+maWindow+'）。';
+  $('lineChartLegend').textContent=base+' 蓝线为所选周期内的每日收盘价，橙线为同一序列的 '+maWindow+' 日简单移动平均（SMA'+maWindow+'）；右侧百分比以本图第一个可见价格为 0% 基准。';
  }
  document.querySelectorAll('.chart-range-tabs [data-range]').forEach(el=>el.classList.toggle('active',el.dataset.range===chartRange));
  updateDetailTrade();
