@@ -2,8 +2,19 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const Participants = require('../prototype/options-market-participants.js');
-const OptionsCore = require('../prototype/equity-options-core.js');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+function loadBrowserModule(relativePath, globalName) {
+  const source = fs.readFileSync(path.join(__dirname, '..', relativePath), 'utf8');
+  const sandbox = {};
+  vm.runInNewContext(source, sandbox, { filename: relativePath });
+  return sandbox[globalName];
+}
+
+const Participants = loadBrowserModule('prototype/options-market-participants.js', 'OptionsMarketParticipants');
+const OptionsCore = loadBrowserModule('prototype/equity-options-core.js', 'EquityOptionsCore');
 
 function makeStock(overrides = {}) {
   return {
