@@ -713,6 +713,65 @@ async function save(force){
   return false;
  }
 }
+
+function exportCompleteMarketSave(){
+ try{
+  const snapshot=JSON.parse(JSON.stringify(s));
+  const envelope={format:'virtual-securities-market-save',formatVersion:1,exportedAt:new Date().toISOString(),simulationDate:simulationClock().date,state:snapshot};
+  const blob=new Blob([JSON.stringify(envelope,null,2)],{type:'application/json;charset=utf-8'});
+  const url=URL.createObjectURL(blob),link=document.createElement('a');
+  const date=simulationClock().date||'save';
+  link.href=url;link.download='virtual-securities-save-'+date+'.json';
+  document.body.appendChild(link);link.click();link.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+  setSaveStatus('success','存档已导出 · '+savedTimeLabel());
+ }catch(error){
+  console.error('存档导出失败',error);
+  setSaveStatus('error','存档导出失败 · 请查看浏览器存储与下载权限');
+  alert('存档导出失败，请检查浏览器下载权限后重试。');
+ }
+}
+async function importCompleteMarketSave(file){
+ if(!file)return;
+ if(file.size>100*1024*1024){alert('存档文件超过 100 MB，已拒绝导入。');return;}
+ try{
+  const parsed=JSON.parse(await file.text());
+  const imported=parsed&&parsed.format==='virtual-securities-market-save'?parsed.state:parsed;
+  if(!imported||typeof imported!=='object'||!Array.isArray(imported.stocks)||!Number.isFinite(Number(imported.cash))||!Number.isFinite(Number(imported.day))){
+   throw new Error('存档结构不完整或格式不受支持');
+  }
+  if(imported.stocks.length>5000)throw new Error('公司记录数量异常');
+  const ok=confirm('即将导入存档并覆盖当前浏览器中的模拟进度。建议先导出当前存档。导入后页面将自动刷新。继续吗？');
+  if(!ok)return;
+  const payload=JSON.stringify(imported);
+  if(marketSaveDbAvailable){
+   const db=await marketSaveDbPromise;
+   await new Promise((resolve,reject)=>{
+    const tx=db.transaction('snapshots','readwrite');
+    tx.objectStore('snapshots').put({id:'primary',payload,savedAt:Date.now(),version:1,source:'manual-import'});
+    tx.oncomplete=()=>resolve();
+    tx.onerror=()=>reject(tx.error||new Error('IndexedDB import failed'));
+    tx.onabort=()=>reject(tx.error||new Error('IndexedDB import aborted'));
+   });
+  }else{
+   localStorage.setItem('marketSim',payload);
+  }
+  alert('存档导入成功，页面即将重新载入。');
+  location.reload();
+ }catch(error){
+  console.error('存档导入失败',error);
+  alert('导入失败：'+(error&&error.message?error.message:'文件无法读取')+'。当前存档未被覆盖。');
+ }
+}
+const exportSaveButton=$('exportSaveButton'),importSaveButton=$('importSaveButton'),importSaveFile=$('importSaveFile');
+if(exportSaveButton)exportSaveButton.addEventListener('click',()=>exportCompleteMarketSave());
+if(importSaveButton&&importSaveFile)importSaveButton.addEventListener('click',()=>importSaveFile.click());
+if(importSaveFile)importSaveFile.addEventListener('change',event=>{
+ const file=event.target.files&&event.target.files[0];
+ if(file)importCompleteMarketSave(file);
+ event.target.value='';
+});
+
 function ensureInvestorSystem(){
  if(!s.investor||typeof s.investor!=='object')s.investor={};
  const p=s.investor;
