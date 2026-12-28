@@ -93,5 +93,5 @@
     };
     return { ok: Object.values(checks).every(Boolean), checks, bull, bear, routineGap, eventGap };
   }
-  root.MarketReturnCalibration = { VERSION, marketCycleParameters, marketCycleLogReturn, phaseVolatilityMultiplier, overnightVarianceContribution, boundedOvernightMove, residualMarketEventMove, marketCircuitDeclinePct, selfTest };
+  root.MarketReturnCalibration = { VERSION, marketCycleParameters, marketCycleLogReturn, marketCircuitDecision, phaseVolatilityMultiplier, overnightVarianceContribution, boundedOvernightMove, residualMarketEventMove, marketCircuitDeclinePct, selfTest };
 })(typeof window !== 'undefined' ? window : globalThis);
