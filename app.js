@@ -3422,8 +3422,31 @@ function ensureAccountPerformanceHistory(){
  if(s.accountPerformanceHistory.length>2400)s.accountPerformanceHistory=s.accountPerformanceHistory.slice(-2400);
  if(s.todayStartEquity===undefined)s.todayStartEquity=null;
 }
+function accountPerformanceRangeDays(){
+ const range=String(s.accountPerformanceRange||'30');
+ return range==='all'?Infinity:Math.max(1,Number(range)||30);
+}
+function accountPerformanceVisibleHistory(){
+ const history=Array.isArray(s.accountPerformanceHistory)?s.accountPerformanceHistory:[];
+ const byDay=new Map();
+ history.forEach(point=>{
+  const day=Number(point.day)||1;
+  if(!byDay.has(day))byDay.set(day,[]);
+  byDay.get(day).push(point);
+ });
+ const days=[...byDay.keys()].sort((a,b)=>a-b),limit=accountPerformanceRangeDays();
+ const visibleDays=Number.isFinite(limit)?days.slice(-limit):days;
+ const rows=[];
+ visibleDays.forEach(day=>{
+  const group=byDay.get(day).slice().sort((a,b)=>(Number(a.tick)||0)-(Number(b.tick)||0));
+  if(!group.length)return;
+  rows.push(group[0]);
+  if(group.length>1)rows.push(group[group.length-1]);
+ });
+ return rows;
+}
 function accountPerformanceSvg(history,key){
- const rows=(Array.isArray(history)?history:[]).slice(-100);
+ const rows=Array.isArray(history)?history:[];
  if(!rows.length)return '<div class="small muted" style="padding-top:48px;text-align:center">暂无资金记录</div>';
  const vals=rows.map(row=>Number(row[key])||0);
  let min=Math.min(...vals),max=Math.max(...vals);
@@ -3437,37 +3460,43 @@ function accountPerformanceSvg(history,key){
  const change=vals[vals.length-1]-vals[0],color=change>=0?'#d84d59':'#159568';
  const path='M '+points.join(' L ');
  const area=path+' L '+(left+plotW)+','+(top+plotH)+' L '+left+','+(top+plotH)+' Z';
- return '<svg viewBox="0 0 '+width+' '+height+'" preserveAspectRatio="none" role="img" aria-label="账户变化折线图">'+
+ const markers=rows.map((row,i)=>{
+  const pair=points[i].split(',');
+  const kind=String(row.pointType||'');
+  return '<circle cx="'+pair[0]+'" cy="'+pair[1]+'" r="3.1" fill="'+color+'"><title>'+String(row.date||'')+' · '+(kind==='open'?'开盘':kind==='close'?'盘后':'记录')+' · '+fmt(Number(row[key])||0)+'</title></circle>';
+ }).join('');
+ return '<svg viewBox="0 0 '+width+' '+height+'" preserveAspectRatio="none" role="img" aria-label="账户每日开盘与盘后变化折线图">'+
   '<line x1="0" y1="'+(top+plotH*.25)+'" x2="'+width+'" y2="'+(top+plotH*.25)+'" stroke="#edf0f3" stroke-width="1"/>'+
   '<line x1="0" y1="'+(top+plotH*.5)+'" x2="'+width+'" y2="'+(top+plotH*.5)+'" stroke="#edf0f3" stroke-width="1"/>'+
   '<line x1="0" y1="'+(top+plotH*.75)+'" x2="'+width+'" y2="'+(top+plotH*.75)+'" stroke="#edf0f3" stroke-width="1"/>'+
   '<path d="'+area+'" fill="'+color+'" opacity=".07"/>'+
-  '<path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>'+
-  '<circle cx="'+points[points.length-1].split(',')[0]+'" cy="'+points[points.length-1].split(',')[1]+'" r="3.5" fill="'+color+'"/>'+
+  '<path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>'+markers+
   '</svg>';
+}
+function recordAccountPerformancePoint(pointType,snap){
+ ensureAccountPerformanceHistory();
+ const day=Number(s.day)||1,history=s.accountPerformanceHistory;
+ if(history.some(point=>Number(point.day)===day&&point.pointType===pointType))return;
+ const equity=Number(snap.equity)||0,positions=Math.max(0,(Number(snap.longValue)||0)+(Number(snap.shortLiability)||0));
+ history.push({day,date:simulationClock().date,label:simulationClock().label,phase:pointType==='open'?'continuous':'afterhours',tick:Number(s.dayTicks)||0,pointType,equity,positions});
+ if(history.length>2400)history.splice(0,history.length-2400);
 }
 function recordAccountPerformance(snap){
  ensureAccountPerformanceHistory();
- const session=marketSessionInfo(),phase=String(session.phase||s.sessionPhase||'closed');
- const tick=Math.max(0,Number(session.extended?s.sessionTicks:s.dayTicks)||0);
- const equity=Number(snap.equity)||0,positions=Math.max(0,(Number(snap.longValue)||0)+(Number(snap.shortLiability)||0));
- const history=s.accountPerformanceHistory,last=history[history.length-1];
- const boundary=!last||Number(last.day)!==Number(s.day)||String(last.phase)!==phase;
- const changed=!last||Math.abs(equity-(Number(last.equity)||0))>.01||Math.abs(positions-(Number(last.positions)||0))>.01;
- const interval=!last||tick-(Number(last.tick)||0)>=2;
- if(boundary||changed||interval){
-  history.push({day:Number(s.day)||1,date:simulationClock().date,label:simulationClock().label,phase,tick,equity,positions});
-  if(history.length>2400)history.splice(0,history.length-2400);
- }
- $('accountEquityChartValue').textContent=fmt(equity);
- $('accountPositionsChartValue').textContent=fmt(positions);
+ const session=marketSessionInfo();
+ // Capture one quote at the first continuous-market update, then one after the close.
+ if(session.phase==='continuous'&&Number(s.dayTicks||0)<=2)recordAccountPerformancePoint('open',snap);
+ const history=accountPerformanceVisibleHistory();
+ $('accountEquityChartValue').textContent=fmt(Number(snap.equity)||0);
+ $('accountPositionsChartValue').textContent=fmt(Math.max(0,(Number(snap.longValue)||0)+(Number(snap.shortLiability)||0)));
  $('accountEquityChart').innerHTML=accountPerformanceSvg(history,'equity');
  $('accountPositionsChart').innerHTML=accountPerformanceSvg(history,'positions');
- const lastPoint=history[history.length-1]||{};
- const firstPoint=history[0]||lastPoint;
- const period=history.length>1?(firstPoint.date+' — '+lastPoint.date):'开始记录';
- $('accountEquityChartMeta').textContent=period+' · '+history.length+' 个采样点';
- $('accountPositionsChartMeta').textContent=period+' · '+history.length+' 个采样点';
+ const firstPoint=history[0]||{},lastPoint=history[history.length-1]||{};
+ const period=history.length>1?(firstPoint.date+' — '+lastPoint.date):(lastPoint.date||'开始记录');
+ const days=new Set(history.map(point=>Number(point.day))).size;
+ $('accountEquityChartMeta').textContent=period+' · '+days+' 个交易日 / 每日开盘、盘后';
+ $('accountPositionsChartMeta').textContent=period+' · '+days+' 个交易日 / 每日开盘、盘后';
+ document.querySelectorAll('[data-account-range]').forEach(button=>button.classList.toggle('active',String(button.dataset.accountRange)===String(s.accountPerformanceRange||'30')));
 }
 function render(){ 
  $('simulationDate').textContent=simulationClock().date;
@@ -6950,6 +6979,7 @@ function finishRegularSession(){
  updateWeightedMarketIndex();
  updateSectorCapitalRotation(closedDay);
  if(macroMarketBridge&&!isEquity23x5Active(closedDate))macroMarketBridge.onMarketClose(closedDay);
+ recordAccountPerformancePoint('close',portfolioSnapshot());
  s.marketDayPath=null;s.indexDayOpen=Math.max(1,Number(s.index)||1);
  pushEvent('交易日','', '模拟市场第 '+closedDay+' 个交易日收盘',
   '正常交易结束，排行榜、企业经营账本、银行和宏观数据已完成日结。盘后交易仍会产生独立的扩展时段价格，不会改写刚刚归档的日K。');
