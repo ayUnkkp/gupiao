@@ -1191,7 +1191,7 @@ function ensureStockMarketBehavior(x){
  return b;
 }
 function stockMarketPhaseVolatilityMultiplier(phase){
- return phase==='range'?.78:phase==='accumulation'?.88:phase==='uptrend'?1.02:phase==='distribution'?1.20:1.24;
+ return window.MarketReturnCalibration?window.MarketReturnCalibration.phaseVolatilityMultiplier(phase):(phase==='range'?.82:phase==='accumulation'?.94:phase==='uptrend'?1.08:phase==='distribution'?1.14:1.18);
 }
 function stockMarketPhaseVolumeMultiplier(phase){
  return phase==='range'?.84:phase==='accumulation'?.94:phase==='uptrend'?1.10:phase==='distribution'?1.22:1.16;
@@ -1199,16 +1199,17 @@ function stockMarketPhaseVolumeMultiplier(phase){
 function stockMarketPhaseDrift(x,b){
  const price=Math.max(.01,Number(x.price)||.01),anchor=Math.max(.01,Number(b.rangeAnchor)||price);
  let drift=0;
- if(b.phase==='range'){
+ if(window.MarketReturnCalibration){
+  drift=window.MarketReturnCalibration.phaseDrift({phase:b.phase,price,anchor,rangeWidth:b.rangeWidth,lastDailyReturn:b.lastDailyReturn,falseBreakoutTicks:b.falseBreakoutTicks,falseBreakoutDirection:b.falseBreakoutDirection});
+ }else if(b.phase==='range'){
   const gap=Math.log(anchor/price);
   drift=financeClamp(gap*.00017,-.000045,.000045);
   const upper=anchor*(1+b.rangeWidth),lower=anchor*(1-b.rangeWidth);
-  if(price>upper)drift-=.000004;
-  else if(price<lower)drift+=.000004;
- }else if(b.phase==='accumulation')drift=.0000015;
- else if(b.phase==='uptrend')drift=.0000031;
- else if(b.phase==='distribution')drift=-.0000013;
- else if(b.phase==='downtrend')drift=-.0000032;
+  if(price>upper)drift-=.000004;else if(price<lower)drift+=.000004;
+ }else if(b.phase==='accumulation')drift=.0000014;
+ else if(b.phase==='uptrend')drift=.0000028;
+ else if(b.phase==='distribution')drift=-.0000012;
+ else if(b.phase==='downtrend')drift=-.0000028;
  if(Number(b.falseBreakoutTicks)>0){
   drift-=Math.sign(Number(b.falseBreakoutDirection)||0)*.000006;
   b.falseBreakoutTicks=Math.max(0,Number(b.falseBreakoutTicks)-1);
@@ -1225,7 +1226,7 @@ function updateCompanyRealizedVolatility(x,dayNumber){
  const base=financeClamp(Number(x.annualVolatility)||.25,.10,.85);
  const longRunVariance=base*base/240;
  const previous=financeClamp(Number(b.dailyVariance)||longRunVariance,longRunVariance*.20,longRunVariance*6.25);
- const leverage=dailyReturn<0?1.28:1;
+ const leverage=dailyReturn<0?1.18:1;
  // GARCH-like volatility clustering: yesterday's variance persists, while large
  // daily moves (especially negative ones) raise the next session's volatility.
  const nextVariance=longRunVariance*.05+dailyReturn*dailyReturn*.10*leverage+previous*.85;
@@ -5997,12 +5998,13 @@ function marketCycleTickProbability(annualChance){
 }
 function triggerMarketCycle(bullish){
  const durationDays=20+Math.floor(Math.random()*41);
- const initialMove=bullish?(0.008+Math.random()*0.012):-(0.015+Math.random()*0.025);
- const driftPerTick=bullish?(0.00001+Math.random()*0.00001):-(0.000012+Math.random()*0.000012);
+ const calibrated=window.MarketReturnCalibration?window.MarketReturnCalibration.cycleProfile(bullish,Math.random(),Math.random()):{initialMove:bullish?.004+Math.random()*.010:-(.006+Math.random()*.014),driftPerTick:bullish?.000007+Math.random()*.000007:-(.000008+Math.random()*.000008)};
+ const initialMove=calibrated.initialMove,driftPerTick=calibrated.driftPerTick;
  s.marketRegime={type:bullish?'bull':'bear',remainingTicks:durationDays*273,durationDays,driftPerTick,startedDay:s.day};
  s.stocks.forEach(x=>{
   if(isCompanyPriceFrozen(x))return;
-  x.prev=x.price;x.price=Math.max(.01,x.price*(1+initialMove));
+  const beta=financeClamp(Number(x.marketBeta)||1,.30,2.50);
+  x.prev=x.price;x.price=Math.max(.01,x.price*Math.exp(Math.log1p(initialMove)*beta));
  });
  const title=bullish?'全球风险偏好持续升温，市场进入牛市阶段':'经济衰退预期升温，市场进入熊市阶段';
  registerEraNeedFromContext(bullish?'能源投资与基础设施需求扩张':'融资收紧、就业与家庭可负担性承压',bullish?.18:.34,120);
