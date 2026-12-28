@@ -7,7 +7,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '..', 'investor-behavior.js'), 'utf8');
-const sandbox = { window: {} };
+const sandbox = { window: { bankRates: () => ({ margin: 12 }) } };
 vm.runInNewContext(source, sandbox, { filename: 'investor-behavior.js' });
 const Behavior = sandbox.window.MarketParticipantBehavior;
 
@@ -113,4 +113,76 @@ test('self-test covers calm conditions and a leveraged retail stress event', () 
   assert.ok(result.stressPanic > result.calmPanic);
   assert.ok(result.forcedRetailSellShares > 0);
   assert.ok(result.retailCapitalExitRatio > 0);
+});
+
+test('sentiment creates a bounded market valuation premium without changing intrinsic value', () => {
+  const stock = {
+    price: 100,
+    fin: { valuation: { targetPrice: 100 } },
+    retailLongShares: 400000
+  };
+  let result;
+  for (let i = 0; i < 120; i++) {
+    result = Behavior.process(stock, input({
+      price: 112,
+      dayMove: 0.055,
+      weekMove: 0.18,
+      relativeVolume: 2.2,
+      marketFlowPressure: 0.82,
+      retailSignal: 0.9,
+      institutionalSignal: 0.65,
+      valuationSignal: -0.11
+    }));
+  }
+
+  assert.ok(result.marketValuationPremium > 0);
+  assert.ok(result.marketValuationPremium <= 0.16);
+  assert.ok(result.marketValuationPremiumPct > 0);
+  assert.equal(stock.fin.valuation.targetPrice, 100);
+});
+
+test('panic creates a valuation discount while keeping its effect bounded', () => {
+  const stock = { price: 100, retailLongShares: 500000 };
+  let result;
+  for (let i = 0; i < 120; i++) {
+    result = Behavior.process(stock, input({
+      day: 2,
+      price: 70,
+      dayMove: -0.075,
+      weekMove: -0.28,
+      relativeVolume: 2.7,
+      marketFlowPressure: -0.9,
+      retailSignal: -0.95,
+      institutionalSignal: -0.65,
+      valuationSignal: 0.3,
+      macroRiskSignal: -0.8,
+      liquidityStress: 1.2
+    }));
+  }
+
+  assert.ok(result.marketValuationPremium < 0);
+  assert.ok(result.marketValuationPremium >= -0.16);
+  assert.ok(result.marketValuationPremiumPct < 0);
+});
+
+test('leveraged retail funding stress uses bank margin rates, not short stock-borrow fees', () => {
+  const lowFunding = { price: 100, retailLongShares: 500000 };
+  const highFunding = { price: 100, retailLongShares: 500000 };
+  let lowResult;
+  let highResult;
+  for (let i = 0; i < 100; i++) {
+    lowResult = Behavior.process(lowFunding, input({
+      marginRate: 0.05,
+      borrowRate: 0.35
+    }));
+    highResult = Behavior.process(highFunding, input({
+      marginRate: 0.22,
+      borrowRate: 0.05
+    }));
+  }
+
+  assert.ok(highResult.retailMarginStress > lowResult.retailMarginStress);
+  assert.equal(lowResult.retailMarginFinancingRate, 0.05);
+  assert.equal(highResult.retailMarginFinancingRate, 0.22);
+  assert.equal(Behavior.process({ price: 100 }, input()).retailMarginFinancingRate, 0.12);
 });
