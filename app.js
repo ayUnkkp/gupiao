@@ -857,6 +857,7 @@ async function importMarketSaveFile(input){
   const backupPayload=JSON.stringify(s);
   if(!backupPayload)throw new Error('无法生成当前存档备份，已取消导入。');
   marketSaveImportInProgress=true;
+  await marketSaveWriteQueue.catch(()=>{});
   await marketWriteImportedSnapshot(importedPayload,backupPayload);
   s=imported;marketSaveStatus('存档导入成功，正在重新载入模拟器…');
   window.setTimeout(()=>window.location.reload(),350);
@@ -881,6 +882,7 @@ async function restorePreImportBackup(){
   const backup=validateImportedMarketState(JSON.parse(backupPayload));
   if(!confirm('将恢复上一次导入之前的模拟进度，并替换当前状态。继续吗？'))return;
   marketSaveImportInProgress=true;
+  await marketSaveWriteQueue.catch(()=>{});
   if(window.marketSaveDbAvailable&&window.marketSaveDbPromise){
    const db=await window.marketSaveDbPromise;
    await new Promise((resolve,reject)=>{
