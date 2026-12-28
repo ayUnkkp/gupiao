@@ -206,3 +206,10 @@ test('legacy saved behavior state migrates without discarding existing investor 
   assert.equal(stock.investorBehavior.institutions.redemptionPressure, 0.15);
   assert.equal(stock.investorBehavior.pricing.sentimentPremium, 0);
 });
+
+test('valuation-led demand cushions deep drawdowns without removing panic selling',()=>{
+ const a={price:80,retailLongShares:400000},b={price:80,retailLongShares:400000};
+ const base={price:80,dayMove:-.05,weekMove:-.20,relativeVolume:1.8,marketFlowPressure:-.45,retailSignal:-.5,institutionalSignal:-.4,qualitySignal:.25,cashFlowSignal:.15,macroRiskSignal:-.25,liquidityStress:.45,annualVolatility:.42,tickVolume:10000};
+ const high=Behavior.process(a,input({...base,valuationSignal:.75})),low=Behavior.process(b,input({...base,valuationSignal:-.25}));
+ assert.ok(high.valueBid>low.valueBid);assert.ok(high.retailSignalDelta>low.retailSignalDelta);assert.ok(high.valueBid<=.24);assert.ok(high.retailPanic>0);
+});
