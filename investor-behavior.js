@@ -57,7 +57,7 @@
       ['trendChasing', 0], ['herding', 0], ['careerRisk', 0],
       ['fundamentalBelief', 0], ['redemptionPressure', 0]
     ].forEach(([key, fallback]) => { institutions[key] = finite(institutions[key], fallback); });
-    pricing.sentimentPremium = clamp(pricing.sentimentPremium, -0.20, 0.20);
+    pricing.sentimentPremium = clamp(finite(pricing.sentimentPremium, 0), -0.20, 0.20);
     state.lastDay = Math.max(1, finite(state.lastDay, 1));
     return state;
   }
