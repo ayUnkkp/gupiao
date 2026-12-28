@@ -1230,6 +1230,7 @@ function writeMarketSnapshot(){
  const payload=JSON.stringify(s);
  localStorage.setItem('marketSim',payload);
  lastSaveAt=Date.now();
+ storageWriteBlockedUntil=0;
  storageWarningShown=false;
  setSaveStatus('success','自动存档正常 · '+savedTimeLabel());
  return true;
@@ -10032,6 +10033,7 @@ render();bankRender();
  window.addEventListener('pagehide',()=>save(true));
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')save(true)});
  document.addEventListener('freeze',()=>save(true));
+ window.setInterval(()=>save(false),2000);
  const __originalTick=tick;tick=function(){
   __originalTick();
   if(macroMarketBridge)macroMarketBridge.onCryptoTick();
