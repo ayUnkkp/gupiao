@@ -9760,6 +9760,7 @@ ensureBankSystem();
 /* MACRO_MARKET_MODULE_INTEGRATION_V1 */
 let macroMarketBridge=null,macroMarketUIs={},macroStatisticsUI=null;
 let futuresMarketBridge=null,futuresMarketUI=null;
+let governmentPolicyBridge=null;
 
 function recordMacroStatisticsSnapshot(){
  if(!s||!s.economy)return null;
@@ -9893,6 +9894,22 @@ if(window.FuturesMarketCore){
    return Object.assign({},clock,{date:evening?addSimCalendarDays(clock.date,1):clock.date});
   },marketSession:marketSessionInfo,reservedCash:requiredShortMargin,isHoliday:usEquityMarketHoliday});
  futuresMarketBridge.ensure();
+}
+if(window.GovernmentPolicyCore){
+ governmentPolicyBridge=window.GovernmentPolicyCore.createAdapter({
+  state:s,clock:simulationClock,bankMetrics:()=>bankInstitutionSnapshot(),
+  onPolicyEvent:event=>{
+   if(event&&Number(event.market))queueEventPricePath(s,'marketPriceShocks',Number(event.market),'policy');
+   Object.keys(event&&event.sectors||{}).forEach(sector=>{
+    const move=Number(event.sectors[sector])||0;if(!move)return;
+    s.stocks.filter(x=>x&&x.sector===sector&&!isCompanyPriceFrozen(x)).forEach(x=>queueEventPricePath(x,'eventPriceShocks',move,'policy'));
+   });
+   if(macroMarketBridge)macroMarketBridge.onMacroEvent(event);
+   if(futuresMarketBridge)futuresMarketBridge.onMacroEvent(event);
+   pushEvent('政府政策反应','macro',String(event&&event.title||'政府政策措施'),String(event&&event.detail||'政策措施已公布，相关资产将在后续交易时段逐步定价。'));
+  }
+ });
+ governmentPolicyBridge.ensure();
 }
 if(window.FuturesMarketUI&&futuresMarketBridge){
  const futuresPanel=$('futuresMarketPanel');
@@ -10527,6 +10544,7 @@ render();bankRender();
   __originalTick();
   if(macroMarketBridge)macroMarketBridge.onCryptoTick();
   if(futuresMarketBridge)futuresMarketBridge.onTick();
+  if(governmentPolicyBridge)governmentPolicyBridge.onTick();
   checkMarginAndLiquidate();
   if(activeMainPage==='market'&&macroMarketUIs[activeMarketCategory])macroMarketUIs[activeMarketCategory].render();
   if(activeMainPage==='market'&&activeMarketCategory==='options'&&optionsMarketUI)optionsMarketUI.render();
