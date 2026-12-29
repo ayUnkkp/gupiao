@@ -86,7 +86,7 @@ test('deep recession fiscal response transmits to equity sectors and duration yi
  assert.ok(events[0].crossAsset.yieldsBps['10Y']>0);
 });
 test('the app sends existing FDIC resolutions to macro and futures engines exactly once',()=>{
- const app=read('app.js');
+ const app=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
  const start=app.indexOf('function processGovernmentBankResolution(){');
  const end=app.indexOf('if(window.FuturesMarketUI&&futuresMarketBridge){',start);
  assert.ok(start>=0&&end>start,'FDIC cross-asset dispatcher exists');
