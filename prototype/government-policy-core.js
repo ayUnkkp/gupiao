@@ -38,7 +38,8 @@
    const row=Object.assign({day,date:String((clock()||{}).date||state.simDate||''),id:event.id,authority:event.authority,type:event.type},event);
    p.history.unshift(row);if(p.history.length>100)p.history.length=100;
    p.interventionCount++;
-   p.lastActionDay[event.type]=day;
+   const cooldownKey=({ 'bank-recapitalization':'treasuryCapital','liquidity-facility':'fedLiquidity','rate-cut':'fedRateCut','asset-purchases':'fedAssetPurchases','fiscal-stimulus':'treasuryFiscal','energy-reserve-release':'energyReserveRelease','food-reserve-release':'foodReserveRelease' })[event.type]||event.type;
+   p.lastActionDay[cooldownKey]=day;
    emit(row);
    return row;
   }
@@ -61,7 +62,7 @@
    if(elapsed>0&&p.fedLiquidityOutstanding>0){
     const annualRate=clamp(num(b.fedLiquidityRate,5.25),0,20)/100;
     const interest=p.fedLiquidityOutstanding*annualRate*elapsed/252;
-    p.fedLiquidityOutstanding+=interest;
+    p.fedLiquidityOutstanding+=interest;b.fedLiquidityOutstanding=p.fedLiquidityOutstanding;
     p.fedLiquidityInterestPaid+=interest;
     b.wholesaleFunding=Math.max(0,num(b.wholesaleFunding)+interest);
    }
@@ -72,7 +73,7 @@
      const cashFloor=Math.max(1000000,num(b.externalDeposits)*.025);
      const repay=Math.min(p.fedLiquidityOutstanding,Math.max(0,num(b.cashReserves)-cashFloor),p.fedLiquidityOutstanding*.035);
      if(repay>0){
-      p.fedLiquidityOutstanding-=repay;
+      p.fedLiquidityOutstanding-=repay;b.fedLiquidityOutstanding=p.fedLiquidityOutstanding;
       b.cashReserves=Math.max(0,num(b.cashReserves)-repay);
       b.wholesaleFunding=Math.max(0,num(b.wholesaleFunding)-repay);
       p.lastFacilityRepaymentDay=day;
@@ -116,7 +117,7 @@
      b.wholesaleFunding=Math.max(0,num(b.wholesaleFunding))+amount;
      b.fedLiquidityOutstanding=Math.max(0,num(b.fedLiquidityOutstanding))+amount;
      b.fedLiquidityRate=clamp(num(e.policyRate,4.25)+1.0,.25,15);
-     p.fedLiquidityOutstanding+=amount;
+     p.fedLiquidityOutstanding+=amount;b.fedLiquidityOutstanding=p.fedLiquidityOutstanding;
      e.bankStress=clamp(bankStress-5,0,100);
      e.creditSpread=clamp(spread-.12,.4,10);
      return policyEvent('federal-reserve-liquidity-facility','Federal Reserve','liquidity-facility','美联储启动临时银行流动性工具',
