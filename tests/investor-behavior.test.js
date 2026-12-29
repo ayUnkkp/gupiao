@@ -157,6 +157,50 @@ test('self-test covers calm conditions and a leveraged retail stress event', () 
 });
 
 
+
+test('investor portfolio cohorts retain distinct cost bases and recognize underwater positions', () => {
+  const result = Behavior.cohortSelfTest();
+  assert.equal(result.ok, true);
+  assert.equal(result.cohortCount, 10);
+  assert.ok(result.basisDispersion > 1);
+  assert.equal(result.mixedActions, true);
+  assert.equal(result.nonNegative, true);
+  assert.equal(result.ownershipMatches, true);
+  assert.ok(result.retailUnderwaterPct > 0);
+  assert.ok(result.institutionalUnderwaterPct > 0);
+});
+
+test('legacy aggregate holdings migrate into strategy portfolios without resetting ownership', () => {
+  const stock = {
+    price: 100,
+    day: 8,
+    retailLongShares: 180000,
+    institutionalLongShares: 260000,
+    freeFloatShares: 1000000,
+    sharesOutstanding: 1200000
+  };
+  const flow = Behavior.tradeCohorts(stock, input({
+    day: 8,
+    price: 100,
+    tickVolume: 6000,
+    floatShares: 1000000,
+    valuationSignal: 0.3,
+    qualitySignal: 0.4,
+    cashFlowSignal: 0.2
+  }));
+  const cohorts = stock.marketParticipantCohorts;
+  assert.equal(cohorts.retail.length, 6);
+  assert.equal(cohorts.institutions.length, 4);
+  assert.ok(Math.abs(cohorts.retail.reduce((sum, item) => sum + item.shares, 0) - stock.retailLongShares) < 1e-6);
+  assert.ok(Math.abs(cohorts.institutions.reduce((sum, item) => sum + item.shares, 0) - stock.institutionalLongShares) < 1e-6);
+  assert.ok(Math.abs(stock.retailLongShares - 180000) < 5000);
+  assert.ok(Math.abs(stock.institutionalLongShares - 260000) < 5000);
+  assert.ok(Number.isFinite(flow.retailNet));
+  assert.ok(Number.isFinite(flow.institutionalNet));
+  assert.ok(stock.retailAverageCost > 0);
+  assert.ok(stock.institutionalAverageCost > 0);
+});
+
 test('market sentiment reprices the traded market without rewriting fundamental value', () => {
   const stock = {
     price: 100,
@@ -242,7 +286,7 @@ test('legacy saved behavior state migrates without discarding existing investor 
 
   Behavior.ensureState(stock);
 
-  assert.equal(stock.investorBehavior.version, '1.2.0');
+  assert.equal(stock.investorBehavior.version, '1.3.0');
   assert.equal(stock.investorBehavior.retail.panic, 0.31);
   assert.equal(stock.investorBehavior.institutions.redemptionPressure, 0.15);
   assert.equal(stock.investorBehavior.pricing.sentimentPremium, 0);
