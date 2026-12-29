@@ -721,7 +721,9 @@
       });
     }
     let stress;
-    for (let i = 0; i < 80; i++) {
+    // A full regular session gives margin stress time to compound gradually;
+    // do not require defaults to appear after only a small fraction of a day.
+    for (let i = 0; i < 273; i++) {
       stress = process(stock, {
         day: 2, price: 68, dayMove: -0.08, weekMove: -0.32,
         relativeVolume: 2.8, marketFlowPressure: -0.85,
