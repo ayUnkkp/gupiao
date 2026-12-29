@@ -9933,6 +9933,9 @@ function processGovernmentBankResolution(){
   crossAsset:{halfLifeDays:8,vixPoints:purchaseAssumption ? 2.1 : 5.0,yieldsBps:{'2Y':-5,'5Y':-4,'10Y':-2},
    goldPct:purchaseAssumption ? .25 : .55,btcPct:-.25,ethPct:-.35,altcoinPct:-.5,solPct:-.55}
  };
+ if(window.GovernmentPolicyCore&&typeof window.GovernmentPolicyCore.applyMacroImpact==='function'){
+  window.GovernmentPolicyCore.applyMacroImpact(s,event.macro);
+ }
  if(!Array.isArray(policy.history))policy.history=[];
  policy.history.unshift(event);if(policy.history.length>100)policy.history.length=100;
  policy.lastActionDay=policy.lastActionDay||{};policy.lastActionDay.fdicResolution=resolutionDay;
