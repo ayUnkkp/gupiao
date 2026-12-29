@@ -10490,7 +10490,7 @@ render();bankRender();
   const bankPanel=document.querySelector('[data-page-panel="bank"]');
   if(bankPanel&&bankPanel.classList.contains('active'))bankRender();
  };
- // Closed equity sessions advance more slowly than tradable sessions.
+ // Closed equity sessions advance faster so weekends and holidays do not drag on.
  const MARKET_OPEN_TICK_MS=2200;
  const MARKET_CLOSED_TICK_MS=550;
  function scheduleMarketTick(){
