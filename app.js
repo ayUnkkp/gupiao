@@ -7106,15 +7106,6 @@ function simulateMarketParticipants(x){
   :null;
  const behaviorRetailSignal=financeClamp(retailSignal+(investorBehavior?investorBehavior.retailSignalDelta:0),-1,1);
  const behaviorInstitutionalSignal=financeClamp(institutionalSignal+(investorBehavior?investorBehavior.institutionalSignalDelta:0),-1,1);
- const legacyRetailBuyRate=financeClamp(.22+Math.max(0,behaviorRetailSignal)*.16+Math.random()*.12,.06,.52);
- const legacyRetailSellRate=financeClamp(.22+Math.max(0,-behaviorRetailSignal)*.16+Math.random()*.12,.06,.52);
- const legacyRetailNet=tickVolume*legacyRetailBuyRate*(investorBehavior?investorBehavior.retailBuyMultiplier:1)-
-  (tickVolume*legacyRetailSellRate*(investorBehavior?investorBehavior.retailSellMultiplier:1)+
-  (investorBehavior?investorBehavior.forcedRetailSellShares:0));
- const legacyInstitutionalBuyRate=financeClamp(.20+Math.max(0,behaviorInstitutionalSignal)*.18+Math.random()*.08,.05,.50);
- const legacyInstitutionalSellRate=financeClamp(.20+Math.max(0,-behaviorInstitutionalSignal)*.18+Math.random()*.08,.05,.50);
- const legacyInstitutionalNet=tickVolume*legacyInstitutionalBuyRate*(investorBehavior?investorBehavior.institutionalBuyMultiplier:1)-
-  tickVolume*legacyInstitutionalSellRate*(investorBehavior?investorBehavior.institutionalSellMultiplier:1);
  // Synthetic option customer flow and dealer delta hedging feed into the same
  // underlying-stock tape; option cohorts are aggregated, not individual accounts.
  const optionParticipantFlow=window.OptionsMarketParticipants&&optionsMarketBridge
@@ -7154,8 +7145,19 @@ function simulateMarketParticipants(x){
    floatShares
   })
   :null;
- const retailNet=cohortFlow?cohortFlow.retailNet:legacyRetailNet;
- const institutionalNet=cohortFlow?cohortFlow.institutionalNet:legacyInstitutionalNet;
+ let retailNet=cohortFlow?cohortFlow.retailNet:0;
+ let institutionalNet=cohortFlow?cohortFlow.institutionalNet:0;
+ if(!cohortFlow){
+  const legacyRetailBuyRate=financeClamp(.22+Math.max(0,behaviorRetailSignal)*.16+Math.random()*.12,.06,.52);
+  const legacyRetailSellRate=financeClamp(.22+Math.max(0,-behaviorRetailSignal)*.16+Math.random()*.12,.06,.52);
+  retailNet=tickVolume*legacyRetailBuyRate*(investorBehavior?investorBehavior.retailBuyMultiplier:1)-
+   (tickVolume*legacyRetailSellRate*(investorBehavior?investorBehavior.retailSellMultiplier:1)+
+   (investorBehavior?investorBehavior.forcedRetailSellShares:0));
+  const legacyInstitutionalBuyRate=financeClamp(.20+Math.max(0,behaviorInstitutionalSignal)*.18+Math.random()*.08,.05,.50);
+  const legacyInstitutionalSellRate=financeClamp(.20+Math.max(0,-behaviorInstitutionalSignal)*.18+Math.random()*.08,.05,.50);
+  institutionalNet=tickVolume*legacyInstitutionalBuyRate*(investorBehavior?investorBehavior.institutionalBuyMultiplier:1)-
+   tickVolume*legacyInstitutionalSellRate*(investorBehavior?investorBehavior.institutionalSellMultiplier:1);
+ }
 
  // Short openings and covers are also activity within the same tape, not extra volume.
  const squeezeRisk=shortPct>.07&&dayMove>.012?financeClamp((shortPct-.07)*5+dayMove*2,.03,.75):0;
