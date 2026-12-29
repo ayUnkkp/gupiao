@@ -317,7 +317,10 @@
     }
     function marketStress(){
       const e=econ(),crisis=state.globalCrisis&&state.globalCrisis.active;
-      const crisisStress=crisis?num(crisis.severity)*9:0;
+      const crisisPhaseWeight=crisis
+        ?({acute:1,recession:0.72,stabilization:0.28,recovery:0.10}[String(crisis.phase||'')]??0.55)
+        :0;
+      const crisisStress=crisis?num(crisis.severity)*9*crisisPhaseWeight:0;
       const energyStress=Math.max(0,num(e.energyPriceIndex,100)-100)*.018;
       const foodStress=Math.max(0,num(e.foodPriceIndex,100)-100)*.012;
       return clamp(Math.max(0,45-num(e.marketConfidence,65))*.30+
@@ -878,7 +881,7 @@
         eventCrossAssetMovesVixVolAndTreasuries,eventCrossAssetPremiumDecays,assetSpecificCryptoHistoricalEvents:!!assetSpecificCryptoEvent};
       return {ok:Object.values(checks).every(Boolean),checks};
     }
-    return {version:VERSION,ensure,onMarketTick,onCryptoTick,onMarketClose,onMacroEvent,yieldCurve,instruments,quote,dashboard,riskTransmission,portfolioContributions,positionRows,executeOrder,shortLiability,shortMargin,hasLockedExposure,liquidateToMaintenance,selfTest};
+    return {version:VERSION,ensure,onMarketTick,onCryptoTick,onMarketClose,onMacroEvent,yieldCurve,instruments,quote,dashboard,riskTransmission,marketStress,portfolioContributions,positionRows,executeOrder,shortLiability,shortMargin,hasLockedExposure,liquidateToMaintenance,selfTest};
   }
   return {VERSION,createAdapter};
 });
