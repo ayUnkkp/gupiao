@@ -100,7 +100,7 @@ test('sharp drawdown causes panic, margin pressure, forced retail selling and ca
 
   assert.ok(result.retailPanic > 0.8);
   assert.ok(result.forcedRetailSellShares > 0);
-  assert.ok(result.retailCapitalExitRatio > 0.02);
+  assert.ok(result.retailCapitalExitRatio > 0.02, `ratio=${result.retailCapitalExitRatio}; panic=${result.retailPanic}; margin=${result.retailMarginStress}`);
   assert.ok(result.retailParticipationMultiplier < 1);
   assert.ok(sawDistressNews);
   assert.ok(result.institutionalCareerRisk > 0.4);
