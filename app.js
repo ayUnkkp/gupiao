@@ -1688,7 +1688,7 @@ function ensureBusinessModelFinance(x){
   }
   return f.businessModel;
  }
- const options=companyBusinessModelOptions[x.sector]||['manufacturer'],ticker=String(x.ticker||x.name||'');
+ const options=companySubsectorBusinessModelOptions[x.industrySubsector]||companyBusinessModelOptions[x.sector]||['manufacturer'],ticker=String(x.ticker||x.name||'');
  const hash=ticker.split('').reduce((sum,ch)=>(sum*31+ch.charCodeAt(0))>>>0,Math.abs(Number(x.id)||1));
  const key=options[hash%options.length],m=businessModelProfiles[key]||businessModelProfiles.manufacturer,b=f.balance||{};
  f.businessModelKey=key;f.businessModel={...m};f.businessModelVersion=1;f.businessModelLabel=m.label;
@@ -10570,6 +10570,7 @@ chargeMarginInterest=function() {
 /* Specialist metrics feed the existing valuation and investor-quality models. */
 const __marketRealismBaseCompanySettlement=settleCompanyFinanceDay;
 settleCompanyFinanceDay=function(x,dayNumber){
+ migrateCompanyRealismV2(x,Number(simulationClock().date.slice(0,4))||2015);
  const result=__marketRealismBaseCompanySettlement(x,dayNumber);
  updateSpecializedCompanyFinance(x,dayNumber);return result;
 };
@@ -10598,13 +10599,130 @@ investorCompanyQuality=function(x){
  return financeClamp(base+adjustment,0,100);
 };
 
+
+/* Company realism v2: common subsector identity and calendar-year operating profiles. */
+const companySubsectorBusinessModelOptions={
+ 'GPU与AI加速器':['fabless'],'通用计算与通信芯片':['fabless'],'存储与高带宽内存':['fabless'],
+ '晶圆制造与代工':['foundry'],'半导体制造设备':['manufacturer'],'EDA与芯片设计工具':['saas'],
+ '先进封装与电子材料':['manufacturer'],'企业软件与云服务':['saas'],'AI模型与应用':['saas','marketplace'],
+ '数据平台与基础设施':['saas'],'网络安全与身份验证':['saas'],'消费电子与终端设备':['manufacturer'],
+ '传统整车制造':['automaker'],'电动汽车整车':['automaker'],'汽车零部件与动力系统':['manufacturer'],
+ '自动驾驶与出行平台':['marketplace'],'综合油气公司':['energyProducer'],'上游勘探与生产':['energyProducer'],
+ '可再生能源开发':['energyProducer'],'储能与电池材料':['manufacturer'],'大型制药':['manufacturer'],
+ '生物技术与创新药':['biotech'],'医疗器械与耗材':['manufacturer'],'大型综合银行':['professionalServices'],
+ '区域与零售银行':['professionalServices'],'投资银行与资本市场':['professionalServices'],
+ '支付网络与处理':['paymentNetwork'],'金融科技与企业支付':['paymentNetwork'],'资产管理与保险':['insurer'],
+ '饮料与包装食品':['consumerBrand'],'餐饮与休闲品牌':['franchise'],'综合零售与超市':['retailer'],
+ '折扣与百货零售':['retailer'],'专业零售与家居门店':['retailer'],'综合电商平台':['marketplace'],
+ '垂直与跨境电商':['marketplace'],'电商基础设施与仓配':['ecommerceRetail'],'影视与流媒体':['contentIP'],
+ '社交网络与在线社区':['marketplace'],'游戏与互动娱乐':['contentIP'],'农产品加工与贸易':['agriculture'],
+ '公共供水与污水处理':['utility'],'水务基础设施运营':['utility'],'住宅开发与建造':['contractor'],
+ '工程总包与基础设施':['contractor'],'航空运输':['airline'],'铁路与公共交通':['utility'],
+ '海运与港口':['logisticsAssetLight'],'物流快递与供应链':['logisticsAssetLight'],
+ '受监管电力公用事业':['utility'],'数据中心地产':['utility'],'住宅租赁与公寓':['utility'],
+ '工业与物流地产':['utility'],'金融数据与指数服务':['saas']
+};
+function companyIndustryIdentityProfile(x){
+ const sub=String(x&&x.industrySubsector||''),sector=String(x&&x.sector||'');
+ const rows=[
+ [/GPU与AI加速器/,['GPU、数据中心加速卡与AI计算平台','云服务商、服务器厂商与超大规模数据中心','CUDA及软件生态、算力性能与开发者黏性','先进制程供给、客户自研芯片与出口限制']],
+ [/通用计算与通信芯片/,['CPU、网络处理器与通信芯片','PC厂商、云服务商与通信设备商','架构兼容性、能效与长期供货','库存周期、制程成本与客户集中']],
+ [/存储与高带宽内存/,['DRAM、NAND与高带宽存储产品','服务器厂商、设备制造商与渠道客户','制程良率、产品组合与产能利用率','存储价格周期、库存过剩与资本开支']],
+ [/晶圆制造与代工/,['晶圆制造与先进制程代工服务','芯片设计公司与系统厂商','良率、制程节点与产能利用率','设备折旧、产能闲置与地缘供应链']],
+ [/半导体制造设备/,['光刻、刻蚀、沉积及检测设备','晶圆厂与半导体制造商','设备精度、装机基础与售后服务','客户资本开支周期、出口限制与交付周期']],
+ [/EDA与芯片设计工具/,['电子设计自动化软件与芯片验证工具','芯片设计公司、晶圆厂与系统厂商','设计流程嵌入度、软件订阅与IP积累','客户研发预算、技术替代与许可周期']],
+ [/企业软件与云服务|AI模型与应用|数据平台与基础设施|网络安全与身份验证/,['企业软件、云平台与数字化服务','企业IT部门、开发团队与公共机构','订阅续费、客户留存与平台迁移成本','云资源成本、客户预算与数据合规']],
+ [/汽车|电动汽车|自动驾驶/,['汽车产品、动力系统与出行技术','消费者、经销商与车队客户','车型竞争力、制造效率与售后网络','价格竞争、召回风险与产能利用率']],
+ [/油气|能源|储能|可再生能源|电力/,['能源生产、储能与电力基础设施','工业客户、电网公司与能源贸易商','项目储备、运营效率与长期供货合同','能源价格周期、融资成本与监管审批']],
+ [/制药|生物技术|医疗|诊断|健康/,['药品、医疗器械及健康技术产品','医院、医疗机构、实验室与患者','临床证据、产品认证与医疗渠道覆盖','研发失败、医保定价与监管审批']],
+ [/银行|资本市场/,['存贷款、资本市场及金融中介服务','储户、企业客户与机构投资者','资本充足率、风险管理与客户存款','信用损失、利率变化与流动性压力']],
+ [/支付|金融科技|保险|金融数据/,['支付、金融科技与金融数据服务','商户、消费者、企业与机构客户','交易网络、资产管理规模与风险控制','监管变化、欺诈损失与交易活跃度']],
+ [/零售/,['实体零售门店与商品供应服务','家庭消费者、会员与企业采购客户','同店销售、库存周转与门店坪效','租金人工、滞销库存与客流变化']],
+ [/电商|即时配送|仓配/,['电商平台、商家服务与履约网络','平台商家、消费者与品牌客户','活跃买家、订单转化与履约效率','获客成本、退货率与平台监管']],
+ [/传媒|流媒体|社交|游戏|广告/,['数字内容、媒体与在线平台服务','订阅用户、广告商与内容合作方','用户留存、内容版权与广告变现','内容成本、用户流失与广告周期']],
+ [/农业|种子|畜牧/,['农业投入品、农产品与食品加工','农场、合作社与食品加工商','单位产量、供应链与产品质量','天气灾害、农产品价格与季节性现金流']],
+ [/水务|公用事业|电信/,['受监管公用事业及基础设施服务','居民、企业与政府公共部门','资产利用率、服务可靠性与长期合同','监管费率、利率与基础设施资本开支']],
+ [/建筑|房地产|工程/,['建筑工程、建材与房地产开发服务','开发商、政府部门与工程总包商','项目交付、订单储备与成本控制','融资利率、工程延期与原材料价格']],
+ [/航空|铁路|海运|物流|交通/,['运输、物流与供应链服务','旅客、企业货主与物流客户','运力利用率、准点率与网络密度','燃料成本、运价周期与基础设施瓶颈']]
+ ];
+ const row=rows.find(([re])=>re.test(sub)),v=row?row[1]:['工业设备与专业服务','制造企业与公共项目客户','订单储备、交付效率与售后服务','原材料成本、项目延期与应收账款'];
+ return {product:v[0],customer:v[1],strength:v[2],risk:v[3]};
+}
+function migrateCompanyIndustryIdentityV2(x){
+ if(!x)return false;ensureIndustryClassification(x);const p=companyIndustryIdentityProfile(x),old=x.identity||{};
+ if(Number(old.industryIdentityVersion)>=2)return false;
+ x.identity={...old,product:p.product,customer:p.customer,strength:p.strength,risk:p.risk,
+  industryIdentityVersion:2,identityIndustrySubsector:x.industrySubsector};
+ return true;
+}
+function migrateCompanyBusinessModelV2(x){
+ if(!x||!x.fin)return false;const f=x.fin,opts=companySubsectorBusinessModelOptions[x.industrySubsector]||companyBusinessModelOptions[x.sector]||['manufacturer'];
+ const ticker=String(x.ticker||x.name||''),hash=ticker.split('').reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,Math.abs(Number(x.id)||1));
+ const key=opts[hash%opts.length],next=businessModelProfiles[key]||businessModelProfiles.manufacturer;
+ if(Number(f.businessModelClassificationVersion)>=2)return false;
+ const prev=businessModelProfiles[f.businessModelKey]||businessModelProfiles.manufacturer,b=f.balance||{},annual=Math.max(1,Number(f.annualRevenue)||1);
+ if(f.businessModel&&f.businessModelAppliedVersion){
+  f.grossMargin=financeClamp((Number(f.grossMargin)||.3)+next.margin-prev.margin,.08,.92);
+  f.capexRate=financeClamp((Number(f.capexRate)||.05)*next.capex/Math.max(.25,prev.capex),.003,.38);
+  f.receivableDays=financeClamp((Number(f.receivableDays)||30)*next.receivables/Math.max(.25,prev.receivables),2,120);
+  f.payableDays=financeClamp((Number(f.payableDays)||35)*next.payables/Math.max(.25,prev.payables),3,150);
+  f.inventoryDays=financeClamp((Number(f.inventoryDays)||0)*next.inventory/Math.max(.10,prev.inventory),0,150);
+  f.collectionRatio=financeClamp((Number(f.collectionRatio)||.78)+next.collection-prev.collection,.42,.995);
+  f.supplierPayRatio=financeClamp((Number(f.supplierPayRatio)||.78)+next.supplier-prev.supplier,.45,.99);
+  const cogs=annual*(1-f.grossMargin);b.receivables=annual/240*f.receivableDays*(1-f.collectionRatio);
+  b.inventory=cogs/240*f.inventoryDays;b.payables=cogs/240*f.payableDays;
+  b.assets=(Number(b.cash)||0)+b.receivables+b.inventory+(Number(b.fixedAssets)||0);
+  b.liabilities=(Number(b.debt)||0)+b.payables;b.equity=b.assets-b.liabilities;
+ }
+ f.businessModelKey=key;f.businessModel={...next};f.businessModelLabel=next.label;
+ f.businessModelVersion=1;f.businessModelAppliedVersion=1;f.businessModelClassificationVersion=2;
+ f.recurringRevenueShare=next.recurring;f.customerRetention=next.retention;f.pricingPower=next.pricing;
+ f.customerConcentration=next.concentration;f.capitalIntensity=next.capex;f.assetIntensity=next.assets;
+ return true;
+}
+function companyYearIndustryRegime(year,subsector){
+ const y=Math.max(2015,Math.min(2045,Number(year)||2015)),sub=String(subsector||'');let growth=0,rd=1,capex=1,demand=1;
+ if(y<=2018){growth=.002;demand=.995;}else if(y<=2020){growth=.006;demand=.985;capex=1.025;}
+ else if(y===2021){growth=.018;demand=1.025;capex=1.04;}else if(y<=2023){growth=-.012;demand=.985;capex=.97;}
+ else if(y<=2025){growth=.008;demand=1.005;capex=1.015;}else if(y<=2027){growth=.010;demand=1.008;capex=1.02;}else{growth=.006;demand=1.004;capex=1.01;}
+ if(/GPU与AI加速器|AI模型与应用|数据平台与基础设施/.test(sub)){
+  if(y<=2018){growth-=.008;rd=1.06;}else if(y<=2021){growth+=.012;rd=1.10;capex*=1.08;}else if(y<=2023){growth-=.008;rd=1.08;capex*=1.04;}else{growth+=.018;rd=1.12;capex*=1.12;}
+ }else if(/存储与高带宽内存|晶圆制造与代工|半导体制造设备|先进封装与电子材料/.test(sub)){
+  growth+=({2015:-.008,2016:.006,2017:.014,2018:-.004,2019:-.012,2020:.008,2021:.018,2022:-.014,2023:-.020,2024:.014,2025:.018,2026:.012,2027:.010})[y]||0;
+  capex*=y>=2021&&y<=2023?.96:1.06;
+ }else if(/电动汽车整车|储能与电池材料|可再生能源开发/.test(sub)){
+  growth+=y<=2018?-.006:y<=2021?.014:y<=2023?-.010:.006;capex*=y>=2020&&y<=2023?1.12:1.04;
+ }else if(/银行|资本市场|房地产|住宅开发/.test(sub)){if(y>=2022&&y<=2024)growth-=.010;}
+ else if(/航空运输|餐饮与休闲品牌|住宿与旅游服务|影视与流媒体/.test(sub)){
+  if(y===2020){growth-=.035;demand*=.88;}else if(y===2021){growth+=.025;demand*=1.05;}else if(y>=2022&&y<=2023){growth+=.008;demand*=1.015;}
+ }
+ return {year:y,growthDelta:financeClamp(growth,-.06,.06),researchMultiplier:financeClamp(rd,.85,1.25),capexMultiplier:financeClamp(capex,.82,1.35),demandMultiplier:financeClamp(demand,.85,1.15)};
+}
+function ensureCompanyYearIndustryProfile(x,year){
+ if(!x||!x.fin)return false;const f=x.fin,r=companyYearIndustryRegime(year,x.industrySubsector);
+ if(Number(f.industryYearApplied)===r.year&&Number(f.industryYearModelVersion)>=1)return false;
+ if(!f.industryYearBase)f.industryYearBase={growthRate:Number(f.growthRate)||0,researchRate:Number(f.researchRate)||.02,capexRate:Number(f.capexRate)||.05};
+ const b=f.industryYearBase;f.growthRate=financeClamp(Number(b.growthRate)+r.growthDelta,-.12,.35);
+ f.researchRate=financeClamp(Number(b.researchRate)*r.researchMultiplier,.002,.38);
+ f.capexRate=financeClamp(Number(b.capexRate)*r.capexMultiplier,.003,.40);
+ f.industryYearApplied=r.year;f.industryYearModelVersion=1;f.industryYearRegime=r;return true;
+}
+function migrateCompanyRealismV2(x,year){
+ if(!x)return {identity:false,business:false,year:false};ensureIndustryClassification(x);
+ const identity=migrateCompanyIndustryIdentityV2(x);ensureCompanyFinance(x);
+ const business=migrateCompanyBusinessModelV2(x),yearly=ensureCompanyYearIndustryProfile(x,year);
+ return {identity,business,year:yearly};
+}
+
 /* One-time migration applies to untouched opening stocks in both new and
    existing saves. Current market quotes, player positions and trade history
    are retained; only company scale, equivalent shares and finance values are
    calibrated. IPOs and later historical listings have no 2014 baseline. */
 if(Number(s.marketRealismPatchVersion||0)<MARKET_REALISM_PATCH_VERSION){
- let calibrated=0,recalibrated=0;
+ let calibrated=0,recalibrated=0,industryIdentityMigrated=0,industryBusinessMigrated=0,industryYearMigrated=0;
  (s.stocks||[]).forEach(x=>{
+  const cm=migrateCompanyRealismV2(x,Number(simulationClock().date.slice(0,4))||2015);
+  if(cm.identity)industryIdentityMigrated++;if(cm.business)industryBusinessMigrated++;if(cm.year)industryYearMigrated++;
   if(applyHistoricalCompanyBaseline2014(x))calibrated++;
   ensureCompanyMarketProfile(x);
   const target=companyTargetADV(x,simulationClock().date);
@@ -10622,7 +10740,7 @@ if(Number(s.marketRealismPatchVersion||0)<MARKET_REALISM_PATCH_VERSION){
   recalibrated++;
  });
  s.marketRealismMigration={version:MARKET_REALISM_PATCH_VERSION,calibratedCompanies:calibrated,
-  recalibratedVolumes:recalibrated,appliedAt:simulationClock().label};
+  recalibratedVolumes:recalibrated,industryIdentityMigrated,industryBusinessMigrated,industryYearMigrated,appliedAt:simulationClock().label};
 }
 (s.stocks||[]).forEach(updateShortBorrowMarket);
 s.marketRealismPatchVersion=MARKET_REALISM_PATCH_VERSION;
