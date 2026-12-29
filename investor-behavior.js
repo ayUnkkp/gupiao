@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = '1.5.0';
+  const VERSION = '1.6.0';
 
   function clamp(value, min, max) {
     const n = Number(value);
@@ -33,6 +33,19 @@
   function finite(value, fallback) {
     const n = Number(value);
     return Number.isFinite(n) ? n : fallback;
+  }
+
+  // Capital that exits during defaults can re-enter as liquidity and confidence normalize.
+  // Rates are per quote; 273 regular-session quotes represent one trading day.
+  function evolveRetailCapitalExit(retail, leverageExposure, marginStress, panicTarget, stabilitySignal, recoverySignal) {
+    const leverage = clamp(leverageExposure, 0.08, 0.38);
+    const defaultIncrement = Math.max(0, marginStress - 0.78) * leverage * 0.00065;
+    retail.capitalExitRatio = clamp(finite(retail.capitalExitRatio, 0) + defaultIncrement, 0, 0.72);
+    const reentrySignal = clamp(Math.max(recoverySignal, stabilitySignal * 0.70), 0, 1);
+    if (marginStress < 0.35 && panicTarget < 0.20 && stabilitySignal >= 0.45) {
+      retail.capitalExitRatio = Math.max(0, retail.capitalExitRatio - (0.000004 + reentrySignal * 0.000024));
+    }
+    return retail.capitalExitRatio;
   }
 
   function ensureState(stock) {
@@ -139,7 +152,8 @@
       ),
       0, 1
     );
-    const staleDrawdownWeight = 1 - stabilitySignal * 0.78;
+    // Prior losses remain in memory, but stable recent tape must not count as fresh panic.
+    const staleDrawdownWeight = 1 - stabilitySignal;
 
     // Retail: FOMO, panic, social proof and loss aversion are deliberately asymmetric.
     const fomoTarget = clamp(
@@ -223,14 +237,12 @@
       (0.00032 + retail.panic * 0.00028);
     const forcedRetailSellShares = Math.min(forcedSellDemand, tickVolume * 0.18);
 
-    // Defaults are recorded as a share of the leveraged retail capital pool,
-    // not as invented named people or separate player-style accounts.
-    const defaultIncrement = Math.max(0, retail.marginStress - 0.78) *
-      retail.leverageExposure * 0.016;
-    retail.capitalExitRatio = clamp(retail.capitalExitRatio + defaultIncrement, 0, 0.72);
-    if (retail.marginStress < 0.22 && panicTarget < 0.12) {
-      retail.capitalExitRatio = Math.max(0, retail.capitalExitRatio - 0.0000001);
-    }
+    // Defaults accumulate over many quotes; recovered liquidity and confidence
+    // allow a gradual return of market participation instead of a near-permanent exit.
+    evolveRetailCapitalExit(
+      retail, retail.leverageExposure, retail.marginStress,
+      panicTarget, stabilitySignal, recoverySignal
+    );
     const retailParticipationMultiplier = clamp(
       1 - retail.capitalExitRatio * 0.55,
       0.58, 1
@@ -754,6 +766,27 @@
         borrowRate: 0.18, tickVolume: 10000
       });
     }
+    const recoveryStock = {
+      price: 68, retailLongShares: 500000, annualVolatility: 0.25,
+      investorBehavior: {
+        version: VERSION, lastDay: 1,
+        retail: { referencePeak: 100, panic: 0.9, marginStress: 0.9, capitalExitRatio: 0.5, leverageExposure: 0.24 },
+        institutions: {}, pricing: {}
+      }
+    };
+    for (let i = 0; i < 273 * 30; i++) {
+      const day = 1 + Math.floor(i / 273);
+      process(recoveryStock, {
+        day, price: 68, dayMove: 0, weekMove: 0, relativeVolume: 1,
+        marketFlowPressure: 0, retailSignal: 0, institutionalSignal: 0,
+        valuationSignal: 0.2, qualitySignal: 0.2, cashFlowSignal: 0.1,
+        macroRiskSignal: 0, rumorPressure: 0, liquidityStress: 0,
+        annualVolatility: 0.25, borrowRate: 0.07, tickVolume: 10000
+      });
+    }
+    const recoveryCapitalExitRatio = recoveryStock.investorBehavior.retail.capitalExitRatio;
+    const capitalExitReentersAfterStabilization =
+      recoveryCapitalExitRatio < 0.40 && recoveryCapitalExitRatio > 0;
     return {
       ok: Number.isFinite(calm.retailSignalDelta) &&
         Number.isFinite(stress.institutionalSignalDelta) &&
@@ -763,13 +796,16 @@
         burst.retailPanic < 1 &&
         Math.abs(stress.retailSignalDelta) <= 0.34 &&
         Math.abs(stress.institutionalSignalDelta) <= 0.28 &&
+        capitalExitReentersAfterStabilization &&
         cohort.ok,
       portfolioCohorts: cohort,
       burstPanicAfter20Quotes: burst.retailPanic,
       calmPanic: calm.retailPanic,
       stressPanic: stress.retailPanic,
       forcedRetailSellShares: stress.forcedRetailSellShares,
-      retailCapitalExitRatio: stress.retailCapitalExitRatio
+      retailCapitalExitRatio: stress.retailCapitalExitRatio,
+      recoveryCapitalExitRatio,
+      capitalExitReentersAfterStabilization
     };
   }
 
