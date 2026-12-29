@@ -118,3 +118,25 @@ test('downtrends and uptrends require two confirmed contrary closes to change ph
  downscoreUpdater(up,21);
  assert.equal(up.marketBehavior.phase,'downtrend');
 });
+
+
+test('a modest two-session rebound can end a stale downtrend without forcing a one-day reversal',()=>{
+ const app=read('app.js');
+ const start=app.indexOf('function updateStockMarketBehaviorDaily(x,dayNumber){');
+ const end=app.indexOf('\nfunction ensureSectorCapitalRotation(){',start);
+ const source=app.slice(start,end);
+ const updater=new Function('ensureStockMarketBehavior','isCompanyPriceFrozen','financeClamp',
+  'stockMarketPhaseScore','beginStockMarketPhase','recordFalseBreakoutNews','s',
+  source+';return updateStockMarketBehaviorDaily;')(
+  x=>x.marketBehavior,()=>false,(v,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(Number(v))?Number(v):lo)),
+  ()=>-.35,(x,phase,day)=>{x.marketBehavior.phase=phase;x.marketBehavior.phaseStartDay=day;x.marketBehavior.phaseTicksRemaining=2730;x.marketBehavior.phaseSignalDirection=0;x.marketBehavior.phaseSignalStreak=0;},
+  ()=>{}, {day:30}
+ );
+ const stock={price:100.5,marketBehavior:{phase:'downtrend',lastDailyClose:100,phaseTicksRemaining:3500,rangeAnchor:100,rangeWidth:.05,phaseSignalDirection:0,phaseSignalStreak:0},avgDailyVolume:1000,volumeToday:1000,institutionalNetFlowToday:0,currentDailyKline:{}};
+ updater(stock,30);
+ assert.equal(stock.marketBehavior.phase,'downtrend');
+ assert.equal(stock.marketBehavior.phaseSignalStreak,1);
+ stock.price=101.0025;
+ updater(stock,31);
+ assert.equal(stock.marketBehavior.phase,'accumulation');
+});
