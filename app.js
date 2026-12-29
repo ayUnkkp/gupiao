@@ -10719,7 +10719,7 @@ render();bankRender();
   if(bankPanel&&bankPanel.classList.contains('active'))bankRender();
  };
  // Closed equity sessions advance faster so weekends and holidays do not drag on.
- const MARKET_OPEN_TICK_MS=2200;
+ const MARKET_OPEN_TICK_MS=1200;
  const MARKET_CLOSED_TICK_MS=400;
  function scheduleMarketTick(){
   const delay=marketSessionInfo().trading?MARKET_OPEN_TICK_MS:MARKET_CLOSED_TICK_MS;
