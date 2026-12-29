@@ -310,12 +310,15 @@
       retailFomo: retail.fomo,
       retailPanic: retail.panic,
       retailHerding: retail.herding,
+      retailBuyMultiplier: clamp((1 + retail.fomo * 0.12 + Math.max(0, retail.herding) * 0.06) * retailParticipationMultiplier, 0.65, 1.28),
+      retailSellMultiplier: clamp((1 + retail.panic * 0.14 + Math.max(0, -retail.herding) * 0.08) * retailParticipationMultiplier, 0.65, 1.35),
       retailMarginStress: retail.marginStress,
       retailCapitalExitRatio: retail.capitalExitRatio,
       distressNews,
       institutionalTrendChasing: institutions.trendChasing,
       institutionalCareerRisk: institutions.careerRisk,
       institutionalHerding: institutions.herding,
+      institutionalRedemptionPressure: institutions.redemptionPressure,
       sessionProgress,
       institutionalBuyMultiplier: clamp(
         (1 + Math.max(0, institutions.trendChasing) * 0.10) *
@@ -434,6 +437,11 @@
     const retailMarginStress = clamp(o.retailMarginStress, 0, 1.5);
     const redemption = clamp(o.institutionalRedemptionPressure, 0, 1);
     const forcedRetailSell = Math.max(0, finite(o.forcedRetailSellShares, 0));
+    const retailCapitalExitRatio = clamp(o.retailCapitalExitRatio, 0, 0.72);
+    const retailBuyMultiplier = clamp(o.retailBuyMultiplier, 0.65, 1.28);
+    const retailSellMultiplier = clamp(o.retailSellMultiplier, 0.65, 1.35);
+    const institutionalBuyMultiplier = clamp(o.institutionalBuyMultiplier, 0.90, 1.15);
+    const institutionalSellMultiplier = clamp(o.institutionalSellMultiplier, 0.90, 1.30);
     const floatShares = Math.max(1, finite(o.floatShares, stock.freeFloatShares || stock.sharesOutstanding || 1));
     const state = ensurePortfolioCohorts(stock);
     const initialRetail = state.retail.reduce((sum, cohort) => sum + cohort.shares, 0);
@@ -524,8 +532,16 @@
           if (cohort.id === 'risk') sellMultiplier *= 1 + redemption * 0.65 + liquidity * 0.16;
         }
 
+        if (kind === 'retail') {
+          buyMultiplier *= 1 + (retailBuyMultiplier - 1) * 0.35;
+          sellMultiplier *= 1 + (retailSellMultiplier - 1) * 0.35;
+        } else {
+          buyMultiplier *= 1 + (institutionalBuyMultiplier - 1) * 0.35;
+          sellMultiplier *= 1 + (institutionalSellMultiplier - 1) * 0.35;
+        }
         const quoteNoise = 0.72 + Math.random() * 0.56;
-        const budget = tickVolume * profile.weight * profile.turnover * 2.15 * quoteNoise;
+        const participation = kind === 'retail' ? clamp(1 - retailCapitalExitRatio * 0.55, 0.58, 1) : 1;
+        const budget = tickVolume * profile.weight * profile.turnover * 2.15 * quoteNoise * participation;
         const buyIntensity = clamp(0.22 + Math.max(0, score) * 0.34 + Math.random() * 0.09, 0.025, 0.68) * buyMultiplier;
         const sellIntensity = clamp(0.22 + Math.max(0, -score) * 0.34 + Math.random() * 0.09, 0.025, 0.68) * sellMultiplier;
         const desiredBuy = budget * buyIntensity;
@@ -538,7 +554,12 @@
         }
 
         const sellQuantity = Math.min(cohort.shares, Math.max(0, desiredSell));
+        cohort.lastBuyShares = 0;
+        cohort.lastSellShares = 0;
+        cohort.lastSignalScore = score;
+        cohort.lastUnrealizedReturn = unrealizedReturn;
         if (sellQuantity > 0) {
+          cohort.lastSellShares = sellQuantity;
           cohort.shares = Math.max(0, cohort.shares - sellQuantity);
           cohort.cash += sellQuantity * price;
           cohort.realizedPnl += (price - basis) * sellQuantity;
@@ -555,6 +576,7 @@
           availableCapacity
         );
         if (buyQuantity > 0) {
+          cohort.lastBuyShares = buyQuantity;
           const priorCost = cohort.shares * cohort.avgCost;
           cohort.shares += buyQuantity;
           cohort.avgCost = cohort.shares > 0 ? (priorCost + buyQuantity * price) / cohort.shares : price;
@@ -598,6 +620,49 @@
       retailSummary,
       institutionSummary,
       cohortCount: state.retail.length + state.institutions.length
+    };
+  }
+
+
+  function cohortSelfTest() {
+    const stock = {
+      price: 100, day: 1, retailLongShares: 52000,
+      institutionalLongShares: 74000, freeFloatShares: 1000000,
+      sharesOutstanding: 1200000
+    };
+    const seeded = ensurePortfolioCohorts(stock);
+    const all = seeded.retail.concat(seeded.institutions);
+    const bases = all.map(cohort => cohort.avgCost);
+    const basisDispersion = Math.max(...bases) - Math.min(...bases);
+    let result;
+    for (let tick = 0; tick < 24; tick++) {
+      result = tradeCohorts(stock, {
+        day: 2, price: 78, tickVolume: 1800, dayMove: -0.06, weekMove: -0.18,
+        valuationSignal: 1.0, qualitySignal: 0.8, cashFlowSignal: 0.6,
+        macroRiskSignal: -0.65, liquidityStress: 1.15, marketFlowPressure: -0.55,
+        retailSignal: -0.65, institutionalSignal: -0.45, retailPanic: 0.95,
+        retailMarginStress: 0.82, retailCapitalExitRatio: 0.12,
+        institutionalRedemptionPressure: 0.65, forcedRetailSellShares: 120,
+        retailBuyMultiplier: 0.92, retailSellMultiplier: 1.18,
+        institutionalBuyMultiplier: 0.98, institutionalSellMultiplier: 1.16,
+        floatShares: 1000000
+      });
+    }
+    const mixedActions = all.some(cohort => cohort.lastBuyShares > 0) &&
+      all.some(cohort => cohort.lastSellShares > 0);
+    const nonNegative = all.every(cohort => cohort.shares >= 0 && cohort.cash >= 0 && cohort.avgCost > 0);
+    const ownershipMatches = Math.abs(stock.retailLongShares - result.retailSummary.shares) < 1e-6 &&
+      Math.abs(stock.institutionalLongShares - result.institutionSummary.shares) < 1e-6;
+    return {
+      ok: all.length === 10 && basisDispersion > 1 && mixedActions && nonNegative &&
+        ownershipMatches && stock.retailUnderwaterPct > 0 && stock.institutionalUnderwaterPct > 0,
+      cohortCount: all.length,
+      basisDispersion,
+      mixedActions,
+      nonNegative,
+      ownershipMatches,
+      retailUnderwaterPct: stock.retailUnderwaterPct,
+      institutionalUnderwaterPct: stock.institutionalUnderwaterPct
     };
   }
 
