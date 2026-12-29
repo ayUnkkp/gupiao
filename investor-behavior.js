@@ -192,9 +192,10 @@
       retail.leverageExposure + leverageBuild - leverageDecay,
       0.08, 0.38
     );
-    const deleveragingRelief = clamp((0.38 - retail.leverageExposure) / 0.30, 0, 1);
+    // Do not suppress margin pressure during a live crash; stability only
+    // discounts stale drawdown memory after the tape has actually calmed.
     const drawdownStress = Math.max(0, -drawdown - 0.12) * 2.35 *
-      staleDrawdownWeight * (1 - deleveragingRelief * 0.35);
+      staleDrawdownWeight;
     const intradayShockStress = Math.max(0, -dayMove - 0.025) * 4.2;
     const fundingStress = Math.max(0, borrowRate - 0.08) * 1.7;
     const volatilityStress = Math.max(0, annualVolatility - 0.34) * 0.75 *
