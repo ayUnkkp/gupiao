@@ -983,7 +983,7 @@ window.marketSaveDbPromise.then(db=>new Promise((resolve,reject)=>{
   if(window.__marketAppStarted)return;
   window.__marketAppStarted=true;
   const app=document.createElement('script');
-  app.src='./app.js?v=20261229-market-recovery-4';
+  app.src='./app.js?v=20261229-historical-transmission-1';
   app.onerror=()=>{window.__marketAppLoadError='app.js 加载失败';console.error(window.__marketAppLoadError);};
   document.body.appendChild(app);
  };
