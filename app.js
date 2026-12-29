@@ -2193,7 +2193,8 @@ function settleCompanyFinanceDay(x,dayNumber){
  const healthDemand=f.sector==='医疗'?financeClamp(1+Math.max(0,healthPressure-5)*.0018,1,1.18):1;
  const laborExposure={工业:.9,汽车:1.0,零售:1.0,交通:1.2,建筑:1.1,医疗:.85}[f.sector]||.35;
  const healthLabor=financeClamp(1-Math.max(0,healthPressure-5)*.00018*laborExposure,.90,1);
- const macroDemand=financeClamp((1+(gdpGrowth-2)*.0035*bankSectorDemandSensitivity(f.sector)*(Number(model.elasticity)||1)+(social-100)*.00012)*confidenceDemand*incomeDemand*healthDemand*healthLabor,.82,1.22);
+ const yearIndustryDemand=financeClamp(Number(f.industryYearRegime&&f.industryYearRegime.demandMultiplier)||1,.85,1.15);
+  const macroDemand=financeClamp((1+(gdpGrowth-2)*.0035*bankSectorDemandSensitivity(f.sector)*(Number(model.elasticity)||1)+(social-100)*.00012)*confidenceDemand*incomeDemand*healthDemand*healthLabor*yearIndustryDemand,.82,1.22);
  const revenue=Math.max(0,dailyRevenueBase*f.demandIndex*financeClamp(1+operating.demandPct,.68,1.35)*macroDemand*modelDemandFactor);
  const macroInflation=Number(economy.inflation)||2,productivity=Number(economy.productivityIndex)||100;
  const pricingShield=(macroInflation-2)*(effectivePricingPower-.5)*.00045;
