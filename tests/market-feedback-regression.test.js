@@ -140,3 +140,48 @@ test('a modest two-session rebound can end a stale downtrend without forcing a o
  updater(stock,31);
  assert.equal(stock.marketBehavior.phase,'accumulation');
 });
+
+test('capital that exited during a crash can re-enter after sustained stabilization', () => {
+  const sandbox = { window: {}, console };
+  vm.runInNewContext(read('investor-behavior.js'), sandbox);
+  const result = sandbox.window.MarketParticipantBehavior.selfTest();
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.equal(result.capitalExitReentersAfterStabilization, true);
+  assert.ok(result.recoveryCapitalExitRatio < 0.40);
+  assert.ok(result.recoveryCapitalExitRatio > 0);
+});
+
+test('systemic crisis drift is applied to stock prices and becomes positive in recovery', () => {
+  const app = read('app.js');
+  assert.match(app, /bankMacroSectorDriftPerTick\(x\.sector\),\s*crisisMarketDriftPerTick\(\),\s*crisisSectorDriftPerTick\(x\.sector\)/);
+  const start = app.indexOf('function crisisMarketDriftPerTick(){');
+  const end = app.indexOf('\nfunction crisisSectorDriftPerTick(', start);
+  assert.ok(start >= 0 && end > start);
+  const drift = new Function('s', app.slice(start, end) + ';return crisisMarketDriftPerTick;')({
+    globalCrisis: { active: { severity: 0.8, phase: 'recovery' } }
+  });
+  assert.ok(drift() > 0);
+  assert.ok(drift() < 0.000002);
+});
+
+test('systemic crisis risk premium falls as crisis advances into recovery', () => {
+  const sandbox = { module: { exports: {} }, console };
+  vm.runInNewContext(read('prototype/macro-market-core.js'), sandbox);
+  const createAdapter = sandbox.module.exports.createAdapter;
+  const state = {
+    economy: {
+      policyRate: 4.25, inflation: 2.4, gdpGrowth: 2.1, unemployment: 5.2,
+      creditSpread: 0.9, bankStress: 7, marketConfidence: 65,
+      supplyChainPressure: 12, energyPriceIndex: 100, foodPriceIndex: 100
+    },
+    globalCrisis: { active: { severity: 0.8, phase: 'acute' } }
+  };
+  const adapter = createAdapter({ state });
+  const acuteStress = adapter.marketStress();
+  state.globalCrisis.active.phase = 'stabilization';
+  const stabilizationStress = adapter.marketStress();
+  state.globalCrisis.active.phase = 'recovery';
+  const recoveryStress = adapter.marketStress();
+  assert.ok(acuteStress > stabilizationStress);
+  assert.ok(stabilizationStress > recoveryStress);
+});
