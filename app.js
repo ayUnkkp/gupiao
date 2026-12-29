@@ -3499,6 +3499,7 @@ function updateDetail(){
   const base=isIndependentIPO(x)?'仅显示上市后的实际记录；上市前区域留白，不补造价格。':'每个点代表一个模拟交易日的收盘价；所有较长周期共享同一条每日价格历史。';
   $('lineChartLegend').textContent=base+' 蓝线为所选周期内的每日收盘价，橙线为同一序列的 '+maWindow+' 日简单移动平均（SMA'+maWindow+'）；右侧百分比以本图第一个可见价格为 0% 基准。';
  }
+ const tradeMarkerLegend=$('lineChartLegend');if(tradeMarkerLegend)tradeMarkerLegend.textContent+=' · 交易标记：红色「买」、绿色「卖」；点击水滴查看成交详情。';
  document.querySelectorAll('.chart-range-tabs [data-range]').forEach(el=>el.classList.toggle('active',el.dataset.range===chartRange));
  updateDetailTrade();
  const chartTradeMarkers=buildDetailTradeMarkers(x,chartRange,sessionSeries,chartDateStartOrdinal,chartDateEndOrdinal,chartSessionView);
