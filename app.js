@@ -4232,6 +4232,18 @@ function applyCorporateSplit(x,ratio,direction,dayNumber){
  if(window.EquityPriceReferences)window.EquityPriceReferences.scaleSplitReferences(x,priceMultiplier,shareMultiplier);
  if(Array.isArray(x.candles))x.candles.forEach(c=>['open','high','low','close'].forEach(k=>{if(Number.isFinite(Number(c[k])))c[k]=Number(c[k])*priceMultiplier;}));
  x.price=newPrice;x.prev=(Number(x.prev)||oldPrice)*priceMultiplier;if(Number.isFinite(Number(x.dayOpen)))x.dayOpen=Number(x.dayOpen)*priceMultiplier;
+ // Split-adjust all price-denominated behavioral anchors and cohort cost bases.
+ // Otherwise a routine split can look like a huge loss to simulated investors.
+ if(x.investorBehavior&&x.investorBehavior.retail&&Number.isFinite(Number(x.investorBehavior.retail.referencePeak))){
+  x.investorBehavior.retail.referencePeak=Math.max(.01,Number(x.investorBehavior.retail.referencePeak)*priceMultiplier);
+ }
+ if(x.marketParticipantCohorts&&typeof x.marketParticipantCohorts==='object'){
+  ['retail','institutions'].forEach(kind=>{
+   (Array.isArray(x.marketParticipantCohorts[kind])?x.marketParticipantCohorts[kind]:[]).forEach(cohort=>{
+    if(Number.isFinite(Number(cohort.avgCost)))cohort.avgCost=Math.max(.01,Number(cohort.avgCost)*priceMultiplier);
+   });
+  });
+ }
  const oldShares=Number(x.sharesOutstanding)||Number(x.fin.sharesOutstanding)||1;
  x.sharesOutstanding=oldShares*shareMultiplier;x.fin.sharesOutstanding=x.sharesOutstanding;
  if(Number.isFinite(Number(x.freeFloatShares)))x.freeFloatShares*=shareMultiplier;
