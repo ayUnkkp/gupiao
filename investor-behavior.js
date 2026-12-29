@@ -194,7 +194,7 @@
     );
     // Do not suppress margin pressure during a live crash; stability only
     // discounts stale drawdown memory after the tape has actually calmed.
-    const drawdownStress = Math.max(0, -drawdown - 0.12) * 2.35 *
+    const drawdownStress = Math.max(0, -drawdown - 0.12) * 3.25 *
       staleDrawdownWeight;
     const intradayShockStress = Math.max(0, -dayMove - 0.025) * 4.2;
     const fundingStress = Math.max(0, borrowRate - 0.08) * 1.7;
@@ -229,7 +229,7 @@
       retail.leverageExposure * 0.016;
     retail.capitalExitRatio = clamp(retail.capitalExitRatio + defaultIncrement, 0, 0.72);
     if (retail.marginStress < 0.22 && panicTarget < 0.12) {
-      retail.capitalExitRatio = Math.max(0, retail.capitalExitRatio - 0.000006);
+      retail.capitalExitRatio = Math.max(0, retail.capitalExitRatio - 0.0000001);
     }
     const retailParticipationMultiplier = clamp(
       1 - retail.capitalExitRatio * 0.55,
