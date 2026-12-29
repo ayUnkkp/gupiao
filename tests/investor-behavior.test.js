@@ -291,3 +291,44 @@ test('legacy saved behavior state migrates without discarding existing investor 
   assert.equal(stock.investorBehavior.institutions.redemptionPressure, 0.15);
   assert.equal(stock.investorBehavior.pricing.sentimentPremium, 0);
 });
+
+
+test('deep drawdown memory stops generating fresh panic after the tape stabilizes', () => {
+  const stock = { price: 100, retailLongShares: 500000, annualVolatility: 0.65 };
+  Behavior.process(stock, input({ price: 100 }));
+  let stressed;
+  for (let i = 0; i < 400; i++) {
+    stressed = Behavior.process(stock, input({
+      day: 2, price: 68, dayMove: -0.08, weekMove: -0.32,
+      relativeVolume: 2.8, marketFlowPressure: -0.85,
+      retailSignal: -0.9, institutionalSignal: -0.6,
+      valuationSignal: -0.8, qualitySignal: 0.1, cashFlowSignal: -0.1,
+      macroRiskSignal: -0.8, rumorPressure: 0.85,
+      liquidityStress: 1.8, annualVolatility: 0.85,
+      borrowRate: 0.18, tickVolume: 10000
+    }));
+  }
+  const panicAtStress = stressed.retailPanic;
+  const marginAtStress = stressed.retailMarginStress;
+  const exitsAtStress = stressed.retailCapitalExitRatio;
+
+  let stable;
+  for (let i = 0; i < 273; i++) {
+    stable = Behavior.process(stock, input({
+      day: 3, price: 68, dayMove: 0, weekMove: 0,
+      relativeVolume: 1, marketFlowPressure: 0,
+      retailSignal: 0, institutionalSignal: 0,
+      valuationSignal: -0.8, qualitySignal: 0.1, cashFlowSignal: -0.1,
+      macroRiskSignal: 0, rumorPressure: 0,
+      liquidityStress: 0.1, annualVolatility: 0.25,
+      borrowRate: 0.07, tickVolume: 10000
+    }));
+  }
+
+  assert.ok(panicAtStress > 0.8);
+  assert.ok(stable.stabilitySignal > 0.8);
+  assert.ok(stable.retailPanic < panicAtStress * 0.35);
+  assert.ok(stable.retailMarginStress < marginAtStress * 0.65);
+  assert.ok(stable.forcedRetailSellShares < stressed.forcedRetailSellShares);
+  assert.ok(stable.retailCapitalExitRatio >= exitsAtStress * 0.99);
+});
