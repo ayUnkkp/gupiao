@@ -7144,6 +7144,11 @@ function simulateMarketParticipants(x){
    retailSignal:behaviorRetailSignal,institutionalSignal:behaviorInstitutionalSignal,
    retailPanic:investorBehavior?investorBehavior.retailPanic:0,
    retailMarginStress:investorBehavior?investorBehavior.retailMarginStress:0,
+   retailCapitalExitRatio:investorBehavior?investorBehavior.retailCapitalExitRatio:0,
+   retailBuyMultiplier:investorBehavior?investorBehavior.retailBuyMultiplier:1,
+   retailSellMultiplier:investorBehavior?investorBehavior.retailSellMultiplier:1,
+   institutionalBuyMultiplier:investorBehavior?investorBehavior.institutionalBuyMultiplier:1,
+   institutionalSellMultiplier:investorBehavior?investorBehavior.institutionalSellMultiplier:1,
    institutionalRedemptionPressure:investorBehavior?investorBehavior.institutionalRedemptionPressure:0,
    forcedRetailSellShares:investorBehavior?investorBehavior.forcedRetailSellShares:0,
    floatShares
