@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="app-build" content="20261229-government-policy-1"><title>虚拟证券交易所</title><style>
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta name="app-build" content="20261229-government-policy-2"><title>虚拟证券交易所</title><style>
 *{box-sizing:border-box}body{margin:0;background:#fff;color:#17202b;font:14px/1.5 system-ui,"PingFang SC",sans-serif}.wrap{max-width:1180px;margin:auto;padding:24px}.top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e8ecf0;padding:12px 0}.brand{font-size:20px;font-weight:800;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.brand-title{display:inline-flex;align-items:center;gap:8px}.brand-title svg{width:20px;height:20px;flex:none;stroke:currentColor}.simulation-date{font-size:13px;font-weight:600;color:#7b8794;font-variant-numeric:tabular-nums;white-space:nowrap}.muted{color:#7b8794}.hero{padding:24px 0}.hero h1{font-size:30px;margin:0}.metrics{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:16px 0}
 .account-chart-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 18px}
 .account-chart-card{min-width:0;border:1px solid #e8ecf0;border-radius:12px;padding:14px 16px;background:#fff}
@@ -351,7 +351,7 @@ html{scroll-behavior:auto}
 
 #saveManagementCsvActions .btn{min-height:32px}
 @media(max-width:600px){#saveManagementCsvActions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))}#saveManagementCsvActions>span{grid-column:1/-1}}
-</style><script src="./prototype/cross-asset-market-participants.js?v=20261228-cross-asset-1"></script><script src="./prototype/macro-market-core.js?v=20261228-cross-asset-1"></script><script src="./prototype/futures-market-core.js?v=20261228-cross-asset-1"></script><script src="./prototype/government-policy-core.js?v=20261229-government-policy-1"></script><script src="./prototype/futures-market-ui.js?v=20261228-chart-percent-axis-5"></script><script src="./prototype/macro-statistics-ui.js?v=20261228-chart-percent-axis-5"></script><script src="./prototype/macro-market-host-ui.js?v=20261228-chart-percent-axis-5"></script><script src="./prototype/equity-options-core.js?v=20261228-options-participants-2"></script><script src="./prototype/options-market-participants.js?v=20261228-options-participants-2"></script><script>
+</style><script src="./prototype/cross-asset-market-participants.js?v=20261228-cross-asset-1"></script><script src="./prototype/macro-market-core.js?v=20261228-cross-asset-1"></script><script src="./prototype/futures-market-core.js?v=20261228-cross-asset-1"></script><script src="./prototype/government-policy-core.js?v=20261229-government-policy-2"></script><script src="./prototype/futures-market-ui.js?v=20261228-chart-percent-axis-5"></script><script src="./prototype/macro-statistics-ui.js?v=20261228-chart-percent-axis-5"></script><script src="./prototype/macro-market-host-ui.js?v=20261228-chart-percent-axis-5"></script><script src="./prototype/equity-options-core.js?v=20261228-options-participants-2"></script><script src="./prototype/options-market-participants.js?v=20261228-options-participants-2"></script><script>
 /* Inline equity options UI to guarantee the API is present before app.js starts. */
 (function(root,factory){
   const api=factory();
@@ -983,7 +983,7 @@ window.marketSaveDbPromise.then(db=>new Promise((resolve,reject)=>{
   if(window.__marketAppStarted)return;
   window.__marketAppStarted=true;
   const app=document.createElement('script');
-  app.src='./app.js?v=20261229-government-policy-1';
+  app.src='./app.js?v=20261229-government-policy-2';
   app.onerror=()=>{window.__marketAppLoadError='app.js 加载失败';console.error(window.__marketAppLoadError);};
   document.body.appendChild(app);
  };
