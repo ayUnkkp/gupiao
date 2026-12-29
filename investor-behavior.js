@@ -444,6 +444,7 @@
     const state = ensurePortfolioCohorts(stock);
     const initialRetail = state.retail.reduce((sum, cohort) => sum + cohort.shares, 0);
     const initialInstitutions = state.institutions.reduce((sum, cohort) => sum + cohort.shares, 0);
+    let currentTotalLong = initialRetail + initialInstitutions;
     const shortMomentum = clamp(dayMove / 0.025, -1, 1);
     const mediumMomentum = clamp(weekMove / 0.12, -1, 1);
     let retailBuys = 0, retailSells = 0, institutionalBuys = 0, institutionalSells = 0;
@@ -559,6 +560,7 @@
         if (sellQuantity > 0) {
           cohort.lastSellShares = sellQuantity;
           cohort.shares = Math.max(0, cohort.shares - sellQuantity);
+          currentTotalLong = Math.max(0, currentTotalLong - sellQuantity);
           cohort.cash += sellQuantity * price;
           cohort.realizedPnl += (price - basis) * sellQuantity;
           if (kind === 'retail') retailSells += sellQuantity;
@@ -567,16 +569,22 @@
 
         const classShares = rows.reduce((sum, row) => sum + Math.max(0, finite(row.shares, 0)), 0);
         const classLimit = floatShares * 0.62;
-        const availableCapacity = Math.max(0, classLimit - classShares);
+        const cohortLimit = classLimit * profile.weight * 1.9;
+        const cohortCapacity = Math.max(0, cohortLimit - cohort.shares);
+        const classCapacity = Math.max(0, classLimit - classShares);
+        const globalCapacity = Math.max(0, floatShares * 0.94 - currentTotalLong);
         const buyQuantity = Math.min(
           Math.max(0, desiredBuy),
           cohort.cash / price,
-          availableCapacity
+          cohortCapacity,
+          classCapacity,
+          globalCapacity
         );
         if (buyQuantity > 0) {
           cohort.lastBuyShares = buyQuantity;
           const priorCost = cohort.shares * cohort.avgCost;
           cohort.shares += buyQuantity;
+          currentTotalLong += buyQuantity;
           cohort.avgCost = cohort.shares > 0 ? (priorCost + buyQuantity * price) / cohort.shares : price;
           cohort.cash = Math.max(0, cohort.cash - buyQuantity * price);
           if (kind === 'retail') retailBuys += buyQuantity;
