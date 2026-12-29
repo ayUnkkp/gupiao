@@ -8,7 +8,7 @@ const source=()=>fs.readFileSync(path.join(__dirname,'..','prototype','governmen
 function load(){
  const sandbox={window:{},console};
  vm.runInNewContext(source(),sandbox);
- return sandbox.window.GovernmentPolicyCore;
+ return sandbox.GovernmentPolicyCore;
 }
 test('healthy markets do not trigger automatic government intervention',()=>{
  const api=load(),state={day:1,simDate:'2015-01-02',economy:{policyRate:4.25,inflation:2.4,gdpGrowth:2.1,unemployment:5.2,creditSpread:.9,bankStress:7,marketConfidence:65,publicDebtRatio:98,supplyChainPressure:12,energyPriceIndex:100,foodPriceIndex:100},bank:{externalDeposits:100000000}};
