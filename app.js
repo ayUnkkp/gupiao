@@ -10492,7 +10492,7 @@ render();bankRender();
  };
  // Closed equity sessions advance more slowly than tradable sessions.
  const MARKET_OPEN_TICK_MS=2200;
- const MARKET_CLOSED_TICK_MS=4400;
+ const MARKET_CLOSED_TICK_MS=550;
  function scheduleMarketTick(){
   const delay=marketSessionInfo().trading?MARKET_OPEN_TICK_MS:MARKET_CLOSED_TICK_MS;
   window.setTimeout(()=>{
