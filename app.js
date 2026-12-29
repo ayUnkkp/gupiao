@@ -7128,6 +7128,7 @@ function simulateMarketParticipants(x){
    '负面消息',true);
  }
 
+ // Simulated ownership, cohort cost bases and cash reserves persist with each stock save.
  const cohortFlow=window.MarketParticipantBehavior&&typeof window.MarketParticipantBehavior.tradeCohorts==='function'
   ?window.MarketParticipantBehavior.tradeCohorts(x,{
    day:s.day,price:x.price,tickVolume,dayMove,weekMove,valuationSignal,qualitySignal,cashFlowSignal,
