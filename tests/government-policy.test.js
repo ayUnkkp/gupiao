@@ -51,6 +51,17 @@ test('deep recession fiscal response transmits to equity sectors and duration yi
  assert.ok(events[0].sectors['建筑']>0);
  assert.ok(events[0].crossAsset.yieldsBps['10Y']>0);
 });
+test('FDIC resolution is recorded once and sends a risk shock into safe-haven assets',()=>{
+ const api=load(),events=[],state={day:12,simDate:'2015-01-19',economy:{policyRate:4.25,inflation:2.6,gdpGrowth:-1,unemployment:8,creditSpread:4.2,bankStress:58,marketConfidence:38,publicDebtRatio:108},bank:{insuranceLimit:250000,lastResolutionDay:12,lastResolutionType:'insured_deposit_payout',lastUninsuredRecovery:.64},globalCrisis:{active:{id:'credit'}}};
+ const bridge=api.createAdapter({state,bankMetrics:()=>({capitalAdequacyRatio:7.5,liquidityCoverageRatio:95}),onPolicyEvent:e=>events.push(e)});
+ const result=bridge.onTick();
+ assert.equal(result.action,'bank-resolution');
+ assert.ok(events[0].crossAsset.vixPoints>0);
+ assert.ok(events[0].crossAsset.yieldsBps['10Y']<0);
+ assert.ok(events[0].market<0);
+ assert.equal(bridge.onTick().skipped,'already-evaluated');
+ assert.equal(events.length,1);
+});
 test('strategic reserve response changes macro prices and queues commodity futures shocks',()=>{
  const api=load(),events=[],state={day:35,economy:{policyRate:4.25,inflation:5.1,gdpGrowth:1,unemployment:5.2,creditSpread:1,bankStress:10,marketConfidence:61,publicDebtRatio:98,supplyChainPressure:66,energyPriceIndex:166,foodPriceIndex:105,fiscalImpulse:0},bank:{externalDeposits:100000000},globalCrisis:{active:null}};
  const bridge=api.createAdapter({state,bankMetrics:()=>({capitalAdequacyRatio:12,liquidityCoverageRatio:800}),onPolicyEvent:e=>events.push(e)});
