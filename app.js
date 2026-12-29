@@ -3011,6 +3011,8 @@ function renderDetailStats(x,change){
   ['总股本',compact(shares)],['流通股',compact(floatShares)],['估算日均成交量',compact(adv)+' 股'],
   ['模拟上日成交量',compact(lastVolume)+' 股'],['上日换手率',turnover.toFixed(2)+'%'],['量比',volumeRatio],
   ['股民持股比例',((Number(x.retailLongShares)||0)/Math.max(1,floatShares)*100).toFixed(2)+'%'],['机构持股比例',((Number(x.institutionalLongShares)||0)/Math.max(1,floatShares)*100).toFixed(2)+'%'],['空头持仓比例',((Number(x.shortInterestShares)||0)/Math.max(1,floatShares)*100).toFixed(2)+'%'],
+  ['股民平均持仓成本',Number(x.retailAverageCost)>0?fmtPrice(x.retailAverageCost):'—'],['股民浮亏持仓比例',((Number(x.retailUnderwaterPct)||0)*100).toFixed(1)+'%'],
+  ['机构平均持仓成本',Number(x.institutionalAverageCost)>0?fmtPrice(x.institutionalAverageCost):'—'],['机构浮亏持仓比例',((Number(x.institutionalUnderwaterPct)||0)*100).toFixed(1)+'%'],
   ['当前相对成交量 RVOL',currentRvol>0?currentRvol.toFixed(2)+'x':'—'],['当前价格 / VWAP 偏离',(vwapDeviation>=0?'+':'')+vwapDeviation.toFixed(2)+'%'],['盘口价差 / 深度',spreadBps>0?spreadBps.toFixed(1)+' bp / '+compact(bookDepth)+' 股':'—'],
   ['上日股民净买入',compact(Number(x.lastRetailNetFlow)||0)+' 股'],['上日机构净买入',compact(Number(x.lastInstitutionalNetFlow)||0)+' 股'],['上日空头开仓 / 回补',compact(Number(x.lastShortOpened)||0)+' / '+compact(Number(x.lastShortCovered)||0)+' 股'],
   ['空头回补天数',adv>0?((Number(x.shortInterestShares)||0)/adv).toFixed(2)+' 天':'—'],['融券年化费率',Number(x.shortBorrowRate||0).toFixed(2)+'%'],
@@ -7104,18 +7106,15 @@ function simulateMarketParticipants(x){
   :null;
  const behaviorRetailSignal=financeClamp(retailSignal+(investorBehavior?investorBehavior.retailSignalDelta:0),-1,1);
  const behaviorInstitutionalSignal=financeClamp(institutionalSignal+(investorBehavior?investorBehavior.institutionalSignalDelta:0),-1,1);
- const retailBuyRate=financeClamp(.22+Math.max(0,behaviorRetailSignal)*.16+Math.random()*.12,.06,.52);
- const retailSellRate=financeClamp(.22+Math.max(0,-behaviorRetailSignal)*.16+Math.random()*.12,.06,.52);
- const retailBuy=tickVolume*retailBuyRate*(investorBehavior?investorBehavior.retailBuyMultiplier:1);
- const retailSell=tickVolume*retailSellRate*(investorBehavior?investorBehavior.retailSellMultiplier:1)+
-  (investorBehavior?investorBehavior.forcedRetailSellShares:0);
- const retailNet=retailBuy-retailSell;
-
- const institutionalBuyRate=financeClamp(.20+Math.max(0,behaviorInstitutionalSignal)*.18+Math.random()*.08,.05,.50);
- const institutionalSellRate=financeClamp(.20+Math.max(0,-behaviorInstitutionalSignal)*.18+Math.random()*.08,.05,.50);
- const institutionalBuy=tickVolume*institutionalBuyRate*(investorBehavior?investorBehavior.institutionalBuyMultiplier:1);
- const institutionalSell=tickVolume*institutionalSellRate*(investorBehavior?investorBehavior.institutionalSellMultiplier:1);
- const institutionalNet=institutionalBuy-institutionalSell;
+ const legacyRetailBuyRate=financeClamp(.22+Math.max(0,behaviorRetailSignal)*.16+Math.random()*.12,.06,.52);
+ const legacyRetailSellRate=financeClamp(.22+Math.max(0,-behaviorRetailSignal)*.16+Math.random()*.12,.06,.52);
+ const legacyRetailNet=tickVolume*legacyRetailBuyRate*(investorBehavior?investorBehavior.retailBuyMultiplier:1)-
+  (tickVolume*legacyRetailSellRate*(investorBehavior?investorBehavior.retailSellMultiplier:1)+
+  (investorBehavior?investorBehavior.forcedRetailSellShares:0));
+ const legacyInstitutionalBuyRate=financeClamp(.20+Math.max(0,behaviorInstitutionalSignal)*.18+Math.random()*.08,.05,.50);
+ const legacyInstitutionalSellRate=financeClamp(.20+Math.max(0,-behaviorInstitutionalSignal)*.18+Math.random()*.08,.05,.50);
+ const legacyInstitutionalNet=tickVolume*legacyInstitutionalBuyRate*(investorBehavior?investorBehavior.institutionalBuyMultiplier:1)-
+  tickVolume*legacyInstitutionalSellRate*(investorBehavior?investorBehavior.institutionalSellMultiplier:1);
  // Synthetic option customer flow and dealer delta hedging feed into the same
  // underlying-stock tape; option cohorts are aggregated, not individual accounts.
  const optionParticipantFlow=window.OptionsMarketParticipants&&optionsMarketBridge
@@ -7138,6 +7137,21 @@ function simulateMarketParticipants(x){
    '负面消息',true);
  }
 
+ const cohortFlow=window.MarketParticipantBehavior&&typeof window.MarketParticipantBehavior.tradeCohorts==='function'
+  ?window.MarketParticipantBehavior.tradeCohorts(x,{
+   day:s.day,price:x.price,tickVolume,dayMove,weekMove,valuationSignal,qualitySignal,cashFlowSignal,
+   macroRiskSignal,liquidityStress,marketFlowPressure:x.marketFlowPressure,
+   retailSignal:behaviorRetailSignal,institutionalSignal:behaviorInstitutionalSignal,
+   retailPanic:investorBehavior?investorBehavior.retailPanic:0,
+   retailMarginStress:investorBehavior?investorBehavior.retailMarginStress:0,
+   institutionalRedemptionPressure:investorBehavior?investorBehavior.institutionalRedemptionPressure:0,
+   forcedRetailSellShares:investorBehavior?investorBehavior.forcedRetailSellShares:0,
+   floatShares
+  })
+  :null;
+ const retailNet=cohortFlow?cohortFlow.retailNet:legacyRetailNet;
+ const institutionalNet=cohortFlow?cohortFlow.institutionalNet:legacyInstitutionalNet;
+
  // Short openings and covers are also activity within the same tape, not extra volume.
  const squeezeRisk=shortPct>.07&&dayMove>.012?financeClamp((shortPct-.07)*5+dayMove*2,.03,.75):0;
  const shortOpenRate=financeClamp(.012+Math.max(0,-dayMove)*.055+Math.max(0,-valuationSignal)*.025+rumorPressure*.04+macroRiskOff*.035+(Math.random()*.025),.005,.12);
@@ -7147,13 +7161,16 @@ function simulateMarketParticipants(x){
  const forcedCover=Math.min(Math.max(0,x.shortInterestShares+shortOpen-voluntaryCover),tickVolume*squeezeRisk*(.10+Math.random()*.32));
  x.shortInterestShares=financeClamp(x.shortInterestShares+shortOpen-voluntaryCover-forcedCover,0,floatShares*.30);
 
- // Track approximate ownership by investor class without touching the player's own portfolio.
- x.institutionalLongShares=Math.max(0,(Number(x.institutionalLongShares)||0)+institutionalNet);
- x.retailLongShares=Math.max(0,(Number(x.retailLongShares)||0)+retailNet);
- const longTotal=x.institutionalLongShares+x.retailLongShares,maxLong=floatShares*.94;
- if(longTotal>maxLong&&longTotal>0){
-  const factor=maxLong/longTotal;
-  x.institutionalLongShares*=factor;x.retailLongShares*=factor;
+ // Cohort mode has already updated each strategy portfolio and its aggregate holdings.
+ // Keep the legacy aggregate path only as a loader-failure fallback.
+ if(!cohortFlow){
+  x.institutionalLongShares=Math.max(0,(Number(x.institutionalLongShares)||0)+institutionalNet);
+  x.retailLongShares=Math.max(0,(Number(x.retailLongShares)||0)+retailNet);
+  const longTotal=x.institutionalLongShares+x.retailLongShares,maxLong=floatShares*.94;
+  if(longTotal>maxLong&&longTotal>0){
+   const factor=maxLong/longTotal;
+   x.institutionalLongShares*=factor;x.retailLongShares*=factor;
+  }
  }
  const netDemand=institutionalNet+retailNet+voluntaryCover+forcedCover-shortOpen+optionHedgeShares;
  const normalized=netDemand/Math.max(adv/sessionCount,1);
