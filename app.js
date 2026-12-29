@@ -2812,7 +2812,7 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
  }).join(' ');
  // Historical monthly observations and simulated daily observations use separate moving averages.
  const ma=points.map((point,index)=>{
-  const windowSize=range==='all'?(point.maGroup===0?12:20):(range==='month'?5:(range==='year'?20:24));
+  const windowSize=range==='all'?(point.maGroup===0?12:160):(range==='month'?40:(range==='year'?160:24));
   let start=index;
   while(start>0&&index-start+1<windowSize){
    const sameSession=!multi||points[start-1].session===point.session;
@@ -3243,6 +3243,8 @@ function detailTradeChartSession(phase,time){
 }
 function buildDetailTradeMarkers(stock,range,sessionSeries,dateStart,dateEnd,selectedSession){
  const now=simulationClock(),trades=Array.isArray(s.trades)?s.trades:[];
+ const dateSeries=['all','month','year'].includes(range)?buildStockDateSeries(stock,marketSessionInfo()):[];
+ const datePointIndex=new Map();dateSeries.forEach((point,index)=>{if(point.source==='simulated-daily')datePointIndex.set(point.date,index);});
  const markers=[];
  trades.forEach(trade=>{
   if(!trade||typeof trade!=='object')return;
@@ -3305,8 +3307,7 @@ function buildDetailTradeMarkers(stock,range,sessionSeries,dateStart,dateEnd,sel
    if(!Number.isFinite(ordinal)||!Number.isFinite(Number(dateStart))||!Number.isFinite(Number(dateEnd)))return;
    if(ordinal<Number(dateStart)||ordinal>Number(dateEnd))return;
    let plottedOrdinal=ordinal;
-   const dateSeries=buildStockDateSeries(stock,marketSessionInfo());
-   const currentIndex=dateSeries.findIndex(point=>point.date===date&&point.source==='simulated-daily');
+   const currentIndex=datePointIndex.has(date)?datePointIndex.get(date):-1;
    if(currentIndex>0){
     const currentPoint=dateSeries[currentIndex],previousPoint=dateSeries[currentIndex-1];
     if(currentPoint&&previousPoint&&ordinal-previousPoint.ordinal>0&&ordinal-previousPoint.ordinal<=5){
@@ -3535,7 +3536,7 @@ function updateDetail(){
   const dailyCount=chartSimulatedCount;
   const windowText=chartRange==='all'?'历史月线 SMA12个月 / 模拟日线 SMA20日':(chartRange==='month'?'SMA5':'SMA20');
   $('lineChartLegend').textContent=monthlyCount
-   ?'蓝线：历史部分为月末复权收盘价（'+monthlyCount+' 个观察点），模拟部分为实际保存的每日收盘价（'+dailyCount+' 个观察点）。橙线按数据频率分别计算 '+windowText+'；缺失月份不插值，不补造日线。右侧百分比以本图第一个可见价格为 0% 基准。'
+   ?'蓝线：历史部分为月末复权收盘价（'+monthlyCount+' 个观察点）；模拟部分以实际保存的每日收盘价为锚点，并展示确定性模拟的盘中波动（'+dailyCount+' 个交易日）。橙线按数据频率分别计算 '+windowText+'；缺失月份不插值，不补造历史逐笔成交。右侧百分比以本图第一个可见价格为 0% 基准。'
    :'蓝线以实际保存的每日收盘价为锚点，并展示确定性模拟的盘中波动（'+dailyCount+' 个交易日）；橙线为 '+windowText+'。上市前不生成价格，也不补造缺失交易日；盘中波动不是历史逐笔成交。右侧百分比以本图第一个可见价格为 0% 基准。';
  }else{
   const maWindow=chartRange==='month'?5:chartRange==='year'?20:50;
