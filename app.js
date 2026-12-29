@@ -10651,7 +10651,7 @@ function companyIndustryIdentityProfile(x){
 function migrateCompanyIndustryIdentityV2(x){
  if(!x)return false;ensureIndustryClassification(x);const p=companyIndustryIdentityProfile(x),old=x.identity||{};
  if(Number(old.industryIdentityVersion)>=2)return false;
- x.identity={...old,product:p.product,customer:p.customer,strength:p.strength,risk:p.risk,
+ x.identity={...old,product:(x.ipoMeta&&x.ipoMeta.product)||p.product,customer:p.customer,strength:p.strength,risk:p.risk,
   industryIdentityVersion:2,identityIndustrySubsector:x.industrySubsector};
  return true;
 }
@@ -10721,9 +10721,9 @@ function migrateCompanyRealismV2(x,year){
 if(Number(s.marketRealismPatchVersion||0)<MARKET_REALISM_PATCH_VERSION){
  let calibrated=0,recalibrated=0,industryIdentityMigrated=0,industryBusinessMigrated=0,industryYearMigrated=0;
  (s.stocks||[]).forEach(x=>{
+  if(applyHistoricalCompanyBaseline2014(x))calibrated++;
   const cm=migrateCompanyRealismV2(x,Number(simulationClock().date.slice(0,4))||2015);
   if(cm.identity)industryIdentityMigrated++;if(cm.business)industryBusinessMigrated++;if(cm.year)industryYearMigrated++;
-  if(applyHistoricalCompanyBaseline2014(x))calibrated++;
   ensureCompanyMarketProfile(x);
   const target=companyTargetADV(x,simulationClock().date);
   // One-time correction removes inherited oversized ADV values without touching positions,
