@@ -8030,6 +8030,7 @@ function tickRegularSession(){
    const persistentTrendDrift=combineOverlappingDrifts([
     regimeDrift,behaviorDrift,
     bankMacroSectorDriftPerTick(x.sector),
+    crisisMarketDriftPerTick(),
     crisisSectorDriftPerTick(x.sector),
     historicalMarketTrendPerTick(),
     historicalStockTrendPerTick(x)
