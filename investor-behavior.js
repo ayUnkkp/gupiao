@@ -207,7 +207,7 @@
     // Defaults are recorded as a share of the leveraged retail capital pool,
     // not as invented named people or separate player-style accounts.
     const defaultIncrement = Math.max(0, retail.marginStress - 0.78) *
-      retail.leverageExposure * 0.00065;
+      retail.leverageExposure * 0.0045;
     retail.capitalExitRatio = clamp(retail.capitalExitRatio + defaultIncrement, 0, 0.72);
     if (retail.marginStress < 0.22 && panicTarget < 0.12) {
       retail.capitalExitRatio = Math.max(0, retail.capitalExitRatio - 0.000006);
@@ -317,7 +317,7 @@
       -0.28, 0.25
     );
 
-    const distressed = retail.marginStress > 0.72 && forcedRetailSellShares > tickVolume * 0.005;
+    const distressed = retail.marginStress > 0.72 && forcedRetailSellShares > tickVolume * 0.0035;
     const distressNews = distressed &&
       day !== retail.lastDistressNewsDay &&
       retail.capitalExitRatio > 0.025;
