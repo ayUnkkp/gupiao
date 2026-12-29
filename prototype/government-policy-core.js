@@ -4,7 +4,7 @@
  if(root)root.GovernmentPolicyCore=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
  'use strict';
- const VERSION=2;
+ const VERSION=3;
  const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(Number(v))?Number(v):0));
  const num=(v,d=0)=>Number.isFinite(Number(v))?Number(v):d;
  const map=v=>v&&typeof v==='object'?v:{};
@@ -38,6 +38,14 @@
    },p);
    const x=state.governmentPolicy;
    x.version=VERSION;
+   const activationClock=clock()||{};
+   if(!(num(x.effectiveFromDay,0)>0)){
+    x.effectiveFromDay=Math.max(1,Math.floor(num(state.day,1)));
+    x.effectiveFromDate=String(activationClock.date||state.simDate||'');
+   }else{
+    x.effectiveFromDay=Math.max(1,Math.floor(num(x.effectiveFromDay,1)));
+    if(!x.effectiveFromDate)x.effectiveFromDate=String(activationClock.date||state.simDate||'');
+   }
    x.lastActionDay=map(x.lastActionDay);
    if(!Array.isArray(x.history))x.history=[];
    ['fedLiquidityOutstanding','fedLiquidityInterestPaid','treasuryCapitalSupport','fiscalProgramBalance','assetPurchaseBalance','energyReserveReleases','foodReserveReleases','foodSupportOutlays','energyReserveReleasedBarrels','interventionCount'].forEach(k=>x[k]=Math.max(0,num(x[k])));
@@ -205,6 +213,7 @@
   }
   function onTick(){
    const p=ensure(),day=Math.max(1,Math.floor(num(state.day,1)));
+   if(day<p.effectiveFromDay)return {skipped:'before-effective-date'};
    if(day<=num(p.lastEvaluatedDay))return {skipped:'already-evaluated'};
    p.lastEvaluatedDay=day;
    accrueFacility(p,day);
@@ -221,7 +230,8 @@
   }
   function dashboard(){
    const p=ensure(),metrics=map(bankMetrics()),e=map(state.economy);
-   return {version:VERSION,interventionCount:p.interventionCount,lastEvaluatedDay:p.lastEvaluatedDay,
+   return {version:VERSION,effectiveFromDay:p.effectiveFromDay,effectiveFromDate:p.effectiveFromDate,
+    interventionCount:p.interventionCount,lastEvaluatedDay:p.lastEvaluatedDay,
     lastActions:Object.assign({},p.lastActionDay),fedLiquidityOutstanding:p.fedLiquidityOutstanding,
     treasuryCapitalSupport:p.treasuryCapitalSupport,fiscalProgramBalance:p.fiscalProgramBalance,
     assetPurchaseBalance:p.assetPurchaseBalance,strategicOilReserveBarrels:p.strategicOilReserveBarrels,
