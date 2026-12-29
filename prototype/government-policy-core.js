@@ -223,5 +223,7 @@
     checks:{healthyMarketNoIntervention:quiet.action===null,dailyEvaluationIdempotent:duplicate.skipped==='already-evaluated',
      systemicBankLiquidityFacility:bankFacility,highInflationBlocksRateCut:rateBlocked,strategicReserveMovesEnergyAndOil:reserveLinked}};
   }
-  return {VERSION,createAdapter};
+  return {VERSION,ensure,onTick,dashboard,selfTest};
+ }
+ return {VERSION,createAdapter};
 });
