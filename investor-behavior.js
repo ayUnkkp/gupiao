@@ -39,10 +39,15 @@
   // Rates are per quote; 273 regular-session quotes represent one trading day.
   function evolveRetailCapitalExit(retail, leverageExposure, marginStress, panicTarget, stabilitySignal, recoverySignal) {
     const leverage = clamp(leverageExposure, 0.08, 0.38);
-    const defaultIncrement = Math.max(0, marginStress - 0.78) * leverage * 0.00065;
+    const defaultIncrement = Math.max(0, marginStress - 0.78) * leverage * 0.0022;
     retail.capitalExitRatio = clamp(finite(retail.capitalExitRatio, 0) + defaultIncrement, 0, 0.72);
     const reentrySignal = clamp(Math.max(recoverySignal, stabilitySignal * 0.70), 0, 1);
-    if (marginStress < 0.35 && panicTarget < 0.20 && stabilitySignal >= 0.45) {
+    const stableConditions = marginStress < 0.35 && panicTarget < 0.20 && stabilitySignal >= 0.45;
+    retail.capitalReentryStableTicks = stableConditions
+      ? Math.min(273 * 30, Math.max(0, Math.floor(finite(retail.capitalReentryStableTicks, 0))) + 1)
+      : 0;
+    // Require three uninterrupted normal sessions before capital starts returning.
+    if (stableConditions && retail.capitalReentryStableTicks >= 273 * 3) {
       retail.capitalExitRatio = Math.max(0, retail.capitalExitRatio - (0.000004 + reentrySignal * 0.000024));
     }
     return retail.capitalExitRatio;
@@ -86,7 +91,7 @@
     [
       ['sentiment', 0], ['fomo', 0], ['panic', 0], ['herding', 0],
       ['referencePeak', price], ['leverageExposure', 0.24], ['marginStress', 0],
-      ['capitalExitRatio', 0], ['lastDistressNewsDay', 0]
+      ['capitalExitRatio', 0], ['capitalReentryStableTicks', 0], ['lastDistressNewsDay', 0]
     ].forEach(([key, fallback]) => { retail[key] = finite(retail[key], fallback); });
     [
       ['trendChasing', 0], ['herding', 0], ['careerRisk', 0],
