@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = '1.4.0';
+  const VERSION = '1.5.0';
 
   function clamp(value, min, max) {
     const n = Number(value);
@@ -118,13 +118,28 @@
     }
     retail.referencePeak = Math.max(price, retail.referencePeak);
     const drawdown = clamp(price / Math.max(0.01, retail.referencePeak) - 1, -0.85, 0);
-    const recoverySignal = clamp(
-      Math.max(0, dayMove - 0.002) * 8 +
-      Math.max(0, weekMove + 0.03) * 1.25 +
-      Math.max(0, marketFlowPressure) * 0.30 +
-      Math.max(0, retailSignal) * 0.18,
+    // A large historical drawdown remains part of investor memory, but it
+    // must not be interpreted as fresh panic when the tape has stabilized.
+    const stabilitySignal = clamp(
+      Math.max(0, 1 - Math.abs(dayMove) / 0.012) * 0.25 +
+      Math.max(0, 1 - Math.abs(weekMove) / 0.06) * 0.23 +
+      Math.max(0, 1 - Math.abs(marketFlowPressure) / 0.55) * 0.18 +
+      Math.max(0, 1 - Math.abs(retailSignal) / 0.65) * 0.14 +
+      Math.max(0, 1 - liquidityStress / 1.6) * 0.12 +
+      Math.max(0, 1 - relativeVolume / 2.5) * 0.08,
       0, 1
     );
+    const recoverySignal = clamp(
+      Math.max(
+        Math.max(0, dayMove - 0.002) * 8 +
+        Math.max(0, weekMove + 0.03) * 1.25 +
+        Math.max(0, marketFlowPressure) * 0.30 +
+        Math.max(0, retailSignal) * 0.18,
+        stabilitySignal * 0.52
+      ),
+      0, 1
+    );
+    const staleDrawdownWeight = 1 - stabilitySignal * 0.78;
 
     // Retail: FOMO, panic, social proof and loss aversion are deliberately asymmetric.
     const fomoTarget = clamp(
@@ -137,7 +152,7 @@
     const panicTarget = clamp(combineRiskSignals([
       Math.max(0, -dayMove - 0.008) * 15,
       Math.max(0, -weekMove - 0.025) * 1.85,
-      Math.max(0, -drawdown - 0.10) * 1.15 * (1 - recoverySignal * 0.55),
+      Math.max(0, -drawdown - 0.10) * 1.15 * (1 - recoverySignal * 0.55) * staleDrawdownWeight,
       rumorPressure * 0.32,
       liquidityStress * 0.13,
       Math.max(0, -macroRiskSignal) * 0.22
@@ -177,10 +192,13 @@
       retail.leverageExposure + leverageBuild - leverageDecay,
       0.08, 0.38
     );
-    const drawdownStress = Math.max(0, -drawdown - 0.12) * 2.35;
+    const deleveragingRelief = clamp((0.38 - retail.leverageExposure) / 0.30, 0, 1);
+    const drawdownStress = Math.max(0, -drawdown - 0.12) * 2.35 *
+      staleDrawdownWeight * (1 - deleveragingRelief * 0.35);
     const intradayShockStress = Math.max(0, -dayMove - 0.025) * 4.2;
     const fundingStress = Math.max(0, borrowRate - 0.08) * 1.7;
-    const volatilityStress = Math.max(0, annualVolatility - 0.34) * 0.75;
+    const volatilityStress = Math.max(0, annualVolatility - 0.34) * 0.75 *
+      (1 - stabilitySignal * 0.35);
     // Margin pressure blends overlapping drawdown, volatility and panic signals.
     // Severe shocks still dominate; correlated indicators add a smaller increment.
     const marginStressTarget = clamp(combineRiskSignals([
@@ -327,6 +345,7 @@
       retailSignalDelta,
       institutionalSignalDelta,
       recoverySignal,
+      stabilitySignal,
       retailBuyMultiplier: clamp((1 + retail.fomo * 0.12 + Math.max(0, retail.herding) * 0.06) * retailParticipationMultiplier, 0.65, 1.28),
       retailSellMultiplier: clamp((1 + retail.panic * 0.14 + Math.max(0, -retail.herding) * 0.08) * retailParticipationMultiplier, 0.65, 1.35),
       forcedRetailSellShares,
