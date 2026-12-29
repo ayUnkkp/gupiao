@@ -39,7 +39,7 @@
   // Rates are per quote; 273 regular-session quotes represent one trading day.
   function evolveRetailCapitalExit(retail, leverageExposure, marginStress, panicTarget, stabilitySignal, recoverySignal) {
     const leverage = clamp(leverageExposure, 0.08, 0.38);
-    const defaultIncrement = Math.max(0, marginStress - 0.78) * leverage * 0.0022;
+    const defaultIncrement = Math.max(0, marginStress - 0.78) * leverage * 0.0026;
     retail.capitalExitRatio = clamp(finite(retail.capitalExitRatio, 0) + defaultIncrement, 0, 0.72);
     const reentrySignal = clamp(Math.max(recoverySignal, stabilitySignal * 0.70), 0, 1);
     const stableConditions = marginStress < 0.35 && panicTarget < 0.20 && stabilitySignal >= 0.45;
