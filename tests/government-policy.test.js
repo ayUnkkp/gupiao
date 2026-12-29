@@ -43,7 +43,7 @@ test('high inflation blocks broad fiscal stimulus and discretionary rate cuts',(
  assert.equal(state.economy.fiscalImpulse,0);
 });
 test('deep recession fiscal response transmits to equity sectors and duration yields',()=>{
- const api=load(),events=[],state={day:30,economy:{policyRate:1.5,inflation:2.2,gdpGrowth:-2.1,unemployment:9.2,creditSpread:2.2,bankStress:28,marketConfidence:35,publicDebtRatio:104,supplyChainPressure:18,energyPriceIndex:100,foodPriceIndex:100,fiscalImpulse:0},bank:{externalDeposits:100000000},globalCrisis:{active:null}};
+ const api=load(),events=[],state={day:30,economy:{policyRate:1.5,inflation:2.2,gdpGrowth:-2.1,unemployment:9.2,creditSpread:2.2,bankStress:28,marketConfidence:35,publicDebtRatio:104,supplyChainPressure:18,energyPriceIndex:100,foodPriceIndex:100,fiscalImpulse:0},bank:{externalDeposits:100000000},globalCrisis:{active:{id:'pandemic'}}};
  const bridge=api.createAdapter({state,bankMetrics:()=>({capitalAdequacyRatio:11,liquidityCoverageRatio:450}),onPolicyEvent:e=>events.push(e)});
  const result=bridge.onTick();
  assert.equal(result.action,'fiscal-stimulus');
