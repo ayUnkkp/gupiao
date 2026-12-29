@@ -2736,7 +2736,7 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
   sessionSeries.forEach((session,si)=>{
    const vals=validChartPrices(session.values);
    vals.forEach((value,i)=>{
-    const progress=session.current?Math.min(1,i/273):(session.closeOnly&&vals.length===1?.985:i/Math.max(1,vals.length-1));
+    const progress=session.current?Math.min(1,i/Math.max(1,Number(session.tickCount)||273)):(session.closeOnly&&vals.length===1?.985:i/Math.max(1,vals.length-1));
     const position=Number.isFinite(Number(session.rangePosition))?Number(session.rangePosition)+(progress*(Number(session.rangeSlotWidth)||0)):((si+progress)/n);
     points.push({value,x:financeClamp(position,0,1),session:si,group:si,maGroup:si,day:Number(session.day)||si+1,closeOnly:!!session.closeOnly});
    });
@@ -2756,6 +2756,15 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
   });
  }
  if(!points.length)points.push({value:Number(dayOpen)||1,x:0,group:0,maGroup:0});
+ const linePoints=points.slice();
+ (Array.isArray(tradeMarkers)?tradeMarkers:[]).forEach(marker=>{
+  const price=Number(marker.price),position=financeClamp(Number(marker.position)||0,0,1);
+  if(!Number.isFinite(price)||price<=0)return;
+  let nearest=points[0],distance=Infinity;
+  points.forEach(point=>{const gap=Math.abs(point.x-position);if(gap<distance){distance=gap;nearest=point;}});
+  linePoints.push({value:price,x:position,group:nearest.group||0,maGroup:nearest.maGroup||0,session:nearest.session,tradeExecution:true});
+ });
+ linePoints.sort((a,b)=>a.x-b.x);
  const a=points.map(point=>point.value),markerPrices=(Array.isArray(tradeMarkers)?tradeMarkers:[]).map(marker=>Number(marker.price)).filter(value=>Number.isFinite(value)&&value>0),extentValues=a.concat(markerPrices),w=840,h=620,padL=62,padR=88,padT=28,padB=68;
  if(range==='day'){
   const mn=Math.min(...extentValues),mx=Math.max(...extentValues),raw=mx-mn,open=Number(dayOpen)||a[0],pad=Math.max(raw*.16,open*.0015);
@@ -2797,8 +2806,8 @@ function lineChartSvg(values,dayOpen,range,vwapValues,sessionSeries,historyCapac
  const ticks=labels.map(([label,position])=>'<text x="'+x(position)+'" y="'+(h-20)+'" text-anchor="middle" class="chart-axis detail-chart-axis">'+label+'</text>').join('');
  const axisTitle=dateRange&&Array.isArray(axisLabelsOverride)?'真实历史月份 / 模拟交易日期':'模拟交易日';
  const xAxisTitle='<text x="'+((padL+w-padR)/2)+'" y="'+(h-3)+'" text-anchor="middle" class="chart-axis detail-chart-axis" font-weight="600">'+(range==='day'?'模拟交易时间':axisTitle)+'</text>';
- const path=points.map((point,index)=>{
-  const connected=index>0&&(multi?points[index-1].session===point.session:(!dateRange||points[index-1].group===point.group));
+ const path=linePoints.map((point,index)=>{
+  const connected=index>0&&(multi?linePoints[index-1].session===point.session:(!dateRange||linePoints[index-1].group===point.group));
   return (connected?'L':'M')+x(point.x).toFixed(1)+' '+y(point.value).toFixed(1);
  }).join(' ');
  // Historical monthly observations and simulated daily observations use separate moving averages.
@@ -3285,7 +3294,7 @@ function buildDetailTradeMarkers(stock,range,sessionSeries,dateStart,dateEnd,sel
    const sessionIndex=sessionSeries.findIndex(item=>Number(item.day)===simDay);
    if(sessionIndex<0)return;
    let progress;
-   if(tickExists)progress=financeClamp(tick/Math.max(1,Number(sessionSeries[sessionIndex]&&sessionSeries[sessionIndex].current?273:tickCount)||1),0,1);
+   if(tickExists)progress=financeClamp(tick/Math.max(1,Number(sessionSeries[sessionIndex]&&sessionSeries[sessionIndex].tickCount)||tickCount),0,1);
    else{
     const parts=time.match(/(\d{2}):(\d{2})/),minutes=parts?Number(parts[1])*60+Number(parts[2]):570;
     progress=financeClamp((minutes-570)/Math.max(1,(usEquityEarlyClose(date)?780:960)-570),0,1);
@@ -3295,7 +3304,23 @@ function buildDetailTradeMarkers(stock,range,sessionSeries,dateStart,dateEnd,sel
    const ordinal=chartDateOrdinal(date);
    if(!Number.isFinite(ordinal)||!Number.isFinite(Number(dateStart))||!Number.isFinite(Number(dateEnd)))return;
    if(ordinal<Number(dateStart)||ordinal>Number(dateEnd))return;
-   position=financeClamp((ordinal-Number(dateStart))/Math.max(1,Number(dateEnd)-Number(dateStart)),0,1);
+   let plottedOrdinal=ordinal;
+   const dateSeries=buildStockDateSeries(stock,marketSessionInfo());
+   const currentIndex=dateSeries.findIndex(point=>point.date===date&&point.source==='simulated-daily');
+   if(currentIndex>0){
+    const currentPoint=dateSeries[currentIndex],previousPoint=dateSeries[currentIndex-1];
+    if(currentPoint&&previousPoint&&ordinal-previousPoint.ordinal>0&&ordinal-previousPoint.ordinal<=5){
+     let progress=1;
+     if(tickExists)progress=financeClamp(tick/Math.max(1,tickCount),0,1);
+     else{
+      const parts=time.match(/(\d{2}):(\d{2})/),minutes=parts?Number(parts[1])*60+Number(parts[2]):960;
+      const close=usEquityEarlyClose(date)?780:960;
+      progress=financeClamp((minutes-570)/Math.max(1,close-570),0,1);
+     }
+     plottedOrdinal=previousPoint.ordinal+(currentPoint.ordinal-previousPoint.ordinal)*progress;
+    }
+   }
+   position=financeClamp((plottedOrdinal-Number(dateStart))/Math.max(1,Number(dateEnd)-Number(dateStart)),0,1);
   }
   if(position===null||!Number.isFinite(position))return;
   markers.push({
@@ -3366,7 +3391,7 @@ function updateDetail(){
  $('detailMeta').textContent='相对前一正常交易日收盘 '+(change>=0?'+':'')+change.toFixed(2)+'% · '+session.label;
  const detailStatus=$('detailStatus');if(detailStatus&&extendedReference)detailStatus.textContent='';
  const ranges={day:{title:'盘中',hint:'盘中逐次报价 · 固定完整交易时段'},'5d':{title:'最近 5 日',hint:'最近 5 个交易日的分时走势'},'3d':{title:'最近 3 天',hint:'按交易日分段'},week:{title:'最近一周',hint:'按交易日分段'},month:{title:'最近一个月',hint:'按真实日期截取 · 历史月线 / 模拟日线'},year:{title:'最近一年',hint:'按真实日期截取 · 历史月线 / 模拟日线'},all:{title:'全部历史',hint:'从可用历史记录开始展示'}};
- let chartValues,chartBase=x.dayOpen||x.price,sessionSeries=null,chartDateLabels=null,chartDatePositions=null,chartDateSegments=null,chartMaSegments=null,chartDateStartOrdinal=null,chartDateEndOrdinal=null,selectedChartSessionLabel='盘中';
+ let chartValues,chartBase=x.dayOpen||x.price,sessionSeries=null,chartDateLabels=null,chartDatePositions=null,chartDateSegments=null,chartMaSegments=null,chartDateStartOrdinal=null,chartDateEndOrdinal=null,chartHistoricalCount=0,chartSimulatedCount=0,selectedChartSessionLabel='盘中';
  const pre2015Series=!isIndependentIPO(x)?(PRE_2015_MONTHLY_PRICES[x.ticker]||[]):[];
  const valid=a=>(Array.isArray(a)?a:[]).map(Number).filter(v=>Number.isFinite(v)&&v>0);
  if(chartRange==='day'){
@@ -3376,7 +3401,7 @@ function updateDetail(){
   // Keep the richer intraday path for short ranges, but each session is anchored
   // to the same daily close used by month/year history.
   const all=ensureIntradaySessions(x),limit=chartRange==='3d'?3:chartRange==='5d'?5:7;
-  sessionSeries=all.slice(-limit).map(v=>({day:v.day,values:valid(v.prices),complete:!!v.complete,closeOnly:!!v.closeOnly,current:!!v.current,simulatedHistory:!!v.simulatedHistory})).filter(v=>v.values.length);
+  sessionSeries=all.slice(-limit).map(v=>({day:v.day,values:valid(v.prices),complete:!!v.complete,closeOnly:!!v.closeOnly,current:!!v.current,simulatedHistory:!!v.simulatedHistory,tickCount:v.current?regularSessionTickCount():0})).filter(v=>v.values.length);
   if(!sessionSeries.length)sessionSeries=[{day:s.day,values:[Number(x.price)||chartBase],current:true}];
   chartValues=sessionSeries.flatMap(v=>v.values);
   chartBase=chartValues[0]||x.price;
@@ -3392,18 +3417,36 @@ function updateDetail(){
   const endOrdinal=Math.max(startOrdinal+1,lastOrdinal);chartDateStartOrdinal=startOrdinal;chartDateEndOrdinal=endOrdinal;
   const visiblePoints=datedPoints.filter(point=>point.ordinal>=startOrdinal&&point.ordinal<=endOrdinal);
   const plotted=visiblePoints.length?visiblePoints:datedPoints.slice(-1);
-  chartValues=plotted.map(point=>point.price);
-  chartBase=chartValues[0]||Number(x.price)||1;
-  const dateSpan=Math.max(1,endOrdinal-startOrdinal);
-  chartDatePositions=plotted.map(point=>financeClamp((point.ordinal-startOrdinal)/dateSpan,0,1));
-  chartDateSegments=[];
+  chartBase=Number(plotted[0]&&plotted[0].price)||Number(x.price)||1;
+  chartHistoricalCount=plotted.filter(point=>point.source==='historical-monthly').length;
+  chartSimulatedCount=plotted.filter(point=>point.source==='simulated-daily').length;
+  const dateSpan=Math.max(1,endOrdinal-startOrdinal),expanded=[];
   let segment=0,previousOrdinal=null;
-  plotted.forEach(point=>{
+  plotted.forEach((point,index)=>{
    if(previousOrdinal!==null&&point.ordinal-previousOrdinal>45)segment++;
+   const prior=index>0?plotted[index-1]:null;
+   const gap=prior?point.ordinal-prior.ordinal:Infinity;
+   // Daily close observations remain the source of truth. The finer path between
+   // adjacent saved closes is deterministic simulated intraday detail, not raw ticks.
+   // Pre-2015 monthly observations are kept as monthly points without invented daily data.
+   if(prior&&point.source==='simulated-daily'&&gap>0&&gap<=5&&Number(prior.price)>0){
+    const path=buildSimulatedHistoricalIntraday(prior.price,point.price,x.id,point.ordinal);
+    path.forEach((price,pathIndex)=>{
+     if(pathIndex===0)return;
+     if(pathIndex%6!==0&&pathIndex!==path.length-1)return;
+     const progress=pathIndex/Math.max(1,path.length-1);
+     const ordinal=prior.ordinal+(point.ordinal-prior.ordinal)*progress;
+     expanded.push({price,position:financeClamp((ordinal-startOrdinal)/dateSpan,0,1),segment,maGroup:1,date:point.date,source:'simulated-intraday'});
+    });
+   }else{
+    expanded.push({price:point.price,position:financeClamp((point.ordinal-startOrdinal)/dateSpan,0,1),segment,maGroup:point.source==='historical-monthly'?0:1,date:point.date,source:point.source});
+   }
    previousOrdinal=point.ordinal;
-   chartDateSegments.push(segment);
   });
-  chartMaSegments=plotted.map(point=>point.source==='historical-monthly'?0:1);
+  chartValues=expanded.map(point=>Number(point.price)).filter(value=>Number.isFinite(value)&&value>0);
+  chartDatePositions=expanded.map(point=>point.position);
+  chartDateSegments=expanded.map(point=>point.segment);
+  chartMaSegments=expanded.map(point=>point.maGroup);
   if(chartRange==='all'){
    chartDateLabels=[0,.25,.5,.75,1].map((fraction,index)=>{
     const target=startOrdinal+dateSpan*fraction;
@@ -3477,8 +3520,8 @@ function updateDetail(){
    ?'2015年前月度复权收盘价覆盖 '+pre2015Series[0][0]+' 至 '+pre2015Series[pre2015Series.length-1][0]+'，共 '+pre2015Series.length+' 个可用观察点；2015年起只接入实际保存的模拟日收盘价。开局价锚定最后一个 2014-12 历史数据点；缺失月份留白。'
    :(isIndependentIPO(x)?'该公司仅从 '+(x.ipoDate||'实际上市日')+' 起记录公开市场行情；上市前不生成价格。':'该股票没有可用的 2015 年前月度行情序列；不补造历史。2015 年起由模拟引擎生成每日收盘价。');
  }else if((chartRange==='month'||chartRange==='year')&&chartDateLabels){
-  const historicalCount=(chartMaSegments||[]).filter(value=>value===0).length;
-  const simulatedCount=(chartMaSegments||[]).filter(value=>value===1).length;
+  const historicalCount=chartHistoricalCount;
+  const simulatedCount=chartSimulatedCount;
   $('lineChartHint').textContent='展示 '+chartValues.length+' 个观察点 · 历史月线 '+historicalCount+' 个 · 模拟日线 '+simulatedCount+' 个';
  }else{
   $('lineChartHint').textContent=sessionSeries?'展示 '+sessionSeries.length+' 个交易日 · 每日含盘中价格路径 · 收盘点与其他周期共用同一价格锚点':ranges[chartRange].hint;
@@ -3488,12 +3531,12 @@ function updateDetail(){
  else if(sessionSeries){
   $('lineChartLegend').textContent=(isIndependentIPO(x)?'仅展示上市日之后的交易日，不生成上市前价格；':'')+'蓝线为每日盘中价格路径，橙线为每个交易日内从左到右计算的 24 点简单移动平均；每个交易日的最后一点严格等于该日收盘价。不同周期重叠日期共用相同的日收盘锚点；右侧百分比以本图第一个可见价格为 0% 基准。历史盘中细节为确定性模拟，不代表真实逐笔成交。';
  }else if((chartRange==='all'||chartRange==='month'||chartRange==='year')&&chartDateLabels){
-  const monthlyCount=(chartMaSegments||[]).filter(value=>value===0).length;
-  const dailyCount=(chartMaSegments||[]).filter(value=>value===1).length;
+  const monthlyCount=chartHistoricalCount;
+  const dailyCount=chartSimulatedCount;
   const windowText=chartRange==='all'?'历史月线 SMA12个月 / 模拟日线 SMA20日':(chartRange==='month'?'SMA5':'SMA20');
   $('lineChartLegend').textContent=monthlyCount
    ?'蓝线：历史部分为月末复权收盘价（'+monthlyCount+' 个观察点），模拟部分为实际保存的每日收盘价（'+dailyCount+' 个观察点）。橙线按数据频率分别计算 '+windowText+'；缺失月份不插值，不补造日线。右侧百分比以本图第一个可见价格为 0% 基准。'
-   :'蓝线为实际保存的每日收盘价（'+dailyCount+' 个观察点）；橙线为 '+windowText+'。上市前不生成价格，也不补造缺失交易日；右侧百分比以本图第一个可见价格为 0% 基准。';
+   :'蓝线以实际保存的每日收盘价为锚点，并展示确定性模拟的盘中波动（'+dailyCount+' 个交易日）；橙线为 '+windowText+'。上市前不生成价格，也不补造缺失交易日；盘中波动不是历史逐笔成交。右侧百分比以本图第一个可见价格为 0% 基准。';
  }else{
   const maWindow=chartRange==='month'?5:chartRange==='year'?20:50;
   const base=isIndependentIPO(x)?'仅显示上市后的实际记录；上市前区域留白，不补造价格。':'每个点代表一个模拟交易日的收盘价；所有较长周期共享同一条每日价格历史。';
