@@ -91,12 +91,12 @@ test('the app sends existing FDIC resolutions to macro and futures engines exact
  const end=app.indexOf('if(window.FuturesMarketUI&&futuresMarketBridge){',start);
  assert.ok(start>=0&&end>start,'FDIC cross-asset dispatcher exists');
  const helper=app.slice(start,end);
- const state={day:12,simDate:'2015-01-19',bank:{insuranceLimit:250000,lastResolutionDay:12,lastResolutionType:'insured_deposit_payout',lastUninsuredRecovery:.64},stocks:[{id:1,sector:'金融',price:100},{id:2,sector:'能源',price:80}],governmentPolicy:{history:[],lastActionDay:{},interventionCount:0}};
+ const api=load(),state={day:12,simDate:'2015-01-19',economy:{bankStress:7,creditSpread:.9,marketConfidence:65},bank:{insuranceLimit:250000,lastResolutionDay:12,lastResolutionType:'insured_deposit_payout',lastUninsuredRecovery:.64},stocks:[{id:1,sector:'金融',price:100},{id:2,sector:'能源',price:80}],governmentPolicy:{history:[],lastActionDay:{},interventionCount:0}};
  const queued=[],macroEvents=[],futureEvents=[];
- const dispatch=new Function('s','simulationClock','queueEventPricePath','macroMarketBridge','futuresMarketBridge','isCompanyPriceFrozen',helper+';return processGovernmentBankResolution();');
- const macro={onMacroEvent:event=>macroEvents.push(event)},futures={onMacroEvent:event=>futureEvents.push(event)};
- const first=dispatch(state,()=>({date:'2015-01-19'}),(target,field,move,tier)=>queued.push({target,field,move,tier}),macro,futures,()=>false);
- const second=dispatch(state,()=>({date:'2015-01-19'}),(target,field,move,tier)=>queued.push({target,field,move,tier}),macro,futures,()=>false);
+ const dispatch=new Function('s','simulationClock','queueEventPricePath','macroMarketBridge','futuresMarketBridge','isCompanyPriceFrozen','window',helper+';return processGovernmentBankResolution();');
+ const macro={onMacroEvent:event=>macroEvents.push(event)},futures={onMacroEvent:event=>futureEvents.push(event)},browser={GovernmentPolicyCore:api};
+ const first=dispatch(state,()=>({date:'2015-01-19'}),(target,field,move,tier)=>queued.push({target,field,move,tier}),macro,futures,()=>false,browser);
+ const second=dispatch(state,()=>({date:'2015-01-19'}),(target,field,move,tier)=>queued.push({target,field,move,tier}),macro,futures,()=>false,browser);
  assert.equal(first,true);
  assert.equal(second,false);
  assert.equal(macroEvents.length,1);
@@ -106,6 +106,9 @@ test('the app sends existing FDIC resolutions to macro and futures engines exact
  assert.equal(queued.filter(item=>item.target===state).length,1);
  assert.equal(state.governmentPolicy.interventionCount,1);
  assert.equal(state.governmentPolicy.lastEvaluatedDay,12);
+ assert.equal(state.economy.bankStress,10.5);
+ assert.equal(state.economy.creditSpread,1.22);
+ assert.equal(state.economy.marketConfidence,63.2);
  assert.equal(state.economy.bankStress,10.5);
  assert.equal(state.economy.creditSpread,1.22);
  assert.equal(state.economy.marketConfidence,63.2);
