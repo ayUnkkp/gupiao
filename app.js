@@ -9916,6 +9916,7 @@ function processGovernmentBankResolution(){
  const resolutionDay=Math.max(0,Number(bank.lastResolutionDay)||0);
  if(!resolutionDay||resolutionDay<=Number(policy.lastResolutionEventDay||0))return false;
  policy.lastResolutionEventDay=resolutionDay;
+ policy.lastEvaluatedDay=Math.max(Number(policy.lastEvaluatedDay)||0,Number(s.day)||resolutionDay);
  const purchaseAssumption=String(bank.lastResolutionType||'')==='purchase_assumption';
  const recovery=Math.max(0,Math.min(1,Number(bank.lastUninsuredRecovery)||0));
  const event={
@@ -10580,8 +10581,8 @@ render();bankRender();
   __originalTick();
   if(macroMarketBridge)macroMarketBridge.onCryptoTick();
   if(futuresMarketBridge)futuresMarketBridge.onTick();
-  processGovernmentBankResolution();
-  if(governmentPolicyBridge)governmentPolicyBridge.onTick();
+  const bankResolutionProcessed=processGovernmentBankResolution();
+  if(!bankResolutionProcessed&&governmentPolicyBridge)governmentPolicyBridge.onTick();
   checkMarginAndLiquidate();
   if(activeMainPage==='market'&&macroMarketUIs[activeMarketCategory])macroMarketUIs[activeMarketCategory].render();
   if(activeMainPage==='market'&&activeMarketCategory==='options'&&optionsMarketUI)optionsMarketUI.render();
