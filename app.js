@@ -1679,6 +1679,27 @@ const businessModelProfiles={
  professionalServices:{label:'咨询 / 专业服务',assetLight:true,capex:.36,assets:.42,inventory:0,receivables:1.18,payables:.72,margin:.075,collection:-.025,supplier:.015,recurring:.36,retention:.87,pricing:.68,concentration:.48,elasticity:.82,capexResponse:.50,reserve:30,energy:.18,labor:1.38}
 };
 const companyBusinessModelOptions={'科技':['saas','marketplace','professionalServices','saas'],'半导体':['fabless','foundry','manufacturer'],'工业':['manufacturer','logisticsAssetLight','manufacturer'],'汽车':['automaker','manufacturer'],'能源':['energyProducer','utility'],'医疗':['biotech','professionalServices','biotech'],'金融':['paymentNetwork','insurer','paymentNetwork'],'消费':['consumerBrand','franchise','consumerBrand'],'零售':['retailer','franchise','retailer'],'电商':['marketplace','ecommerceRetail','saas'],'传媒':['contentIP','marketplace','professionalServices'],'农业':['agriculture','agriculture'],'水务':['utility','manufacturer'],'建筑':['contractor','manufacturer'],'交通':['airline','logisticsAssetLight','utility']};
+const companySubsectorBusinessModelOptions={
+ 'GPU与AI加速器':['fabless'],'通用计算与通信芯片':['fabless'],'存储与高带宽内存':['fabless'],
+ '晶圆制造与代工':['foundry'],'半导体制造设备':['manufacturer'],'EDA与芯片设计工具':['saas'],
+ '先进封装与电子材料':['manufacturer'],'企业软件与云服务':['saas'],'AI模型与应用':['saas','marketplace'],
+ '数据平台与基础设施':['saas'],'网络安全与身份验证':['saas'],'消费电子与终端设备':['manufacturer'],
+ '传统整车制造':['automaker'],'电动汽车整车':['automaker'],'汽车零部件与动力系统':['manufacturer'],
+ '自动驾驶与出行平台':['marketplace'],'综合油气公司':['energyProducer'],'上游勘探与生产':['energyProducer'],
+ '可再生能源开发':['energyProducer'],'储能与电池材料':['manufacturer'],'大型制药':['manufacturer'],
+ '生物技术与创新药':['biotech'],'医疗器械与耗材':['manufacturer'],'大型综合银行':['professionalServices'],
+ '区域与零售银行':['professionalServices'],'投资银行与资本市场':['professionalServices'],
+ '支付网络与处理':['paymentNetwork'],'金融科技与企业支付':['paymentNetwork'],'资产管理与保险':['insurer'],
+ '饮料与包装食品':['consumerBrand'],'餐饮与休闲品牌':['franchise'],'综合零售与超市':['retailer'],
+ '折扣与百货零售':['retailer'],'专业零售与家居门店':['retailer'],'综合电商平台':['marketplace'],
+ '垂直与跨境电商':['marketplace'],'电商基础设施与仓配':['ecommerceRetail'],'影视与流媒体':['contentIP'],
+ '社交网络与在线社区':['marketplace'],'游戏与互动娱乐':['contentIP'],'农产品加工与贸易':['agriculture'],
+ '公共供水与污水处理':['utility'],'水务基础设施运营':['utility'],'住宅开发与建造':['contractor'],
+ '工程总包与基础设施':['contractor'],'航空运输':['airline'],'铁路与公共交通':['utility'],
+ '海运与港口':['logisticsAssetLight'],'物流快递与供应链':['logisticsAssetLight'],
+ '受监管电力公用事业':['utility'],'数据中心地产':['utility'],'住宅租赁与公寓':['utility'],
+ '工业与物流地产':['utility'],'金融数据与指数服务':['saas']
+};
 function ensureBusinessModelFinance(x){
  const f=x&&x.fin;if(!f)return null;
  if(Number(f.businessModelVersion)===1&&f.businessModel&&f.businessModelKey){
@@ -10601,27 +10622,6 @@ investorCompanyQuality=function(x){
 
 
 /* Company realism v2: common subsector identity and calendar-year operating profiles. */
-const companySubsectorBusinessModelOptions={
- 'GPU与AI加速器':['fabless'],'通用计算与通信芯片':['fabless'],'存储与高带宽内存':['fabless'],
- '晶圆制造与代工':['foundry'],'半导体制造设备':['manufacturer'],'EDA与芯片设计工具':['saas'],
- '先进封装与电子材料':['manufacturer'],'企业软件与云服务':['saas'],'AI模型与应用':['saas','marketplace'],
- '数据平台与基础设施':['saas'],'网络安全与身份验证':['saas'],'消费电子与终端设备':['manufacturer'],
- '传统整车制造':['automaker'],'电动汽车整车':['automaker'],'汽车零部件与动力系统':['manufacturer'],
- '自动驾驶与出行平台':['marketplace'],'综合油气公司':['energyProducer'],'上游勘探与生产':['energyProducer'],
- '可再生能源开发':['energyProducer'],'储能与电池材料':['manufacturer'],'大型制药':['manufacturer'],
- '生物技术与创新药':['biotech'],'医疗器械与耗材':['manufacturer'],'大型综合银行':['professionalServices'],
- '区域与零售银行':['professionalServices'],'投资银行与资本市场':['professionalServices'],
- '支付网络与处理':['paymentNetwork'],'金融科技与企业支付':['paymentNetwork'],'资产管理与保险':['insurer'],
- '饮料与包装食品':['consumerBrand'],'餐饮与休闲品牌':['franchise'],'综合零售与超市':['retailer'],
- '折扣与百货零售':['retailer'],'专业零售与家居门店':['retailer'],'综合电商平台':['marketplace'],
- '垂直与跨境电商':['marketplace'],'电商基础设施与仓配':['ecommerceRetail'],'影视与流媒体':['contentIP'],
- '社交网络与在线社区':['marketplace'],'游戏与互动娱乐':['contentIP'],'农产品加工与贸易':['agriculture'],
- '公共供水与污水处理':['utility'],'水务基础设施运营':['utility'],'住宅开发与建造':['contractor'],
- '工程总包与基础设施':['contractor'],'航空运输':['airline'],'铁路与公共交通':['utility'],
- '海运与港口':['logisticsAssetLight'],'物流快递与供应链':['logisticsAssetLight'],
- '受监管电力公用事业':['utility'],'数据中心地产':['utility'],'住宅租赁与公寓':['utility'],
- '工业与物流地产':['utility'],'金融数据与指数服务':['saas']
-};
 function companyIndustryIdentityProfile(x){
  const sub=String(x&&x.industrySubsector||''),sector=String(x&&x.sector||'');
  const rows=[
