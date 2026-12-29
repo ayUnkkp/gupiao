@@ -122,3 +122,26 @@ test('strategic reserve response changes macro prices and queues commodity futur
  assert.ok(state.governmentPolicy.energyReserveReleasedBarrels>0);
  assert.ok(events[0].crossAsset.crudePct<0);
 });
+
+
+test('legacy save activates government policy at its current simulation date without replaying prior days',()=>{
+ const api=load(),state={day:9,simDate:'2015-01-13',economy:{policyRate:4.25,inflation:2.5,gdpGrowth:-1.7,unemployment:8.7,creditSpread:4.8,bankStress:82,marketConfidence:31,publicDebtRatio:108,supplyChainPressure:22,energyPriceIndex:104,foodPriceIndex:105},bank:{externalDeposits:100000000,cashReserves:2000000},globalCrisis:{active:{id:'credit'}},governmentPolicy:{version:2,lastEvaluatedDay:9,lastAccrualDay:9,history:[{day:6,type:'legacy-history'}],interventionCount:0}};
+ const bridge=api.createAdapter({state,bankMetrics:()=>({capitalAdequacyRatio:8.2,liquidityCoverageRatio:82,riskWeightedAssets:80000000}),onPolicyEvent:()=>{}});
+ const result=bridge.onTick(),dashboard=bridge.dashboard();
+ assert.equal(result.skipped,'already-evaluated');
+ assert.equal(dashboard.effectiveFromDay,9);
+ assert.equal(dashboard.effectiveFromDate,'2015-01-13');
+ assert.equal(state.governmentPolicy.history.length,1);
+ assert.equal(state.governmentPolicy.history[0].type,'legacy-history');
+});
+
+test('policy cannot act before its explicit effective simulation day',()=>{
+ const api=load(),state={day:7,simDate:'2015-01-09',economy:{policyRate:4.25,inflation:2.5,gdpGrowth:-2,unemployment:9,creditSpread:5,bankStress:90,marketConfidence:25,publicDebtRatio:110,supplyChainPressure:22,energyPriceIndex:104,foodPriceIndex:105},bank:{externalDeposits:100000000,cashReserves:500000},globalCrisis:{active:{id:'credit'}},governmentPolicy:{effectiveFromDay:9,effectiveFromDate:'2015-01-13',lastEvaluatedDay:0,lastAccrualDay:0,history:[],interventionCount:0}};
+ const bridge=api.createAdapter({state,bankMetrics:()=>({capitalAdequacyRatio:4.2,liquidityCoverageRatio:65,riskWeightedAssets:80000000}),onPolicyEvent:()=>{}});
+ const before=state.economy.bankStress;
+ const result=bridge.onTick();
+ assert.equal(result.skipped,'before-effective-date');
+ assert.equal(state.economy.bankStress,before);
+ assert.equal(state.governmentPolicy.lastEvaluatedDay,0);
+ assert.equal(state.governmentPolicy.history.length,0);
+});
