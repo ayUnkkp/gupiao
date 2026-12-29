@@ -673,6 +673,7 @@
   }
 
   function selfTest() {
+    const cohort = cohortSelfTest();
     const stock = { price: 100, retailLongShares: 500000, annualVolatility: 0.65 };
     const calm = process(stock, {
       day: 1, price: 100, dayMove: 0, weekMove: 0, relativeVolume: 1,
@@ -713,7 +714,9 @@
         stress.retailCapitalExitRatio > 0 &&
         burst.retailPanic < 1 &&
         Math.abs(stress.retailSignalDelta) <= 0.34 &&
-        Math.abs(stress.institutionalSignalDelta) <= 0.28,
+        Math.abs(stress.institutionalSignalDelta) <= 0.28 &&
+        cohort.ok,
+      portfolioCohorts: cohort,
       burstPanicAfter20Quotes: burst.retailPanic,
       calmPanic: calm.retailPanic,
       stressPanic: stress.retailPanic,
