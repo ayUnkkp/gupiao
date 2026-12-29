@@ -1404,6 +1404,8 @@ function ensureStockMarketBehavior(x){
  if(!Number.isFinite(Number(b.rangeWidth)))b.rangeWidth=financeClamp(baseVol*.16,.025,.09);
  if(!Number.isFinite(Number(b.phaseTicksRemaining)))b.phaseTicksRemaining=stockMarketPhaseDays(b.phase)*273;
  if(!Number.isFinite(Number(b.dailyVariance))||Number(b.dailyVariance)<=0)b.dailyVariance=baseVol*baseVol/240;
+ if(!Number.isFinite(Number(b.phaseSignalDirection)))b.phaseSignalDirection=0;
+ if(!Number.isFinite(Number(b.phaseSignalStreak)))b.phaseSignalStreak=0;
  if(!Number.isFinite(Number(x.dynamicAnnualVolatility)))x.dynamicAnnualVolatility=baseVol;
  return b;
 }
@@ -1459,15 +1461,18 @@ function updateCompanyRealizedVolatility(x,dayNumber){
  const dailyReturn=Math.log(close/open);
  const base=financeClamp(Number(x.annualVolatility)||.25,.10,.85);
  const longRunVariance=base*base/240;
- const previous=financeClamp(Number(b.dailyVariance)||longRunVariance,longRunVariance*.20,longRunVariance*5.0);
- // A downside leverage effect remains, but one exceptional close should not
- // push the next session to the old maximum volatility band by itself.
+ // Bound migrated legacy variance before it can feed another oversized shock.
+ const previous=financeClamp(Number(b.dailyVariance)||longRunVariance,longRunVariance*.20,longRunVariance*3.25);
  const leverage=dailyReturn<0?1.12:1;
- const nextVariance=longRunVariance*.08+dailyReturn*dailyReturn*.075*leverage+previous*.84;
- b.dailyVariance=financeClamp(nextVariance,longRunVariance*.20,longRunVariance*5.0);
+ const boundedReturn=financeClamp(dailyReturn,-.25,.25);
+ // EWMA variance keeps a persistent volatility cluster, but limits the impact
+ // of one extreme close and gradually mean-reverts when subsequent sessions calm.
+ const nextVariance=longRunVariance*.12+boundedReturn*boundedReturn*.045*leverage+previous*.835;
+ b.dailyVariance=financeClamp(nextVariance,longRunVariance*.20,longRunVariance*3.25);
  b.lastDailyReturn=dailyReturn;
  b.volatilityUpdatedDay=Number(dayNumber)||Number(s.day)||1;
- x.dynamicAnnualVolatility=financeClamp(Math.sqrt(b.dailyVariance*240),.08,.98);
+ const dynamicCeiling=Math.min(.98,Math.max(base*1.85,base+.14));
+ x.dynamicAnnualVolatility=financeClamp(Math.sqrt(b.dailyVariance*240),.08,dynamicCeiling);
  const ratio=x.dynamicAnnualVolatility/base;
  x.volatilityRegime=ratio>1.55?'高波动':ratio<.78?'低波动':'常态波动';
 }
@@ -1492,6 +1497,7 @@ function beginStockMarketPhase(x,phase,dayNumber){
  b.phaseStartDay=Number(dayNumber)||Number(s.day)||1;
  b.phaseTicksRemaining=stockMarketPhaseDays(phase)*273;
  b.falseBreakoutTicks=0;b.falseBreakoutDirection=0;
+ b.phaseSignalDirection=0;b.phaseSignalStreak=0;
  if(phase==='range'){
   b.rangeAnchor=Math.max(.01,Number(x.price)||.01);
   b.rangeWidth=financeClamp((Number(x.dynamicAnnualVolatility)||Number(x.annualVolatility)||.25)*.16,.025,.09);
@@ -1532,7 +1538,28 @@ function updateStockMarketBehaviorDaily(x,dayNumber){
  const institutionalFlow=financeClamp((Number(x.institutionalNetFlowToday)||0)/adv,-1,1);
  const score=stockMarketPhaseScore(x);
  let transitioned=false;
- if(['range','accumulation','distribution'].includes(b.phase)){
+ // A trend is persistent, not permanent: require two consecutive sessions
+ // of meaningful contrary price action with at least one confirming signal.
+ if(b.phase==='downtrend'||b.phase==='uptrend'){
+  const priorClose=Math.max(.01,Number(b.lastDailyClose)||close);
+  const closeToCloseReturn=Math.log(close/priorClose);
+  const institutionalFlow=financeClamp((Number(x.institutionalNetFlowToday)||Number(x.lastInstitutionalNetFlow)||0)/adv,-1,1);
+  let reversalDirection=0;
+  if(b.phase==='downtrend'&&closeToCloseReturn>=.008&&(score>-.22||institutionalFlow>.15))reversalDirection=1;
+  if(b.phase==='uptrend'&&closeToCloseReturn<=-.008&&(score<.22||institutionalFlow<-.15))reversalDirection=-1;
+  if(reversalDirection){
+   if(Number(b.phaseSignalDirection)===reversalDirection)b.phaseSignalStreak=Math.max(0,Number(b.phaseSignalStreak)||0)+1;
+   else{b.phaseSignalDirection=reversalDirection;b.phaseSignalStreak=1;}
+   if(b.phaseSignalStreak>=2){
+    const nextPhase=reversalDirection>0?(score>.28?'uptrend':'accumulation'):(score<-.28?'downtrend':'distribution');
+    beginStockMarketPhase(x,nextPhase,day);
+    transitioned=true;
+   }
+  }else{
+   b.phaseSignalDirection=0;b.phaseSignalStreak=0;
+  }
+ }
+ if(!transitioned&&['range','accumulation','distribution'].includes(b.phase)){
   const upBreak=close>upper*1.003,downBreak=close<lower*.997;
   if(upBreak||downBreak){
    const direction=upBreak?1:-1;
