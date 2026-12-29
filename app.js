@@ -3224,7 +3224,7 @@ function detailTradeChartSession(phase,time){
  if(phase==='afterhours')return 'afterhours';
  if(['overnight','midnight','overnightpause','weekend','holiday'].includes(phase))return 'overnight';
  if(['regular','opening-auction','continuous','closing-auction'].includes(phase))return 'regular';
- const match=String(time||'').match(/(\\d{2}):(\\d{2})/);
+ const match=String(time||'').match(/(\d{2}):(\d{2})/);
  if(!match)return '';
  const minutes=Number(match[1])*60+Number(match[2]);
  if(minutes>=570&&minutes<=960)return 'regular';
@@ -3242,10 +3242,10 @@ function buildDetailTradeMarkers(stock,range,sessionSeries,dateStart,dateEnd,sel
    :(trade.ticker?String(trade.ticker)===String(stock.ticker):String(trade.name||'')===String(stock.name||''));
   if(!belongs)return;
   const side=detailTradeMarkerSide(trade);if(!side)return;
-  const legacyTime=String(trade.time||''),dateMatch=legacyTime.match(/(\\d{4}-\\d{2}-\\d{2})/);
+  const legacyTime=String(trade.time||''),dateMatch=legacyTime.match(/(\d{4}-\d{2}-\d{2})/);
   const date=String(trade.simDate||dateMatch&&dateMatch[1]||'').slice(0,10);
-  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))return;
-  const time=String(trade.simTime||((legacyTime.match(/\\d{2}:\\d{2}/)||[])[0]||''));
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return;
+  const time=String(trade.simTime||((legacyTime.match(/\d{2}:\d{2}/)||[])[0]||''));
   const quantity=Math.max(0,Number(trade.q)||0);
   const rawPrice=trade.price!==undefined&&trade.price!==null?Number(trade.price):(trade.fillPrice!==undefined?Number(trade.fillPrice):(quantity>0?Number(trade.total)/quantity:NaN));
   if(!Number.isFinite(rawPrice)||rawPrice<=0)return;
@@ -3260,14 +3260,14 @@ function buildDetailTradeMarkers(stock,range,sessionSeries,dateStart,dateEnd,sel
    if(chartSession==='regular'){
     if(tickExists)position=financeClamp(tick/tickCount,0,1);
     else{
-     const parts=time.match(/(\\d{2}):(\\d{2})/),minutes=parts?Number(parts[1])*60+Number(parts[2]):570;
+     const parts=time.match(/(\d{2}):(\d{2})/),minutes=parts?Number(parts[1])*60+Number(parts[2]):570;
      const close=usEquityEarlyClose(date)?780:960;
      position=financeClamp((minutes-570)/Math.max(1,close-570),0,1);
     }
    }else if(chartSession==='premarket'||chartSession==='afterhours'){
     if(tickExists)position=financeClamp((tick+1)/82,0,1);
     else{
-     const parts=time.match(/(\\d{2}):(\\d{2})/),minutes=parts?Number(parts[1])*60+Number(parts[2]):240;
+     const parts=time.match(/(\d{2}):(\d{2})/),minutes=parts?Number(parts[1])*60+Number(parts[2]):240;
      position=chartSession==='premarket'?financeClamp((minutes-240)/325,0,1):financeClamp((minutes-960)/240,0,1);
     }
    }else{
@@ -3285,9 +3285,9 @@ function buildDetailTradeMarkers(stock,range,sessionSeries,dateStart,dateEnd,sel
    const sessionIndex=sessionSeries.findIndex(item=>Number(item.day)===simDay);
    if(sessionIndex<0)return;
    let progress;
-   if(tickExists)progress=financeClamp(tick/tickCount,0,1);
+   if(tickExists)progress=financeClamp(tick/Math.max(1,Number(sessionSeries[sessionIndex]&&sessionSeries[sessionIndex].current?273:tickCount)||1),0,1);
    else{
-    const parts=time.match(/(\\d{2}):(\\d{2})/),minutes=parts?Number(parts[1])*60+Number(parts[2]):570;
+    const parts=time.match(/(\d{2}):(\d{2})/),minutes=parts?Number(parts[1])*60+Number(parts[2]):570;
     progress=financeClamp((minutes-570)/Math.max(1,(usEquityEarlyClose(date)?780:960)-570),0,1);
    }
    position=(sessionIndex+progress)/sessionSeries.length;
