@@ -9906,7 +9906,7 @@ if(window.GovernmentPolicyCore){
    });
    if(macroMarketBridge)macroMarketBridge.onMacroEvent(event);
    if(futuresMarketBridge)futuresMarketBridge.onMacroEvent(event);
-   pushEvent('政府政策反应','macro',String(event&&event.title||'政府政策措施'),String(event&&event.detail||'政策措施已公布，相关资产将在后续交易时段逐步定价。'));
+   if(String(event&&event.type||'')!=='bank-resolution')pushEvent('政府政策反应','macro',String(event&&event.title||'政府政策措施'),String(event&&event.detail||'政策措施已公布，相关资产将在后续交易时段逐步定价。'));
   }
  });
  governmentPolicyBridge.ensure();
