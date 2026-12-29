@@ -128,3 +128,18 @@ test('random systemic news shocks match the weighted index target without making
   assert.ok(Math.abs(gross - 0.86) < 1e-10);
   assert.notEqual(allocation[0].logReturn, allocation[1].logReturn);
 });
+
+
+test('shared market daily returns have modest persistence without changing calibrated volatility', () => {
+  const calm = Calibration.marketDailyReturnStep(0, 0, 0.063, 0.195, 240);
+  const positiveCarry = Calibration.marketDailyReturnStep(0.02, 0, 0.063, 0.195, 240);
+  const negativeCarry = Calibration.marketDailyReturnStep(-0.02, 0, 0.063, 0.195, 240);
+  assert.ok(positiveCarry.logReturn > calm.logReturn);
+  assert.ok(calm.logReturn > negativeCarry.logReturn);
+  assert.ok(Math.abs(positiveCarry.logReturn - calm.logReturn) < calm.dailySigma * 0.3);
+  assert.ok(Math.abs(
+    calm.stationaryDailySigma * calm.stationaryDailySigma * (1 + calm.rho) / (1 - calm.rho) -
+    calm.dailySigma * calm.dailySigma
+  ) < 1e-12);
+  assert.equal(positiveCarry.rho, 0.18);
+});

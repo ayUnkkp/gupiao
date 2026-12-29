@@ -5,6 +5,29 @@
     const n = Number(value);
     return Math.max(min, Math.min(max, Number.isFinite(n) ? n : fallback));
   };
+  function marketDailyReturnStep(previousMomentum, standardNormal, annualPriceReturn, annualVolatility, tradingDays) {
+    const days = clamp(tradingDays, 1, 366, 240);
+    const annualReturn = clamp(annualPriceReturn, -0.75, 2, 0.063);
+    const volatility = clamp(annualVolatility, 0.01, 1.5, 0.195);
+    const rho = 0.18;
+    const dailyMean = (Math.log1p(annualReturn) - 0.5 * volatility * volatility) / days;
+    const dailySigma = volatility / Math.sqrt(days);
+    const prior = clamp(previousMomentum, -0.12, 0.12, 0);
+    const shock = clamp(standardNormal, -5, 5, 0);
+    // Keep the long-run variance of cumulative returns at the original target.
+    const innovationSigma = dailySigma * (1 - rho);
+    const nextMomentum = clamp(rho * prior + shock * innovationSigma, -0.12, 0.12);
+    const stationaryDailySigma = dailySigma * Math.sqrt((1 - rho) / (1 + rho));
+    return {
+      logReturn: dailyMean + nextMomentum,
+      nextMomentum,
+      dailyMean,
+      dailySigma,
+      innovationSigma,
+      stationaryDailySigma,
+      rho
+    };
+  }
   function marketCycleParameters(bullish, initialDraw, driftDraw) {
     const initial = clamp(initialDraw, 0, 1, 0.5);
     const drift = clamp(driftDraw, 0, 1, 0.5);
@@ -102,6 +125,9 @@
   function selfTest() {
     const bull = marketCycleParameters(true, 1, 1);
     const bear = marketCycleParameters(false, 1, 1);
+    const calmDailyStep = marketDailyReturnStep(0, 0, 0.063, 0.195, 240);
+    const positiveCarryStep = marketDailyReturnStep(0.02, 0, 0.063, 0.195, 240);
+    const negativeCarryStep = marketDailyReturnStep(-0.02, 0, 0.063, 0.195, 240);
     const routineGap = boundedOvernightMove(0.18, 0, 0.0001);
     const eventGap = boundedOvernightMove(0.37, 0.35, 0.0001);
     const eventCeiling = boundedOvernightMove(0.90, 0.90, 0.0001);
@@ -110,6 +136,14 @@
     const residual = residualMarketEventMove(-0.15, -0.12);
     const checks = {
       residualEventDoesNotDoubleCountCommonShock: Math.abs((1 - 0.12) * (1 + residual) - (1 - 0.15)) < 1e-9,
+      marketDailyReturnsHaveMildPersistence: positiveCarryStep.logReturn > calmDailyStep.logReturn &&
+        calmDailyStep.logReturn > negativeCarryStep.logReturn &&
+        Math.abs(positiveCarryStep.logReturn - calmDailyStep.logReturn) < calmDailyStep.dailySigma * 0.3,
+      marketDailyReturnVarianceIsCalibrated: Math.abs(
+        calmDailyStep.stationaryDailySigma * calmDailyStep.stationaryDailySigma *
+        (1 + calmDailyStep.rho) / (1 - calmDailyStep.rho) -
+        calmDailyStep.dailySigma * calmDailyStep.dailySigma
+      ) < 1e-12,
       levelThreeUsesPriorClose: marketCircuitDeclinePct(80, 100) >= 19.999999 && marketCircuitDeclinePct(64, 80) >= 19.999999,
       twoTwentyPercentSessionsCompoundToThirtySixPercent: Math.abs((64 / 100 - 1) * 100 + 36) < 1e-9,
       bullShockIsModerate: bull.initialMove > 0 && bull.initialMove <= 0.008,
@@ -134,5 +168,5 @@
     };
     return { ok: Object.values(checks).every(Boolean), checks, bull, bear, routineGap, eventGap };
   }
-  root.MarketReturnCalibration = { VERSION, marketCycleParameters, marketCycleLogReturn, marketCircuitDecision, allocateSystemicMarketShock, phaseVolatilityMultiplier, overnightVarianceContribution, boundedOvernightMove, residualMarketEventMove, marketCircuitDeclinePct, selfTest };
+  root.MarketReturnCalibration = { VERSION, marketDailyReturnStep, marketCycleParameters, marketCycleLogReturn, marketCircuitDecision, allocateSystemicMarketShock, phaseVolatilityMultiplier, overnightVarianceContribution, boundedOvernightMove, residualMarketEventMove, marketCircuitDeclinePct, selfTest };
 })(typeof window !== 'undefined' ? window : globalThis);

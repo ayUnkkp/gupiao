@@ -81,66 +81,77 @@ test('realized volatility cools after an isolated extreme close instead of remai
  assert.ok(stock.dynamicAnnualVolatility>.08);
 });
 
-test('downtrends and uptrends require two confirmed contrary closes to change phase',()=>{
+function makeMarketBehaviorUpdater(score){
  const app=read('app.js');
  const start=app.indexOf('function updateStockMarketBehaviorDaily(x,dayNumber){');
  const end=app.indexOf('\nfunction ensureSectorCapitalRotation(){',start);
  assert.ok(start>=0&&end>start,'daily market behavior updater exists');
  const source=app.slice(start,end);
- const updater=new Function('ensureStockMarketBehavior','isCompanyPriceFrozen','financeClamp',
-  'stockMarketPhaseScore','beginStockMarketPhase','recordFalseBreakoutNews','s',
-  source+';return updateStockMarketBehaviorDaily;')(
-   x=>x.marketBehavior,()=>false,(v,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(Number(v))?Number(v):lo)),
-   ()=>-.10,(x,phase,day)=>{x.marketBehavior.phase=phase;x.marketBehavior.phaseStartDay=day;x.marketBehavior.phaseTicksRemaining=2730;x.marketBehavior.phaseSignalDirection=0;x.marketBehavior.phaseSignalStreak=0;},
-   ()=>{}, {day:20}
-  );
- const down={price:102,lastDailyClose:100,marketBehavior:{phase:'downtrend',lastDailyClose:100,phaseTicksRemaining:4000,rangeAnchor:100,rangeWidth:.05,phaseSignalDirection:0,phaseSignalStreak:0},avgDailyVolume:1000,volumeToday:1000,institutionalNetFlowToday:0,currentDailyKline:{}};
- updater(down,20);
- assert.equal(down.marketBehavior.phase,'downtrend');
- assert.equal(down.marketBehavior.phaseSignalStreak,1);
- down.price=104.04;
- updater(down,21);
- assert.equal(down.marketBehavior.phase,'accumulation');
-
- const up={price:98,lastDailyClose:100,marketBehavior:{phase:'uptrend',lastDailyClose:100,phaseTicksRemaining:4000,rangeAnchor:100,rangeWidth:.05,phaseSignalDirection:0,phaseSignalStreak:0},avgDailyVolume:1000,volumeToday:1000,institutionalNetFlowToday:0,currentDailyKline:{}};
- updater(up,20);
- assert.equal(up.marketBehavior.phase,'uptrend');
- assert.equal(up.marketBehavior.phaseSignalStreak,1);
- up.price=96.04;
- // A sufficiently negative score makes the confirmed trend reversal decisive.
- const downscoreUpdater=new Function('ensureStockMarketBehavior','isCompanyPriceFrozen','financeClamp',
-  'stockMarketPhaseScore','beginStockMarketPhase','recordFalseBreakoutNews','s',
-  source+';return updateStockMarketBehaviorDaily;')(
-   x=>x.marketBehavior,()=>false,(v,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(Number(v))?Number(v):lo)),
-   ()=>-.50,(x,phase,day)=>{x.marketBehavior.phase=phase;x.marketBehavior.phaseStartDay=day;x.marketBehavior.phaseTicksRemaining=2730;x.marketBehavior.phaseSignalDirection=0;x.marketBehavior.phaseSignalStreak=0;},
-   ()=>{}, {day:21}
-  );
- downscoreUpdater(up,21);
- assert.equal(up.marketBehavior.phase,'downtrend');
-});
-
-
-test('a modest two-session rebound can end a stale downtrend without forcing a one-day reversal',()=>{
- const app=read('app.js');
- const start=app.indexOf('function updateStockMarketBehaviorDaily(x,dayNumber){');
- const end=app.indexOf('\nfunction ensureSectorCapitalRotation(){',start);
- const source=app.slice(start,end);
- const updater=new Function('ensureStockMarketBehavior','isCompanyPriceFrozen','financeClamp',
+ return new Function('ensureStockMarketBehavior','isCompanyPriceFrozen','financeClamp',
   'stockMarketPhaseScore','beginStockMarketPhase','recordFalseBreakoutNews','s',
   source+';return updateStockMarketBehaviorDaily;')(
   x=>x.marketBehavior,()=>false,(v,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(Number(v))?Number(v):lo)),
-  ()=>-.35,(x,phase,day)=>{x.marketBehavior.phase=phase;x.marketBehavior.phaseStartDay=day;x.marketBehavior.phaseTicksRemaining=2730;x.marketBehavior.phaseSignalDirection=0;x.marketBehavior.phaseSignalStreak=0;},
-  ()=>{}, {day:30}
+  ()=>score,(x,phase,day)=>{
+   x.marketBehavior.phase=phase;x.marketBehavior.phaseStartDay=day;
+   x.marketBehavior.phaseTicksRemaining=2730;
+   x.marketBehavior.phaseSignalDirection=0;x.marketBehavior.phaseSignalStreak=0;
+  },()=>{}, {day:20}
  );
- const stock={price:100.5,marketBehavior:{phase:'downtrend',lastDailyClose:100,phaseTicksRemaining:3500,rangeAnchor:100,rangeWidth:.05,phaseSignalDirection:0,phaseSignalStreak:0},avgDailyVolume:1000,volumeToday:1000,institutionalNetFlowToday:0,currentDailyKline:{}};
- updater(stock,30);
+}
+function trendStock(phase,price=100){
+ return {price,marketBehavior:{phase,lastDailyClose:100,phaseTicksRemaining:4000,rangeAnchor:100,rangeWidth:.05,phaseSignalDirection:0,phaseSignalStreak:0,falseBreakoutTicks:0,falseBreakoutDirection:0},avgDailyVolume:1000,volumeToday:1000,institutionalNetFlowToday:0,currentDailyKline:{}};
+}
+test('neutral evidence cannot approve both a recovery and a deterioration',()=>{
+ const updater=makeMarketBehaviorUpdater(-.10);
+ const stock=trendStock('downtrend',100.8);
+ updater(stock,20);
+ assert.equal(stock.marketBehavior.phase,'downtrend');
+ assert.equal(stock.marketBehavior.phaseSignalStreak,0);
+ stock.price=101.6064;
+ updater(stock,21);
+ assert.equal(stock.marketBehavior.phase,'downtrend');
+ assert.equal(stock.marketBehavior.phaseSignalStreak,0);
+});
+test('a moderate downtrend recovery needs three consecutive closes and positive evidence',()=>{
+ const updater=makeMarketBehaviorUpdater(.50);
+ const stock=trendStock('downtrend',100.7);
+ updater(stock,20);
  assert.equal(stock.marketBehavior.phase,'downtrend');
  assert.equal(stock.marketBehavior.phaseSignalStreak,1);
- stock.price=101.0025;
- updater(stock,31);
- assert.equal(stock.marketBehavior.phase,'accumulation');
+ stock.price=101.4049;
+ updater(stock,21);
+ assert.equal(stock.marketBehavior.phase,'downtrend');
+ assert.equal(stock.marketBehavior.phaseSignalStreak,2);
+ stock.price=102.1147;
+ updater(stock,22);
+ assert.equal(stock.marketBehavior.phase,'uptrend');
 });
-
+test('a strong, confirmed reversal can change an uptrend after two sessions',()=>{
+ const updater=makeMarketBehaviorUpdater(-.90);
+ const stock=trendStock('uptrend',98.5);
+ updater(stock,20);
+ assert.equal(stock.marketBehavior.phase,'uptrend');
+ assert.equal(stock.marketBehavior.phaseSignalStreak,1);
+ stock.price=97.0225;
+ updater(stock,21);
+ assert.equal(stock.marketBehavior.phase,'downtrend');
+});
+test('false-breakout pressure fades within 36 quotes instead of leaning on price for two sessions',()=>{
+ const app=read('app.js');
+ const start=app.indexOf('function stockMarketPhaseDrift(x,b){');
+ const end=app.indexOf('\n\n// Multiple persistent overlays',start);
+ assert.ok(start>=0&&end>start,'stock phase drift helper exists');
+ const drift=new Function('financeClamp',app.slice(start,end)+';return stockMarketPhaseDrift;')(
+  (v,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(Number(v))?Number(v):lo))
+ );
+ const stock={price:100};
+ const behavior={phase:'range',rangeAnchor:100,rangeWidth:.05,falseBreakoutTicks:36,falseBreakoutDirection:1};
+ let accumulated=0;
+ for(let i=0;i<36;i++)accumulated+=drift(stock,behavior);
+ assert.equal(behavior.falseBreakoutTicks,0);
+ assert.ok(accumulated<-.0005&&accumulated>-.001, String(accumulated));
+ assert.ok(drift(stock,behavior)>-.000001);
+});
 test('capital that exited during a crash can re-enter after sustained stabilization', () => {
   const sandbox = { window: {}, console };
   vm.runInNewContext(read('investor-behavior.js'), sandbox);

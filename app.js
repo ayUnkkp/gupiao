@@ -569,7 +569,13 @@ if(!Array.isArray(s.deferredHistoricalTickers))s.deferredHistoricalTickers=DEFER
 
 if(!Array.isArray(s.simulatedDayDates))s.simulatedDayDates=[];
 if(!hasExistingMarketSave){s.calendarDay=0;s.weekdayIndex=3;s.sessionPhase='premarket';s.sessionTicks=0;s.overnightSegment=0;s.weekendDay=0;s.simulatedDayDates=[];}
-if(s.marketModelVersion!==2){s.marketDayPath=null;s.marketDayPathDay=0;s.marketModelVersion=2;}
+if(s.marketModelVersion!==3){
+ s.marketDayPath=null;s.marketDayPathDay=0;
+ s.marketReturnMomentum=0;
+ s.marketModelVersion=3;
+}
+if(!Number.isFinite(Number(s.marketReturnMomentum)))s.marketReturnMomentum=0;
+s.marketReturnMomentum=Math.max(-.12,Math.min(.12,Number(s.marketReturnMomentum)||0));
 if(!['regular','premarket','afterhours','midnight','overnight','weekend','holiday'].includes(s.sessionPhase))s.sessionPhase='regular';
 if(!Number.isFinite(Number(s.sessionTicks)))s.sessionTicks=0;
 if(!Number.isFinite(Number(s.calendarDay)))s.calendarDay=deriveCalendarDayForTradingDay(s.day);
@@ -1420,6 +1426,13 @@ function ensureStockMarketBehavior(x){
   };
  }
  const b=x.marketBehavior;
+ // Reset stale reversal candidates and cap legacy 546-quote false-breakout tails.
+ if(Number(b.trendRulesVersion)!==2){
+  b.trendRulesVersion=2;b.phaseSignalDirection=0;b.phaseSignalStreak=0;
+ }
+ b.falseBreakoutTicks=Math.min(36,Math.max(0,Math.floor(Number(b.falseBreakoutTicks)||0)));
+ b.falseBreakoutDirection=Math.sign(Number(b.falseBreakoutDirection)||0);
+ if(!b.falseBreakoutTicks)b.falseBreakoutDirection=0;
  if(!Number.isFinite(Number(b.rangeAnchor))||Number(b.rangeAnchor)<=0)b.rangeAnchor=Math.max(.01,Number(x.price)||.01);
  if(!Number.isFinite(Number(b.rangeWidth)))b.rangeWidth=financeClamp(baseVol*.16,.025,.09);
  if(!Number.isFinite(Number(b.phaseTicksRemaining)))b.phaseTicksRemaining=stockMarketPhaseDays(b.phase)*273;
@@ -1451,8 +1464,10 @@ function stockMarketPhaseDrift(x,b){
  else if(b.phase==='distribution')drift=-.0000013;
  else if(b.phase==='downtrend')drift=-.0000032;
  if(Number(b.falseBreakoutTicks)>0){
-  drift-=Math.sign(Number(b.falseBreakoutDirection)||0)*.000006;
-  b.falseBreakoutTicks=Math.max(0,Number(b.falseBreakoutTicks)-1);
+  const remaining=Math.max(0,Math.min(36,Number(b.falseBreakoutTicks)||0));
+  const fadingIntensity=remaining/36;
+  drift-=Math.sign(Number(b.falseBreakoutDirection)||0)*.00004*fadingIntensity;
+  b.falseBreakoutTicks=Math.max(0,remaining-1);
   if(!b.falseBreakoutTicks)b.falseBreakoutDirection=0;
  }
  return financeClamp(drift,-.00006,.00006);
@@ -1558,29 +1573,29 @@ function updateStockMarketBehaviorDaily(x,dayNumber){
  const institutionalFlow=financeClamp((Number(x.institutionalNetFlowToday)||0)/adv,-1,1);
  const score=stockMarketPhaseScore(x);
  let transitioned=false;
- // A trend is persistent, not permanent: require two consecutive sessions
- // of meaningful contrary price action with at least one confirming signal.
+ // Trend changes require directional evidence. The former +/-0.42 conditions
+ // overlapped around neutral scores, so an ordinary pullback could validate
+ // both a recovery and a deterioration at the same time.
  if(b.phase==='downtrend'||b.phase==='uptrend'){
   const priorClose=Math.max(.01,Number(b.lastDailyClose)||close);
   const closeToCloseReturn=Math.log(close/priorClose);
-  const institutionalFlow=financeClamp((Number(x.institutionalNetFlowToday)||Number(x.lastInstitutionalNetFlow)||0)/adv,-1,1);
   const fairValue=Number(x.fin&&x.fin.valuation&&x.fin.valuation.targetPrice);
   const valuationGap=fairValue>0?Math.log(fairValue/close):0;
-  const meaningfulRebound=closeToCloseReturn>=.0035;
-  const meaningfulPullback=closeToCloseReturn<=-.0035;
-  // A persistent downtrend should respond to a modest but confirmed rebound
-  // when risk/valuation evidence improves; one green day never flips the phase.
-  const recoveryEvidence=score>-.42||institutionalFlow>.05||
-   (valuationGap>.35&&closeToCloseReturn>=.012);
-  const deteriorationEvidence=score<.42||institutionalFlow<-.05||
-   (valuationGap<-.35&&closeToCloseReturn<=-.012);
+  const valuationEvidence=financeClamp(valuationGap/.35,-1,1);
+  const reversalSignal=financeClamp(score*.50+institutionalFlow*.30+valuationEvidence*.20,-1,1);
+  const meaningfulRebound=closeToCloseReturn>=.005;
+  const meaningfulPullback=closeToCloseReturn<=-.005;
+  const recoveryEvidence=reversalSignal>=.18;
+  const deteriorationEvidence=reversalSignal<=-.18;
   let reversalDirection=0;
   if(b.phase==='downtrend'&&meaningfulRebound&&recoveryEvidence)reversalDirection=1;
   if(b.phase==='uptrend'&&meaningfulPullback&&deteriorationEvidence)reversalDirection=-1;
   if(reversalDirection){
    if(Number(b.phaseSignalDirection)===reversalDirection)b.phaseSignalStreak=Math.max(0,Number(b.phaseSignalStreak)||0)+1;
    else{b.phaseSignalDirection=reversalDirection;b.phaseSignalStreak=1;}
-   if(b.phaseSignalStreak>=2){
+   const strongConfirmation=Math.abs(reversalSignal)>=.42&&Math.abs(closeToCloseReturn)>=.012;
+   const requiredConfirmations=strongConfirmation?2:3;
+   if(b.phaseSignalStreak>=requiredConfirmations){
     const nextPhase=reversalDirection>0?(score>.28?'uptrend':'accumulation'):(score<-.28?'downtrend':'distribution');
     beginStockMarketPhase(x,nextPhase,day);
     transitioned=true;
@@ -1598,15 +1613,14 @@ function updateStockMarketBehaviorDaily(x,dayNumber){
     beginStockMarketPhase(x,direction>0?'uptrend':'downtrend',day);
     b.rangeAnchor=close;transitioned=true;
    }else{
-    b.falseBreakoutTicks=546;b.falseBreakoutDirection=direction;
-    b.phaseTicksRemaining=Math.max(Number(b.phaseTicksRemaining)||0,273*3);
+    b.falseBreakoutTicks=36;b.falseBreakoutDirection=direction;
     recordFalseBreakoutNews(x,direction,day,volumeRatio);
    }
   }else if(high>upper*1.008&&close<=upper){
-   b.falseBreakoutTicks=546;b.falseBreakoutDirection=1;
+   b.falseBreakoutTicks=36;b.falseBreakoutDirection=1;
    recordFalseBreakoutNews(x,1,day,volumeRatio);
   }else if(low<lower*.992&&close>=lower){
-   b.falseBreakoutTicks=546;b.falseBreakoutDirection=-1;
+   b.falseBreakoutTicks=36;b.falseBreakoutDirection=-1;
    recordFalseBreakoutNews(x,-1,day,volumeRatio);
   }
  }
@@ -6738,9 +6752,11 @@ function standardNormalShock(){
 }
 function prepareMarketDayPath(){
  const tradingDays=240,ticksPerDay=regularSessionTickCount(),annualPriceReturn=.063,annualVolatility=.195;
- const dailyMean=(Math.log(1+annualPriceReturn)-.5*annualVolatility*annualVolatility)/tradingDays;
- const dailySigma=annualVolatility/Math.sqrt(tradingDays);
- const dailyLog=dailyMean+dailySigma*standardNormalShock();
+ const dailyStep=window.MarketReturnCalibration&&typeof window.MarketReturnCalibration.marketDailyReturnStep==='function'
+  ?window.MarketReturnCalibration.marketDailyReturnStep(s.marketReturnMomentum,standardNormalShock(),annualPriceReturn,annualVolatility,tradingDays)
+  :{logReturn:(Math.log(1+annualPriceReturn)-.5*annualVolatility*annualVolatility)/tradingDays+(annualVolatility/Math.sqrt(tradingDays))*standardNormalShock(),nextMomentum:0};
+ const dailyLog=Number(dailyStep.logReturn)||0;
+ s.marketReturnMomentum=Math.max(-.12,Math.min(.12,Number(dailyStep.nextMomentum)||0));
  const bridge=new Array(ticksPerDay);let mean=0;
  for(let i=0;i<ticksPerDay;i++){bridge[i]=standardNormalShock()*.0007;mean+=bridge[i]}
  mean/=ticksPerDay;
