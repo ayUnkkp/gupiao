@@ -9,7 +9,7 @@ test('company identity and operating model use subsector classification',()=>{
  assert.match(app,/GPU与AI加速器/);
  assert.match(app,/晶圆制造与代工/);
  assert.match(app,/industryIdentityVersion:2/);
- assert.match(app,/businessModelClassificationVersion=2/);
+ assert.match(app,/businessModelClassificationVersion=3/);
 });
 test('historical yearly profiles contain distinct era and sector effects',()=>{
  assert.match(app,/function companyYearIndustryRegime\(year,subsector\)/);
@@ -22,7 +22,8 @@ test('historical yearly profiles contain distinct era and sector effects',()=>{
 test('existing companies and later IPOs use the same migration entry point',()=>{
  assert.match(app,/function migrateCompanyRealismV2\(x,year\)/);
  assert.match(app,/migrateCompanyRealismV2\(x,Number\(simulationClock\(\)\.date\.slice\(0,4\)\)\|\|2015\)/);
- assert.match(app,/industryIdentityMigrated,industryBusinessMigrated,industryYearMigrated/);
+ assert.match(app,/industryIdentityMigrated,industryBusinessMigrated,industryPayrollMigrated,industryYearMigrated/);
+ assert.match(app,/migrateCompanyRealismV2\(x,currentYear\)/);
 });
 
 test('business model migration uses company and subsector-specific operating models',()=>{
