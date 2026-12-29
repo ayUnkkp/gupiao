@@ -9911,6 +9911,42 @@ if(window.GovernmentPolicyCore){
  });
  governmentPolicyBridge.ensure();
 }
+function processGovernmentBankResolution(){
+ const bank=s.bank||{},policy=s.governmentPolicy||(s.governmentPolicy={});
+ const resolutionDay=Math.max(0,Number(bank.lastResolutionDay)||0);
+ if(!resolutionDay||resolutionDay<=Number(policy.lastResolutionEventDay||0))return false;
+ policy.lastResolutionEventDay=resolutionDay;
+ const purchaseAssumption=String(bank.lastResolutionType||'')==='purchase_assumption';
+ const recovery=Math.max(0,Math.min(1,Number(bank.lastUninsuredRecovery)||0));
+ const event={
+  id:'fdic-resolution-'+resolutionDay,authority:'FDIC',type:'bank-resolution',
+  date:String((simulationClock()||{}).date||s.simDate||''),day:resolutionDay,
+  title:'FDIC 接管银行并启动存款保障与资产处置',
+  detail:'银行资本或流动性持续恶化并达到既有处置条件，FDIC 启动银行处置。模拟方式：'+
+   (purchaseAssumption?'健康银行购买与承接部分存款及优质资产。':'保险限额内存款获得优先保障，未受保存款按接管资产回收估算结算。')+
+   ' 存款保险限额 '+String(Math.round(Number(bank.insuranceLimit)||250000))+
+   ' 美元；未受保存款模拟回收率 '+(recovery*100).toFixed(1)+'%。银行处置不等于原股东获得补偿。',
+  market:purchaseAssumption ? -.0035 : -.009,
+  macro:{bank:purchaseAssumption ? 1.5 : 3.5,credit:purchaseAssumption ? .12 : .32,confidence:purchaseAssumption ? -.8 : -1.8},
+  sectors:{'金融':purchaseAssumption ? -.007 : -.015,'房地产':-.002,'科技':-.0015},
+  crossAsset:{halfLifeDays:8,vixPoints:purchaseAssumption ? 2.1 : 5.0,yieldsBps:{'2Y':-5,'5Y':-4,'10Y':-2},
+   goldPct:purchaseAssumption ? .25 : .55,btcPct:-.25,ethPct:-.35,altcoinPct:-.5,solPct:-.55}
+ };
+ if(!Array.isArray(policy.history))policy.history=[];
+ policy.history.unshift(event);if(policy.history.length>100)policy.history.length=100;
+ policy.lastActionDay=policy.lastActionDay||{};policy.lastActionDay.fdicResolution=resolutionDay;
+ policy.interventionCount=(Number(policy.interventionCount)||0)+1;
+ if(Number(event.market))queueEventPricePath(s,'marketPriceShocks',Number(event.market),'policy');
+ Object.keys(event.sectors).forEach(sector=>{
+  const move=Number(event.sectors[sector])||0;
+  if(!move)return;
+  (Array.isArray(s.stocks)?s.stocks:[]).filter(x=>x&&x.sector===sector&&!isCompanyPriceFrozen(x))
+   .forEach(x=>queueEventPricePath(x,'eventPriceShocks',move,'policy'));
+ });
+ if(macroMarketBridge)macroMarketBridge.onMacroEvent(event);
+ if(futuresMarketBridge)futuresMarketBridge.onMacroEvent(event);
+ return true;
+}
 if(window.FuturesMarketUI&&futuresMarketBridge){
  const futuresPanel=$('futuresMarketPanel');
  if(futuresPanel)futuresMarketUI=window.FuturesMarketUI.mount(futuresPanel,futuresMarketBridge,{clock:simulationClock,onChange:()=>{save(true);render();}});
@@ -10544,6 +10580,7 @@ render();bankRender();
   __originalTick();
   if(macroMarketBridge)macroMarketBridge.onCryptoTick();
   if(futuresMarketBridge)futuresMarketBridge.onTick();
+  processGovernmentBankResolution();
   if(governmentPolicyBridge)governmentPolicyBridge.onTick();
   checkMarginAndLiquidate();
   if(activeMainPage==='market'&&macroMarketUIs[activeMarketCategory])macroMarketUIs[activeMarketCategory].render();
