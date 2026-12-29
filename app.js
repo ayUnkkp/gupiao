@@ -8683,13 +8683,13 @@ function historicalCrossAssetFallback(event){
  const confidence=Number(macro.confidence)||0,growth=Number(macro.growth)||0;
  const inflation=Number(macro.inflation)||0,energy=Number(macro.energy)||0;
  const health=Number(macro.health)||0,unemployment=Number(macro.unemployment)||0;
- const policyTightening=/加息|提高利率|上调.{0,8}利率|提高.{0,8}目标区间|缩减资产购买|结束.{0,8}净资产购买|缩表|收紧货币/.test(text);
+ const policyTightening=/加息|提高利率|上调.*利率|提高.*目标区间|缩减资产购买|结束.*净资产购买|缩表|收紧货币/.test(text);
  const policyEasing=/降息|扩大资产购买|资产购买计划|流动性支持|企业信贷支持|存款保障|经济救助|财政刺激|宽松/.test(text);
  const macroStress=Math.max(0,credit)*5.5+Math.max(0,bank)*.42+Math.max(0,supply)*.12+
   Math.max(0,-confidence)*.36+Math.max(0,-growth)*.75+Math.max(0,health)*.10+
   Math.max(0,inflation)*.55+Math.max(0,energy)*.045+Math.max(0,unemployment)*.18;
  const riskOff=market<=-.0012||macroStress>=.75||/银行挤兑|银行危机|金融危机|流动性危机|破产保护|战争|军事冲突|关税升级/.test(text);
- const riskOn=market>=.0012||confidence>=.65||/达成协议|批准.{0,8}上市|风险偏好修复|市场企稳/.test(text);
+ const riskOn=market>=.0012||confidence>=.65||/达成协议|批准.*上市|风险偏好修复|市场企稳/.test(text);
  const severity=financeClamp(.7+Math.abs(market)*280+macroStress,.35,18);
  let vixPoints;
  if(riskOff)vixPoints=severity;
