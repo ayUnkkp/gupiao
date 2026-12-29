@@ -1,11 +1,33 @@
 (function (root) {
   'use strict';
 
-  const VERSION = '1.3.0';
+  const VERSION = '1.4.0';
 
   function clamp(value, min, max) {
     const n = Number(value);
     return Math.max(min, Math.min(max, Number.isFinite(n) ? n : min));
+  }
+
+  // Correlated risk inputs should reinforce one another, but not count as
+  // several fully independent shocks. The strongest signal leads; the rest
+  // add a smaller marginal contribution. Opposing signed signals still offset.
+  function combineRiskSignals(values, secondaryWeight = 0.32) {
+    const signals = (Array.isArray(values) ? values : [])
+      .map(value => Math.max(0, Number(value) || 0))
+      .filter(value => value > 0);
+    if (!signals.length) return 0;
+    const peak = Math.max(...signals);
+    const total = signals.reduce((sum, value) => sum + value, 0);
+    return peak + (total - peak) * clamp(secondaryWeight, 0, 1);
+  }
+
+  function combineSignedSignals(values, secondaryWeight = 0.40) {
+    const signals = (Array.isArray(values) ? values : [])
+      .map(value => Number.isFinite(Number(value)) ? Number(value) : 0);
+    const positive = signals.filter(value => value > 0);
+    const negative = signals.filter(value => value < 0).map(value => -value);
+    return combineRiskSignals(positive, secondaryWeight) -
+      combineRiskSignals(negative, secondaryWeight);
   }
 
   function finite(value, fallback) {
@@ -112,15 +134,14 @@
       Math.max(0, retailSignal) * 0.24,
       0, 1.5
     );
-    const panicTarget = clamp(
-      Math.max(0, -dayMove - 0.008) * 15 +
-      Math.max(0, -weekMove - 0.025) * 1.85 +
-      Math.max(0, -drawdown - 0.10) * 1.15 * (1 - recoverySignal * 0.55) +
-      rumorPressure * 0.32 +
-      liquidityStress * 0.13 +
-      Math.max(0, -macroRiskSignal) * 0.22,
-      0, 1.8
-    );
+    const panicTarget = clamp(combineRiskSignals([
+      Math.max(0, -dayMove - 0.008) * 15,
+      Math.max(0, -weekMove - 0.025) * 1.85,
+      Math.max(0, -drawdown - 0.10) * 1.15 * (1 - recoverySignal * 0.55),
+      rumorPressure * 0.32,
+      liquidityStress * 0.13,
+      Math.max(0, -macroRiskSignal) * 0.22
+    ], 0.32), 0, 1.8);
     const herdTarget = clamp(
       marketFlowPressure * 0.76 +
       clamp(retailSignal, -1, 1) * 0.20 +
@@ -160,11 +181,16 @@
     const intradayShockStress = Math.max(0, -dayMove - 0.025) * 4.2;
     const fundingStress = Math.max(0, borrowRate - 0.08) * 1.7;
     const volatilityStress = Math.max(0, annualVolatility - 0.34) * 0.75;
-    const marginStressTarget = clamp(
-      drawdownStress + intradayShockStress + fundingStress +
-      volatilityStress + retail.panic * 0.20 + liquidityStress * 0.10,
-      0, 1.5
-    );
+    // Margin pressure blends overlapping drawdown, volatility and panic signals.
+    // Severe shocks still dominate; correlated indicators add a smaller increment.
+    const marginStressTarget = clamp(combineRiskSignals([
+      drawdownStress,
+      intradayShockStress,
+      fundingStress,
+      volatilityStress,
+      retail.panic * 0.20,
+      liquidityStress * 0.10
+    ], 0.30), 0, 1.5);
     const marginStressDecay = recoverySignal >= 0.35 ? 0.975 : 0.985;
     retail.marginStress = clamp(
       retail.marginStress * marginStressDecay + marginStressTarget * (1 - marginStressDecay),
@@ -193,23 +219,23 @@
 
     // Institutions are not perfect optimizers either: benchmark pressure,
     // crowded positioning and career-risk/redemption flows create herding.
-    const trendTarget = clamp(
-      dayMove * 2.2 + weekMove * 0.36 +
-      marketFlowPressure * 0.28 +
-      Math.max(0, relativeVolume - 1) * 0.035,
-      -1, 1
-    );
-    const careerRiskTarget = clamp((
-      Math.max(0, -dayMove - 0.012) * 7 +
-      Math.max(0, -weekMove - 0.04) * 0.75 +
-      Math.max(0, -macroRiskSignal) * 0.50 +
+    const trendTarget = clamp(combineSignedSignals([
+      dayMove * 2.2,
+      weekMove * 0.36,
+      marketFlowPressure * 0.28,
+      Math.max(0, relativeVolume - 1) * 0.035
+    ], 0.40), -1, 1);
+    const careerRiskTarget = clamp(combineRiskSignals([
+      Math.max(0, -dayMove - 0.012) * 7,
+      Math.max(0, -weekMove - 0.04) * 0.75,
+      Math.max(0, -macroRiskSignal) * 0.50,
       liquidityStress * 0.10
-    ) * (1 - recoverySignal * 0.45), 0, 1.3);
-    const redemptionTarget = clamp((
-      Math.max(0, -weekMove - 0.06) * 1.5 +
-      Math.max(0, -macroRiskSignal) * 0.30 +
+    ], 0.32) * (1 - recoverySignal * 0.45), 0, 1.3);
+    const redemptionTarget = clamp(combineRiskSignals([
+      Math.max(0, -weekMove - 0.06) * 1.5,
+      Math.max(0, -macroRiskSignal) * 0.30,
       Math.max(0, -marketFlowPressure) * 0.18
-    ) * (1 - recoverySignal * 0.55), 0, 1);
+    ], 0.32) * (1 - recoverySignal * 0.55), 0, 1);
     const slowFundamentalTarget = clamp(
       valuationSignal * 0.44 + qualitySignal * 0.30 + cashFlowSignal * 0.26,
       -1, 1
@@ -733,6 +759,8 @@
     version: VERSION,
     ensureState,
     process,
+    combineRiskSignals,
+    combineSignedSignals,
     selfTest
   };
 })(window);
