@@ -1678,42 +1678,88 @@ const businessModelProfiles={
  logisticsAssetLight:{label:'第三方物流 / 轻资产服务',assetLight:true,capex:.74,assets:.72,inventory:.18,receivables:1.10,payables:1.05,margin:.015,collection:-.015,supplier:-.005,recurring:.46,retention:.88,pricing:.46,concentration:.38,elasticity:.88,capexResponse:.82,reserve:34,energy:1.1,labor:1.08},
  professionalServices:{label:'咨询 / 专业服务',assetLight:true,capex:.36,assets:.42,inventory:0,receivables:1.18,payables:.72,margin:.075,collection:-.025,supplier:.015,recurring:.36,retention:.87,pricing:.68,concentration:.48,elasticity:.82,capexResponse:.50,reserve:30,energy:.18,labor:1.38}
 };
-const companyBusinessModelOptions={'科技':['saas','marketplace','professionalServices','saas'],'半导体':['fabless','foundry','manufacturer'],'工业':['manufacturer','logisticsAssetLight','manufacturer'],'汽车':['automaker','manufacturer'],'能源':['energyProducer','utility'],'医疗':['biotech','professionalServices','biotech'],'金融':['paymentNetwork','insurer','paymentNetwork'],'消费':['consumerBrand','franchise','consumerBrand'],'零售':['retailer','franchise','retailer'],'电商':['marketplace','ecommerceRetail','saas'],'传媒':['contentIP','marketplace','professionalServices'],'农业':['agriculture','agriculture'],'水务':['utility','manufacturer'],'建筑':['contractor','manufacturer'],'交通':['airline','logisticsAssetLight','utility']};
+Object.assign(businessModelProfiles,{
+ banking:{label:'商业银行 / 存贷款与信用风险',assetLight:false,capex:.52,assets:.62,inventory:0,receivables:.22,payables:.42,margin:-.015,collection:.015,supplier:.015,recurring:.68,retention:.91,pricing:.54,concentration:.34,elasticity:.68,capexResponse:.78,reserve:72,energy:.12,labor:1.05},
+ capitalMarkets:{label:'投资银行 / 资本市场服务',assetLight:true,capex:.40,assets:.48,inventory:0,receivables:.96,payables:.72,margin:.015,collection:-.01,supplier:.015,recurring:.38,retention:.78,pricing:.70,concentration:.32,elasticity:1.02,capexResponse:.58,reserve:38,energy:.12,labor:1.08},
+ adNetwork:{label:'数字广告 / 广告网络平台',assetLight:true,capex:.42,assets:.48,inventory:.01,receivables:.72,payables:.76,margin:.075,collection:.055,supplier:.02,recurring:.78,retention:.91,pricing:.78,concentration:.30,elasticity:.92,capexResponse:.56,reserve:24,energy:.20,labor:.76},
+ restaurantChain:{label:'连锁餐饮 / 自营门店运营',assetLight:false,capex:.94,assets:1.10,inventory:.82,receivables:.48,payables:1.10,margin:-.025,collection:.02,supplier:-.015,recurring:.34,retention:.83,pricing:.52,concentration:.22,elasticity:1.32,capexResponse:1.08,reserve:36,energy:1.14,labor:1.06},
+ healthcareServices:{label:'医疗服务 / 保险与医疗网络',assetLight:false,capex:.72,assets:.90,inventory:.10,receivables:1.38,payables:.92,margin:-.08,collection:-.035,supplier:.015,recurring:.62,retention:.92,pricing:.42,concentration:.22,elasticity:.72,capexResponse:.78,reserve:48,energy:.35,labor:1.38},
+ logistics:{label:'综合物流 / 车队与分拨网络',assetLight:false,capex:1.48,assets:1.72,inventory:.14,receivables:1.08,payables:1.12,margin:-.025,collection:-.015,supplier:-.01,recurring:.40,retention:.87,pricing:.42,concentration:.26,elasticity:1.05,capexResponse:1.30,reserve:48,energy:1.42,labor:1.20},
+ aerospace:{label:'航空航天 / 长周期制造与项目交付',assetLight:false,capex:1.62,assets:1.90,inventory:1.40,receivables:1.42,payables:1.30,margin:-.015,collection:-.035,supplier:-.02,recurring:.34,retention:.86,pricing:.57,concentration:.36,elasticity:1.00,capexResponse:1.32,reserve:56,energy:1.20,labor:1.12},
+ reit:{label:'REIT / 租赁与物业资产运营',assetLight:false,capex:1.82,assets:2.32,inventory:.01,receivables:.88,payables:.70,margin:.015,collection:.05,supplier:.02,recurring:.93,retention:.96,pricing:.55,concentration:.40,elasticity:.48,capexResponse:1.20,reserve:52,energy:.62,labor:.62},
+ telecom:{label:'电信运营 / 订阅与网络基础设施',assetLight:false,capex:1.46,assets:1.88,inventory:.08,receivables:.82,payables:1.02,margin:-.025,collection:.035,supplier:.005,recurring:.86,retention:.93,pricing:.48,concentration:.24,elasticity:.58,capexResponse:1.20,reserve:46,energy:.72,labor:.92},
+ hotelOperator:{label:'酒店与旅游 / 物业和客房运营',assetLight:false,capex:1.32,assets:1.72,inventory:.12,receivables:.62,payables:.88,margin:-.025,collection:.025,supplier:-.01,recurring:.44,retention:.82,pricing:.58,concentration:.20,elasticity:1.35,capexResponse:1.18,reserve:48,energy:1.05,labor:1.18}
+});
+const companyBusinessModelOptions={'科技':['saas','adNetwork','professionalServices'],'半导体':['fabless','foundry','manufacturer'],'工业':['manufacturer','aerospace','logistics'],'汽车':['automaker','manufacturer'],'能源':['energyProducer','utility'],'医疗':['biotech','healthcareServices','manufacturer'],'金融':['banking','capitalMarkets','paymentNetwork','insurer'],'消费':['consumerBrand','franchise','restaurantChain'],'零售':['retailer'],'电商':['marketplace','ecommerceRetail','saas'],'传媒':['contentIP','adNetwork','marketplace'],'农业':['agriculture','manufacturer'],'水务':['utility'],'建筑':['contractor','manufacturer'],'交通':['airline','logistics','utility'],'材料':['manufacturer'],'公用事业':['utility'],'房地产':['reit']};
 const companySubsectorBusinessModelOptions={
  'GPU与AI加速器':['fabless'],'通用计算与通信芯片':['fabless'],'存储与高带宽内存':['fabless'],
  '晶圆制造与代工':['foundry'],'半导体制造设备':['manufacturer'],'EDA与芯片设计工具':['saas'],
  '先进封装与电子材料':['manufacturer'],'企业软件与云服务':['saas'],'AI模型与应用':['saas','marketplace'],
- '数据平台与基础设施':['saas'],'网络安全与身份验证':['saas'],'消费电子与终端设备':['manufacturer'],
- '传统整车制造':['automaker'],'电动汽车整车':['automaker'],'汽车零部件与动力系统':['manufacturer'],
- '自动驾驶与出行平台':['marketplace'],'综合油气公司':['energyProducer'],'上游勘探与生产':['energyProducer'],
- '可再生能源开发':['energyProducer'],'储能与电池材料':['manufacturer'],'大型制药':['manufacturer'],
- '生物技术与创新药':['biotech'],'医疗器械与耗材':['manufacturer'],'大型综合银行':['professionalServices'],
- '区域与零售银行':['professionalServices'],'投资银行与资本市场':['professionalServices'],
- '支付网络与处理':['paymentNetwork'],'金融科技与企业支付':['paymentNetwork'],'资产管理与保险':['insurer'],
- '饮料与包装食品':['consumerBrand'],'餐饮与休闲品牌':['franchise'],'综合零售与超市':['retailer'],
- '折扣与百货零售':['retailer'],'专业零售与家居门店':['retailer'],'综合电商平台':['marketplace'],
- '垂直与跨境电商':['marketplace'],'电商基础设施与仓配':['ecommerceRetail'],'影视与流媒体':['contentIP'],
- '社交网络与在线社区':['marketplace'],'游戏与互动娱乐':['contentIP'],'农产品加工与贸易':['agriculture'],
- '公共供水与污水处理':['utility'],'水务基础设施运营':['utility'],'住宅开发与建造':['contractor'],
- '工程总包与基础设施':['contractor'],'航空运输':['airline'],'铁路与公共交通':['utility'],
- '海运与港口':['logisticsAssetLight'],'物流快递与供应链':['logisticsAssetLight'],
- '受监管电力公用事业':['utility'],'数据中心地产':['utility'],'住宅租赁与公寓':['utility'],
- '工业与物流地产':['utility'],'金融数据与指数服务':['saas']
+ '数据平台与基础设施':['saas'],'网络安全与身份验证':['saas'],'搜索与数字广告':['adNetwork'],
+ '消费电子与终端设备':['manufacturer'],'传统整车制造':['automaker'],'电动汽车整车':['automaker'],
+ '汽车零部件与动力系统':['manufacturer'],'自动驾驶与出行平台':['marketplace'],
+ '综合油气公司':['energyProducer'],'上游勘探与生产':['energyProducer'],'油田服务与能源装备':['manufacturer'],
+ '炼油与能源化工':['manufacturer'],'能源管道与中游基础设施':['utility','energyProducer'],
+ '可再生能源开发':['energyProducer'],'储能与电池材料':['manufacturer'],'电力与能源基础设施':['utility'],
+ '大型制药':['manufacturer'],'生物技术与创新药':['biotech'],'医疗器械与耗材':['manufacturer'],
+ '诊断与实验室工具':['manufacturer'],'医疗服务与健康软件':['healthcareServices'],'可穿戴健康设备':['manufacturer'],
+ '大型综合银行':['banking'],'区域与零售银行':['banking'],'投资银行与资本市场':['capitalMarkets'],
+ '支付网络与处理':['paymentNetwork'],'金融科技与企业支付':['paymentNetwork'],'金融数据与指数服务':['saas'],
+ '数字资产与交易平台':['marketplace'],'资产管理与保险':['insurer'],
+ '饮料与包装食品':['consumerBrand'],'餐饮与休闲品牌':['franchise','restaurantChain'],
+ '服饰鞋履与运动品牌':['consumerBrand'],'家庭与个人护理':['consumerBrand'],
+ '健康与生活方式品牌':['consumerBrand'],'耐用消费品':['manufacturer'],'住宿与旅游服务':['hotelOperator'],
+ '烟草与尼古丁消费品':['consumerBrand'],'综合零售与超市':['retailer'],'折扣与百货零售':['retailer'],
+ '专业零售与家居门店':['retailer'],'品牌直营与门店网络':['retailer'],
+ '综合电商平台':['marketplace','ecommerceRetail'],'垂直与跨境电商':['marketplace'],
+ '即时配送与餐饮科技':['marketplace'],'电商基础设施与仓配':['ecommerceRetail','logistics'],
+ '影视与流媒体':['contentIP'],'社交网络与在线社区':['adNetwork','marketplace'],
+ '游戏与互动娱乐':['contentIP'],'数字广告与创意工具':['saas','contentIP'],
+ '运动与数字订阅社区':['contentIP'],'电信运营与连接服务':['telecom'],
+ '农产品加工与贸易':['agriculture'],'种子与农业科技':['agriculture','manufacturer'],
+ '化肥与农业投入品':['manufacturer'],'畜牧与食品加工':['agriculture','manufacturer'],
+ '公共供水与污水处理':['utility'],'水处理技术与设备':['manufacturer'],'水务基础设施运营':['utility'],
+ '住宅开发与建造':['contractor'],'建筑材料与骨料':['manufacturer'],
+ '工程总包与基础设施':['contractor'],'建筑设备与服务':['manufacturer'],
+ '航空运输':['airline'],'铁路与公共交通':['logistics','utility'],'海运与港口':['logistics'],
+ '物流快递与供应链':['logistics'],'无人机配送与新型运输':['logistics','aerospace'],
+ '特种化学品与工业气体':['manufacturer'],'金属与矿业':['manufacturer','energyProducer'],
+ '半导体材料':['manufacturer'],'电池材料与回收':['manufacturer'],'先进材料与复合材料':['manufacturer'],
+ '受监管电力公用事业':['utility'],'独立发电与电力交易':['energyProducer'],'燃气公用事业':['utility'],
+ '核能与先进电力技术':['utility','manufacturer'],'综合公用事业':['utility'],
+ '数据中心地产':['reit'],'通信塔与基础设施地产':['reit'],'自助仓储与特殊用途地产':['reit'],
+ '住宅租赁与公寓':['reit'],'工业与物流地产':['reit'],'商业与零售地产':['reit'],
+ '房地产开发与服务':['reit','contractor']
 };
+const COMPANY_BUSINESS_MODEL_OVERRIDES={
+ AAPL:'manufacturer',MSFT:'saas',NVDA:'fabless',AMZN:'ecommerceRetail',GOOGL:'adNetwork',TSLA:'automaker',
+ FB:'adNetwork',NFLX:'contentIP',KO:'consumerBrand',MCD:'franchise',SBUX:'restaurantChain',WMT:'retailer',
+ JPM:'banking',GS:'capitalMarkets',BAC:'banking',V:'paymentNetwork',BA:'aerospace',PFE:'manufacturer',
+ LLY:'manufacturer',XOM:'energyProducer',CVX:'energyProducer',DIS:'contentIP',NKE:'consumerBrand',
+ AVGO:'fabless',PCLN:'marketplace',CRM:'saas',F:'automaker',HD:'retailer',CAT:'manufacturer',
+ COST:'retailer',GM:'automaker',JNJ:'manufacturer',MRK:'manufacturer',MS:'capitalMarkets',PEP:'consumerBrand',
+ PG:'consumerBrand',TGT:'retailer',UNH:'healthcareServices',UPS:'logistics',DUK:'utility',NEE:'utility'
+};
+function companyBusinessModelKey(x){
+ const ticker=String(x&&x.ticker||'').toUpperCase();
+ if(COMPANY_BUSINESS_MODEL_OVERRIDES[ticker])return COMPANY_BUSINESS_MODEL_OVERRIDES[ticker];
+ const options=companySubsectorBusinessModelOptions[x&&x.industrySubsector]||companyBusinessModelOptions[x&&x.sector]||['manufacturer'];
+ const hash=String(ticker||x&&x.name||'').split('').reduce((sum,ch)=>(sum*31+ch.charCodeAt(0))>>>0,Math.abs(Number(x&&x.id)||1));
+ return options[hash%options.length]||'manufacturer';
+}
 function ensureBusinessModelFinance(x){
  const f=x&&x.fin;if(!f)return null;
  if(Number(f.businessModelVersion)===1&&f.businessModel&&f.businessModelKey){
   if(!Number.isFinite(Number(f.businessModel.supplySensitivity))){
    const supply={saas:.65,fabless:1.18,foundry:1.42,manufacturer:1.22,automaker:1.35,energyProducer:.78,biotech:.82,paymentNetwork:.24,insurer:.28,consumerBrand:.88,franchise:.82,retailer:.98,marketplace:.72,ecommerceRetail:1.04,contentIP:.38,agriculture:1.42,utility:.82,contractor:1.28,airline:1.62,logisticsAssetLight:1.08,professionalServices:.36};
+   Object.assign(supply,{banking:.18,capitalMarkets:.22,adNetwork:.24,restaurantChain:1.08,healthcareServices:.38,logistics:1.38,aerospace:1.28,reit:.62,telecom:.92,hotelOperator:1.10});
    f.businessModel.supplySensitivity=supply[f.businessModelKey]||1;
   }
   return f.businessModel;
  }
- const options=companySubsectorBusinessModelOptions[x.industrySubsector]||companyBusinessModelOptions[x.sector]||['manufacturer'],ticker=String(x.ticker||x.name||'');
- const hash=ticker.split('').reduce((sum,ch)=>(sum*31+ch.charCodeAt(0))>>>0,Math.abs(Number(x.id)||1));
- const key=options[hash%options.length],m=businessModelProfiles[key]||businessModelProfiles.manufacturer,b=f.balance||{};
+ const key=companyBusinessModelKey(x),m=businessModelProfiles[key]||businessModelProfiles.manufacturer,b=f.balance||{};
  f.businessModelKey=key;f.businessModel={...m};f.businessModelVersion=1;f.businessModelLabel=m.label;
- f.businessModel.supplySensitivity=({saas:.65,fabless:1.18,foundry:1.42,manufacturer:1.22,automaker:1.35,energyProducer:.78,biotech:.82,paymentNetwork:.24,insurer:.28,consumerBrand:.88,franchise:.82,retailer:.98,marketplace:.72,ecommerceRetail:1.04,contentIP:.38,agriculture:1.42,utility:.82,contractor:1.28,airline:1.62,logisticsAssetLight:1.08,professionalServices:.36})[key]||1;
+ f.businessModel.supplySensitivity=({saas:.65,fabless:1.18,foundry:1.42,manufacturer:1.22,automaker:1.35,energyProducer:.78,biotech:.82,paymentNetwork:.24,insurer:.28,consumerBrand:.88,franchise:.82,retailer:.98,marketplace:.72,ecommerceRetail:1.04,contentIP:.38,agriculture:1.42,utility:.82,contractor:1.28,airline:1.62,logisticsAssetLight:1.08,professionalServices:.36,banking:.18,capitalMarkets:.22,adNetwork:.24,restaurantChain:1.08,healthcareServices:.38,logistics:1.38,aerospace:1.28,reit:.62,telecom:.92,hotelOperator:1.10})[key]||1;
  f.recurringRevenueShare=m.recurring;f.customerRetention=m.retention;f.pricingPower=m.pricing;f.customerConcentration=m.concentration;
  f.capitalIntensity=m.capex;f.assetIntensity=m.assets;
  if(Number(f.businessModelAppliedVersion)!==1){
@@ -1729,6 +1775,11 @@ function ensureBusinessModelFinance(x){
   b.fixedAssets=Math.max(0,(Number(b.fixedAssets)||annual*.24)*m.assets);
   b.receivables=annual/240*f.receivableDays*(1-f.collectionRatio);b.inventory=cogs/240*f.inventoryDays;b.payables=cogs/240*f.payableDays;
   b.assets=(Number(b.cash)||0)+b.receivables+b.inventory+b.fixedAssets;b.liabilities=(Number(b.debt)||0)+b.payables;b.equity=b.assets-b.liabilities;
+  if(!f.payrollHeadcountModelVersion){
+   const salary=Math.max(20000,Number(f.averageSalary)||65000),payrollRate=financeClamp(Number(f.payrollRate)||.08,.005,.80),labor=financeClamp(Number(m.labor)||1,.35,1.8);
+   f.employees=Math.max(8,Math.round(annual*payrollRate/(salary*labor)));
+   f.payrollHeadcountModelVersion=1;
+  }
   f.businessModelAppliedVersion=1;
  }
  f.assetLight=!!m.assetLight;return m;
@@ -5443,7 +5494,7 @@ function applyFutureIPOFinancialScale(x,scale){
  f.employees=Math.max(1,Math.round(Number(scale.employees)||f.employees||1));
  f.growthRate=financeClamp(Number(scale.growthRate)||f.growthRate,-.04,.65);
  f.maxDebtRevenue=financeClamp(Number(scale.debtToRevenue)||.20,.05,1.8);
- f.payrollRate=financeClamp(f.employees*Math.max(20000,Number(f.averageSalary)||65000)/annual,.005,.80);
+ f.payrollRate=financeClamp(f.employees*Math.max(20000,Number(f.averageSalary)||65000)/annual*(Number(model.labor)||1),.005,.80);f.payrollHeadcountModelVersion=2;
  if(scale.profitMode==='pre-commercial'){f.researchRate=Math.max(Number(f.researchRate)||0,.12);f.sgaRate=Math.max(Number(f.sgaRate)||0,.14);f.capexRate=Math.max(Number(f.capexRate)||0,.10)}
  else if(scale.profitMode==='heavy-investment'){f.researchRate=Math.max(Number(f.researchRate)||0,.16);f.sgaRate=Math.max(Number(f.sgaRate)||0,.16);f.capexRate=Math.max(Number(f.capexRate)||0,.075)}
  else if(scale.profitMode==='growth'){f.researchRate=Math.max(Number(f.researchRate)||0,.085);f.sgaRate=Math.max(Number(f.sgaRate)||0,.13)}
@@ -5532,6 +5583,7 @@ function listNewCompany(){
  x.fin.ipoProfile={referenceSector:sector,competitiveStrength:strength,competitiveTier:archetype,profile:edge};
  x.identity.product=product;x.identity.strength=edge;x.identity.risk=risk;
  x.freeFloatPct=scale.freeFloatPct;applyFutureIPOFinancialScale(x,scale);
+ migrateCompanyRealismV2(x,currentYear);
  x.fin.valuation=null;ensureCompanyValuation(x);ensureCompanyMarketProfile(x);
  x.posts=createStarterPosts(x);s.stocks.push(x);
  const floatShares=shares*x.freeFloatPct;
@@ -8904,6 +8956,7 @@ function listHistoricalIPOCompany(event){
  ensureIndustryClassification(x);ensureCompanyCorporate(x);ensureCompanyIdentity(x);ensureCompanyFinance(x);ensureCompanyMarketProfile(x);
  x.fin.lastSettledDay=Math.max(0,(Number(s.day)||1)-1);
  x.fin.marketShare=.001+Math.random()*.003;
+ migrateCompanyRealismV2(x,Number(String(event.date||simulationClock().date).slice(0,4))||2015);
  x.fin.valuation=null;ensureCompanyValuation(x);
  x.freeFloatPct=.16+Math.random()*.20;
  x.posts=createStarterPosts(x);
@@ -8954,6 +9007,7 @@ function listDeferredNewMarketCompany(row,eventDate){
  ensureCompanyFinance(x);ensureCompanyMarketProfile(x);ensureCompanyValuation(x);
  x.fin.lastSettledDay=Math.max(0,(Number(s.day)||1)-1);
  x.fin.marketShare=.001+Math.random()*.003;
+ migrateCompanyRealismV2(x,Number(String(currentDate).slice(0,4))||2015);
  x.fin.valuation=null;ensureCompanyValuation(x);
  x.freeFloatPct=.16+Math.random()*.20;
  x.posts=createStarterPosts(x);
@@ -9035,6 +9089,7 @@ function listHistoricalCoverageCompany(row,eventDate){
  ensureCompanyFinance(x);ensureCompanyMarketProfile(x);ensureCompanyValuation(x);
  x.fin.lastSettledDay=Math.max(0,(Number(s.day)||1)-1);
  x.fin.marketShare=.001+Math.random()*.003;
+ migrateCompanyRealismV2(x,Number(String(eventDate||simulationClock().date).slice(0,4))||2015);
  x.fin.valuation=null;ensureCompanyValuation(x);
  x.freeFloatPct=.18+Math.random()*.22;
  initStockChart(x);ensureLongHistory(x);ensureIntradaySessions(x);ensureDayFlowHistory(x);
@@ -10214,7 +10269,7 @@ $('leverage').onchange=()=>{estimate();investorRenderResearch(s.stocks[chosen])}
 /* ============================================================
    MARKET REALISM PATCH v8
    ============================================================ */
-const MARKET_REALISM_PATCH_VERSION = 9;
+const MARKET_REALISM_PATCH_VERSION = 10;
 if (!Number.isFinite(Number(s.marketRealismPatchVersion))) s.marketRealismPatchVersion = 0;
 if (!Array.isArray(s.dividendSettlements)) s.dividendSettlements = [];
 if (!Number.isFinite(Number(s.nextDividendSettlementId))) s.nextDividendSettlementId = 1;
@@ -10657,29 +10712,53 @@ function migrateCompanyIndustryIdentityV2(x){
  return true;
 }
 function migrateCompanyBusinessModelV2(x){
- if(!x||!x.fin)return false;const f=x.fin,opts=companySubsectorBusinessModelOptions[x.industrySubsector]||companyBusinessModelOptions[x.sector]||['manufacturer'];
- const ticker=String(x.ticker||x.name||''),hash=ticker.split('').reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,Math.abs(Number(x.id)||1));
- const key=opts[hash%opts.length],next=businessModelProfiles[key]||businessModelProfiles.manufacturer;
- if(Number(f.businessModelClassificationVersion)>=2)return false;
- const prev=businessModelProfiles[f.businessModelKey]||businessModelProfiles.manufacturer,b=f.balance||{},annual=Math.max(1,Number(f.annualRevenue)||1);
+ if(!x||!x.fin)return false;const f=x.fin,key=companyBusinessModelKey(x),next=businessModelProfiles[key]||businessModelProfiles.manufacturer;
+ if(Number(f.businessModelClassificationVersion)>=3)return false;
+ const prev=businessModelProfiles[f.businessModelKey]||businessModelProfiles.manufacturer,b=f.balance||(f.balance={}),annual=Math.max(1,Number(f.annualRevenue)||1);
  if(f.businessModel&&f.businessModelAppliedVersion){
-  f.grossMargin=financeClamp((Number(f.grossMargin)||.3)+next.margin-prev.margin,.08,.92);
-  f.capexRate=financeClamp((Number(f.capexRate)||.05)*next.capex/Math.max(.25,prev.capex),.003,.38);
-  f.receivableDays=financeClamp((Number(f.receivableDays)||30)*next.receivables/Math.max(.25,prev.receivables),2,120);
-  f.payableDays=financeClamp((Number(f.payableDays)||35)*next.payables/Math.max(.25,prev.payables),3,150);
-  f.inventoryDays=financeClamp((Number(f.inventoryDays)||0)*next.inventory/Math.max(.10,prev.inventory),0,150);
-  f.collectionRatio=financeClamp((Number(f.collectionRatio)||.78)+next.collection-prev.collection,.42,.995);
-  f.supplierPayRatio=financeClamp((Number(f.supplierPayRatio)||.78)+next.supplier-prev.supplier,.45,.99);
-  const cogs=annual*(1-f.grossMargin);b.receivables=annual/240*f.receivableDays*(1-f.collectionRatio);
+  f.grossMargin=financeClamp((Number(f.grossMargin)||.30)+Number(next.margin||0)-Number(prev.margin||0),.08,.94);
+  f.capexRate=financeClamp((Number(f.capexRate)||.05)*Number(next.capex||1)/Math.max(.25,Number(prev.capex)||1),.003,.40);
+  f.receivableDays=financeClamp((Number(f.receivableDays)||30)*Number(next.receivables||1)/Math.max(.25,Number(prev.receivables)||1),2,150);
+  f.payableDays=financeClamp((Number(f.payableDays)||35)*Number(next.payables||1)/Math.max(.25,Number(prev.payables)||1),3,180);
+  f.inventoryDays=financeClamp((Number(f.inventoryDays)||0)*Number(next.inventory||1)/Math.max(.10,Number(prev.inventory)||1),0,180);
+  f.collectionRatio=financeClamp((Number(f.collectionRatio)||.78)+Number(next.collection||0)-Number(prev.collection||0),.35,.995);
+  f.supplierPayRatio=financeClamp((Number(f.supplierPayRatio)||.78)+Number(next.supplier||0)-Number(prev.supplier||0),.35,.995);
+  const fixedAssetsBase=Math.max(0,Number(b.fixedAssets)||annual*.24);
+  b.fixedAssets=fixedAssetsBase*Number(next.assets||1)/Math.max(.25,Number(prev.assets)||1);
+  const cogs=annual*(1-f.grossMargin);
+  b.receivables=annual/240*f.receivableDays*(1-f.collectionRatio);
   b.inventory=cogs/240*f.inventoryDays;b.payables=cogs/240*f.payableDays;
-  b.assets=(Number(b.cash)||0)+b.receivables+b.inventory+(Number(b.fixedAssets)||0);
+  b.assets=(Number(b.cash)||0)+b.receivables+b.inventory+b.fixedAssets;
   b.liabilities=(Number(b.debt)||0)+b.payables;b.equity=b.assets-b.liabilities;
  }
  f.businessModelKey=key;f.businessModel={...next};f.businessModelLabel=next.label;
- f.businessModelVersion=1;f.businessModelAppliedVersion=1;f.businessModelClassificationVersion=2;
+ f.businessModelVersion=1;f.businessModelAppliedVersion=1;f.businessModelClassificationVersion=3;
  f.recurringRevenueShare=next.recurring;f.customerRetention=next.retention;f.pricingPower=next.pricing;
  f.customerConcentration=next.concentration;f.capitalIntensity=next.capex;f.assetIntensity=next.assets;
  return true;
+}
+function migrateCompanyPayrollCoherenceV1(x){
+ if(!x||!x.fin)return false;const f=x.fin;
+ if(Number(f.payrollHeadcountModelVersion)>=2)return false;
+ const annual=Math.max(1,Number(f.annualRevenue)||1),salary=Math.max(20000,Number(f.averageSalary)||65000);
+ const model=f.businessModel||businessModelProfiles.manufacturer,labor=financeClamp(Number(model.labor)||1,.35,1.8);
+ const targetRate=financeClamp(Number(f.payrollRate)||.08,.005,.80),previousEmployees=Math.max(1,Number(f.employees)||1);
+ if(Number(f.ipoScaleModelVersion)===1){
+  f.payrollRate=financeClamp(previousEmployees*salary/annual*labor,.005,.80);
+  f.payrollHeadcountModelVersion=2;
+  f.payrollCoherenceAudit={version:2,mode:'preserve-explicit-ipo-headcount',employees:previousEmployees,targetPayrollRate:f.payrollRate};
+  return true;
+ }
+ const currentRate=previousEmployees*salary/annual*labor,ratio=currentRate/targetRate;
+ let nextEmployees=previousEmployees,changed=false;
+ if(!Number.isFinite(ratio)||ratio>1.35||ratio<.70){
+  nextEmployees=Math.max(8,Math.round(annual*targetRate/(salary*labor)));changed=nextEmployees!==previousEmployees;
+ }
+ f.employees=nextEmployees;f.payrollHeadcountModelVersion=2;
+ f.payrollCoherenceAudit={version:2,mode:changed?'reconciled-to-industry-payroll-rate':'within-tolerance',
+  previousEmployees,nextEmployees,targetPayrollRate:targetRate,previousEffectivePayrollRate:currentRate,
+  projectedEffectivePayrollRate:nextEmployees*salary/annual*labor};
+ return changed;
 }
 function companyYearIndustryRegime(year,subsector){
  const y=Math.max(2015,Math.min(2045,Number(year)||2015)),sub=String(subsector||'');let growth=0,rd=1,capex=1,demand=1;
@@ -10701,18 +10780,31 @@ function companyYearIndustryRegime(year,subsector){
 }
 function ensureCompanyYearIndustryProfile(x,year){
  if(!x||!x.fin)return false;const f=x.fin,r=companyYearIndustryRegime(year,x.industrySubsector);
- if(Number(f.industryYearApplied)===r.year&&Number(f.industryYearModelVersion)>=1)return false;
- if(!f.industryYearBase)f.industryYearBase={growthRate:Number(f.growthRate)||0,researchRate:Number(f.researchRate)||.02,capexRate:Number(f.capexRate)||.05};
- const b=f.industryYearBase;f.growthRate=financeClamp(Number(b.growthRate)+r.growthDelta,-.12,.35);
- f.researchRate=financeClamp(Number(b.researchRate)*r.researchMultiplier,.002,.38);
- f.capexRate=financeClamp(Number(b.capexRate)*r.capexMultiplier,.003,.40);
- f.industryYearApplied=r.year;f.industryYearModelVersion=1;f.industryYearRegime=r;return true;
+ if(Number(f.industryYearApplied)===r.year&&Number(f.industryYearModelVersion)>=2)return false;
+ const previous=f.industryYearRegime&&typeof f.industryYearRegime==='object'?f.industryYearRegime:null;
+ if(previous&&Number(previous.year)>0){
+  const previousGrowth=Number(previous.growthDelta)||0;
+  const previousResearch=Math.max(.01,Number(previous.researchMultiplier)||1);
+  const previousCapex=Math.max(.01,Number(previous.capexMultiplier)||1);
+  // Apply only the change between calendar-year regimes. This preserves earnings,
+  // hiring, innovation and other operating-event adjustments made during prior years.
+  f.growthRate=financeClamp((Number(f.growthRate)||0)+r.growthDelta-previousGrowth,-.12,.35);
+  f.researchRate=financeClamp((Number(f.researchRate)||.02)*r.researchMultiplier/previousResearch,.002,.38);
+  f.capexRate=financeClamp((Number(f.capexRate)||.05)*r.capexMultiplier/previousCapex,.003,.40);
+ }else{
+  if(!f.industryYearBase)f.industryYearBase={growthRate:Number(f.growthRate)||0,researchRate:Number(f.researchRate)||.02,capexRate:Number(f.capexRate)||.05};
+  const b=f.industryYearBase;
+  f.growthRate=financeClamp(Number(b.growthRate)+r.growthDelta,-.12,.35);
+  f.researchRate=financeClamp(Number(b.researchRate)*r.researchMultiplier,.002,.38);
+  f.capexRate=financeClamp(Number(b.capexRate)*r.capexMultiplier,.003,.40);
+ }
+ f.industryYearApplied=r.year;f.industryYearModelVersion=2;f.industryYearRegime=r;return true;
 }
 function migrateCompanyRealismV2(x,year){
  if(!x)return {identity:false,business:false,year:false};ensureIndustryClassification(x);
  const identity=migrateCompanyIndustryIdentityV2(x);ensureCompanyFinance(x);
- const business=migrateCompanyBusinessModelV2(x),yearly=ensureCompanyYearIndustryProfile(x,year);
- return {identity,business,year:yearly};
+ const business=migrateCompanyBusinessModelV2(x),payroll=migrateCompanyPayrollCoherenceV1(x),yearly=ensureCompanyYearIndustryProfile(x,year);
+ return {identity,business,payroll,year:yearly};
 }
 
 /* One-time migration applies to untouched opening stocks in both new and
@@ -10720,11 +10812,11 @@ function migrateCompanyRealismV2(x,year){
    are retained; only company scale, equivalent shares and finance values are
    calibrated. IPOs and later historical listings have no 2014 baseline. */
 if(Number(s.marketRealismPatchVersion||0)<MARKET_REALISM_PATCH_VERSION){
- let calibrated=0,recalibrated=0,industryIdentityMigrated=0,industryBusinessMigrated=0,industryYearMigrated=0;
+ let calibrated=0,recalibrated=0,industryIdentityMigrated=0,industryBusinessMigrated=0,industryPayrollMigrated=0,industryYearMigrated=0;
  (s.stocks||[]).forEach(x=>{
   if(applyHistoricalCompanyBaseline2014(x))calibrated++;
   const cm=migrateCompanyRealismV2(x,Number(simulationClock().date.slice(0,4))||2015);
-  if(cm.identity)industryIdentityMigrated++;if(cm.business)industryBusinessMigrated++;if(cm.year)industryYearMigrated++;
+  if(cm.identity)industryIdentityMigrated++;if(cm.business)industryBusinessMigrated++;if(cm.payroll)industryPayrollMigrated++;if(cm.year)industryYearMigrated++;
   ensureCompanyMarketProfile(x);
   const target=companyTargetADV(x,simulationClock().date);
   // One-time correction removes inherited oversized ADV values without touching positions,
@@ -10741,7 +10833,7 @@ if(Number(s.marketRealismPatchVersion||0)<MARKET_REALISM_PATCH_VERSION){
   recalibrated++;
  });
  s.marketRealismMigration={version:MARKET_REALISM_PATCH_VERSION,calibratedCompanies:calibrated,
-  recalibratedVolumes:recalibrated,industryIdentityMigrated,industryBusinessMigrated,industryYearMigrated,appliedAt:simulationClock().label};
+  recalibratedVolumes:recalibrated,industryIdentityMigrated,industryBusinessMigrated,industryPayrollMigrated,industryYearMigrated,appliedAt:simulationClock().label};
 }
 (s.stocks||[]).forEach(updateShortBorrowMarket);
 s.marketRealismPatchVersion=MARKET_REALISM_PATCH_VERSION;
