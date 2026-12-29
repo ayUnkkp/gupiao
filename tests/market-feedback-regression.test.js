@@ -54,3 +54,67 @@ test('option dealer hedge is not counted twice in core price-flow drift', () => 
   assert.match(app, /flowDrift=financeClamp\(nonOptionNormalized\*/);
   assert.match(app, /optionHedgeDrift=financeClamp\(/);
 });
+
+
+test('realized volatility cools after an isolated extreme close instead of remaining pinned',()=>{
+ const app=read('app.js');
+ const start=app.indexOf('function updateCompanyRealizedVolatility(x,dayNumber){');
+ const end=app.indexOf('\nfunction stockMarketPhaseScore(x){',start);
+ assert.ok(start>=0&&end>start,'realized volatility updater exists');
+ const source=app.slice(start,end);
+ const updater=new Function('ensureStockMarketBehavior','isCompanyPriceFrozen','financeClamp','s',
+  source+';return updateCompanyRealizedVolatility;')(
+  x=>x.marketBehavior,()=>false,(v,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(Number(v))?Number(v):lo)),{day:10}
+ );
+ const base=.47,longRun=base*base/240;
+ const stock={annualVolatility:base,dynamicAnnualVolatility:.98,dayOpen:100,price:100*Math.exp(-.02),
+  marketBehavior:{dailyVariance:longRun*3.25}};
+ updater(stock,10);
+ const afterShock=stock.dynamicAnnualVolatility;
+ for(let day=11;day<=16;day++){
+  stock.dayOpen=stock.price;
+  stock.price=stock.dayOpen*1.001;
+  updater(stock,day);
+ }
+ assert.ok(afterShock<=base*1.85);
+ assert.ok(stock.dynamicAnnualVolatility<afterShock);
+ assert.ok(stock.dynamicAnnualVolatility>.08);
+});
+
+test('downtrends and uptrends require two confirmed contrary closes to change phase',()=>{
+ const app=read('app.js');
+ const start=app.indexOf('function updateStockMarketBehaviorDaily(x,dayNumber){');
+ const end=app.indexOf('\nfunction ensureSectorCapitalRotation(){',start);
+ assert.ok(start>=0&&end>start,'daily market behavior updater exists');
+ const source=app.slice(start,end);
+ const updater=new Function('ensureStockMarketBehavior','isCompanyPriceFrozen','financeClamp',
+  'stockMarketPhaseScore','beginStockMarketPhase','recordFalseBreakoutNews','s',
+  source+';return updateStockMarketBehaviorDaily;')(
+   x=>x.marketBehavior,()=>false,(v,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(Number(v))?Number(v):lo)),
+   ()=>-.10,(x,phase,day)=>{x.marketBehavior.phase=phase;x.marketBehavior.phaseStartDay=day;x.marketBehavior.phaseTicksRemaining=2730;x.marketBehavior.phaseSignalDirection=0;x.marketBehavior.phaseSignalStreak=0;},
+   ()=>{}, {day:20}
+  );
+ const down={price:102,lastDailyClose:100,marketBehavior:{phase:'downtrend',phaseTicksRemaining:4000,rangeAnchor:100,rangeWidth:.05,phaseSignalDirection:0,phaseSignalStreak:0},avgDailyVolume:1000,volumeToday:1000,institutionalNetFlowToday:0,currentDailyKline:{}};
+ updater(down,20);
+ assert.equal(down.marketBehavior.phase,'downtrend');
+ assert.equal(down.marketBehavior.phaseSignalStreak,1);
+ down.price=104.04;
+ updater(down,21);
+ assert.equal(down.marketBehavior.phase,'accumulation');
+
+ const up={price:98,lastDailyClose:100,marketBehavior:{phase:'uptrend',phaseTicksRemaining:4000,rangeAnchor:100,rangeWidth:.05,phaseSignalDirection:0,phaseSignalStreak:0},avgDailyVolume:1000,volumeToday:1000,institutionalNetFlowToday:0,currentDailyKline:{}};
+ updater(up,20);
+ assert.equal(up.marketBehavior.phase,'uptrend');
+ assert.equal(up.marketBehavior.phaseSignalStreak,1);
+ up.price=96.04;
+ // A sufficiently negative score makes the confirmed trend reversal decisive.
+ const downscoreUpdater=new Function('ensureStockMarketBehavior','isCompanyPriceFrozen','financeClamp',
+  'stockMarketPhaseScore','beginStockMarketPhase','recordFalseBreakoutNews','s',
+  source+';return updateStockMarketBehaviorDaily;')(
+   x=>x.marketBehavior,()=>false,(v,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(Number(v))?Number(v):lo)),
+   ()=>-.50,(x,phase,day)=>{x.marketBehavior.phase=phase;x.marketBehavior.phaseStartDay=day;x.marketBehavior.phaseTicksRemaining=2730;x.marketBehavior.phaseSignalDirection=0;x.marketBehavior.phaseSignalStreak=0;},
+   ()=>{}, {day:21}
+  );
+ downscoreUpdater(up,21);
+ assert.equal(up.marketBehavior.phase,'downtrend');
+});
