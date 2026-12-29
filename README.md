@@ -825,6 +825,7 @@
 | **investor-behavior.js** | 散户与机构的群体非理性行为、情绪惯性、杠杆压力、集中平仓和风险资本退出 |
 | **microstructure.js** | 合成订单簿、市场/限价撮合、集合竞价、成交均价与流动性冲击 |
 | **tests/investor-behavior.test.js** | 投资者群体行为与散户压力测试 |
+| **tests/government-policy.test.js** | 政策触发阈值、银行流动性救助、财政响应、储备投放和 FDIC 跨资产传导回归测试 |
 | **prototype/macro-market-core.js** | 宏观资产核心：ETF、VIX、VOL、国债、加密现货、收益率曲线、事件冲击和账户桥接 |
 | **prototype/government-policy-core.js** | 政府政策决策：银行流动性、资本支持、降息、国债购买、财政稳定和能源／粮食储备措施，并联动宏观资产与期货 |
 | **prototype/macro-market-host-ui.js** | ETF、波动率、国债和加密货币页面的界面渲染与交易交互 |
