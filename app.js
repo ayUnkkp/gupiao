@@ -1544,9 +1544,19 @@ function updateStockMarketBehaviorDaily(x,dayNumber){
   const priorClose=Math.max(.01,Number(b.lastDailyClose)||close);
   const closeToCloseReturn=Math.log(close/priorClose);
   const institutionalFlow=financeClamp((Number(x.institutionalNetFlowToday)||Number(x.lastInstitutionalNetFlow)||0)/adv,-1,1);
+  const fairValue=Number(x.fin&&x.fin.valuation&&x.fin.valuation.targetPrice);
+  const valuationGap=fairValue>0?Math.log(fairValue/close):0;
+  const meaningfulRebound=closeToCloseReturn>=.0035;
+  const meaningfulPullback=closeToCloseReturn<=-.0035;
+  // A persistent downtrend should respond to a modest but confirmed rebound
+  // when risk/valuation evidence improves; one green day never flips the phase.
+  const recoveryEvidence=score>-.42||institutionalFlow>.05||
+   (valuationGap>.35&&closeToCloseReturn>=.012);
+  const deteriorationEvidence=score<.42||institutionalFlow<-.05||
+   (valuationGap<-.35&&closeToCloseReturn<=-.012);
   let reversalDirection=0;
-  if(b.phase==='downtrend'&&closeToCloseReturn>=.008&&(score>-.22||institutionalFlow>.15))reversalDirection=1;
-  if(b.phase==='uptrend'&&closeToCloseReturn<=-.008&&(score<.22||institutionalFlow<-.15))reversalDirection=-1;
+  if(b.phase==='downtrend'&&meaningfulRebound&&recoveryEvidence)reversalDirection=1;
+  if(b.phase==='uptrend'&&meaningfulPullback&&deteriorationEvidence)reversalDirection=-1;
   if(reversalDirection){
    if(Number(b.phaseSignalDirection)===reversalDirection)b.phaseSignalStreak=Math.max(0,Number(b.phaseSignalStreak)||0)+1;
    else{b.phaseSignalDirection=reversalDirection;b.phaseSignalStreak=1;}
