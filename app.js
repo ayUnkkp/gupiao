@@ -1435,6 +1435,22 @@ function stockMarketPhaseDrift(x,b){
  }
  return financeClamp(drift,-.00006,.00006);
 }
+
+// Multiple persistent overlays can describe the same underlying risk-off move.
+// Combine same-direction signals with diminishing marginal weight; opposing
+// positive and negative signals still offset instead of being discarded.
+function combineOverlappingDrifts(values,secondaryWeight=0.40){
+ const signals=(Array.isArray(values)?values:[])
+  .map(value=>Number.isFinite(Number(value))?Number(value):0);
+ const positive=signals.filter(value=>value>0);
+ const negative=signals.filter(value=>value<0).map(value=>-value);
+ const combine=items=>{
+  if(!items.length)return 0;
+  const peak=Math.max(...items),total=items.reduce((sum,value)=>sum+value,0);
+  return peak+(total-peak)*financeClamp(secondaryWeight,0,1);
+ };
+ return combine(positive)-combine(negative);
+}
 function updateCompanyRealizedVolatility(x,dayNumber){
  const b=ensureStockMarketBehavior(x);
  if(!b||isCompanyPriceFrozen(x))return;
@@ -1443,12 +1459,12 @@ function updateCompanyRealizedVolatility(x,dayNumber){
  const dailyReturn=Math.log(close/open);
  const base=financeClamp(Number(x.annualVolatility)||.25,.10,.85);
  const longRunVariance=base*base/240;
- const previous=financeClamp(Number(b.dailyVariance)||longRunVariance,longRunVariance*.20,longRunVariance*6.25);
- const leverage=dailyReturn<0?1.28:1;
- // GARCH-like volatility clustering: yesterday's variance persists, while large
- // daily moves (especially negative ones) raise the next session's volatility.
- const nextVariance=longRunVariance*.05+dailyReturn*dailyReturn*.10*leverage+previous*.85;
- b.dailyVariance=financeClamp(nextVariance,longRunVariance*.20,longRunVariance*6.25);
+ const previous=financeClamp(Number(b.dailyVariance)||longRunVariance,longRunVariance*.20,longRunVariance*5.0);
+ // A downside leverage effect remains, but one exceptional close should not
+ // push the next session to the old maximum volatility band by itself.
+ const leverage=dailyReturn<0?1.12:1;
+ const nextVariance=longRunVariance*.08+dailyReturn*dailyReturn*.075*leverage+previous*.84;
+ b.dailyVariance=financeClamp(nextVariance,longRunVariance*.20,longRunVariance*5.0);
  b.lastDailyReturn=dailyReturn;
  b.volatilityUpdatedDay=Number(dayNumber)||Number(s.day)||1;
  x.dynamicAnnualVolatility=financeClamp(Math.sqrt(b.dailyVariance*240),.08,.98);
@@ -4103,10 +4119,18 @@ function queueEventPricePath(target,field,initialMove,tier,immediateMove,impactT
  const initialLog=Math.log(Math.max(.001,1+initialMove));
  const hasStagedImpact=Number.isFinite(Number(immediateMove))&&Number(impactTicks)>0;
  const appliedMove=hasStagedImpact?Number(immediateMove):initialMove;
- const stagedLog=hasStagedImpact?initialLog-Math.log(Math.max(.001,1+appliedMove)):0;
- const stagedTicks=hasStagedImpact?Math.max(1,Math.min(36,Math.floor(Number(impactTicks)))):0;
  if(!Array.isArray(target[field]))target[field]=[];
- target[field].push({impactLeft:stagedTicks,impactTotal:stagedTicks,impactLog:stagedLog,followLeft:followTicks,followTotal:followTicks,followLog:initialLog*p.follow,recoveryLeft:recoveryTicks,recoveryTotal:recoveryTicks,recoveryLog:-initialLog*p.retrace,tier});
+ const activeSameDirection=(target[field]||[]).filter(shock=>{
+  const remaining=Math.max(0,Number(shock.impactLeft)||0)+Math.max(0,Number(shock.followLeft)||0)+Math.max(0,Number(shock.recoveryLeft)||0);
+  const existingLog=Number(shock.impactLog||0)+Number(shock.followLog||0)+Number(shock.recoveryLog||0);
+  return remaining>0&&Math.sign(existingLog)===Math.sign(initialLog);
+ }).length;
+ // Repeated same-direction headlines still matter, but their continuation path
+ // is partially discounted when an earlier shock is already being priced in.
+ const overlapScale=Math.max(.55,1/(1+activeSameDirection*.22));
+ const stagedLog=(hasStagedImpact?initialLog-Math.log(Math.max(.001,1+appliedMove)):initialLog)*overlapScale;
+ const stagedTicks=hasStagedImpact?Math.max(1,Math.min(36,Math.floor(Number(impactTicks)))):0;
+ target[field].push({impactLeft:stagedTicks,impactTotal:stagedTicks,impactLog:stagedLog,followLeft:followTicks,followTotal:followTicks,followLog:initialLog*p.follow*overlapScale,recoveryLeft:recoveryTicks,recoveryTotal:recoveryTicks,recoveryLog:-initialLog*p.retrace*overlapScale,tier});
  if(target[field].length>8)target[field].shift();
  // Company-specific news also raises trading activity temporarily; market-wide shocks
  // are reflected naturally in each stock's realized return later in tick().
@@ -7878,7 +7902,14 @@ function tickRegularSession(){
    const participantFlow=simulateMarketParticipants(x);
    const behaviorDrift=stockMarketPhaseDrift(x,behavior);
    const priceBeforeTick=Math.max(.01,Number(x.price)||.01);
-   const fairTargetPrice=Math.max(.01,x.price*Math.exp(Number(x.marketBeta||1)*marketLogMove+individualMove+followThrough+fundamentalDrift+regimeDrift+behaviorDrift+eventDrift+participantFlow.flowDrift+(participantFlow.vwapDrift||0)+(participantFlow.liquidityImpact||0)+bankMacroSectorDriftPerTick(x.sector)+crisisSectorDriftPerTick(x.sector)+historicalMarketTrendPerTick()+historicalStockTrendPerTick(x)+marketEventDrift));
+   const persistentTrendDrift=combineOverlappingDrifts([
+    regimeDrift,behaviorDrift,
+    bankMacroSectorDriftPerTick(x.sector),
+    crisisSectorDriftPerTick(x.sector),
+    historicalMarketTrendPerTick(),
+    historicalStockTrendPerTick(x)
+   ],0.40);
+   const fairTargetPrice=Math.max(.01,x.price*Math.exp(Number(x.marketBeta||1)*marketLogMove+individualMove+followThrough+fundamentalDrift+persistentTrendDrift+eventDrift+participantFlow.flowDrift+(participantFlow.vwapDrift||0)+(participantFlow.liquidityImpact||0)+marketEventDrift));
    x.price=fairTargetPrice;
    const realizedAbsMove=Math.abs(Math.log(Math.max(.01,x.price)/priceBeforeTick));
    const expectedTickSigma=Math.max(.00015,effectiveAnnualVolatility/Math.sqrt(252*sessionTicks));
