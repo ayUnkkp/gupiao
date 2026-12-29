@@ -94,7 +94,7 @@ test('downtrends and uptrends require two confirmed contrary closes to change ph
    ()=>-.10,(x,phase,day)=>{x.marketBehavior.phase=phase;x.marketBehavior.phaseStartDay=day;x.marketBehavior.phaseTicksRemaining=2730;x.marketBehavior.phaseSignalDirection=0;x.marketBehavior.phaseSignalStreak=0;},
    ()=>{}, {day:20}
   );
- const down={price:102,lastDailyClose:100,marketBehavior:{phase:'downtrend',phaseTicksRemaining:4000,rangeAnchor:100,rangeWidth:.05,phaseSignalDirection:0,phaseSignalStreak:0},avgDailyVolume:1000,volumeToday:1000,institutionalNetFlowToday:0,currentDailyKline:{}};
+ const down={price:102,lastDailyClose:100,marketBehavior:{phase:'downtrend',lastDailyClose:100,phaseTicksRemaining:4000,rangeAnchor:100,rangeWidth:.05,phaseSignalDirection:0,phaseSignalStreak:0},avgDailyVolume:1000,volumeToday:1000,institutionalNetFlowToday:0,currentDailyKline:{}};
  updater(down,20);
  assert.equal(down.marketBehavior.phase,'downtrend');
  assert.equal(down.marketBehavior.phaseSignalStreak,1);
@@ -102,7 +102,7 @@ test('downtrends and uptrends require two confirmed contrary closes to change ph
  updater(down,21);
  assert.equal(down.marketBehavior.phase,'accumulation');
 
- const up={price:98,lastDailyClose:100,marketBehavior:{phase:'uptrend',phaseTicksRemaining:4000,rangeAnchor:100,rangeWidth:.05,phaseSignalDirection:0,phaseSignalStreak:0},avgDailyVolume:1000,volumeToday:1000,institutionalNetFlowToday:0,currentDailyKline:{}};
+ const up={price:98,lastDailyClose:100,marketBehavior:{phase:'uptrend',lastDailyClose:100,phaseTicksRemaining:4000,rangeAnchor:100,rangeWidth:.05,phaseSignalDirection:0,phaseSignalStreak:0},avgDailyVolume:1000,volumeToday:1000,institutionalNetFlowToday:0,currentDailyKline:{}};
  updater(up,20);
  assert.equal(up.marketBehavior.phase,'uptrend');
  assert.equal(up.marketBehavior.phaseSignalStreak,1);
