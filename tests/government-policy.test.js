@@ -54,7 +54,7 @@ test('deep recession fiscal response transmits to equity sectors and duration yi
 test('the app sends existing FDIC resolutions to macro and futures engines exactly once',()=>{
  const app=read('app.js');
  const start=app.indexOf('function processGovernmentBankResolution(){');
- const end=app.indexOf('\\nif(window.FuturesMarketUI&&futuresMarketBridge){',start);
+ const end=app.indexOf('if(window.FuturesMarketUI&&futuresMarketBridge){',start);
  assert.ok(start>=0&&end>start,'FDIC cross-asset dispatcher exists');
  const helper=app.slice(start,end);
  const state={day:12,simDate:'2015-01-19',bank:{insuranceLimit:250000,lastResolutionDay:12,lastResolutionType:'insured_deposit_payout',lastUninsuredRecovery:.64},stocks:[{id:1,sector:'金融',price:100},{id:2,sector:'能源',price:80}],governmentPolicy:{history:[],lastActionDay:{},interventionCount:0}};
