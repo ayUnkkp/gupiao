@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = '1.2.0';
+  const VERSION = '1.3.0';
 
   function clamp(value, min, max) {
     const n = Number(value);
@@ -330,6 +330,277 @@
     };
   }
 
+
+  // Portfolio cohorts give each simulated investor group its own cost basis,
+  // holding history, cash reserve and risk/strategy response. They are cohorts,
+  // not fictitious named accounts or individual player accounts.
+  const COHORT_PROFILES = {
+    retail: [
+      { id: 'passive', weight: 0.22, turnover: 0.20, cashReserve: 0.16, inflow: 0.000055, low: 0.975, high: 1.025 },
+      { id: 'value', weight: 0.18, turnover: 0.32, cashReserve: 0.18, inflow: 0.000035, low: 0.940, high: 1.010 },
+      { id: 'momentum', weight: 0.16, turnover: 0.50, cashReserve: 0.12, inflow: 0.000020, low: 0.985, high: 1.060 },
+      { id: 'swing', weight: 0.16, turnover: 0.54, cashReserve: 0.14, inflow: 0.000010, low: 0.965, high: 1.045 },
+      { id: 'bagholder', weight: 0.18, turnover: 0.25, cashReserve: 0.10, inflow: 0.000012, low: 1.025, high: 1.105 },
+      { id: 'leveraged', weight: 0.10, turnover: 0.50, cashReserve: 0.055, inflow: 0.000000, low: 1.005, high: 1.075 }
+    ],
+    institutions: [
+      { id: 'index', weight: 0.30, turnover: 0.12, cashReserve: 0.20, inflow: 0.000045, low: 0.970, high: 1.035 },
+      { id: 'fundamental', weight: 0.28, turnover: 0.24, cashReserve: 0.18, inflow: 0.000030, low: 0.940, high: 1.025 },
+      { id: 'momentum', weight: 0.20, turnover: 0.40, cashReserve: 0.14, inflow: 0.000015, low: 0.985, high: 1.060 },
+      { id: 'risk', weight: 0.22, turnover: 0.38, cashReserve: 0.22, inflow: 0.000010, low: 0.980, high: 1.065 }
+    ]
+  };
+
+  function ensurePortfolioCohorts(stock) {
+    const price = Math.max(0.01, finite(stock.price, 1));
+    let state = stock.marketParticipantCohorts;
+    if (!state || typeof state !== 'object' || Number(state.version) !== 1) {
+      const seedGroup = (kind, totalShares) => COHORT_PROFILES[kind].map(spec => {
+        const shares = Math.max(0, totalShares * spec.weight);
+        const costMultiplier = spec.low + Math.random() * (spec.high - spec.low);
+        const avgCost = Math.max(0.01, price * costMultiplier);
+        return {
+          id: spec.id,
+          weight: spec.weight,
+          turnover: spec.turnover,
+          inflow: spec.inflow,
+          shares,
+          avgCost,
+          cash: shares * avgCost * spec.cashReserve,
+          realizedPnl: 0,
+          holdingDays: 0,
+          underwaterDays: 0,
+          lastDay: Math.max(1, finite(stock.day, 1))
+        };
+      });
+      state = {
+        version: 1,
+        retail: seedGroup('retail', Math.max(0, finite(stock.retailLongShares, 0))),
+        institutions: seedGroup('institutions', Math.max(0, finite(stock.institutionalLongShares, 0)))
+      };
+      stock.marketParticipantCohorts = state;
+    }
+    ['retail', 'institutions'].forEach(kind => {
+      if (!Array.isArray(state[kind])) state[kind] = [];
+      state[kind].forEach(cohort => {
+        cohort.shares = Math.max(0, finite(cohort.shares, 0));
+        cohort.avgCost = Math.max(0.01, finite(cohort.avgCost, price));
+        cohort.cash = Math.max(0, finite(cohort.cash, 0));
+        cohort.realizedPnl = finite(cohort.realizedPnl, 0);
+        cohort.holdingDays = Math.max(0, finite(cohort.holdingDays, 0));
+        cohort.underwaterDays = Math.max(0, finite(cohort.underwaterDays, 0));
+        cohort.lastDay = Math.max(1, finite(cohort.lastDay, finite(stock.day, 1)));
+      });
+    });
+    return state;
+  }
+
+  function summarizeCohorts(rows, price) {
+    let shares = 0, costValue = 0, underwaterShares = 0, unrealizedPnl = 0;
+    rows.forEach(cohort => {
+      const quantity = Math.max(0, finite(cohort.shares, 0));
+      const basis = Math.max(0.01, finite(cohort.avgCost, price));
+      shares += quantity;
+      costValue += quantity * basis;
+      unrealizedPnl += quantity * (price - basis);
+      if (quantity > 0 && price < basis * 0.99) underwaterShares += quantity;
+    });
+    return {
+      shares,
+      averageCost: shares > 0 ? costValue / shares : 0,
+      underwaterShares,
+      underwaterPct: shares > 0 ? underwaterShares / shares : 0,
+      unrealizedReturn: costValue > 0 ? unrealizedPnl / costValue : 0,
+      unrealizedPnl
+    };
+  }
+
+  function tradeCohorts(stock, input) {
+    const o = input || {};
+    const price = Math.max(0.01, finite(o.price, stock.price));
+    const tickVolume = Math.max(1, finite(o.tickVolume, 1));
+    const day = Math.max(1, Math.floor(finite(o.day, stock.day || 1)));
+    const dayMove = clamp(o.dayMove, -0.8, 1.5);
+    const weekMove = clamp(o.weekMove, -0.95, 4);
+    const valuation = clamp(o.valuationSignal, -1.2, 1.2);
+    const quality = clamp(o.qualitySignal, -1, 1);
+    const cashFlow = clamp(o.cashFlowSignal, -0.8, 0.8);
+    const macro = clamp(o.macroRiskSignal, -1, 1);
+    const liquidity = clamp(o.liquidityStress, 0, 2.2);
+    const marketFlow = clamp(o.marketFlowPressure, -1, 1);
+    const retailSignal = clamp(o.retailSignal, -1, 1);
+    const institutionalSignal = clamp(o.institutionalSignal, -1, 1);
+    const retailPanic = clamp(o.retailPanic, 0, 1.8);
+    const retailMarginStress = clamp(o.retailMarginStress, 0, 1.5);
+    const redemption = clamp(o.institutionalRedemptionPressure, 0, 1);
+    const forcedRetailSell = Math.max(0, finite(o.forcedRetailSellShares, 0));
+    const floatShares = Math.max(1, finite(o.floatShares, stock.freeFloatShares || stock.sharesOutstanding || 1));
+    const state = ensurePortfolioCohorts(stock);
+    const initialRetail = state.retail.reduce((sum, cohort) => sum + cohort.shares, 0);
+    const initialInstitutions = state.institutions.reduce((sum, cohort) => sum + cohort.shares, 0);
+    const shortMomentum = clamp(dayMove / 0.025, -1, 1);
+    const mediumMomentum = clamp(weekMove / 0.12, -1, 1);
+    let retailBuys = 0, retailSells = 0, institutionalBuys = 0, institutionalSells = 0;
+
+    const tradeGroup = (rows, kind) => {
+      rows.forEach(cohort => {
+        const profile = COHORT_PROFILES[kind].find(item => item.id === cohort.id);
+        if (!profile) return;
+        const sharesBefore = cohort.shares;
+        const basis = Math.max(0.01, cohort.avgCost || price);
+        const unrealizedReturn = price / basis - 1;
+        const wasUnderwater = unrealizedReturn < -0.01;
+
+        if (cohort.lastDay !== day) {
+          if (sharesBefore > 0) {
+            cohort.holdingDays += Math.max(1, day - cohort.lastDay);
+            cohort.underwaterDays = wasUnderwater
+              ? cohort.underwaterDays + Math.max(1, day - cohort.lastDay)
+              : 0;
+          }
+          const netAssetValue = sharesBefore * price + cohort.cash;
+          const riskAdjustedInflow = Math.max(0.15, 1 + macro * 0.45);
+          cohort.cash += netAssetValue * profile.inflow * riskAdjustedInflow;
+          if (kind === 'institutions' && redemption > 0) {
+            cohort.cash = Math.max(0, cohort.cash - netAssetValue * redemption * (cohort.id === 'risk' ? 0.0018 : 0.00045));
+          }
+          cohort.lastDay = day;
+        }
+
+        let score = 0;
+        if (kind === 'retail') {
+          if (cohort.id === 'passive') {
+            score = quality * 0.28 + cashFlow * 0.20 + valuation * 0.18 + macro * 0.10 - liquidity * 0.08 + retailSignal * 0.08;
+          } else if (cohort.id === 'value') {
+            score = valuation * 0.58 + quality * 0.24 + cashFlow * 0.18 + Math.max(0, -mediumMomentum) * quality * 0.10;
+          } else if (cohort.id === 'momentum') {
+            score = shortMomentum * 0.45 + mediumMomentum * 0.43 + retailSignal * 0.12;
+          } else if (cohort.id === 'swing') {
+            score = -shortMomentum * 0.26 - mediumMomentum * 0.24 + valuation * 0.30 + retailSignal * 0.08;
+          } else if (cohort.id === 'bagholder') {
+            score = retailSignal * 0.22 + valuation * 0.30 + quality * 0.18 + cashFlow * 0.12;
+            if (unrealizedReturn < -0.025 && unrealizedReturn > -0.35) score += 0.12;
+            if (unrealizedReturn > 0.04) score -= 0.16;
+          } else if (cohort.id === 'leveraged') {
+            score = shortMomentum * 0.42 + mediumMomentum * 0.24 + retailSignal * 0.16 - liquidity * 0.24 - retailMarginStress * 0.34;
+          }
+        } else {
+          if (cohort.id === 'index') {
+            score = macro * 0.16 + institutionalSignal * 0.20 + quality * 0.10 + marketFlow * 0.08;
+          } else if (cohort.id === 'fundamental') {
+            score = valuation * 0.62 + quality * 0.24 + cashFlow * 0.20;
+          } else if (cohort.id === 'momentum') {
+            score = shortMomentum * 0.28 + mediumMomentum * 0.48 + institutionalSignal * 0.24;
+          } else if (cohort.id === 'risk') {
+            score = macro * 0.42 + institutionalSignal * 0.12 - liquidity * 0.24 - redemption * 0.34 - Math.max(0, -marketFlow) * 0.12;
+          }
+        }
+
+        // Every cohort receives a different small order-flow disturbance each quote.
+        score = clamp(score + (Math.random() - 0.5) * 0.22, -1, 1);
+        let buyMultiplier = 1;
+        let sellMultiplier = 1;
+        if (kind === 'retail') {
+          if (cohort.id === 'passive') sellMultiplier = 0.34;
+          if (cohort.id === 'bagholder') {
+            if (unrealizedReturn < -0.025 && unrealizedReturn > -0.35) {
+              sellMultiplier *= 0.42;
+              buyMultiplier *= 1 + clamp(-unrealizedReturn * 0.45, 0, 0.16);
+            }
+            if (unrealizedReturn <= -0.35 && (retailPanic > 0.75 || liquidity > 1.1)) sellMultiplier *= 1.45;
+            if (cohort.underwaterDays >= 5 && unrealizedReturn > -0.025 && unrealizedReturn < 0.055) sellMultiplier *= 1.35;
+          }
+          if (cohort.id === 'swing') {
+            if (unrealizedReturn > 0.08) sellMultiplier *= 1.45;
+            if (unrealizedReturn < -0.12) sellMultiplier *= 1.35;
+          }
+          if (cohort.id === 'momentum' && mediumMomentum < -0.12) sellMultiplier *= 1.25;
+          if (cohort.id === 'leveraged') {
+            sellMultiplier *= 1 + retailMarginStress * 0.75 + Math.max(0, -unrealizedReturn - 0.08) * 1.4;
+          }
+        } else {
+          if (cohort.id === 'index') sellMultiplier = 0.38;
+          if (cohort.id === 'fundamental' && valuation > 0.25) sellMultiplier *= 0.72;
+          if (cohort.id === 'risk') sellMultiplier *= 1 + redemption * 0.65 + liquidity * 0.16;
+        }
+
+        const quoteNoise = 0.72 + Math.random() * 0.56;
+        const budget = tickVolume * profile.weight * profile.turnover * 2.15 * quoteNoise;
+        const buyIntensity = clamp(0.22 + Math.max(0, score) * 0.34 + Math.random() * 0.09, 0.025, 0.68) * buyMultiplier;
+        const sellIntensity = clamp(0.22 + Math.max(0, -score) * 0.34 + Math.random() * 0.09, 0.025, 0.68) * sellMultiplier;
+        const desiredBuy = budget * buyIntensity;
+        let desiredSell = budget * sellIntensity;
+        if (kind === 'retail' && cohort.id === 'leveraged') {
+          desiredSell += Math.min(forcedRetailSell, tickVolume * 0.18, Math.max(0, cohort.shares));
+        }
+        if (kind === 'institutions' && cohort.id === 'risk' && redemption > 0) {
+          desiredSell += Math.min(cohort.shares * redemption * 0.0012, tickVolume * 0.08);
+        }
+
+        const sellQuantity = Math.min(cohort.shares, Math.max(0, desiredSell));
+        if (sellQuantity > 0) {
+          cohort.shares = Math.max(0, cohort.shares - sellQuantity);
+          cohort.cash += sellQuantity * price;
+          cohort.realizedPnl += (price - basis) * sellQuantity;
+          if (kind === 'retail') retailSells += sellQuantity;
+          else institutionalSells += sellQuantity;
+        }
+
+        const classShares = rows.reduce((sum, row) => sum + Math.max(0, finite(row.shares, 0)), 0);
+        const classLimit = floatShares * 0.62;
+        const availableCapacity = Math.max(0, classLimit - classShares);
+        const buyQuantity = Math.min(
+          Math.max(0, desiredBuy),
+          cohort.cash / price,
+          availableCapacity
+        );
+        if (buyQuantity > 0) {
+          const priorCost = cohort.shares * cohort.avgCost;
+          cohort.shares += buyQuantity;
+          cohort.avgCost = cohort.shares > 0 ? (priorCost + buyQuantity * price) / cohort.shares : price;
+          cohort.cash = Math.max(0, cohort.cash - buyQuantity * price);
+          if (kind === 'retail') retailBuys += buyQuantity;
+          else institutionalBuys += buyQuantity;
+        }
+      });
+    };
+
+    tradeGroup(state.retail, 'retail');
+    tradeGroup(state.institutions, 'institutions');
+
+    const totalLong = state.retail.reduce((sum, cohort) => sum + cohort.shares, 0) +
+      state.institutions.reduce((sum, cohort) => sum + cohort.shares, 0);
+    if (totalLong > floatShares * 0.94 && totalLong > 0) {
+      const scale = (floatShares * 0.94) / totalLong;
+      state.retail.concat(state.institutions).forEach(cohort => { cohort.shares *= scale; });
+    }
+
+    const retailSummary = summarizeCohorts(state.retail, price);
+    const institutionSummary = summarizeCohorts(state.institutions, price);
+    stock.retailLongShares = retailSummary.shares;
+    stock.institutionalLongShares = institutionSummary.shares;
+    stock.retailAverageCost = retailSummary.averageCost;
+    stock.institutionalAverageCost = institutionSummary.averageCost;
+    stock.retailUnderwaterShares = retailSummary.underwaterShares;
+    stock.institutionalUnderwaterShares = institutionSummary.underwaterShares;
+    stock.retailUnderwaterPct = retailSummary.underwaterPct;
+    stock.institutionalUnderwaterPct = institutionSummary.underwaterPct;
+    stock.retailUnrealizedReturn = retailSummary.unrealizedReturn;
+    stock.institutionalUnrealizedReturn = institutionSummary.unrealizedReturn;
+
+    return {
+      retailNet: retailSummary.shares - initialRetail,
+      institutionalNet: institutionSummary.shares - initialInstitutions,
+      retailBuys,
+      retailSells,
+      institutionalBuys,
+      institutionalSells,
+      retailSummary,
+      institutionSummary,
+      cohortCount: state.retail.length + state.institutions.length
+    };
+  }
+
   function selfTest() {
     const stock = { price: 100, retailLongShares: 500000, annualVolatility: 0.65 };
     const calm = process(stock, {
@@ -381,6 +652,9 @@
   }
 
   root.MarketParticipantBehavior = {
+    cohortVersion: 1,
+    ensurePortfolioCohorts,
+    tradeCohorts,
     version: VERSION,
     ensureState,
     process,
