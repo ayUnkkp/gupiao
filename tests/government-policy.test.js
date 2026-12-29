@@ -71,6 +71,7 @@ test('the app sends existing FDIC resolutions to macro and futures engines exact
  assert.ok(macroEvents[0].crossAsset.yieldsBps['10Y']<0);
  assert.equal(queued.filter(item=>item.target===state).length,1);
  assert.equal(state.governmentPolicy.interventionCount,1);
+ assert.equal(state.governmentPolicy.lastEvaluatedDay,12);
 });
 test('strategic reserve response changes macro prices and queues commodity futures shocks',()=>{
  const api=load(),events=[],state={day:35,economy:{policyRate:4.25,inflation:5.1,gdpGrowth:1,unemployment:5.2,creditSpread:1,bankStress:10,marketConfidence:61,publicDebtRatio:98,supplyChainPressure:66,energyPriceIndex:166,foodPriceIndex:105,fiscalImpulse:0},bank:{externalDeposits:100000000},globalCrisis:{active:null}};
