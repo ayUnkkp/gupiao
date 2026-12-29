@@ -286,7 +286,7 @@ test('legacy saved behavior state migrates without discarding existing investor 
 
   Behavior.ensureState(stock);
 
-  assert.equal(stock.investorBehavior.version, '1.4.0');
+  assert.equal(stock.investorBehavior.version, '1.5.0');
   assert.equal(stock.investorBehavior.retail.panic, 0.31);
   assert.equal(stock.investorBehavior.institutions.redemptionPressure, 0.15);
   assert.equal(stock.investorBehavior.pricing.sentimentPremium, 0);
