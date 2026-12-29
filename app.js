@@ -4128,7 +4128,9 @@ function queueEventPricePath(target,field,initialMove,tier,immediateMove,impactT
  // Repeated same-direction headlines still matter, but their continuation path
  // is partially discounted when an earlier shock is already being priced in.
  const overlapScale=Math.max(.55,1/(1+activeSameDirection*.22));
- const stagedLog=(hasStagedImpact?initialLog-Math.log(Math.max(.001,1+appliedMove)):initialLog)*overlapScale;
+ const stagedLog=hasStagedImpact
+  ?(initialLog-Math.log(Math.max(.001,1+appliedMove)))*overlapScale
+  :0;
  const stagedTicks=hasStagedImpact?Math.max(1,Math.min(36,Math.floor(Number(impactTicks)))):0;
  target[field].push({impactLeft:stagedTicks,impactTotal:stagedTicks,impactLog:stagedLog,followLeft:followTicks,followTotal:followTicks,followLog:initialLog*p.follow*overlapScale,recoveryLeft:recoveryTicks,recoveryTotal:recoveryTicks,recoveryLog:-initialLog*p.retrace*overlapScale,tier});
  if(target[field].length>8)target[field].shift();
