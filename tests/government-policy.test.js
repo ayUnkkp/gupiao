@@ -23,6 +23,9 @@ test('systemic bank stress opens a temporary funded liquidity facility, not a fr
  assert.ok(state.bank.cashReserves>2000000);
  assert.ok(state.bank.wholesaleFunding>2000000);
  assert.ok(state.governmentPolicy.fedLiquidityOutstanding>0);
+ assert.equal(state.economy.bankStress,77);
+ assert.equal(state.economy.creditSpread,4.68);
+ assert.equal(state.economy.marketConfidence,31.6);
  assert.equal(state.bank.governmentCapitalSupport,undefined);
  assert.ok(events[0].crossAsset.vixPoints<0);
 });
@@ -41,6 +44,37 @@ test('high inflation blocks broad fiscal stimulus and discretionary rate cuts',(
  assert.equal(bridge.onTick().action,null);
  assert.equal(state.economy.policyRate,4.25);
  assert.equal(state.economy.fiscalImpulse,0);
+});
+test('high inflation with contained bank stress triggers a measured rate hike',()=>{
+ const api=load(),events=[],state={day:21,economy:{policyRate:3.0,inflation:7.8,gdpGrowth:1.6,unemployment:4.7,creditSpread:1.1,bankStress:12,marketConfidence:58,publicDebtRatio:98,supplyChainPressure:14,energyPriceIndex:100,foodPriceIndex:100,fiscalImpulse:0},bank:{externalDeposits:100000000},globalCrisis:{active:null}};
+ const bridge=api.createAdapter({state,bankMetrics:()=>({capitalAdequacyRatio:12.4,liquidityCoverageRatio:700}),onPolicyEvent:e=>events.push(e)});
+ const result=bridge.onTick();
+ assert.equal(result.action,'rate-hike');
+ assert.equal(state.economy.policyRate,3.5);
+ assert.equal(state.economy.marketConfidence,57.75);
+ assert.ok(events[0].crossAsset.yieldsBps['2Y']>0);
+ assert.ok(events[0].sectors['房地产']<0);
+});
+test('oil reserve release has a finite inventory and stops at its safety floor',()=>{
+ const api=load(),state={day:35,economy:{policyRate:4.25,inflation:5.1,gdpGrowth:1,unemployment:5.2,creditSpread:1,bankStress:10,marketConfidence:61,publicDebtRatio:98,supplyChainPressure:66,energyPriceIndex:166,foodPriceIndex:105,fiscalImpulse:0},bank:{externalDeposits:100000000},globalCrisis:{active:null}};
+ const bridge=api.createAdapter({state,bankMetrics:()=>({capitalAdequacyRatio:12,liquidityCoverageRatio:800}),onPolicyEvent:()=>{}});
+ const first=bridge.onTick();
+ assert.equal(first.action,'energy-reserve-release');
+ assert.ok(state.governmentPolicy.energyReserveReleasedBarrels>0);
+ assert.ok(state.governmentPolicy.strategicOilReserveBarrels>=150000000);
+ const exhausted={day:36,economy:Object.assign({},state.economy,{energyPriceIndex:166}),bank:{externalDeposits:100000000},governmentPolicy:{strategicOilReserveBarrels:150000000},globalCrisis:{active:null}};
+ const exhaustedBridge=api.createAdapter({state:exhausted,bankMetrics:()=>({capitalAdequacyRatio:12,liquidityCoverageRatio:800}),onPolicyEvent:()=>{}});
+ assert.equal(exhaustedBridge.onTick().action,null);
+});
+test('USDA food assistance records fiscal cost and reduces food-price pressure modestly',()=>{
+ const api=load(),events=[],state={day:40,economy:{policyRate:4.25,inflation:5.1,gdpGrowth:1,unemployment:5.2,creditSpread:1,bankStress:10,marketConfidence:61,publicDebtRatio:98,supplyChainPressure:66,energyPriceIndex:100,foodPriceIndex:145,fiscalImpulse:0},bank:{externalDeposits:100000000},globalCrisis:{active:null}};
+ const bridge=api.createAdapter({state,bankMetrics:()=>({capitalAdequacyRatio:12,liquidityCoverageRatio:800}),onPolicyEvent:e=>events.push(e)});
+ const result=bridge.onTick();
+ assert.equal(result.action,'food-market-support');
+ assert.ok(state.governmentPolicy.foodSupportOutlays>0);
+ assert.ok(state.economy.foodPriceIndex<145);
+ assert.ok(state.economy.publicDebtRatio>98);
+ assert.ok(events[0].detail.includes('财政成本'));
 });
 test('deep recession fiscal response transmits to equity sectors and duration yields',()=>{
  const api=load(),events=[],state={day:30,economy:{policyRate:1.5,inflation:2.2,gdpGrowth:-2.1,unemployment:9.2,creditSpread:2.2,bankStress:28,marketConfidence:35,publicDebtRatio:104,supplyChainPressure:18,energyPriceIndex:100,foodPriceIndex:100,fiscalImpulse:0},bank:{externalDeposits:100000000},globalCrisis:{active:{id:'pandemic'}}};
@@ -72,6 +106,9 @@ test('the app sends existing FDIC resolutions to macro and futures engines exact
  assert.equal(queued.filter(item=>item.target===state).length,1);
  assert.equal(state.governmentPolicy.interventionCount,1);
  assert.equal(state.governmentPolicy.lastEvaluatedDay,12);
+ assert.equal(state.economy.bankStress,10.5);
+ assert.equal(state.economy.creditSpread,1.22);
+ assert.equal(state.economy.marketConfidence,63.2);
 });
 test('strategic reserve response changes macro prices and queues commodity futures shocks',()=>{
  const api=load(),events=[],state={day:35,economy:{policyRate:4.25,inflation:5.1,gdpGrowth:1,unemployment:5.2,creditSpread:1,bankStress:10,marketConfidence:61,publicDebtRatio:98,supplyChainPressure:66,energyPriceIndex:166,foodPriceIndex:105,fiscalImpulse:0},bank:{externalDeposits:100000000},globalCrisis:{active:null}};
@@ -79,5 +116,6 @@ test('strategic reserve response changes macro prices and queues commodity futur
  const result=bridge.onTick();
  assert.equal(result.action,'energy-reserve-release');
  assert.ok(state.economy.energyPriceIndex<166);
+ assert.ok(state.governmentPolicy.energyReserveReleasedBarrels>0);
  assert.ok(events[0].crossAsset.crudePct<0);
 });
