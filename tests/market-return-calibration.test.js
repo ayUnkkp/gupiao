@@ -142,4 +142,24 @@ test('shared market daily returns have modest persistence without changing calib
     calm.dailySigma * calm.dailySigma
   ) < 1e-12);
   assert.equal(positiveCarry.rho, 0.18);
+  assert.ok(positiveCarry.upProbability > calm.upProbability);
+  assert.ok(negativeCarry.upProbability < calm.upProbability);
+});
+
+
+test('market breadth targets about 53 percent positive sessions without changing shock variance', () => {
+  let up = 0, sum = 0, sumSquares = 0;
+  const count = 20000;
+  for (let i = 0; i < count; i++) {
+    const direction = (i + 0.5) / count;
+    const magnitude = Math.sqrt(-2 * Math.log(Math.max(1e-12, ((i * 7919) % count + 0.5) / count)));
+    const step = Calibration.marketDailyReturnStep(0, magnitude, 0.063, 0.195, 240, direction);
+    if (step.isUp) up++;
+    const shock = (step.nextMomentum / (step.dailySigma * (1 - step.rho)));
+    sum += shock;
+    sumSquares += shock * shock;
+  }
+  assert.ok(Math.abs(up / count - 0.53) < 0.002);
+  assert.ok(Math.abs(sum / count) < 0.02);
+  assert.ok(Math.abs(sumSquares / count - 1) < 0.03);
 });
