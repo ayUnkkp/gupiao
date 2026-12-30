@@ -6765,7 +6765,7 @@ function standardNormalShock(){
 function prepareMarketDayPath(){
  const tradingDays=240,ticksPerDay=regularSessionTickCount(),annualPriceReturn=.063,annualVolatility=.195;
  const dailyStep=window.MarketReturnCalibration&&typeof window.MarketReturnCalibration.marketDailyReturnStep==='function'
-  ?window.MarketReturnCalibration.marketDailyReturnStep(s.marketReturnMomentum,standardNormalShock(),annualPriceReturn,annualVolatility,tradingDays)
+  ?window.MarketReturnCalibration.marketDailyReturnStep(s.marketReturnMomentum,standardNormalShock(),annualPriceReturn,annualVolatility,tradingDays,Math.random())
   :{logReturn:(Math.log(1+annualPriceReturn)-.5*annualVolatility*annualVolatility)/tradingDays+(annualVolatility/Math.sqrt(tradingDays))*standardNormalShock(),nextMomentum:0};
  const dailyLog=Number(dailyStep.logReturn)||0;
  s.marketReturnMomentum=Math.max(-.12,Math.min(.12,Number(dailyStep.nextMomentum)||0));
