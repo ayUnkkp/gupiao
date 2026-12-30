@@ -286,7 +286,7 @@ test('legacy saved behavior state migrates without discarding existing investor 
 
   Behavior.ensureState(stock);
 
-  assert.equal(stock.investorBehavior.version, '1.8.0');
+  assert.equal(stock.investorBehavior.version, '1.9.0');
   assert.equal(stock.investorBehavior.retail.panic, 0.31);
   assert.equal(stock.investorBehavior.institutions.redemptionPressure, 0.15);
   assert.equal(stock.investorBehavior.pricing.sentimentPremium, 0);
@@ -391,8 +391,8 @@ test('extreme drawdowns do not make defensive holders sell indiscriminately when
 test('persistent drawdown from the reference peak keeps value buyers active after the one-week crash window fades', () => {
   const stock = {
     price: 60,
-    retailLongShares: 520000,
-    institutionalLongShares: 740000,
+    retailLongShares: 200000,
+    institutionalLongShares: 200000,
     freeFloatShares: 1000000,
     sharesOutstanding: 1200000,
     investorBehavior: {
