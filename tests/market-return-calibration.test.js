@@ -13,8 +13,8 @@ test('bull and bear regime starts are moderate with a limited downside asymmetry
   const bear = Calibration.marketCycleParameters(false, 1, 1);
   assert.equal(bull.initialMove, 0.008);
   assert.equal(bear.initialMove, -0.014);
-  assert.ok(bull.driftPerTick > 0 && bull.driftPerTick <= 0.000003);
-  assert.ok(bear.driftPerTick < 0 && bear.driftPerTick >= -0.0000038);
+  assert.ok(bull.driftPerTick > 0 && bull.driftPerTick <= 0.0000033);
+  assert.ok(bear.driftPerTick < 0 && bear.driftPerTick >= -0.0000029);
 });
 test('systemic market-cycle shocks scale by stock beta', () => {
   const baseMove = 0.008;
