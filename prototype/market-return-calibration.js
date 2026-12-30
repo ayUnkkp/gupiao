@@ -33,7 +33,9 @@
     const drift = clamp(driftDraw, 0, 1, 0.5);
     return {
       initialMove: bullish ? 0.002 + initial * 0.006 : -(0.004 + initial * 0.010),
-      driftPerTick: bullish ? 0.0000015 + drift * 0.0000015 : -(0.0000020 + drift * 0.0000018)
+      // Bull legs are steadier and usually longer; bear legs remain sharper,
+      // but their average drift must not silently dominate the long-run index path.
+      driftPerTick: bullish ? 0.0000018 + drift * 0.0000015 : -(0.0000016 + drift * 0.0000013)
     };
   }
   function marketCycleLogReturn(initialMove, beta) {

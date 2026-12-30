@@ -1404,7 +1404,9 @@ const stockMarketPhaseLabels={
  distribution:'高位派发',downtrend:'下跌趋势'
 };
 function stockMarketPhaseDays(phase){
- const durations={range:[12,36],accumulation:[8,24],uptrend:[7,28],distribution:[6,20],downtrend:[8,26]};
+ // Trend phases should last long enough to form multi-week moves; bull legs
+ // are generally allowed more time than corrective legs.
+ const durations={range:[8,22],accumulation:[16,38],uptrend:[18,48],distribution:[9,22],downtrend:[12,30]};
  const range=durations[phase]||durations.range;
  return range[0]+Math.floor(Math.random()*(range[1]-range[0]+1));
 }
@@ -1414,11 +1416,11 @@ function ensureStockMarketBehavior(x){
  if(!x.marketBehavior||Number(x.marketBehavior.version)!==1){
   const tickerSeed=String(x.ticker||x.name||'').split('').reduce((sum,ch)=>sum+ch.charCodeAt(0),0);
   const seed=Math.abs((Number(x.id)||1)*104729+tickerSeed*97)%100;
-  const phase=seed<38?'range':seed<53?'accumulation':seed<72?'uptrend':seed<85?'distribution':'downtrend';
-  const durations={range:12,accumulation:8,uptrend:7,distribution:6,downtrend:8};
+  // Initial cross-section is varied, with a modest positive long-run equity bias.
+  const phase=seed<32?'range':seed<50?'accumulation':seed<75?'uptrend':seed<85?'distribution':'downtrend';
   x.marketBehavior={
    version:1,phase,phaseStartDay:Math.max(1,Number(s.day)||1),
-   phaseTicksRemaining:(durations[phase]+seed%17)*273,
+   phaseTicksRemaining:stockMarketPhaseDays(phase)*273,
    rangeAnchor:Math.max(.01,Number(x.price)||.01),
    rangeWidth:financeClamp(baseVol*.16,.025,.09),
    falseBreakoutTicks:0,falseBreakoutDirection:0,
@@ -1427,8 +1429,12 @@ function ensureStockMarketBehavior(x){
  }
  const b=x.marketBehavior;
  // Reset stale reversal candidates and cap legacy 546-quote false-breakout tails.
- if(Number(b.trendRulesVersion)!==2){
-  b.trendRulesVersion=2;b.phaseSignalDirection=0;b.phaseSignalStreak=0;
+ if(Number(b.trendRulesVersion)!==3){
+  b.trendRulesVersion=3;b.phaseSignalDirection=0;b.phaseSignalStreak=0;
+  // Migrate old short phases without discarding the active regime or its history.
+  const minimumDays={range:6,accumulation:12,uptrend:14,distribution:7,downtrend:9};
+  const minimumTicks=(minimumDays[b.phase]||6)*273;
+  b.phaseTicksRemaining=Math.max(0,Number(b.phaseTicksRemaining)||0,minimumTicks);
  }
  b.falseBreakoutTicks=Math.min(36,Math.max(0,Math.floor(Number(b.falseBreakoutTicks)||0)));
  b.falseBreakoutDirection=Math.sign(Number(b.falseBreakoutDirection)||0);
@@ -1454,19 +1460,21 @@ function stockMarketPhaseDrift(x,b){
  const price=Math.max(.01,Number(x.price)||.01),anchor=Math.max(.01,Number(b.rangeAnchor)||price);
  let drift=0;
  if(b.phase==='range'){
+  // A range should dampen extremes, not pull every successful rally back to
+  // an old anchor. Keep the restoring force weak and let the anchor follow price.
   const gap=Math.log(anchor/price);
-  drift=financeClamp(gap*.00017,-.000045,.000045);
+  drift=financeClamp(gap*.000018,-.000008,.000008);
   const upper=anchor*(1+b.rangeWidth),lower=anchor*(1-b.rangeWidth);
-  if(price>upper)drift-=.000004;
-  else if(price<lower)drift+=.000004;
- }else if(b.phase==='accumulation')drift=.0000015;
- else if(b.phase==='uptrend')drift=.0000031;
- else if(b.phase==='distribution')drift=-.0000013;
- else if(b.phase==='downtrend')drift=-.0000032;
+  if(price>upper)drift-=.0000008;
+  else if(price<lower)drift+=.0000008;
+ }else if(b.phase==='accumulation')drift=.0000019;
+ else if(b.phase==='uptrend')drift=.0000038;
+ else if(b.phase==='distribution')drift=-.0000016;
+ else if(b.phase==='downtrend')drift=-.0000035;
  if(Number(b.falseBreakoutTicks)>0){
   const remaining=Math.max(0,Math.min(36,Number(b.falseBreakoutTicks)||0));
   const fadingIntensity=remaining/36;
-  drift-=Math.sign(Number(b.falseBreakoutDirection)||0)*.00004*fadingIntensity;
+  drift-=Math.sign(Number(b.falseBreakoutDirection)||0)*.000012*fadingIntensity;
   b.falseBreakoutTicks=Math.max(0,remaining-1);
   if(!b.falseBreakoutTicks)b.falseBreakoutDirection=0;
  }
@@ -1515,15 +1523,19 @@ function stockMarketPhaseScore(x){
  const price=Math.max(.01,Number(x.price)||.01);
  const fair=Number(x.fin&&x.fin.valuation&&x.fin.valuation.targetPrice);
  const valuation=fair>0?financeClamp(Math.log(fair/price),-.8,.8):0;
- const history=(Array.isArray(x.dailyHistory)?x.dailyHistory:[]).slice(-5).concat([price]).filter(v=>Number(v)>0);
- const momentum=history.length>1?financeClamp(Math.log(price/history[0])/.12,-1,1):0;
+ const history=(Array.isArray(x.dailyHistory)?x.dailyHistory:[]).slice(-21).concat([price]).filter(v=>Number(v)>0);
+ const momentum=history.length>1?financeClamp(Math.log(price/history[Math.max(0,history.length-6)])/.12,-1,1):0;
+ const longMomentum=history.length>1?financeClamp(Math.log(price/history[0])/.24,-1,1):0;
  const quality=financeClamp((investorCompanyQuality(x)-50)/50,-1,1);
  const adv=Math.max(1000,Number(x.avgDailyVolume)||1000);
  const institutional=financeClamp((Number(x.institutionalNetFlowToday)||Number(x.lastInstitutionalNetFlow)||0)/adv,-1,1);
  const rotation=getSectorCapitalRotationSignal(x.sector);
- const market=s.marketRegime&&s.marketRegime.type==='bull'?.18:s.marketRegime&&s.marketRegime.type==='bear'?-.18:0;
- const economy=s.economy&&s.economy.cycle==='expansion'?.08:s.economy&&s.economy.cycle==='recession'?-.12:0;
- return financeClamp(valuation*.34+quality*.20+momentum*.20+institutional*.12+rotation*.12+market+economy,-1,1);
+ // The index influences the company, but cannot dictate its entire trend phase.
+ const market=s.marketRegime&&s.marketRegime.type==='bull'?.12:s.marketRegime&&s.marketRegime.type==='bear'?-.12:0;
+ // Keep expansion/recession scoring symmetric; the index path already carries
+ // market-wide risk, so recession is not penalized twice in this classifier.
+ const economy=s.economy&&s.economy.cycle==='expansion'?.08:s.economy&&s.economy.cycle==='recession'?-.08:0;
+ return financeClamp(valuation*.30+quality*.22+momentum*.14+longMomentum*.16+institutional*.08+rotation*.10+market+economy,-1,1);
 }
 function beginStockMarketPhase(x,phase,dayNumber){
  const b=ensureStockMarketBehavior(x);
@@ -1541,12 +1553,12 @@ function beginStockMarketPhase(x,phase,dayNumber){
 }
 function chooseStockMarketPhase(score){
  const draw=Math.random();
- if(score>.30)return draw<.34?'accumulation':'uptrend';
- if(score<-.30)return draw<.34?'distribution':'downtrend';
- if(draw<.44)return 'range';
- if(draw<.61)return 'accumulation';
- if(draw<.76)return 'uptrend';
- if(draw<.88)return 'distribution';
+ if(score>.30)return draw<.28?'accumulation':'uptrend';
+ if(score<-.30)return draw<.40?'distribution':'downtrend';
+ if(draw<.38)return 'range';
+ if(draw<.60)return 'accumulation';
+ if(draw<.80)return 'uptrend';
+ if(draw<.90)return 'distribution';
  return 'downtrend';
 }
 function recordFalseBreakoutNews(x,direction,day,volumeRatio){
@@ -1632,7 +1644,7 @@ function updateStockMarketBehaviorDaily(x,dayNumber){
   }
  }
  if(b.phase==='range'&&!transitioned){
-  b.rangeAnchor=anchor*.997+close*.003;
+  b.rangeAnchor=anchor*.98+close*.02;
  }
  b.lastDailyClose=close;b.lastUpdatedDay=day;
 }
@@ -6769,7 +6781,7 @@ function marketCycleTickProbability(annualChance){
  return 1-Math.pow(1-annualChance,1/(240*273));
 }
 function triggerMarketCycle(bullish){
- const durationDays=20+Math.floor(Math.random()*41);
+ const durationDays=bullish?30+Math.floor(Math.random()*41):15+Math.floor(Math.random()*31);
  const calibrated=window.MarketReturnCalibration
   ?window.MarketReturnCalibration.marketCycleParameters(bullish,Math.random(),Math.random())
   :{initialMove:bullish?.002+Math.random()*.006:-(.004+Math.random()*.010),driftPerTick:bullish?.0000015+Math.random()*.0000015:-(.000002+Math.random()*.0000018)};
@@ -6791,7 +6803,7 @@ function triggerMarketCycle(bullish){
  const detail=bullish
   ?'市场进入持续性风险偏好上行阶段。股票先出现温和同步上涨，随后在接下来 20～60 个模拟交易日受到持续买盘趋势推动。高杠杆账户有机会显著增值，但并不保证盈利。'
   :'市场进入持续性风险偏好下行阶段。股票先出现同步回落，随后在接下来 20～60 个模拟交易日受到持续卖压影响。高杠杆账户更容易触发维持保证金、强制平仓甚至穿仓。';
- pushEvent('市场周期',bullish?'macro':'black',title,detail+' 初始全市场冲击 '+signedPct(initialMove)+'；本轮持续 '+durationDays+' 个模拟交易日。折算为正常模拟交易日，牛市启动概率约 0.093%，熊市约 0.053%。');
+ pushEvent('市场周期',bullish?'macro':'black',title,detail+' 初始全市场冲击 '+signedPct(initialMove)+'；本轮持续 '+durationDays+' 个模拟交易日。折算为正常模拟交易日，牛市启动概率约 0.103%，熊市约 0.044%。');
 }
 const sporadicCompanyEvents=[
  {bias:1,headline:'公司获得多年期核心客户供应资格',cause:'客户完成供应商年度评估后，将公司列入下一阶段的核心供应商名单。',inside:'商务负责人已完成资质确认，运营团队正在核对可交付产能，采购部门同步锁定关键物料。',statement:'公司表示，供应商资格不等于最低采购保证，具体订单仍以客户采购单为准。',impact:{duration:28,demandPct:.045,growthDelta:.0018}},
@@ -7329,7 +7341,7 @@ function rollMarketEvent(eventScale){
  if((s.marketHaltTicks||0)>0)return;
  advanceRumorEpisodes();
  if(!s.marketRegime||s.marketRegime.remainingTicks<=0){
-  const cycleDraw=Math.random(),bullProbability=marketCycleTickProbability(.20)*scale,bearProbability=marketCycleTickProbability(.12)*scale;
+  const cycleDraw=Math.random(),bullProbability=marketCycleTickProbability(.22)*scale,bearProbability=marketCycleTickProbability(.10)*scale;
   if(cycleDraw<bullProbability){triggerMarketCycle(true);return}
   if(cycleDraw<bullProbability+bearProbability){triggerMarketCycle(false);return}
  }
@@ -8257,8 +8269,8 @@ function tickRegularSession(){
    const followThrough=(x.momentumTicks||0)>0?(x.momentumDirection||0)*(.00018+Math.random()*.00055):0;
    if((x.momentumTicks||0)>0)x.momentumTicks--;
    const fairTarget=Number(x.fin&&x.fin.valuation&&x.fin.valuation.targetPrice);
-   const fundamentalGap=Number.isFinite(fairTarget)&&fairTarget>0?financeClamp(Math.log(fairTarget/x.price)*.0000075,-.00003,.00003):0;
-   const qualityDrift=(investorCompanyQuality(x)-50)/50*.0000009;
+   const fundamentalGap=Number.isFinite(fairTarget)&&fairTarget>0?financeClamp(Math.log(fairTarget/x.price)*.0000095,-.000035,.000035):0;
+   const qualityDrift=(investorCompanyQuality(x)-50)/50*.0000011;
    const fundamentalDrift=fundamentalGap+qualityDrift;
    const eventDrift=consumeEventPricePath(x,'eventPriceShocks');
    const participantFlow=simulateMarketParticipants(x);

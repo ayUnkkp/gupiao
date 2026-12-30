@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = '1.6.0';
+  const VERSION = '1.7.0';
 
   function clamp(value, min, max) {
     const n = Number(value);
@@ -46,9 +46,9 @@
     retail.capitalReentryStableTicks = stableConditions
       ? Math.min(273 * 30, Math.max(0, Math.floor(finite(retail.capitalReentryStableTicks, 0))) + 1)
       : 0;
-    // Require three uninterrupted normal sessions before capital starts returning.
-    if (stableConditions && retail.capitalReentryStableTicks >= 273 * 3) {
-      retail.capitalExitRatio = Math.max(0, retail.capitalExitRatio - (0.000004 + reentrySignal * 0.000024));
+    // Require two uninterrupted normal sessions before capital starts returning.
+    if (stableConditions && retail.capitalReentryStableTicks >= 273 * 2) {
+      retail.capitalExitRatio = Math.max(0, retail.capitalExitRatio - (0.000009 + reentrySignal * 0.000045));
     }
     return retail.capitalExitRatio;
   }
