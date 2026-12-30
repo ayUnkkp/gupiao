@@ -152,10 +152,12 @@ test('market breadth targets about 53 percent positive sessions without changing
   const count = 20000;
   for (let i = 0; i < count; i++) {
     const direction = (i + 0.5) / count;
-    const magnitude = Math.sqrt(-2 * Math.log(Math.max(1e-12, ((i * 7919) % count + 0.5) / count)));
+    const u1 = Math.max(1e-12, ((i * 7919) % count + 0.5) / count);
+    const u2 = ((i * 104729) % count + 0.5) / count;
+    const magnitude = Math.abs(Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2));
     const step = Calibration.marketDailyReturnStep(0, magnitude, 0.063, 0.195, 240, direction);
     if (step.isUp) up++;
-    const shock = (step.nextMomentum / (step.dailySigma * (1 - step.rho)));
+    const shock = step.nextMomentum / (step.dailySigma * (1 - step.rho));
     sum += shock;
     sumSquares += shock * shock;
   }
