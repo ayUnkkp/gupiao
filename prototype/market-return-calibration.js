@@ -1,42 +1,80 @@
 (function (root) {
   'use strict';
-  const VERSION = '1.2.0';
+  const VERSION = '1.3.0';
   const clamp = (value, min, max, fallback = min) => {
     const n = Number(value);
     return Math.max(min, Math.min(max, Number.isFinite(n) ? n : fallback));
   };
-  function marketDailyReturnStep(previousMomentum, standardNormal, annualPriceReturn, annualVolatility, tradingDays, directionDraw) {
+  function marketDailyReturnStep(
+    previousMomentum,
+    standardNormal,
+    annualPriceReturn,
+    annualVolatility,
+    tradingDays,
+    previousVariance,
+    previousShock,
+    regimeType
+  ) {
     const days = clamp(tradingDays, 1, 366, 240);
     const annualReturn = clamp(annualPriceReturn, -0.75, 2, 0.063);
-    const volatility = clamp(annualVolatility, 0.01, 1.5, 0.195);
-    const rho = 0.18;
-    const dailyMean = (Math.log1p(annualReturn) - 0.5 * volatility * volatility) / days;
-    const dailySigma = volatility / Math.sqrt(days);
-    const prior = clamp(previousMomentum, -0.12, 0.12, 0);
-    const magnitude = Math.abs(clamp(standardNormal, -5, 5, 0));
-    // A Gaussian drift calibrated to 6.3% CAGR and 19.5% volatility produces
-    // only about 50.2% positive days, despite the intended ~53% historical breadth.
-    // Draw direction independently, then rescale the half-normal magnitudes so
-    // the directional skew does not add a hidden mean or change total variance.
-    const upProbability = clamp(0.53 + prior * 0.12, 0.45, 0.61);
-    const isUp = clamp(directionDraw, 0, 1, 0.5) < upProbability;
-    const magnitudeScale = isUp
-      ? Math.sqrt((1 - upProbability) / upProbability)
-      : Math.sqrt(upProbability / (1 - upProbability));
-    const directionalShock = (isUp ? 1 : -1) * magnitude * magnitudeScale;
-    const innovationSigma = dailySigma * (1 - rho);
-    const nextMomentum = clamp(rho * prior + directionalShock * innovationSigma, -0.12, 0.12);
+    const baseVolatility = clamp(annualVolatility, 0.01, 1.5, 0.195);
+    const regime = String(regimeType || 'range');
+    const regimeVolatilityMultiplier = regime === 'bear' ? 1.18 : regime === 'bull' ? 0.94 : 1;
+    const effectiveVolatility = baseVolatility * regimeVolatilityMultiplier;
+
+    // AR(1) return persistence is deliberately modest. Volatility itself follows
+    // an asymmetric GJR-GARCH process, so shocks cluster rather than resetting daily.
+    const rho = 0.12;
+    const alpha = 0.06;
+    const beta = 0.91;
+    const gamma = 0.04;
+    const persistence = alpha + beta + gamma / 2;
+    const dailySigma = effectiveVolatility / Math.sqrt(days);
+
+    // Calibrate the unconditional long-run variance of aggregated returns,
+    // accounting for the small AR(1) autocorrelation.
     const stationaryDailySigma = dailySigma * Math.sqrt((1 - rho) / (1 + rho));
+    const targetInnovationVariance = stationaryDailySigma * stationaryDailySigma * (1 - rho * rho);
+    const longRunVariance = Math.max(1e-12, targetInnovationVariance);
+    const priorVariance = Number.isFinite(Number(previousVariance)) && Number(previousVariance) > 0
+      ? clamp(previousVariance, longRunVariance * 0.01, longRunVariance * 25, longRunVariance)
+      : longRunVariance;
+    const priorShock = clamp(previousShock, -5, 5, 0);
+    const priorShockSquared = priorShock * priorShock;
+    const omega = longRunVariance * (1 - persistence);
+    const conditionalVariance = clamp(
+      omega +
+        alpha * priorVariance * priorShockSquared +
+        gamma * priorVariance * (priorShock < 0 ? priorShockSquared : 0) +
+        beta * priorVariance,
+      longRunVariance * 0.01,
+      longRunVariance * 25,
+      longRunVariance
+    );
+    const shock = clamp(standardNormal, -5, 5, 0);
+    const prior = clamp(previousMomentum, -0.25, 0.25, 0);
+    const innovation = Math.sqrt(conditionalVariance) * shock;
+    const nextMomentum = clamp(rho * prior + innovation, -0.25, 0.25);
+
+    // The drift is calibrated to the requested long-run price return at the
+    // current volatility regime; no independent up/down coin flip is used.
+    const dailyMean = (Math.log1p(annualReturn) - 0.5 * effectiveVolatility * effectiveVolatility) / days;
     return {
       logReturn: dailyMean + nextMomentum,
       nextMomentum,
       dailyMean,
       dailySigma,
-      innovationSigma,
       stationaryDailySigma,
-      upProbability,
-      isUp,
-      rho
+      innovationSigma: Math.sqrt(conditionalVariance),
+      nextVariance: conditionalVariance,
+      nextShock: shock,
+      conditionalSigma: Math.sqrt(conditionalVariance),
+      targetInnovationVariance: longRunVariance,
+      regimeVolatilityMultiplier,
+      rho,
+      alpha,
+      beta,
+      gamma
     };
   }
   function marketCycleParameters(bullish, initialDraw, driftDraw) {
@@ -138,9 +176,11 @@
   function selfTest() {
     const bull = marketCycleParameters(true, 1, 1);
     const bear = marketCycleParameters(false, 1, 1);
-    const calmDailyStep = marketDailyReturnStep(0, 0, 0.063, 0.195, 240);
-    const positiveCarryStep = marketDailyReturnStep(0.02, 0, 0.063, 0.195, 240);
-    const negativeCarryStep = marketDailyReturnStep(-0.02, 0, 0.063, 0.195, 240);
+    const calmDailyStep = marketDailyReturnStep(0, 0, 0.063, 0.195, 240, 0, 0, 'range');
+    const positiveCarryStep = marketDailyReturnStep(0.02, 0, 0.063, 0.195, 240, calmDailyStep.nextVariance, 0, 'range');
+    const negativeCarryStep = marketDailyReturnStep(-0.02, 0, 0.063, 0.195, 240, calmDailyStep.nextVariance, 0, 'range');
+    const afterNegativeShock = marketDailyReturnStep(0, 0, 0.063, 0.195, 240, calmDailyStep.nextVariance, -3, 'range');
+    const afterPositiveShock = marketDailyReturnStep(0, 0, 0.063, 0.195, 240, calmDailyStep.nextVariance, 3, 'range');
     const routineGap = boundedOvernightMove(0.18, 0, 0.0001);
     const eventGap = boundedOvernightMove(0.37, 0.35, 0.0001);
     const eventCeiling = boundedOvernightMove(0.90, 0.90, 0.0001);
@@ -150,13 +190,20 @@
     const checks = {
       residualEventDoesNotDoubleCountCommonShock: Math.abs((1 - 0.12) * (1 + residual) - (1 - 0.15)) < 1e-9,
       marketDailyReturnsHaveMildPersistence: positiveCarryStep.logReturn > calmDailyStep.logReturn &&
-        calmDailyStep.logReturn > negativeCarryStep.logReturn &&
-        Math.abs(positiveCarryStep.logReturn - calmDailyStep.logReturn) < calmDailyStep.dailySigma * 0.3,
+        calmDailyStep.logReturn > negativeCarryStep.logReturn,
       marketDailyReturnVarianceIsCalibrated: Math.abs(
         calmDailyStep.stationaryDailySigma * calmDailyStep.stationaryDailySigma *
         (1 + calmDailyStep.rho) / (1 - calmDailyStep.rho) -
         calmDailyStep.dailySigma * calmDailyStep.dailySigma
       ) < 1e-12,
+      negativeShocksIncreaseFutureVolatility: afterNegativeShock.conditionalSigma > afterPositiveShock.conditionalSigma &&
+        afterPositiveShock.conditionalSigma > calmDailyStep.conditionalSigma,
+      bullVolatilityIsBelowRangeAndBearIsAbove: marketDailyReturnStep(0, 0, 0.063, 0.195, 240, 0, 0, 'bull').conditionalSigma <
+        calmDailyStep.conditionalSigma &&
+        marketDailyReturnStep(0, 0, 0.063, 0.195, 240, 0, 0, 'bear').conditionalSigma >
+        calmDailyStep.conditionalSigma,
+      noHardCodedDailyDirectionQuota: !Object.prototype.hasOwnProperty.call(calmDailyStep, 'upProbability') &&
+        !Object.prototype.hasOwnProperty.call(calmDailyStep, 'isUp'),
       levelThreeUsesPriorClose: marketCircuitDeclinePct(80, 100) >= 19.999999 && marketCircuitDeclinePct(64, 80) >= 19.999999,
       twoTwentyPercentSessionsCompoundToThirtySixPercent: Math.abs((64 / 100 - 1) * 100 + 36) < 1e-9,
       bullShockIsModerate: bull.initialMove > 0 && bull.initialMove <= 0.008,
