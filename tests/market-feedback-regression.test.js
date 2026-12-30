@@ -95,6 +95,7 @@ function makeMarketBehaviorUpdater(score){
    x.marketBehavior.phase=phase;x.marketBehavior.phaseStartDay=day;
    x.marketBehavior.phaseTicksRemaining=2730;
    x.marketBehavior.phaseSignalDirection=0;x.marketBehavior.phaseSignalStreak=0;
+   x.marketBehavior.breakoutDirection=0;x.marketBehavior.breakoutStreak=0;x.marketBehavior.breakoutLastDay=0;
   },()=>{}, {day:20}
  );
 }
