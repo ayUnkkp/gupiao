@@ -569,13 +569,20 @@ if(!Array.isArray(s.deferredHistoricalTickers))s.deferredHistoricalTickers=DEFER
 
 if(!Array.isArray(s.simulatedDayDates))s.simulatedDayDates=[];
 if(!hasExistingMarketSave){s.calendarDay=0;s.weekdayIndex=3;s.sessionPhase='premarket';s.sessionTicks=0;s.overnightSegment=0;s.weekendDay=0;s.simulatedDayDates=[];}
-if(s.marketModelVersion!==3){
- s.marketDayPath=null;s.marketDayPathDay=0;
- s.marketReturnMomentum=0;
- s.marketModelVersion=3;
+if(s.marketModelVersion!==4){
+ // Preserve a valid in-progress session path and all existing portfolio/save data.
+ // The new return engine takes effect from the next generated trading-day path.
+ if(!Array.isArray(s.marketDayPath)||s.marketDayPathDay!==Number(s.day)){
+  s.marketDayPath=null;s.marketDayPathDay=0;
+ }
+ if(!Number.isFinite(Number(s.marketVolatilityVariance))||Number(s.marketVolatilityVariance)<0)s.marketVolatilityVariance=0;
+ if(!Number.isFinite(Number(s.marketVolatilityLastShock)))s.marketVolatilityLastShock=0;
+ s.marketModelVersion=4;
 }
 if(!Number.isFinite(Number(s.marketReturnMomentum)))s.marketReturnMomentum=0;
-s.marketReturnMomentum=Math.max(-.12,Math.min(.12,Number(s.marketReturnMomentum)||0));
+s.marketReturnMomentum=Math.max(-.25,Math.min(.25,Number(s.marketReturnMomentum)||0));
+if(!Number.isFinite(Number(s.marketVolatilityVariance))||Number(s.marketVolatilityVariance)<0)s.marketVolatilityVariance=0;
+if(!Number.isFinite(Number(s.marketVolatilityLastShock)))s.marketVolatilityLastShock=0;
 if(!['regular','premarket','afterhours','midnight','overnight','weekend','holiday'].includes(s.sessionPhase))s.sessionPhase='regular';
 if(!Number.isFinite(Number(s.sessionTicks)))s.sessionTicks=0;
 if(!Number.isFinite(Number(s.calendarDay)))s.calendarDay=deriveCalendarDayForTradingDay(s.day);
@@ -6764,11 +6771,17 @@ function standardNormalShock(){
 }
 function prepareMarketDayPath(){
  const tradingDays=240,ticksPerDay=regularSessionTickCount(),annualPriceReturn=.063,annualVolatility=.195;
+ const currentRegime=s.marketRegime&&s.marketRegime.remainingTicks>0?s.marketRegime.type:'range';
  const dailyStep=window.MarketReturnCalibration&&typeof window.MarketReturnCalibration.marketDailyReturnStep==='function'
-  ?window.MarketReturnCalibration.marketDailyReturnStep(s.marketReturnMomentum,standardNormalShock(),annualPriceReturn,annualVolatility,tradingDays,Math.random())
-  :{logReturn:(Math.log(1+annualPriceReturn)-.5*annualVolatility*annualVolatility)/tradingDays+(annualVolatility/Math.sqrt(tradingDays))*standardNormalShock(),nextMomentum:0};
+  ?window.MarketReturnCalibration.marketDailyReturnStep(
+    s.marketReturnMomentum,standardNormalShock(),annualPriceReturn,annualVolatility,tradingDays,
+    s.marketVolatilityVariance,s.marketVolatilityLastShock,currentRegime
+   )
+  :{logReturn:(Math.log1p(annualPriceReturn)-.5*annualVolatility*annualVolatility)/tradingDays+(annualVolatility/Math.sqrt(tradingDays))*standardNormalShock(),nextMomentum:0,nextVariance:0,nextShock:0};
  const dailyLog=Number(dailyStep.logReturn)||0;
- s.marketReturnMomentum=Math.max(-.12,Math.min(.12,Number(dailyStep.nextMomentum)||0));
+ s.marketReturnMomentum=Math.max(-.25,Math.min(.25,Number(dailyStep.nextMomentum)||0));
+ s.marketVolatilityVariance=Math.max(0,Number(dailyStep.nextVariance)||0);
+ s.marketVolatilityLastShock=Number(dailyStep.nextShock)||0;
  const bridge=new Array(ticksPerDay);let mean=0;
  for(let i=0;i<ticksPerDay;i++){bridge[i]=standardNormalShock()*.0007;mean+=bridge[i]}
  mean/=ticksPerDay;
