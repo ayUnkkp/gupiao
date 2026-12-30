@@ -286,7 +286,7 @@ test('legacy saved behavior state migrates without discarding existing investor 
 
   Behavior.ensureState(stock);
 
-  assert.equal(stock.investorBehavior.version, '1.7.0');
+  assert.equal(stock.investorBehavior.version, '1.8.0');
   assert.equal(stock.investorBehavior.retail.panic, 0.31);
   assert.equal(stock.investorBehavior.institutions.redemptionPressure, 0.15);
   assert.equal(stock.investorBehavior.pricing.sentimentPremium, 0);
@@ -331,4 +331,58 @@ test('deep drawdown memory stops generating fresh panic after the tape stabilize
   assert.ok(stable.retailMarginStress < marginAtStress * 0.65);
   assert.ok(stable.forcedRetailSellShares < stressed.forcedRetailSellShares);
   assert.ok(stable.retailCapitalExitRatio >= exitsAtStress * 0.99);
+});
+
+
+test('extreme drawdowns do not make defensive holders sell indiscriminately when fundamentals remain intact', () => {
+  const stock = {
+    price: 20,
+    day: 21,
+    retailLongShares: 600000,
+    institutionalLongShares: 400000,
+    freeFloatShares: 2000000,
+    sharesOutstanding: 2500000
+  };
+  const cohorts = Behavior.ensurePortfolioCohorts(stock);
+  cohorts.retail.forEach(row => { row.avgCost = 100; });
+  cohorts.institutions.forEach(row => { row.avgCost = 100; });
+
+  const result = Behavior.tradeCohorts(stock, input({
+    day: 21,
+    price: 20,
+    dayMove: -0.015,
+    weekMove: -0.65,
+    valuationSignal: 0.45,
+    qualitySignal: 0.35,
+    cashFlowSignal: 0.25,
+    macroRiskSignal: 0.05,
+    liquidityStress: 0.20,
+    marketFlowPressure: -0.10,
+    retailSignal: -0.10,
+    institutionalSignal: -0.05,
+    retailPanic: 0.25,
+    retailMarginStress: 0.15,
+    institutionalRedemptionPressure: 0.10,
+    retailCapitalExitRatio: 0.05,
+    retailBuyMultiplier: 1,
+    retailSellMultiplier: 1,
+    institutionalBuyMultiplier: 1,
+    institutionalSellMultiplier: 1,
+    forcedRetailSellShares: 0,
+    tickVolume: 20000,
+    floatShares: 2000000
+  }));
+
+  const retail = Object.fromEntries(cohorts.retail.map(row => [row.id, row]));
+  const institutions = Object.fromEntries(cohorts.institutions.map(row => [row.id, row]));
+  const passiveSellRate = retail.passive.lastSellShares / (20000 * 0.22 * 0.20 * 2.15);
+  const momentumSellRate = retail.momentum.lastSellShares / (20000 * 0.16 * 0.50 * 2.15);
+  const indexSellRate = institutions.index.lastSellShares / (20000 * 0.30 * 0.12 * 2.15);
+  const riskSellRate = institutions.risk.lastSellShares / (20000 * 0.22 * 0.38 * 2.15);
+
+  assert.ok(passiveSellRate < momentumSellRate, `passive=${passiveSellRate}, momentum=${momentumSellRate}`);
+  assert.ok(indexSellRate < riskSellRate, `index=${indexSellRate}, risk=${riskSellRate}`);
+  assert.ok(retail.value.lastBuyShares > 0 || institutions.fundamental.lastBuyShares > 0);
+  assert.ok(result.retailSummary.shares >= 0);
+  assert.ok(result.institutionSummary.shares >= 0);
 });
