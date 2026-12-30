@@ -203,8 +203,8 @@ test('stock trend phases have multi-week windows and longer bull legs',()=>{
  const start=app.indexOf('function stockMarketPhaseDays(phase){');
  const end=app.indexOf('\nfunction ensureStockMarketBehavior(',start);
  assert.ok(start>=0&&end>start,'trend duration helper exists');
- const minimum=new Function('Math',app.slice(start,end)+';return stockMarketPhaseDays;')({random:()=>0});
- const maximum=new Function('Math',app.slice(start,end)+';return stockMarketPhaseDays;')({random:()=>0.999999});
+ const minimum=new Function('Math',app.slice(start,end)+';return stockMarketPhaseDays;')({random:()=>0,floor:Math.floor});
+ const maximum=new Function('Math',app.slice(start,end)+';return stockMarketPhaseDays;')({random:()=>0.999999,floor:Math.floor});
  assert.equal(minimum('uptrend'),18);
  assert.equal(minimum('downtrend'),12);
  assert.equal(maximum('uptrend'),48);
