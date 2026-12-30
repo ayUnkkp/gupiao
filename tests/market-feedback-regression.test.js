@@ -344,3 +344,30 @@ test('one intraday upper wick without a pending breakout does not create automat
  assert.equal(stock.marketBehavior.falseBreakoutTicks,0);
  assert.equal(stock.marketBehavior.breakoutDirection,0);
 });
+
+
+test('a deeply discounted stock can leave a downtrend after a confirmed rebound from its trough',()=>{
+ const updater=makeMarketBehaviorUpdater(-0.02);
+ const stock=trendStock('downtrend',63);
+ stock.marketBehavior.lastDailyClose=62;
+ stock.marketBehavior.dailyVariance=.25*.25/240;
+ stock.dailyHistory=[100,94,88,82,76,70,65,60,60.5,61,62];
+ stock.longHistory=[100,94,88,82,76,70,65,60,60.5,61,62];
+ stock.investorBehavior={retail:{referencePeak:100}};
+ stock.fin={valuation:{targetPrice:90}};
+ stock.institutionalNetFlowToday=0;
+ updater(stock,20);
+ assert.equal(stock.marketBehavior.phase,'downtrend');
+ assert.equal(stock.marketBehavior.phaseSignalStreak,1);
+ stock.dailyHistory.push(stock.price);
+ stock.marketBehavior.lastDailyClose=stock.price;
+ stock.price=64.5;
+ updater(stock,21);
+ assert.equal(stock.marketBehavior.phase,'downtrend');
+ assert.equal(stock.marketBehavior.phaseSignalStreak,2);
+ stock.dailyHistory.push(stock.price);
+ stock.marketBehavior.lastDailyClose=stock.price;
+ stock.price=65.5;
+ updater(stock,22);
+ assert.equal(stock.marketBehavior.phase,'accumulation');
+});

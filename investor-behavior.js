@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = '1.8.0';
+  const VERSION = '1.9.0';
 
   function clamp(value, min, max) {
     const n = Number(value);
@@ -37,19 +37,49 @@
 
   // Capital that exits during defaults can re-enter as liquidity and confidence normalize.
   // Rates are per quote; 273 regular-session quotes represent one trading day.
-  function evolveRetailCapitalExit(retail, leverageExposure, marginStress, panicTarget, stabilitySignal, recoverySignal) {
+  function evolveRetailCapitalExit(retail, leverageExposure, marginStress, panicTarget, stabilitySignal, recoverySignal, context) {
     const leverage = clamp(leverageExposure, 0.08, 0.38);
-    const defaultIncrement = Math.max(0, marginStress - 0.78) * leverage * 0.0026;
+    const inputs = context || {};
+    // Count new deterioration, not the same elevated margin-stress reading on
+    // every quote. Repeating an absolute stress charge made capital keep exiting
+    // long after the original liquidation wave had already happened.
+    const priorExitStress = clamp(finite(retail.lastCapitalExitMarginStress, marginStress), 0, 1.5);
+    const worseningStress = Math.max(0, marginStress - priorExitStress);
+    retail.lastCapitalExitMarginStress = marginStress;
+    const defaultIncrement = worseningStress * leverage * 0.18;
     retail.capitalExitRatio = clamp(finite(retail.capitalExitRatio, 0) + defaultIncrement, 0, 0.72);
-    const reentrySignal = clamp(Math.max(recoverySignal, stabilitySignal * 0.70), 0, 1);
+
+    // In a deep but fundamentally supported drawdown, value-oriented liquidity
+    // can return before every panic and margin metric has normalized. The tape
+    // must at least stop behaving like an active free-fall.
+    const valueRecovery = Number(inputs.drawdown) <= -0.35 &&
+      Number(inputs.valuationSignal) >= 0.18 &&
+      Number(inputs.qualitySignal) >= -0.10 &&
+      Number(inputs.cashFlowSignal) >= -0.25 &&
+      Number(inputs.dayMove) > -0.045 &&
+      Number(inputs.weekMove) > -0.20 &&
+      Number(inputs.liquidityStress) < 1.25 &&
+      Number(inputs.macroRiskSignal) > -0.85 &&
+      stabilitySignal >= 0.18;
     const stableConditions = marginStress < 0.35 && panicTarget < 0.20 && stabilitySignal >= 0.45;
-    retail.capitalReentryStableTicks = stableConditions
+    const reentrySignal = clamp(Math.max(
+      recoverySignal,
+      stabilitySignal * 0.70,
+      valueRecovery ? 0.30 : 0
+    ), 0, 1);
+    const reentryEligible = stableConditions || valueRecovery;
+    retail.capitalReentryStableTicks = reentryEligible
       ? Math.min(273 * 30, Math.max(0, Math.floor(finite(retail.capitalReentryStableTicks, 0))) + 1)
       : 0;
-    // Require two uninterrupted normal sessions before capital starts returning.
-    if (stableConditions && retail.capitalReentryStableTicks >= 273 * 2) {
-      retail.capitalExitRatio = Math.max(0, retail.capitalExitRatio - (0.000009 + reentrySignal * 0.000045));
+    const requiredTicks = stableConditions ? 273 * 2 : 273;
+    if (reentryEligible && retail.capitalReentryStableTicks >= requiredTicks) {
+      const recoveryPace = stableConditions ? 1 : 0.65;
+      retail.capitalExitRatio = Math.max(
+        0,
+        retail.capitalExitRatio - recoveryPace * (0.000009 + reentrySignal * 0.000045)
+      );
     }
+    retail.capitalReentryMode = stableConditions ? 'stable' : valueRecovery ? 'value-support' : 'none';
     return retail.capitalExitRatio;
   }
 
@@ -91,7 +121,8 @@
     [
       ['sentiment', 0], ['fomo', 0], ['panic', 0], ['herding', 0],
       ['referencePeak', price], ['leverageExposure', 0.24], ['marginStress', 0],
-      ['capitalExitRatio', 0], ['capitalReentryStableTicks', 0], ['lastDistressNewsDay', 0]
+      ['capitalExitRatio', 0], ['capitalReentryStableTicks', 0], ['lastDistressNewsDay', 0],
+      ['lastCapitalExitMarginStress', finite(retail.marginStress, 0)]
     ].forEach(([key, fallback]) => { retail[key] = finite(retail[key], fallback); });
     [
       ['trendChasing', 0], ['herding', 0], ['careerRisk', 0],
@@ -246,7 +277,11 @@
     // allow a gradual return of market participation instead of a near-permanent exit.
     evolveRetailCapitalExit(
       retail, retail.leverageExposure, retail.marginStress,
-      panicTarget, stabilitySignal, recoverySignal
+      panicTarget, stabilitySignal, recoverySignal,
+      {
+        drawdown, valuationSignal, qualitySignal, cashFlowSignal,
+        dayMove, weekMove, liquidityStress, macroRiskSignal
+      }
     );
     const retailParticipationMultiplier = clamp(
       1 - retail.capitalExitRatio * 0.55,
@@ -375,6 +410,7 @@
       retailHerding: retail.herding,
       retailMarginStress: retail.marginStress,
       retailCapitalExitRatio: retail.capitalExitRatio,
+      retailCapitalReentryMode: retail.capitalReentryMode || 'none',
       distressNews,
       institutionalTrendChasing: institutions.trendChasing,
       institutionalCareerRisk: institutions.careerRisk,
@@ -514,10 +550,17 @@
     // holder. Defensive/value cohorts should often sit tight or add when the
     // business case remains intact; momentum, stop-loss and forced sellers
     // retain their own exit paths below.
-    const deepDrawdown = weekMove <= -0.50;
+    const retailMemory = stock.investorBehavior && stock.investorBehavior.retail || {};
+    const referencePeak = Math.max(price, finite(retailMemory.referencePeak, price));
+    const referenceDrawdown = price / referencePeak - 1;
+    // A crash remains a deep drawdown for weeks after the one-week return window
+    // has rolled forward. Keep defensive/value cohorts aware of that price memory.
+    const deepDrawdown = weekMove <= -0.50 || referenceDrawdown <= -0.35;
     const fundamentalsNotBroken = valuation > -0.25 && quality > -0.20 && cashFlow > -0.20;
+    // Elevated retail margin stress should keep leveraged sellers active, but it
+    // must not suppress all passive, value and fundamental buyers at the same time.
     const defensiveDeepDrawdown = deepDrawdown && fundamentalsNotBroken &&
-      liquidity < 0.85 && retailMarginStress < 0.70 && redemption < 0.65;
+      liquidity < 1.25 && redemption < 0.85;
     let retailBuys = 0, retailSells = 0, institutionalBuys = 0, institutionalSells = 0;
 
     const tradeGroup = (rows, kind) => {
@@ -708,6 +751,9 @@
       institutionalSells,
       retailSummary,
       institutionSummary,
+      deepDrawdown,
+      referenceDrawdown,
+      defensiveDeepDrawdown,
       cohortCount: state.retail.length + state.institutions.length
     };
   }

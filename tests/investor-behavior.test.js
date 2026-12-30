@@ -286,7 +286,7 @@ test('legacy saved behavior state migrates without discarding existing investor 
 
   Behavior.ensureState(stock);
 
-  assert.equal(stock.investorBehavior.version, '1.8.0');
+  assert.equal(stock.investorBehavior.version, '1.9.0');
   assert.equal(stock.investorBehavior.retail.panic, 0.31);
   assert.equal(stock.investorBehavior.institutions.redemptionPressure, 0.15);
   assert.equal(stock.investorBehavior.pricing.sentimentPremium, 0);
@@ -385,4 +385,141 @@ test('extreme drawdowns do not make defensive holders sell indiscriminately when
   assert.ok(retail.value.lastBuyShares > 0 || institutions.fundamental.lastBuyShares > 0);
   assert.ok(result.retailSummary.shares >= 0);
   assert.ok(result.institutionSummary.shares >= 0);
+});
+
+
+test('persistent drawdown from the reference peak keeps value buyers active after the one-week crash window fades', () => {
+  const stock = {
+    price: 60,
+    retailLongShares: 200000,
+    institutionalLongShares: 200000,
+    freeFloatShares: 1000000,
+    sharesOutstanding: 1200000,
+    investorBehavior: {
+      version: Behavior.version,
+      lastDay: 17,
+      retail: { referencePeak: 100, leverageExposure: 0.24, marginStress: 1.05, capitalExitRatio: 0.45 },
+      institutions: {},
+      pricing: {}
+    }
+  };
+  const result = Behavior.tradeCohorts(stock, {
+    day: 17,
+    price: 60,
+    tickVolume: 12000,
+    dayMove: -0.01,
+    weekMove: -0.06,
+    valuationSignal: 0.80,
+    qualitySignal: 0.55,
+    cashFlowSignal: 0.20,
+    macroRiskSignal: -0.20,
+    liquidityStress: 0.55,
+    marketFlowPressure: -0.18,
+    retailSignal: -0.15,
+    institutionalSignal: -0.20,
+    retailPanic: 0.70,
+    retailMarginStress: 1.05,
+    retailCapitalExitRatio: 0.45,
+    institutionalRedemptionPressure: 0.25,
+    forcedRetailSellShares: 250,
+    retailBuyMultiplier: 0.85,
+    retailSellMultiplier: 1.20,
+    institutionalBuyMultiplier: 0.98,
+    institutionalSellMultiplier: 1.15,
+    floatShares: 1000000
+  });
+  assert.equal(result.deepDrawdown, true);
+  assert.equal(result.defensiveDeepDrawdown, true);
+  assert.ok(result.referenceDrawdown <= -0.35);
+  assert.ok(result.retailBuys > 0);
+  assert.ok(result.institutionalBuys > 0);
+});
+
+test('elevated but unchanged margin stress does not keep adding new capital exits on every quote', () => {
+  const stock = {
+    price: 60,
+    retailLongShares: 500000,
+    annualVolatility: 0.25,
+    investorBehavior: {
+      version: Behavior.version,
+      lastDay: 2,
+      retail: {
+        referencePeak: 100,
+        panic: 0.75,
+        marginStress: 1.10,
+        leverageExposure: 0.08,
+        capitalExitRatio: 0.55,
+        capitalReentryStableTicks: 0,
+        lastCapitalExitMarginStress: 1.10
+      },
+      institutions: {},
+      pricing: {}
+    }
+  };
+  const before = stock.investorBehavior.retail.capitalExitRatio;
+  let result;
+  for (let i = 0; i < 80; i++) {
+    result = Behavior.process(stock, input({
+      day: 3,
+      price: 60,
+      dayMove: 0,
+      weekMove: 0,
+      relativeVolume: 1,
+      marketFlowPressure: 0,
+      retailSignal: 0,
+      institutionalSignal: 0,
+      valuationSignal: 0.5,
+      qualitySignal: 0.4,
+      cashFlowSignal: 0.1,
+      macroRiskSignal: 0,
+      liquidityStress: 0
+    }));
+  }
+  assert.ok(stock.investorBehavior.retail.capitalExitRatio <= before + 1e-10);
+  assert.equal(stock.investorBehavior.retail.lastCapitalExitMarginStress, stock.investorBehavior.retail.marginStress);
+});
+
+test('value-supported recovery can gradually restore participation before margin stress is fully normalized', () => {
+  const stock = {
+    price: 60,
+    retailLongShares: 500000,
+    annualVolatility: 0.25,
+    investorBehavior: {
+      version: Behavior.version,
+      lastDay: 2,
+      retail: {
+        referencePeak: 100,
+        panic: 1.15,
+        marginStress: 0.95,
+        leverageExposure: 0.08,
+        capitalExitRatio: 0.65,
+        capitalReentryStableTicks: 0,
+        lastCapitalExitMarginStress: 0.95
+      },
+      institutions: {},
+      pricing: {}
+    }
+  };
+  const before = stock.investorBehavior.retail.capitalExitRatio;
+  let sawValueRecovery = false;
+  for (let i = 0; i < 300; i++) {
+    const result = Behavior.process(stock, input({
+      day: 3,
+      price: 60,
+      dayMove: -0.005,
+      weekMove: -0.06,
+      relativeVolume: 1,
+      marketFlowPressure: -0.10,
+      retailSignal: -0.10,
+      institutionalSignal: -0.10,
+      valuationSignal: 0.75,
+      qualitySignal: 0.45,
+      cashFlowSignal: 0.15,
+      macroRiskSignal: -0.20,
+      liquidityStress: 0.35
+    }));
+    sawValueRecovery = sawValueRecovery || result.retailCapitalReentryMode === 'value-support';
+  }
+  assert.equal(sawValueRecovery, true);
+  assert.ok(stock.investorBehavior.retail.capitalExitRatio < before);
 });
