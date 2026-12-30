@@ -147,21 +147,66 @@ test('shared market daily returns have modest persistence without changing calib
 });
 
 
-test('market breadth targets about 53 percent positive sessions without changing shock variance', () => {
-  let up = 0, sum = 0, sumSquares = 0;
-  const count = 20000;
+function seededNormalFactory() {
+  let state = 0x5eed1234;
+  const random = () => {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    return (state + 1) / 4294967297;
+  };
+  return () => {
+    const u = Math.max(1e-12, random());
+    const v = random();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  };
+}
+
+test('daily direction follows the signed shock instead of a hard-coded up-day quota', () => {
+  const up = Calibration.marketDailyReturnStep(0, 1, 0.063, 0.195, 240, 0, 0, 'range');
+  const down = Calibration.marketDailyReturnStep(0, -1, 0.063, 0.195, 240, 0, 0, 'range');
+  assert.ok(up.logReturn > down.logReturn);
+  assert.equal(Object.hasOwn(up, 'upProbability'), false);
+  assert.equal(Object.hasOwn(up, 'isUp'), false);
+});
+
+test('volatility clusters and negative shocks raise subsequent risk more than positive shocks', () => {
+  const calm = Calibration.marketDailyReturnStep(0, 0, 0.063, 0.195, 240, 0, 0, 'range');
+  const afterPositive = Calibration.marketDailyReturnStep(0, 0, 0.063, 0.195, 240, calm.nextVariance, 3, 'range');
+  const afterNegative = Calibration.marketDailyReturnStep(0, 0, 0.063, 0.195, 240, calm.nextVariance, -3, 'range');
+  assert.ok(afterPositive.conditionalSigma > calm.conditionalSigma);
+  assert.ok(afterNegative.conditionalSigma > afterPositive.conditionalSigma);
+});
+
+test('bull, range and bear regimes change volatility without forcing daily direction', () => {
+  const bull = Calibration.marketDailyReturnStep(0, 0, 0.063, 0.195, 240, 0, 0, 'bull');
+  const range = Calibration.marketDailyReturnStep(0, 0, 0.063, 0.195, 240, 0, 0, 'range');
+  const bear = Calibration.marketDailyReturnStep(0, 0, 0.063, 0.195, 240, 0, 0, 'bear');
+  assert.ok(bull.conditionalSigma < range.conditionalSigma);
+  assert.ok(range.conditionalSigma < bear.conditionalSigma);
+  assert.ok(bull.logReturn > bear.logReturn);
+});
+
+test('long-run simulated market returns have plausible breadth and volatility without reversal quotas', () => {
+  const normal = seededNormalFactory();
+  const count = 120000;
+  const returns = [];
+  let momentum = 0, variance = 0, priorShock = 0, upDays = 0;
   for (let i = 0; i < count; i++) {
-    const direction = (i + 0.5) / count;
-    const u1 = Math.max(1e-12, ((i * 7919) % count + 0.5) / count);
-    const u2 = ((i * 104729) % count + 0.5) / count;
-    const magnitude = Math.abs(Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2));
-    const step = Calibration.marketDailyReturnStep(0, magnitude, 0.063, 0.195, 240, direction);
-    if (step.isUp) up++;
-    const shock = step.nextMomentum / (step.dailySigma * (1 - step.rho));
-    sum += shock;
-    sumSquares += shock * shock;
+    const step = Calibration.marketDailyReturnStep(
+      momentum, normal(), 0.063, 0.195, 240, variance, priorShock, 'range'
+    );
+    returns.push(step.logReturn);
+    if (step.logReturn > 0) upDays++;
+    momentum = step.nextMomentum;
+    variance = step.nextVariance;
+    priorShock = step.nextShock;
   }
-  assert.ok(Math.abs(up / count - 0.53) < 0.002);
-  assert.ok(Math.abs(sum / count) < 0.02);
-  assert.ok(Math.abs(sumSquares / count - 1) < 0.03);
+  const upShare = upDays / count;
+  const mean = returns.reduce((sum, value) => sum + value, 0) / count;
+  const varianceOfReturns = returns.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (count - 1);
+  const observedDailySigma = Math.sqrt(varianceOfReturns);
+  assert.ok(upShare > 0.47 && upShare < 0.53, 'positive-day share should emerge naturally near half, not be fixed at 53%');
+  assert.ok(observedDailySigma > 0.008 && observedDailySigma < 0.015, 'daily volatility should remain in a plausible range');
+  assert.ok(mean > 0.00005 && mean < 0.00030, 'long-run log drift should remain close to the configured return target');
+  assert.ok(Math.max(...returns.slice(0, 5000)) > 0.025);
+  assert.ok(Math.min(...returns.slice(0, 5000)) < -0.025);
 });
