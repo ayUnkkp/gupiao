@@ -1431,14 +1431,17 @@ function ensureStockMarketBehavior(x){
    rangeAnchor:Math.max(.01,Number(x.price)||.01),
    rangeWidth:financeClamp(baseVol*.16,.025,.09),
    falseBreakoutTicks:0,falseBreakoutDirection:0,
+   breakoutDirection:0,breakoutStreak:0,breakoutLastDay:0,
    dailyVariance:baseVol*baseVol/240,lastDailyReturn:0
   };
  }
  const b=x.marketBehavior;
  // Reset stale reversal candidates and cap legacy 546-quote false-breakout tails.
- if(Number(b.trendRulesVersion)!==3){
-  b.trendRulesVersion=3;b.phaseSignalDirection=0;b.phaseSignalStreak=0;
-  // Migrate old short phases without discarding the active regime or its history.
+ if(Number(b.trendRulesVersion)!==4){
+  b.trendRulesVersion=4;b.phaseSignalDirection=0;b.phaseSignalStreak=0;
+  b.breakoutDirection=0;b.breakoutStreak=0;b.breakoutLastDay=0;
+  // Preserve the active phase and its remaining duration; only reset obsolete
+  // one-shot breakout votes that could reject the same rising range repeatedly.
   const minimumDays={range:6,accumulation:12,uptrend:14,distribution:7,downtrend:9};
   const minimumTicks=(minimumDays[b.phase]||6)*273;
   b.phaseTicksRemaining=Math.max(0,Number(b.phaseTicksRemaining)||0,minimumTicks);
@@ -1452,6 +1455,9 @@ function ensureStockMarketBehavior(x){
  if(!Number.isFinite(Number(b.dailyVariance))||Number(b.dailyVariance)<=0)b.dailyVariance=baseVol*baseVol/240;
  if(!Number.isFinite(Number(b.phaseSignalDirection)))b.phaseSignalDirection=0;
  if(!Number.isFinite(Number(b.phaseSignalStreak)))b.phaseSignalStreak=0;
+ if(!Number.isFinite(Number(b.breakoutDirection)))b.breakoutDirection=0;
+ if(!Number.isFinite(Number(b.breakoutStreak)))b.breakoutStreak=0;
+ if(!Number.isFinite(Number(b.breakoutLastDay)))b.breakoutLastDay=0;
  if(!Number.isFinite(Number(x.dynamicAnnualVolatility)))x.dynamicAnnualVolatility=baseVol;
  return b;
 }
@@ -1533,17 +1539,30 @@ function stockMarketPhaseScore(x){
  const history=(Array.isArray(x.dailyHistory)?x.dailyHistory:[]).slice(-21).concat([price]).filter(v=>Number(v)>0);
  const momentum=history.length>1?financeClamp(Math.log(price/history[Math.max(0,history.length-6)])/.12,-1,1):0;
  const longMomentum=history.length>1?financeClamp(Math.log(price/history[0])/.24,-1,1):0;
+ // Medium-term persistence and long-term recovery context prevent a local range
+ // high from being mistaken for a major cyclical top after a deep historical fall.
+ const structuralHistory=(Array.isArray(x.longHistory)&&x.longHistory.length
+  ?x.longHistory:x.dailyHistory||[]).map(Number).filter(v=>Number.isFinite(v)&&v>0);
+ const mediumWindow=structuralHistory.slice(-64).concat([price]);
+ const mediumLookback=mediumWindow[Math.max(0,mediumWindow.length-64)]||price;
+ const mediumMomentum=mediumLookback>0?financeClamp(Math.log(price/mediumLookback)/.22,-1,1):0;
+ const historicalPeak=Math.max(price,...structuralHistory.slice(-4000));
+ const historicalDrawdown=historicalPeak>0?Math.min(0,price/historicalPeak-1):0;
+ const recoveryHeadroom=financeClamp((-historicalDrawdown-.15)/.55,0,1);
+ const recoveryTrend=mediumMomentum*recoveryHeadroom;
  const quality=financeClamp((investorCompanyQuality(x)-50)/50,-1,1);
  const adv=Math.max(1000,Number(x.avgDailyVolume)||1000);
  const institutional=financeClamp((Number(x.institutionalNetFlowToday)||Number(x.lastInstitutionalNetFlow)||0)/adv,-1,1);
  const rotation=getSectorCapitalRotationSignal(x.sector);
- // The index influences the company, but cannot dictate its entire trend phase.
  const market=s.marketRegime&&s.marketRegime.type==='bull'?.12:s.marketRegime&&s.marketRegime.type==='bear'?-.12:0;
- // Keep expansion/recession scoring symmetric; the index path already carries
- // market-wide risk, so recession is not penalized twice in this classifier.
  const economy=s.economy&&s.economy.cycle==='expansion'?.08:s.economy&&s.economy.cycle==='recession'?-.08:0;
- return financeClamp(valuation*.30+quality*.22+momentum*.14+longMomentum*.16+institutional*.08+rotation*.10+market+economy,-1,1);
+ return financeClamp(
+  valuation*.24+quality*.20+momentum*.12+longMomentum*.11+mediumMomentum*.12+
+  institutional*.08+rotation*.09+recoveryTrend*.04+market+economy,
+  -1,1
+ );
 }
+
 function beginStockMarketPhase(x,phase,dayNumber){
  const b=ensureStockMarketBehavior(x);
  if(!b)return;
@@ -1552,12 +1571,14 @@ function beginStockMarketPhase(x,phase,dayNumber){
  b.phaseTicksRemaining=stockMarketPhaseDays(phase)*273;
  b.falseBreakoutTicks=0;b.falseBreakoutDirection=0;
  b.phaseSignalDirection=0;b.phaseSignalStreak=0;
+ b.breakoutDirection=0;b.breakoutStreak=0;b.breakoutLastDay=0;
  if(phase==='range'){
   b.rangeAnchor=Math.max(.01,Number(x.price)||.01);
   b.rangeWidth=financeClamp((Number(x.dynamicAnnualVolatility)||Number(x.annualVolatility)||.25)*.16,.025,.09);
  }
  b.lastPhaseChangeDay=b.phaseStartDay;
 }
+
 function chooseStockMarketPhase(score){
  const draw=Math.random();
  if(score>.30)return draw<.28?'accumulation':'uptrend';
@@ -1591,28 +1612,35 @@ function updateStockMarketBehaviorDaily(x,dayNumber){
  const volumeRatio=Math.max(0,Number(x.volumeToday)||0)/adv;
  const institutionalFlow=financeClamp((Number(x.institutionalNetFlowToday)||0)/adv,-1,1);
  const score=stockMarketPhaseScore(x);
+ const priorClose=Math.max(.01,Number(b.lastDailyClose)||close);
+ const closeToCloseReturn=Math.log(close/priorClose);
+ const dailyCloses=(Array.isArray(x.dailyHistory)?x.dailyHistory:[]).slice(-20)
+  .map(Number).filter(v=>Number.isFinite(v)&&v>0).concat([close]);
+ const recentPeak=dailyCloses.length?Math.max(...dailyCloses):close;
+ const average20=dailyCloses.length?dailyCloses.reduce((sum,value)=>sum+value,0)/dailyCloses.length:close;
+ const annualVolatility=financeClamp(Number(x.dynamicAnnualVolatility)||Number(x.annualVolatility)||.25,.10,1.12);
+ const dailySigma=Math.sqrt(Math.max(1e-8,Number(b.dailyVariance)||annualVolatility*annualVolatility/240));
+ const structuralPullback=financeClamp(Math.max(.035,1.5*dailySigma*Math.sqrt(5)),.035,.09);
+ const trendStructureBroken=close<=recentPeak*(1-structuralPullback)&&close<average20*.995;
+ const trendStructureRecovered=close>average20*1.005&&close>priorClose*1.005;
  let transitioned=false;
- // Trend changes require directional evidence. The former +/-0.42 conditions
- // overlapped around neutral scores, so an ordinary pullback could validate
- // both a recovery and a deterioration at the same time.
+
+ // A valuation premium is already part of stockMarketPhaseScore. Do not add it
+ // a second time to the reversal vote; ordinary red days are not trend breaks.
+ const reversalSignal=financeClamp(score*.68+institutionalFlow*.32,-1,1);
  if(b.phase==='downtrend'||b.phase==='uptrend'){
-  const priorClose=Math.max(.01,Number(b.lastDailyClose)||close);
-  const closeToCloseReturn=Math.log(close/priorClose);
-  const fairValue=Number(x.fin&&x.fin.valuation&&x.fin.valuation.targetPrice);
-  const valuationGap=fairValue>0?Math.log(fairValue/close):0;
-  const valuationEvidence=financeClamp(valuationGap/.35,-1,1);
-  const reversalSignal=financeClamp(score*.50+institutionalFlow*.30+valuationEvidence*.20,-1,1);
   const meaningfulRebound=closeToCloseReturn>=.005;
-  const meaningfulPullback=closeToCloseReturn<=-.005;
   const recoveryEvidence=reversalSignal>=.18;
-  const deteriorationEvidence=reversalSignal<=-.18;
+  const meaningfulTrendBreak=trendStructureBroken;
+  const deteriorationEvidence=reversalSignal<=-.24;
   let reversalDirection=0;
   if(b.phase==='downtrend'&&meaningfulRebound&&recoveryEvidence)reversalDirection=1;
-  if(b.phase==='uptrend'&&meaningfulPullback&&deteriorationEvidence)reversalDirection=-1;
+  if(b.phase==='uptrend'&&meaningfulTrendBreak&&deteriorationEvidence)reversalDirection=-1;
   if(reversalDirection){
    if(Number(b.phaseSignalDirection)===reversalDirection)b.phaseSignalStreak=Math.max(0,Number(b.phaseSignalStreak)||0)+1;
    else{b.phaseSignalDirection=reversalDirection;b.phaseSignalStreak=1;}
-   const strongConfirmation=Math.abs(reversalSignal)>=.42&&Math.abs(closeToCloseReturn)>=.012;
+   const strongConfirmation=Math.abs(reversalSignal)>=.42&&
+    (reversalDirection>0?trendStructureRecovered:(close<=recentPeak*(1-structuralPullback*1.35)));
    const requiredConfirmations=strongConfirmation?2:3;
    if(b.phaseSignalStreak>=requiredConfirmations){
     const nextPhase=reversalDirection>0?(score>.28?'uptrend':'accumulation'):(score<-.28?'downtrend':'distribution');
@@ -1623,24 +1651,40 @@ function updateStockMarketBehaviorDaily(x,dayNumber){
    b.phaseSignalDirection=0;b.phaseSignalStreak=0;
   }
  }
+
+ // A breakout is a price discovery attempt, not a coin flip. Confirm it with
+ // a second close outside the range, or with unusually strong volume and flow.
+ // A single close above resistance is kept pending; it is not automatically
+ // labeled a false breakout and does not receive an artificial sell impulse.
  if(!transitioned&&['range','accumulation','distribution'].includes(b.phase)){
   const upBreak=close>upper*1.003,downBreak=close<lower*.997;
   if(upBreak||downBreak){
    const direction=upBreak?1:-1;
-   const conviction=.38+financeClamp((volumeRatio-1)*.12,-.12,.20)+Math.max(0,direction*institutionalFlow)*.14+Math.max(0,direction*score)*.10;
-   if(Math.random()<financeClamp(conviction,.22,.78)){
+   const consecutive=b.breakoutDirection===direction&&
+    day-Math.max(0,Number(b.breakoutLastDay)||0)<=2;
+   b.breakoutStreak=consecutive?Math.max(0,Number(b.breakoutStreak)||0)+1:1;
+   b.breakoutDirection=direction;b.breakoutLastDay=day;
+   const strongVolume=volumeRatio>=1.55;
+   const strongDirectionalFlow=direction*institutionalFlow>=.14;
+   const strongTrendEvidence=direction*score>=.22;
+   const confirmed=b.breakoutStreak>=2||
+    (strongVolume&&(strongDirectionalFlow||strongTrendEvidence));
+   if(confirmed){
     beginStockMarketPhase(x,direction>0?'uptrend':'downtrend',day);
     b.rangeAnchor=close;transitioned=true;
-   }else{
+   }
+  }else{
+   const pendingDirection=Math.sign(Number(b.breakoutDirection)||0);
+   const rejectedPendingBreakout=(pendingDirection>0&&high>upper*1.008&&close<=upper)||
+    (pendingDirection<0&&low<lower*.992&&close>=lower);
+   const exceptionalWickUp=high>upper*1.025&&close<=upper&&volumeRatio>=1.35&&institutionalFlow<-.12;
+   const exceptionalWickDown=low<lower*.975&&close>=lower&&volumeRatio>=1.35&&institutionalFlow>.12;
+   if(rejectedPendingBreakout||exceptionalWickUp||exceptionalWickDown){
+    const direction=(rejectedPendingBreakout?pendingDirection:(exceptionalWickUp?1:-1));
     b.falseBreakoutTicks=36;b.falseBreakoutDirection=direction;
     recordFalseBreakoutNews(x,direction,day,volumeRatio);
    }
-  }else if(high>upper*1.008&&close<=upper){
-   b.falseBreakoutTicks=36;b.falseBreakoutDirection=1;
-   recordFalseBreakoutNews(x,1,day,volumeRatio);
-  }else if(low<lower*.992&&close>=lower){
-   b.falseBreakoutTicks=36;b.falseBreakoutDirection=-1;
-   recordFalseBreakoutNews(x,-1,day,volumeRatio);
+   b.breakoutDirection=0;b.breakoutStreak=0;b.breakoutLastDay=0;
   }
  }
  if(!transitioned){
@@ -1655,6 +1699,7 @@ function updateStockMarketBehaviorDaily(x,dayNumber){
  }
  b.lastDailyClose=close;b.lastUpdatedDay=day;
 }
+
 function ensureSectorCapitalRotation(){
  const sectors=Object.keys(companyRiskProfiles);
  if(!s.sectorCapitalRotation||Number(s.sectorCapitalRotation.version)!==1){
