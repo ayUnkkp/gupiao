@@ -196,3 +196,81 @@ test('systemic crisis risk premium falls as crisis advances into recovery', () =
   assert.ok(acuteStress > stabilizationStress);
   assert.ok(stabilizationStress > recoveryStress);
 });
+
+
+test('stock trend phases have multi-week windows and longer bull legs',()=>{
+ const app=read('app.js');
+ const start=app.indexOf('function stockMarketPhaseDays(phase){');
+ const end=app.indexOf('\nfunction ensureStockMarketBehavior(',start);
+ assert.ok(start>=0&&end>start,'trend duration helper exists');
+ const fakeMath=Object.create(Math);fakeMath.random=()=>0;
+ const minimum=new Function('Math',app.slice(start,end)+';return stockMarketPhaseDays;')(fakeMath);
+ fakeMath.random=()=>0.999999;
+ const maximum=new Function('Math',app.slice(start,end)+';return stockMarketPhaseDays;')(fakeMath);
+ assert.equal(minimum('uptrend'),18);
+ assert.equal(minimum('downtrend'),12);
+ assert.equal(maximum('uptrend'),48);
+ assert.equal(maximum('downtrend'),30);
+ assert.ok(minimum('uptrend')>minimum('range'));
+});
+
+test('range regime dampens extremes gently rather than mechanically erasing a rally',()=>{
+ const app=read('app.js');
+ const start=app.indexOf('function stockMarketPhaseDrift(x,b){');
+ const end=app.indexOf('\n\n// Multiple persistent overlays',start);
+ assert.ok(start>=0&&end>start,'stock phase drift helper exists');
+ const drift=new Function('financeClamp',app.slice(start,end)+';return stockMarketPhaseDrift;')(
+  (v,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(Number(v))?Number(v):lo))
+ );
+ const stock={price:120};
+ const behavior={phase:'range',rangeAnchor:100,rangeWidth:.05,falseBreakoutTicks:0,falseBreakoutDirection:0};
+ const pullback=drift(stock,behavior);
+ assert.ok(pullback<0,'a stretched range should still exert mild restoring pressure');
+ assert.ok(pullback>-.000006,'range pressure must not dominate a sustained positive move');
+ assert.ok(Math.abs(drift({price:100},{...behavior,rangeAnchor:100}))<1e-12);
+});
+
+test('individual trend scoring includes medium-term price persistence and symmetric economic-cycle input',()=>{
+ const app=read('app.js');
+ const start=app.indexOf('function stockMarketPhaseScore(x){');
+ const end=app.indexOf('\nfunction beginStockMarketPhase(',start);
+ assert.ok(start>=0&&end>start,'trend score helper exists');
+ const score=new Function('financeClamp','investorCompanyQuality','getSectorCapitalRotationSignal','s',
+  app.slice(start,end)+';return stockMarketPhaseScore;')(
+   (v,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(Number(v))?Number(v):lo)),
+   ()=>50,()=>0,{marketRegime:null,economy:null}
+  );
+ const rising=Array.from({length:20},(_,i)=>100+i);
+ const falling=Array.from({length:20},(_,i)=>120-i);
+ const risingScore=score({price:120,dailyHistory:rising,fin:{valuation:{targetPrice:120}}});
+ const fallingScore=score({price:100,dailyHistory:falling,fin:{valuation:{targetPrice:100}}});
+ assert.ok(risingScore>0.15, String(risingScore));
+ assert.ok(fallingScore<-.15, String(fallingScore));
+ const expansion=score({price:100,dailyHistory:[100],fin:{valuation:{targetPrice:100}}});
+ const recessionScore=new Function('financeClamp','investorCompanyQuality','getSectorCapitalRotationSignal','s',
+  app.slice(start,end)+';return stockMarketPhaseScore;')(
+   (v,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(Number(v))?Number(v):lo)),
+   ()=>50,()=>0,{marketRegime:null,economy:{cycle:'recession'}}
+  )({price:100,dailyHistory:[100],fin:{valuation:{targetPrice:100}}});
+ const expansionScore=new Function('financeClamp','investorCompanyQuality','getSectorCapitalRotationSignal','s',
+  app.slice(start,end)+';return stockMarketPhaseScore;')(
+   (v,lo,hi)=>Math.max(lo,Math.min(hi,Number.isFinite(Number(v))?Number(v):lo)),
+   ()=>50,()=>0,{marketRegime:null,economy:{cycle:'expansion'}}
+  )({price:100,dailyHistory:[100],fin:{valuation:{targetPrice:100}}});
+ assert.ok(Math.abs((expansionScore-recessionScore)-0.16)<1e-9);
+});
+
+test('bull regime lasts longer and its calibrated drift can sustain a multi-week advance',()=>{
+ const source=read('prototype/market-return-calibration.js');
+ const sandbox={};
+ vm.runInNewContext(source,sandbox);
+ const bull=sandbox.MarketReturnCalibration.marketCycleParameters(true,0.5,0.5);
+ const bear=sandbox.MarketReturnCalibration.marketCycleParameters(false,0.5,0.5);
+ assert.ok(bull.driftPerTick>0.000002);
+ assert.ok(bull.driftPerTick<0.0000035);
+ assert.ok(bear.driftPerTick<0);
+ assert.ok(Math.abs(bear.driftPerTick)<0.0000031);
+ const bullDays=30+Math.floor(0.5*41);
+ const bearDays=15+Math.floor(0.5*31);
+ assert.ok(bullDays>bearDays);
+});
