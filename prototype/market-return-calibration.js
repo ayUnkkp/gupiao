@@ -1,11 +1,11 @@
 (function (root) {
   'use strict';
-  const VERSION = '1.1.0';
+  const VERSION = '1.2.0';
   const clamp = (value, min, max, fallback = min) => {
     const n = Number(value);
     return Math.max(min, Math.min(max, Number.isFinite(n) ? n : fallback));
   };
-  function marketDailyReturnStep(previousMomentum, standardNormal, annualPriceReturn, annualVolatility, tradingDays) {
+  function marketDailyReturnStep(previousMomentum, standardNormal, annualPriceReturn, annualVolatility, tradingDays, directionDraw) {
     const days = clamp(tradingDays, 1, 366, 240);
     const annualReturn = clamp(annualPriceReturn, -0.75, 2, 0.063);
     const volatility = clamp(annualVolatility, 0.01, 1.5, 0.195);
@@ -13,10 +13,19 @@
     const dailyMean = (Math.log1p(annualReturn) - 0.5 * volatility * volatility) / days;
     const dailySigma = volatility / Math.sqrt(days);
     const prior = clamp(previousMomentum, -0.12, 0.12, 0);
-    const shock = clamp(standardNormal, -5, 5, 0);
-    // Keep the long-run variance of cumulative returns at the original target.
+    const magnitude = Math.abs(clamp(standardNormal, -5, 5, 0));
+    // A Gaussian drift calibrated to 6.3% CAGR and 19.5% volatility produces
+    // only about 50.2% positive days, despite the intended ~53% historical breadth.
+    // Draw direction independently, then rescale the half-normal magnitudes so
+    // the directional skew does not add a hidden mean or change total variance.
+    const upProbability = clamp(0.53 + prior * 0.12, 0.45, 0.61);
+    const isUp = clamp(directionDraw, 0, 1, 0.5) < upProbability;
+    const magnitudeScale = isUp
+      ? Math.sqrt((1 - upProbability) / upProbability)
+      : Math.sqrt(upProbability / (1 - upProbability));
+    const directionalShock = (isUp ? 1 : -1) * magnitude * magnitudeScale;
     const innovationSigma = dailySigma * (1 - rho);
-    const nextMomentum = clamp(rho * prior + shock * innovationSigma, -0.12, 0.12);
+    const nextMomentum = clamp(rho * prior + directionalShock * innovationSigma, -0.12, 0.12);
     const stationaryDailySigma = dailySigma * Math.sqrt((1 - rho) / (1 + rho));
     return {
       logReturn: dailyMean + nextMomentum,
@@ -25,6 +34,8 @@
       dailySigma,
       innovationSigma,
       stationaryDailySigma,
+      upProbability,
+      isUp,
       rho
     };
   }
