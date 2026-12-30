@@ -126,14 +126,27 @@ test('a moderate downtrend recovery needs three consecutive closes and positive 
  updater(stock,22);
  assert.equal(stock.marketBehavior.phase,'uptrend');
 });
-test('a strong, confirmed reversal can change an uptrend after two sessions',()=>{
+test('a strong uptrend reversal requires a structural pullback below the medium-term average',()=>{
  const updater=makeMarketBehaviorUpdater(-.90);
- const stock=trendStock('uptrend',98.5);
+ const stock=trendStock('uptrend',110);
+ stock.annualVolatility=.25;
+ stock.marketBehavior.dailyVariance=.25*.25/240;
+ stock.dailyHistory=Array.from({length:20},(_,i)=>109.5+i*.025);
+ stock.marketBehavior.lastDailyClose=110;
+ stock.price=107.7;
  updater(stock,20);
  assert.equal(stock.marketBehavior.phase,'uptrend');
- assert.equal(stock.marketBehavior.phaseSignalStreak,1);
- stock.price=97.0225;
+ assert.equal(stock.marketBehavior.phaseSignalStreak,0);
+ stock.dailyHistory.push(stock.price);
+ stock.marketBehavior.lastDailyClose=stock.price;
+ stock.price=105.2;
  updater(stock,21);
+ assert.equal(stock.marketBehavior.phase,'uptrend');
+ assert.equal(stock.marketBehavior.phaseSignalStreak,1);
+ stock.dailyHistory.push(stock.price);
+ stock.marketBehavior.lastDailyClose=stock.price;
+ stock.price=102.6;
+ updater(stock,22);
  assert.equal(stock.marketBehavior.phase,'downtrend');
 });
 test('false-breakout pressure fades within 36 quotes instead of leaning on price for two sessions',()=>{
@@ -271,4 +284,62 @@ test('bull regime lasts longer and its calibrated drift can sustain a multi-week
  const bullDays=30+Math.floor(0.5*41);
  const bearDays=15+Math.floor(0.5*31);
  assert.ok(bullDays>bearDays);
+});
+
+
+test('a recent high far below the long-term peak is not treated as an automatic trend top',()=>{
+ const updater=makeMarketBehaviorUpdater(-.90);
+ const stock=trendStock('uptrend',100);
+ stock.annualVolatility=.25;
+ stock.marketBehavior.dailyVariance=.25*.25/240;
+ stock.marketBehavior.lastDailyClose=100;
+ stock.dailyHistory=Array.from({length:20},(_,i)=>98+i*.10);
+ stock.longHistory=[180,175,160,140,120,105,95,98,99];
+ for(let day=20;day<23;day++){
+  stock.price*=.994;
+  updater(stock,day);
+  stock.dailyHistory.push(stock.price);
+  stock.marketBehavior.lastDailyClose=stock.price;
+ }
+ assert.equal(stock.marketBehavior.phase,'uptrend');
+ assert.equal(stock.marketBehavior.phaseSignalStreak,0);
+});
+
+test('range breakouts need confirmation instead of a random rejection vote',()=>{
+ const updater=makeMarketBehaviorUpdater(.25);
+ const stock=trendStock('range',106);
+ stock.marketBehavior.rangeAnchor=100;
+ stock.marketBehavior.rangeWidth=.05;
+ stock.marketBehavior.breakoutDirection=0;
+ stock.marketBehavior.breakoutStreak=0;
+ stock.marketBehavior.breakoutLastDay=0;
+ stock.dailyHistory=[100,101,102,103,104];
+ stock.currentDailyKline={high:106,low:99};
+ updater(stock,20);
+ assert.equal(stock.marketBehavior.phase,'range');
+ assert.equal(stock.marketBehavior.breakoutDirection,1);
+ assert.equal(stock.marketBehavior.breakoutStreak,1);
+ assert.equal(stock.marketBehavior.falseBreakoutTicks,0);
+ stock.dailyHistory.push(stock.price);
+ stock.marketBehavior.lastDailyClose=stock.price;
+ stock.price=108;
+ stock.currentDailyKline={high:108,low:105};
+ updater(stock,21);
+ assert.equal(stock.marketBehavior.phase,'uptrend');
+ assert.equal(stock.marketBehavior.breakoutStreak,0);
+});
+
+test('one intraday upper wick without a pending breakout does not create automatic sell pressure',()=>{
+ const updater=makeMarketBehaviorUpdater(.15);
+ const stock=trendStock('range',104);
+ stock.marketBehavior.rangeAnchor=100;
+ stock.marketBehavior.rangeWidth=.05;
+ stock.currentDailyKline={high:106,low:100};
+ stock.marketBehavior.breakoutDirection=0;
+ stock.marketBehavior.breakoutStreak=0;
+ stock.volumeToday=1000;
+ stock.avgDailyVolume=1000;
+ updater(stock,20);
+ assert.equal(stock.marketBehavior.falseBreakoutTicks,0);
+ assert.equal(stock.marketBehavior.breakoutDirection,0);
 });
