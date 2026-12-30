@@ -1637,7 +1637,7 @@ function updateStockMarketBehaviorDaily(x,dayNumber){
  const retailPeak=Math.max(.01,Number(x.investorBehavior&&x.investorBehavior.retail&&x.investorBehavior.retail.referencePeak)||recentPeak);
  const persistentDrawdown=close/Math.max(recentPeak,retailPeak)-1;
  const reboundFromTrough=recentTrough>0?close/recentTrough-1:0;
- const recoveringFromDeepValue=persistentDrawdown<=-.35&&
+ const recoveringFromDeepValue=persistentDrawdown<=-.30&&
   Number(x.fin&&x.fin.valuation&&x.fin.valuation.targetPrice)>close*1.25&&
   reboundFromTrough>=Math.max(.015,dailySigma*1.0)&&
   close>=average5*.998&&score>=-.08&&institutionalFlow>-.65;
