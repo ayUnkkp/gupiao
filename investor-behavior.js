@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
 
-  const VERSION = '1.7.0';
+  const VERSION = '1.8.0';
 
   function clamp(value, min, max) {
     const n = Number(value);
@@ -510,6 +510,14 @@
     let currentTotalLong = initialRetail + initialInstitutions;
     const shortMomentum = clamp(dayMove / 0.025, -1, 1);
     const mediumMomentum = clamp(weekMove / 0.12, -1, 1);
+    // A very large drawdown is not, by itself, a fresh sell signal for every
+    // holder. Defensive/value cohorts should often sit tight or add when the
+    // business case remains intact; momentum, stop-loss and forced sellers
+    // retain their own exit paths below.
+    const deepDrawdown = weekMove <= -0.50;
+    const fundamentalsNotBroken = valuation > -0.25 && quality > -0.20 && cashFlow > -0.20;
+    const defensiveDeepDrawdown = deepDrawdown && fundamentalsNotBroken &&
+      liquidity < 0.85 && retailMarginStress < 0.70 && redemption < 0.65;
     let retailBuys = 0, retailSells = 0, institutionalBuys = 0, institutionalSells = 0;
 
     const tradeGroup = (rows, kind) => {
@@ -594,6 +602,18 @@
           if (cohort.id === 'risk') sellMultiplier *= 1 + redemption * 0.65 + liquidity * 0.16;
         }
 
+        if (defensiveDeepDrawdown) {
+          if (kind === 'retail' && ['passive', 'value', 'bagholder'].includes(cohort.id)) {
+            // Avoid turning an already catastrophic mark-to-market loss into
+            // automatic extra selling when solvency/fundamentals are intact.
+            sellMultiplier *= cohort.id === 'passive' ? 0.28 : 0.42;
+            if (cohort.id !== 'passive') buyMultiplier *= 1.18;
+          }
+          if (kind === 'institutions' && ['index', 'fundamental'].includes(cohort.id)) {
+            sellMultiplier *= cohort.id === 'index' ? 0.32 : 0.45;
+            buyMultiplier *= 1.12;
+          }
+        }
         if (kind === 'retail') {
           buyMultiplier *= 1 + (retailBuyMultiplier - 1) * 0.35;
           sellMultiplier *= 1 + (retailSellMultiplier - 1) * 0.35;
