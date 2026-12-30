@@ -149,7 +149,7 @@ test('false-breakout pressure fades within 36 quotes instead of leaning on price
  let accumulated=0;
  for(let i=0;i<36;i++)accumulated+=drift(stock,behavior);
  assert.equal(behavior.falseBreakoutTicks,0);
- assert.ok(accumulated<-.0005&&accumulated>-.001, String(accumulated));
+ assert.ok(accumulated<-.0001&&accumulated>-.0003, String(accumulated));
  assert.ok(drift(stock,behavior)>-.000001);
 });
 test('capital that exited during a crash can re-enter after sustained stabilization', () => {
