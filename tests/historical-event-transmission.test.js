@@ -64,8 +64,8 @@ test('every historical macro milestone has complete cross-asset transmission aft
   const dedupe = normalize.dedupeHistoricalMilestones(events);
   const audit = normalize.ensureHistoricalCrossAssetCoverage(events, []);
   assert.equal(dedupe.removed, 2, 'the two duplicated historical headlines are collapsed');
-  assert.equal(events.length, 182);
-  assert.equal(audit.total, 182);
+  assert.equal(events.length, 213);
+  assert.equal(audit.total, 213);
   for (const event of events) {
     assert.ok(event.date && event.title, JSON.stringify(event));
     assert.ok(Number.isFinite(Number(event.market)), event.title+' has a broad-market shock');
