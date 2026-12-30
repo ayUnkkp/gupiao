@@ -1539,8 +1539,13 @@ function stockMarketPhaseScore(x){
  const history=(Array.isArray(x.dailyHistory)?x.dailyHistory:[]).slice(-21).concat([price]).filter(v=>Number(v)>0);
  const momentum=history.length>1?financeClamp(Math.log(price/history[Math.max(0,history.length-6)])/.12,-1,1):0;
  const longMomentum=history.length>1?financeClamp(Math.log(price/history[0])/.24,-1,1):0;
- // Medium-term persistence and long-term recovery context prevent a local range
- // high from being mistaken for a major cyclical top after a deep historical fall.
+ const quality=financeClamp((investorCompanyQuality(x)-50)/50,-1,1);
+ const adv=Math.max(1000,Number(x.avgDailyVolume)||1000);
+ const institutional=financeClamp((Number(x.institutionalNetFlowToday)||Number(x.lastInstitutionalNetFlow)||0)/adv,-1,1);
+ const rotation=getSectorCapitalRotationSignal(x.sector);
+ const market=s.marketRegime&&s.marketRegime.type==='bull'?.12:s.marketRegime&&s.marketRegime.type==='bear'?-.12:0;
+ const economy=s.economy&&s.economy.cycle==='expansion'?.08:s.economy&&s.economy.cycle==='recession'?-.08:0;
+
  const structuralHistory=(Array.isArray(x.longHistory)&&x.longHistory.length
   ?x.longHistory:x.dailyHistory||[]).map(Number).filter(v=>Number.isFinite(v)&&v>0);
  const mediumWindow=structuralHistory.slice(-64).concat([price]);
@@ -1549,20 +1554,23 @@ function stockMarketPhaseScore(x){
  const historicalPeak=Math.max(price,...structuralHistory.slice(-4000));
  const historicalDrawdown=historicalPeak>0?Math.min(0,price/historicalPeak-1):0;
  const recoveryHeadroom=financeClamp((-historicalDrawdown-.15)/.55,0,1);
- const recoveryTrend=mediumMomentum*recoveryHeadroom;
- const quality=financeClamp((investorCompanyQuality(x)-50)/50,-1,1);
- const adv=Math.max(1000,Number(x.avgDailyVolume)||1000);
- const institutional=financeClamp((Number(x.institutionalNetFlowToday)||Number(x.lastInstitutionalNetFlow)||0)/adv,-1,1);
- const rotation=getSectorCapitalRotationSignal(x.sector);
- const market=s.marketRegime&&s.marketRegime.type==='bull'?.12:s.marketRegime&&s.marketRegime.type==='bear'?-.12:0;
- const economy=s.economy&&s.economy.cycle==='expansion'?.08:s.economy&&s.economy.cycle==='recession'?-.08:0;
+ const recentTrough=Math.min(price,...structuralHistory.slice(-15));
+ const reboundFromTrough=recentTrough>0
+  ?financeClamp(Math.log(price/recentTrough)/.08,0,1):0;
+ // Historical drawdown should provide room for a recovery, not multiply old
+ // negative momentum into another automatic bearish vote. A confirmed bounce
+ // from the recent trough contributes positively when the stock is discounted.
+ const longTrendWeight=1-recoveryHeadroom*.42;
+ const mediumTrendWeight=1-recoveryHeadroom*.38;
+ const recoveryTrend=reboundFromTrough*recoveryHeadroom*.14;
  return financeClamp(
-  valuation*.24+quality*.20+momentum*.12+longMomentum*.11+mediumMomentum*.12+
-  institutional*.08+rotation*.09+recoveryTrend*.04+market+economy,
+  valuation*.24+quality*.20+momentum*.12+
+  longMomentum*.11*longTrendWeight+
+  mediumMomentum*.12*mediumTrendWeight+
+  institutional*.08+rotation*.09+recoveryTrend+market+economy,
   -1,1
  );
 }
-
 function beginStockMarketPhase(x,phase,dayNumber){
  const b=ensureStockMarketBehavior(x);
  if(!b)return;
@@ -1618,15 +1626,25 @@ function updateStockMarketBehaviorDaily(x,dayNumber){
   .map(Number).filter(v=>Number.isFinite(v)&&v>0).concat([close]);
  const recentPeak=dailyCloses.length?Math.max(...dailyCloses):close;
  const average20=dailyCloses.length?dailyCloses.reduce((sum,value)=>sum+value,0)/dailyCloses.length:close;
+ const lastFive=dailyCloses.slice(-5);
+ const average5=lastFive.length?lastFive.reduce((sum,value)=>sum+value,0)/lastFive.length:close;
+ const recentTrough=Math.min(...dailyCloses);
  const annualVolatility=financeClamp(Number(x.dynamicAnnualVolatility)||Number(x.annualVolatility)||.25,.10,1.12);
  const dailySigma=Math.sqrt(Math.max(1e-8,Number(b.dailyVariance)||annualVolatility*annualVolatility/240));
  const structuralPullback=financeClamp(Math.max(.035,1.5*dailySigma*Math.sqrt(5)),.035,.09);
  const trendStructureBroken=close<=recentPeak*(1-structuralPullback)&&close<average20*.995;
  const trendStructureRecovered=close>average20*1.005&&close>priorClose*1.005;
+ const retailPeak=Math.max(.01,Number(x.investorBehavior&&x.investorBehavior.retail&&x.investorBehavior.retail.referencePeak)||recentPeak);
+ const persistentDrawdown=close/Math.max(recentPeak,retailPeak)-1;
+ const reboundFromTrough=recentTrough>0?close/recentTrough-1:0;
+ const recoveringFromDeepValue=persistentDrawdown<=-.35&&
+  Number(x.fin&&x.fin.valuation&&x.fin.valuation.targetPrice)>close*1.25&&
+  reboundFromTrough>=Math.max(.015,dailySigma*1.0)&&
+  close>=average5*.998&&score>=-.08&&institutionalFlow>-.65;
  let transitioned=false;
 
- // A valuation premium is already part of stockMarketPhaseScore. Do not add it
- // a second time to the reversal vote; ordinary red days are not trend breaks.
+ // Valuation is already part of stockMarketPhaseScore. Do not count it twice
+ // when deciding whether a trend is breaking or recovering.
  const reversalSignal=financeClamp(score*.68+institutionalFlow*.32,-1,1);
  if(b.phase==='downtrend'||b.phase==='uptrend'){
   const meaningfulRebound=closeToCloseReturn>=.005;
@@ -1634,7 +1652,7 @@ function updateStockMarketBehaviorDaily(x,dayNumber){
   const meaningfulTrendBreak=trendStructureBroken;
   const deteriorationEvidence=reversalSignal<=-.24;
   let reversalDirection=0;
-  if(b.phase==='downtrend'&&meaningfulRebound&&recoveryEvidence)reversalDirection=1;
+  if(b.phase==='downtrend'&&((meaningfulRebound&&recoveryEvidence)||recoveringFromDeepValue))reversalDirection=1;
   if(b.phase==='uptrend'&&meaningfulTrendBreak&&deteriorationEvidence)reversalDirection=-1;
   if(reversalDirection){
    if(Number(b.phaseSignalDirection)===reversalDirection)b.phaseSignalStreak=Math.max(0,Number(b.phaseSignalStreak)||0)+1;
@@ -1699,7 +1717,6 @@ function updateStockMarketBehaviorDaily(x,dayNumber){
  }
  b.lastDailyClose=close;b.lastUpdatedDay=day;
 }
-
 function ensureSectorCapitalRotation(){
  const sectors=Object.keys(companyRiskProfiles);
  if(!s.sectorCapitalRotation||Number(s.sectorCapitalRotation.version)!==1){
