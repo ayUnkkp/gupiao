@@ -139,13 +139,13 @@ test('a strong uptrend reversal requires a structural pullback below the medium-
  assert.equal(stock.marketBehavior.phaseSignalStreak,0);
  stock.dailyHistory.push(stock.price);
  stock.marketBehavior.lastDailyClose=stock.price;
- stock.price=105.2;
+ stock.price=103.5;
  updater(stock,21);
  assert.equal(stock.marketBehavior.phase,'uptrend');
  assert.equal(stock.marketBehavior.phaseSignalStreak,1);
  stock.dailyHistory.push(stock.price);
  stock.marketBehavior.lastDailyClose=stock.price;
- stock.price=102.6;
+ stock.price=101.5;
  updater(stock,22);
  assert.equal(stock.marketBehavior.phase,'downtrend');
 });
